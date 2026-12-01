@@ -147,12 +147,16 @@ class RequestsView(APIView):
             coach=request.user, status=ConnectionRequest.Status.PENDING,
         )
         if after := request.query_params.get('after'):
+            # The cursor is any of this coach's requests, whatever its status now: one answered
+            # between two pages still marks where the next page starts. An unknown one is refused
+            # (never silently back to the first page).
             try:
-                last = rows.filter(pk=after).values('created_at', 'id').first()
+                last = ConnectionRequest.objects.filter(coach=request.user, pk=after).values('created_at', 'id').first()
             except (ValueError, DjangoValidationError):
-                raise ValidationError({'after': _('Invalid ID.')}) from None
-            if last is not None:
-                rows = rows.filter(Q(created_at__gt=last['created_at']) | Q(created_at=last['created_at'], id__gt=last['id']))
+                last = None
+            if last is None:
+                raise ValidationError({'after': _('Invalid ID.')})
+            rows = rows.filter(Q(created_at__gt=last['created_at']) | Q(created_at=last['created_at'], id__gt=last['id']))
         page = list(rows.order_by('created_at', 'id')[:REQUESTS_PAGE + 1])
         more = len(page) > REQUESTS_PAGE
         page = page[:REQUESTS_PAGE]

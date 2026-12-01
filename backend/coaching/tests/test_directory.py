@@ -197,3 +197,17 @@ class ScaleTests(DirectoryTestCase):
         seen = [r['client']['name'] for r in first['results'] + second['results']]
         self.assertEqual(seen, [f'A{i:02d}' for i in range(35)])
         self.assertEqual(self.client.get('/api/coach/requests/', {'after': 'not-an-id'}).status_code, 400)
+
+    def test_answering_the_last_request_of_a_page_does_not_restart_the_list(self):
+        athletes = [self.user(f'b{i}@example.test', name=f'B{i:02d}') for i in range(32)]
+        for athlete in athletes:
+            ConnectionRequest.objects.create(coach=self.ana, client=athlete)
+        self.as_user(self.ana)
+        first = self.client.get('/api/coach/requests/').data
+        # The coach answers the last request of the first page before asking for the next one.
+        self.assertEqual(self.client.post(f"/api/coach/requests/{first['next']}/decline/").status_code, 200)
+        second = self.client.get('/api/coach/requests/', {'after': first['next']}).data
+        self.assertEqual([r['client']['name'] for r in second['results']], ['B30', 'B31'])
+        # A cursor that is not one of this coach's requests is refused, not page one again.
+        self.as_user(self.bojan)
+        self.assertEqual(self.client.get('/api/coach/requests/', {'after': first['next']}).status_code, 400)
