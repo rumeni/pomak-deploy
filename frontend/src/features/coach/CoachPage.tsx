@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 
@@ -16,6 +16,8 @@ import {
 } from './api'
 import { normalizeInviteCode } from './workspace'
 import { useMyRequests } from './directoryApi'
+import { CoachPreviewList } from './FindCoach'
+import { SharingOptions } from './SharingOptions'
 
 function dateLabel(value: string) {
   return new Date(value).toLocaleDateString(getFormatLocale(), { day: 'numeric', month: 'short', year: 'numeric' })
@@ -43,32 +45,6 @@ export function CoachPage() {
   )
 }
 
-export function SharingOptions({ values, onChange }: { values: Sharing; onChange: (values: Sharing) => void }) {
-  const { t } = useTranslation()
-  return (
-    <fieldset className="flex flex-col gap-3 rounded-xl border border-line p-3">
-      <legend className="px-1 text-sm font-semibold">{t('coach.sharingTitle')}</legend>
-      <label className="flex items-start gap-3 text-sm">
-        <input type="checkbox" checked={values.share_measurements} onChange={(e) => onChange({ ...values, share_measurements: e.target.checked })} className="mt-0.5 size-5 shrink-0 accent-brand" />
-        {t('coach.shareMeasurements')}
-      </label>
-      <label className="flex items-start gap-3 text-sm">
-        <input type="checkbox" checked={values.share_nutrition} onChange={(e) => onChange({ ...values, share_nutrition: e.target.checked })} className="mt-0.5 size-5 shrink-0 accent-brand" />
-        {t('coach.shareNutrition')}
-      </label>
-      <label className="flex items-start gap-3 text-sm">
-        <input type="checkbox" checked={values.share_readiness} onChange={(e) => onChange({ ...values, share_readiness: e.target.checked })} className="mt-0.5 size-5 shrink-0 accent-brand" />
-        {t('coach.shareReadiness')}
-      </label>
-      <label className="flex items-start gap-3 text-sm">
-        <input type="checkbox" checked={values.coach_sets_nutrition} onChange={(e) => onChange({ ...values, coach_sets_nutrition: e.target.checked })} className="mt-0.5 size-5 shrink-0 accent-brand" />
-        {t('coach.coachSetsNutrition')}
-      </label>
-      <p className="text-xs text-muted">{t('coach.shareTrainingNotice')}</p>
-    </fieldset>
-  )
-}
-
 /** Code (typed, or from an invite link) → who the coach is → what to share → accept. */
 function ConnectFlow() {
   const { t } = useTranslation()
@@ -79,6 +55,7 @@ function ConnectFlow() {
   const preview = useInvitePreview(checking)
   const connect = useConnectCoach()
   const [sharing, setSharing] = useState<Sharing>({ share_measurements: false, share_nutrition: false, share_readiness: false, coach_sets_nutrition: false })
+  const [codeOpen, setCodeOpen] = useState(false)
 
   const onCheck = (e: FormEvent) => {
     e.preventDefault()
@@ -107,19 +84,38 @@ function ConnectFlow() {
   return (
     <>
       <FindCoachCard />
-      <Card title={t('coachSpace.directory.haveCode')}>
+      <CodeEntry open={codeOpen || !!checking} onOpen={() => setCodeOpen(true)}>
         <form className="flex flex-col gap-3" onSubmit={onCheck}>
           <Field label={t('coach.inviteCode')} name="invite-code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={16} autoCapitalize="characters" autoComplete="off" placeholder="ABCD1234EF567890" required />
           <FormError message={checking && preview.error ? errorMessage(preview.error) : null} />
           <Button disabled={preview.isFetching || !normalizeInviteCode(code)}>{preview.isFetching ? t('common.loading') : t('coachSpace.connect.check')}</Button>
           <p className="text-xs text-muted">{t('coachSpace.connect.checkHint')}</p>
         </form>
-      </Card>
+      </CodeEntry>
     </>
   )
 }
 
-/** No coach yet: the way to the directory, and what happened to a request sent from it. */
+/** The invite code: a small row until tapped (most athletes come through the directory). */
+function CodeEntry({ open, onOpen, children }: { open: boolean; onOpen: () => void; children: ReactNode }) {
+  const { t } = useTranslation()
+  if (!open) {
+    return (
+      <button type="button" onClick={onOpen} className="app-card flex min-h-14 w-full items-center justify-between gap-3 !p-4 text-left">
+        <span>
+          <span className="block font-semibold">{t('coachSpace.directory.haveCode')}</span>
+          <span className="block text-sm text-muted">{t('coachSpace.directory.haveCodeText')}</span>
+        </span>
+        <span className="text-muted" aria-hidden>›</span>
+      </button>
+    )
+  }
+  return <Card title={t('coachSpace.directory.haveCode')}>{children}</Card>
+}
+
+const BENEFITS = ['plan', 'feedback', 'sessions', 'privacy'] as const
+
+/** No coach yet: a request waiting (or its answer), what a coach adds, how it works, a few coaches. */
 function FindCoachCard() {
   const { t } = useTranslation()
   const requests = useMyRequests()
@@ -127,7 +123,7 @@ function FindCoachCard() {
   return (
     <>
       {latest?.status === 'pending' && (
-        <Link to={`/treneri/${latest.coach.id}`} className="app-card flex items-center justify-between gap-3 !p-4">
+        <Link to={`/treneri/${latest.coach.id}`} className="app-card flex items-center justify-between gap-3 !p-4 ring-2 ring-accent/40">
           <span>
             <span className="block font-semibold">{t('coachSpace.directory.waitingTitle')}</span>
             <span className="block text-sm text-muted">{t('coachSpace.directory.waitingText', { name: latest.coach.name })}</span>
@@ -138,13 +134,51 @@ function FindCoachCard() {
       {latest?.status === 'declined' && (
         <p role="status" className="rounded-xl bg-surface px-4 py-3 text-sm">{t('coachSpace.directory.declinedText', { name: latest.coach.name })}</p>
       )}
-      <Card title={t('coachSpace.directory.findTitle')}>
-        <p className="text-sm text-muted">{t('coachSpace.directory.findText')}</p>
-        <Link to="/treneri" className="app-button mt-3 inline-flex min-h-12 w-full items-center justify-center bg-brand px-5 font-semibold text-white">
-          {t('coachSpace.directory.findButton')}
-        </Link>
+
+      {latest?.status !== 'pending' && (
+        <Card title={t('coachSpace.directory.findTitle')}>
+          <ol className="mb-4 grid grid-cols-3 gap-2 text-center text-xs">
+            {(['step1', 'step2', 'step3'] as const).map((step, i) => (
+              <li key={step} className="flex flex-col items-center gap-1.5 rounded-xl bg-surface px-1.5 py-2.5">
+                <span className="flex size-6 items-center justify-center rounded-full bg-brand text-[11px] font-bold text-white">{i + 1}</span>
+                <span className="font-medium leading-tight">{t(`coachSpace.directory.${step}`)}</span>
+              </li>
+            ))}
+          </ol>
+          <CoachPreviewList />
+        </Card>
+      )}
+
+      <Card title={t('coachSpace.directory.whyTitle')}>
+        <ul className="flex flex-col gap-3">
+          {BENEFITS.map((key) => (
+            <li key={key} className="flex gap-3">
+              <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand-dark" aria-hidden>
+                <BenefitIcon kind={key} />
+              </span>
+              <span className="text-sm">
+                <span className="block font-semibold">{t(`coachSpace.directory.why_${key}`)}</span>
+                <span className="block text-muted">{t(`coachSpace.directory.why_${key}Text`)}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
       </Card>
     </>
+  )
+}
+
+function BenefitIcon({ kind }: { kind: typeof BENEFITS[number] }) {
+  const paths = {
+    plan: 'M8 3v3M16 3v3M4 8h16M5 5h14a1 1 0 011 1v13a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1zM8 12h3M8 16h6',
+    feedback: 'M5 5h14a1 1 0 011 1v9a1 1 0 01-1 1h-7l-4 3v-3H5a1 1 0 01-1-1V6a1 1 0 011-1z',
+    sessions: 'M12 7v5l3 2M12 21a9 9 0 100-18 9 9 0 000 18z',
+    privacy: 'M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3zM9 12l2 2 4-4',
+  }
+  return (
+    <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <path d={paths[kind]} />
+    </svg>
   )
 }
 

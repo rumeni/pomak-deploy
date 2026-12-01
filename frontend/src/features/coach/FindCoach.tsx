@@ -8,7 +8,7 @@ import { getFormatLocale } from '../../lib/format'
 import type { Sharing } from './api'
 import { Avatar } from './Avatar'
 import { CoachCardView } from './CoachCardView'
-import { SharingOptions } from './CoachPage'
+import { SharingOptions } from './SharingOptions'
 import {
   useCancelRequest, useDirectory, useDirectoryCoach, useSendRequest,
   type DirectoryCoach, type DirectoryFilters, type RequestBlock,
@@ -41,7 +41,7 @@ export function FindCoachPage() {
             placeholder={t('coachSpace.directory.search')}
             className="app-input min-h-12 w-full rounded-2xl border border-line bg-surface px-4 text-base outline-none focus:border-brand"
           />
-          <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-3">
+          <div className="grid grid-cols-2 gap-2 [&>select:last-child]:col-span-2 min-[520px]:grid-cols-3 min-[520px]:[&>select:last-child]:col-span-1">
             <select aria-label={t('coachSpace.profile.city')} value={filters.city} onChange={(e) => set({ city: e.target.value })} className={selectClass}>
               <option value="">{t('coachSpace.directory.anyCity')}</option>
               {directory.data?.cities.map((city) => <option key={city} value={city}>{city}</option>)}
@@ -108,6 +108,26 @@ function CoachRow({ coach }: { coach: DirectoryCoach }) {
         <span className="self-center text-muted" aria-hidden>›</span>
       </Link>
     </li>
+  )
+}
+
+/** A few listed coaches for the Coach tab, with the way to all of them. */
+export function CoachPreviewList() {
+  const { t } = useTranslation()
+  const directory = useDirectory(NO_FILTERS)
+  const coaches = directory.data?.coaches ?? []
+  if (directory.isLoading) return <p className="text-sm text-muted">{t('common.loading')}</p>
+  if (directory.isError && !directory.data) return <FormError message={errorMessage(directory.error)} />
+  if (!coaches.length) return <p className="text-sm text-muted">{t('coachSpace.directory.emptyTab')}</p>
+  return (
+    <>
+      <ul className="flex flex-col gap-2">
+        {coaches.slice(0, 3).map((coach) => <CoachRow key={coach.id} coach={coach} />)}
+      </ul>
+      <Link to="/treneri" className="app-button mt-3 inline-flex min-h-12 w-full items-center justify-center bg-brand px-5 font-semibold text-white">
+        {t('coachSpace.directory.seeAll', { count: coaches.length })}
+      </Link>
+    </>
   )
 }
 
