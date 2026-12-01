@@ -67,6 +67,7 @@ vi.mock('../coach/api', () => ({
   useUpdateCoachSharing: () => ({ mutate: vi.fn(), isPending: false, error: null }),
 }))
 vi.mock('../coach/CoachMessages', () => ({ CoachMessages: () => null }))
+vi.mock('../coach/Avatar', () => ({ Avatar: () => null }))
 vi.mock('../coach/MyPlanCard', () => ({ MyPlanCard: () => null }))
 vi.mock('./CoachPlanRow', () => ({ CoachPlanRow: () => null }))
 vi.mock('../schedule/MyBookingsCard', () => ({ MyBookingsCard: () => null }))
@@ -97,8 +98,9 @@ describe('failed online-only mutations are visible to the user', () => {
   })
 
   it('displays trainer-disconnect errors without removing the active connection', () => {
+    // Ending the collaboration lives in the Sharing section of the Coach tab.
     const html = renderToStaticMarkup(
-      <MemoryRouter initialEntries={['/trener']}>
+      <MemoryRouter initialEntries={['/trener?odeljak=sharing']}>
         <CoachPage />
       </MemoryRouter>,
     )
