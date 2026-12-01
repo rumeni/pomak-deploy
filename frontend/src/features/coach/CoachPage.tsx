@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 
 import coachPhoto from '../../assets/photos/coach.webp'
-import { Button, Card, EmptyState, Field, FormError, PageHeader } from '../../components/ui'
+import { Button, Card, Field, FormError, PageHeader } from '../../components/ui'
 import { errorMessage } from '../../lib/api'
 import { getFormatLocale } from '../../lib/format'
 import { CoachCardView } from './CoachCardView'
@@ -15,6 +15,7 @@ import {
   type CoachAssignment, type CoachCard, type CoachNote, type Connection, type Sharing,
 } from './api'
 import { normalizeInviteCode } from './workspace'
+import { useMyRequests } from './directoryApi'
 
 function dateLabel(value: string) {
   return new Date(value).toLocaleDateString(getFormatLocale(), { day: 'numeric', month: 'short', year: 'numeric' })
@@ -42,7 +43,7 @@ export function CoachPage() {
   )
 }
 
-function SharingOptions({ values, onChange }: { values: Sharing; onChange: (values: Sharing) => void }) {
+export function SharingOptions({ values, onChange }: { values: Sharing; onChange: (values: Sharing) => void }) {
   const { t } = useTranslation()
   return (
     <fieldset className="flex flex-col gap-3 rounded-xl border border-line p-3">
@@ -105,14 +106,43 @@ function ConnectFlow() {
   }
   return (
     <>
-      <EmptyState title={t('coach.noCoachTitle')} text={t('coach.noCoachText')} />
-      <Card title={t('coach.enterInvite')}>
+      <FindCoachCard />
+      <Card title={t('coachSpace.directory.haveCode')}>
         <form className="flex flex-col gap-3" onSubmit={onCheck}>
           <Field label={t('coach.inviteCode')} name="invite-code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={16} autoCapitalize="characters" autoComplete="off" placeholder="ABCD1234EF567890" required />
           <FormError message={checking && preview.error ? errorMessage(preview.error) : null} />
           <Button disabled={preview.isFetching || !normalizeInviteCode(code)}>{preview.isFetching ? t('common.loading') : t('coachSpace.connect.check')}</Button>
           <p className="text-xs text-muted">{t('coachSpace.connect.checkHint')}</p>
         </form>
+      </Card>
+    </>
+  )
+}
+
+/** No coach yet: the way to the directory, and what happened to a request sent from it. */
+function FindCoachCard() {
+  const { t } = useTranslation()
+  const requests = useMyRequests()
+  const latest = requests.data?.[0] ?? null
+  return (
+    <>
+      {latest?.status === 'pending' && (
+        <Link to={`/treneri/${latest.coach.id}`} className="app-card flex items-center justify-between gap-3 !p-4">
+          <span>
+            <span className="block font-semibold">{t('coachSpace.directory.waitingTitle')}</span>
+            <span className="block text-sm text-muted">{t('coachSpace.directory.waitingText', { name: latest.coach.name })}</span>
+          </span>
+          <span className="text-muted" aria-hidden>›</span>
+        </Link>
+      )}
+      {latest?.status === 'declined' && (
+        <p role="status" className="rounded-xl bg-surface px-4 py-3 text-sm">{t('coachSpace.directory.declinedText', { name: latest.coach.name })}</p>
+      )}
+      <Card title={t('coachSpace.directory.findTitle')}>
+        <p className="text-sm text-muted">{t('coachSpace.directory.findText')}</p>
+        <Link to="/treneri" className="app-button mt-3 inline-flex min-h-12 w-full items-center justify-center bg-brand px-5 font-semibold text-white">
+          {t('coachSpace.directory.findButton')}
+        </Link>
       </Card>
     </>
   )

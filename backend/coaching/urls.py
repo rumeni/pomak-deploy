@@ -2,7 +2,7 @@ from django.urls import path
 
 from progress import photos as progress_photos
 
-from . import plan_views, review_views, views
+from . import directory, plan_views, review_views, views
 
 urlpatterns = [
     path('dashboard/', views.DashboardView.as_view(), name='coach-dashboard'),
@@ -11,6 +11,13 @@ urlpatterns = [
     path('invitations/preview/', views.InvitationPreviewView.as_view(), name='coach-invitation-preview'),
     path('invitations/<uuid:pk>/', views.InvitationRevokeView.as_view(), name='coach-revoke-invitation'),
     path('connect/', views.ConnectView.as_view(), name='coach-connect'),
+    path('directory/', directory.DirectoryView.as_view(), name='coach-directory'),
+    path('directory/<uuid:coach_id>/', directory.DirectoryCoachView.as_view(), name='coach-directory-coach'),
+    path('requests/', directory.RequestsView.as_view(), name='coach-requests'),
+    path('requests/mine/', directory.MyRequestsView.as_view(), name='coach-my-requests'),
+    path('requests/<uuid:pk>/cancel/', directory.RequestCancelView.as_view(), name='coach-request-cancel'),
+    path('requests/<uuid:pk>/accept/', directory.RequestAcceptView.as_view(), name='coach-request-accept'),
+    path('requests/<uuid:pk>/decline/', directory.RequestDeclineView.as_view(), name='coach-request-decline'),
     path('connection/', views.ConnectionView.as_view(), name='coach-connection'),
     path('clients/<uuid:client_id>/', views.CoachClientView.as_view(), name='coach-client'),
     path('clients/<uuid:client_id>/photos/', progress_photos.CoachClientPhotosView.as_view(), name='coach-client-photos'),

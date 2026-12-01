@@ -35,6 +35,7 @@ from .models import (
     ExerciseInstruction,
     MessageImage,
     CoachAssignment, CoachConnection, CoachInvitation, CoachMessage, CoachNote, CoachProfile, CoachTask,
+    ConnectionRequest,
 )
 from .plans import assignable_routine, copy_routine
 from notifications.models import PushMessage
@@ -340,7 +341,7 @@ class CoachProfileSerializer(serializers.ModelSerializer):
         model = CoachProfile
         fields = [
             'years_experience', 'specialties', 'qualifications', 'bio', 'work_mode',
-            'gym_name', 'city', 'address', 'completed_at', 'complete',
+            'gym_name', 'city', 'address', 'listed', 'accepting_clients', 'completed_at', 'complete',
         ]
         read_only_fields = ['completed_at']
 
@@ -374,7 +375,7 @@ class CoachProfileSerializer(serializers.ModelSerializer):
 def profile_response(user, profile):
     data = CoachProfileSerializer(profile).data if profile else {
         'years_experience': None, 'completed_at': None, 'specialties': [], 'qualifications': '', 'bio': '',
-        'work_mode': '', 'gym_name': '', 'city': '', 'address': '',
+        'work_mode': '', 'gym_name': '', 'city': '', 'address': '', 'listed': False, 'accepting_clients': True,
     }
     return {**data, 'id': str(user.id), 'name': display_name(user), 'photo': photo_version(user),
             'specialty_choices': list(CoachProfile.SPECIALTIES)}
@@ -450,6 +451,10 @@ class DashboardView(APIView):
                 ).count(),
                 # Sessions today and requests waiting for the coach (calendar).
                 **_today_counts(request.user, now),
+                # Athletes from the directory waiting for an answer.
+                'connection_requests': ConnectionRequest.objects.filter(
+                    coach=request.user, status=ConnectionRequest.Status.PENDING,
+                ).count(),
             })
         connection = active_connections().filter(client=request.user).select_related('client__profile', 'coach__profile').first()
         assignments = (
@@ -571,6 +576,10 @@ class ConnectView(APIView):
                 raise ValidationError({'detail': 'You already have a coach.'}) from None
             invite.redeemed_at = timezone.now()
             invite.save(update_fields=['redeemed_at', 'updated_at'])
+            # Connected with a code: a request waiting in the directory is no longer needed.
+            ConnectionRequest.objects.filter(client=request.user, status=ConnectionRequest.Status.PENDING).update(
+                status=ConnectionRequest.Status.CANCELLED, responded_at=timezone.now(), updated_at=timezone.now(),
+            )
         return Response(connection_summary(connection), status=status.HTTP_201_CREATED)
 
 

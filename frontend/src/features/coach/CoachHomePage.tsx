@@ -12,6 +12,7 @@ import { taskLink } from './taskLink'
 import { taskText } from './taskText'
 import { groupTasks, type CoachTask, type TaskState } from './tasks'
 import { initials } from './workspace'
+import { useAnswerRequest, useCoachRequests, type ConnectionRequest } from './directoryApi'
 
 /** The coach's overview: a few numbers, then the list of things to look at. */
 export function CoachHomePage() {
@@ -36,6 +37,7 @@ export function CoachHomePage() {
           <Stat value={data?.bookings_today ?? null} label={t('coachSpace.stats.sessionsToday')} to="/trener/kalendar" />
         </div>
 
+        {!!data?.connection_requests && <ConnectionRequests />}
         {!!data?.booking_requests && (
           <Link to="/trener/kalendar" className="app-card flex items-center justify-between gap-3 !p-4">
             <span className="font-semibold">{t('schedule.calendar.requests', { count: data.booking_requests })}</span>
@@ -148,6 +150,53 @@ function TaskItem({ task }: { task: CoachTask }) {
         )}
       </div>
       <FormError message={action.error ? errorMessage(action.error) : null} />
+    </li>
+  )
+}
+
+/** Athletes who found the coach in the directory and asked to work together. */
+function ConnectionRequests() {
+  const { t } = useTranslation()
+  const requests = useCoachRequests()
+  if (!requests.data?.length) return null
+  return (
+    <section aria-labelledby="requests-title" className="flex flex-col gap-2">
+      <h2 id="requests-title" className="mt-1 text-lg font-bold tracking-tight">{t('coachSpace.directory.requestsTitle', { count: requests.data.length })}</h2>
+      <ul className="flex flex-col gap-2">
+        {requests.data.map((item) => <RequestItem key={item.id} item={item} />)}
+      </ul>
+    </section>
+  )
+}
+
+function RequestItem({ item }: { item: ConnectionRequest }) {
+  const { t, i18n } = useTranslation()
+  const answer = useAnswerRequest()
+  const shared = (['share_measurements', 'share_nutrition', 'share_readiness', 'coach_sets_nutrition'] as const)
+    .filter((key) => item[key]).map((key) => t(`coachSpace.directory.consent_${key}`))
+  return (
+    <li className="app-card !p-4">
+      <div className="flex items-start gap-3">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-soft text-sm font-bold text-brand-dark" aria-hidden>
+          {initials(item.client.name)}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold">{item.client.name}</p>
+          <p className="text-xs text-muted">{new Date(item.created_at).toLocaleDateString(i18n.language, { day: 'numeric', month: 'short' })}</p>
+          {item.message && <p className="mt-2 whitespace-pre-wrap text-sm">{item.message}</p>}
+          <p className="mt-2 text-xs text-muted">
+            {shared.length ? t('coachSpace.directory.shares', { list: shared.join(', ') }) : t('coachSpace.directory.sharesWorkoutsOnly')}
+          </p>
+        </div>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button size="sm" disabled={answer.isPending} onClick={() => answer.mutate({ id: item.id, answer: 'accept' })}>{t('coachSpace.directory.accept')}</Button>
+        <Button size="sm" variant="ghost" disabled={answer.isPending}
+          onClick={() => window.confirm(t('coachSpace.directory.declineConfirm', { name: item.client.name })) && answer.mutate({ id: item.id, answer: 'decline' })}>
+          {t('coachSpace.directory.decline')}
+        </Button>
+      </div>
+      <FormError message={answer.error ? errorMessage(answer.error) : null} />
     </li>
   )
 }

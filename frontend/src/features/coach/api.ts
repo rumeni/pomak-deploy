@@ -58,7 +58,8 @@ export interface CoachCard {
   work_mode: WorkMode | ''
   gym_name: string
   city: string
-  address: string
+  /** The street address: on the card only once the two work together (not in the directory). */
+  address?: string
   /** Version of the profile picture, or null without one. */
   photo?: string | null
 }
@@ -75,6 +76,10 @@ export interface CoachProfile {
   gym_name: string
   city: string
   address: string
+  /** Shown in the directory athletes browse ("Find a coach"). */
+  listed?: boolean
+  /** Listed but not taking new clients: no new requests. */
+  accepting_clients?: boolean
   completed_at: string | null
   specialty_choices: Specialty[]
 }
@@ -112,6 +117,8 @@ export type CoachDashboard =
     /** Sessions today, and booking requests waiting for the coach. */
     bookings_today?: number
     booking_requests?: number
+    /** Athletes from the directory waiting for an answer. */
+    connection_requests?: number
   }
   | {
     role: 'client'

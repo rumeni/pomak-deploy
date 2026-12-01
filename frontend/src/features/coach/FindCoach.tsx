@@ -1,0 +1,198 @@
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+
+import { Button, Card, FormError, LoadingScreen, ScreenHeader, selectClass } from '../../components/ui'
+import { errorMessage } from '../../lib/api'
+import { getFormatLocale } from '../../lib/format'
+import type { Sharing } from './api'
+import { Avatar } from './Avatar'
+import { CoachCardView } from './CoachCardView'
+import { SharingOptions } from './CoachPage'
+import {
+  useCancelRequest, useDirectory, useDirectoryCoach, useSendRequest,
+  type DirectoryCoach, type DirectoryFilters, type RequestBlock,
+} from './directoryApi'
+import { coachPhotoPath } from './pictures'
+
+const NO_FILTERS: DirectoryFilters = { city: '', mode: '', specialty: '', q: '' }
+
+/** "Find a coach": listed coaches, those taking new clients first, with simple filters. */
+export function FindCoachPage() {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const [filters, setFilters] = useState(NO_FILTERS)
+  const directory = useDirectory(filters)
+  const set = (patch: Partial<DirectoryFilters>) => setFilters((f) => ({ ...f, ...patch }))
+  const filtered = filters.city || filters.mode || filters.specialty || filters.q
+
+  return (
+    <div className="min-h-full pb-10">
+      <ScreenHeader title={t('coachSpace.directory.title')} onBack={() => navigate('/trener')} />
+      <div className="mx-auto flex max-w-xl flex-col gap-3 p-4">
+        <p className="text-sm text-muted">{t('coachSpace.directory.intro')}</p>
+        <div className="flex flex-col gap-2 rounded-2xl bg-card p-3 shadow-sm ring-1 ring-line/60">
+          <label className="sr-only" htmlFor="coach-search">{t('coachSpace.directory.search')}</label>
+          <input
+            id="coach-search"
+            type="search"
+            value={filters.q}
+            onChange={(e) => set({ q: e.target.value })}
+            placeholder={t('coachSpace.directory.search')}
+            className="app-input min-h-12 w-full rounded-2xl border border-line bg-surface px-4 text-base outline-none focus:border-brand"
+          />
+          <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-3">
+            <select aria-label={t('coachSpace.profile.city')} value={filters.city} onChange={(e) => set({ city: e.target.value })} className={selectClass}>
+              <option value="">{t('coachSpace.directory.anyCity')}</option>
+              {directory.data?.cities.map((city) => <option key={city} value={city}>{city}</option>)}
+            </select>
+            <select aria-label={t('coachSpace.directory.mode')} value={filters.mode} onChange={(e) => set({ mode: e.target.value as DirectoryFilters['mode'] })} className={selectClass}>
+              <option value="">{t('coachSpace.directory.anyMode')}</option>
+              <option value="in_person">{t('coachSpace.workMode.in_person')}</option>
+              <option value="online">{t('coachSpace.workMode.online')}</option>
+            </select>
+            <select aria-label={t('coachSpace.profile.specialties')} value={filters.specialty} onChange={(e) => set({ specialty: e.target.value as DirectoryFilters['specialty'] })} className={selectClass}>
+              <option value="">{t('coachSpace.directory.anySpecialty')}</option>
+              {directory.data?.specialties.map((s) => <option key={s} value={s}>{t(`coachSpace.specialty.${s}`)}</option>)}
+            </select>
+          </div>
+        </div>
+
+        {directory.isLoading && <p className="py-4 text-center text-muted">{t('common.loading')}</p>}
+        {directory.isError && !directory.data && (
+          <Card>
+            <FormError message={errorMessage(directory.error)} />
+            <Button variant="secondary" className="mt-3" onClick={() => void directory.refetch()}>{t('common.retry')}</Button>
+          </Card>
+        )}
+        {directory.data?.coaches.length === 0 && (
+          <Card className="text-center">
+            <p className="font-semibold">{filtered ? t('coachSpace.directory.noMatch') : t('coachSpace.directory.empty')}</p>
+            {filtered && <Button variant="ghost" className="mt-2" onClick={() => setFilters(NO_FILTERS)}>{t('coachSpace.directory.clearFilters')}</Button>}
+          </Card>
+        )}
+        <ul className="flex flex-col gap-2">
+          {directory.data?.coaches.map((coach) => <CoachRow key={coach.id} coach={coach} />)}
+        </ul>
+        <Link to="/trener" className="py-2 text-center text-sm font-semibold text-brand-dark underline">{t('coachSpace.directory.haveCode')}</Link>
+      </div>
+    </div>
+  )
+}
+
+function CoachRow({ coach }: { coach: DirectoryCoach }) {
+  const { t } = useTranslation()
+  const place = [coach.gym_name, coach.city].filter(Boolean).join(', ')
+  return (
+    <li>
+      <Link to={`/treneri/${coach.id}`} className="app-card flex gap-3 !p-4 active:bg-brand-soft">
+        <Avatar name={coach.name || '?'} size="lg" photo={coachPhotoPath(coach)} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-lg font-bold">{coach.name}</span>
+          <span className="block text-sm text-muted">
+            {[
+              coach.years_experience != null ? t('coachSpace.card.years', { count: coach.years_experience }) : null,
+              coach.work_mode ? t(`coachSpace.workMode.${coach.work_mode}`) : null,
+            ].filter(Boolean).join(' · ')}
+          </span>
+          {place && <span className="block truncate text-sm">{place}</span>}
+          {coach.specialties.length > 0 && (
+            <span className="mt-2 flex flex-wrap gap-1.5">
+              {coach.specialties.slice(0, 3).map((s) => (
+                <span key={s} className="rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-semibold text-brand-dark">{t(`coachSpace.specialty.${s}`)}</span>
+              ))}
+            </span>
+          )}
+          {!coach.accepting_clients && <span className="mt-2 block text-xs font-semibold text-muted">{t('coachSpace.directory.notAccepting')}</span>}
+        </span>
+        <span className="self-center text-muted" aria-hidden>›</span>
+      </Link>
+    </li>
+  )
+}
+
+const NO_SHARING: Sharing = { share_measurements: false, share_nutrition: false, share_readiness: false, coach_sets_nutrition: false }
+
+/** A listed coach's public profile, and the request to work together. */
+export function CoachPublicPage() {
+  const { t } = useTranslation()
+  const { id } = useParams()
+  const navigate = useNavigate()
+  const page = useDirectoryCoach(id)
+  const send = useSendRequest()
+  const cancel = useCancelRequest()
+  const [message, setMessage] = useState('')
+  const [sharing, setSharing] = useState<Sharing>(NO_SHARING)
+  const back = () => navigate('/treneri')
+
+  if (page.isLoading) return <LoadingScreen />
+  if (!page.data) {
+    return (
+      <>
+        <ScreenHeader title={t('coachSpace.directory.title')} onBack={back} />
+        <p className="p-6 text-center text-muted">{page.error ? errorMessage(page.error) : t('coachSpace.directory.gone')}</p>
+      </>
+    )
+  }
+  const { coach, request, blocked } = page.data
+  const waiting = request?.status === 'pending' ? request : null
+  const dateOf = (iso: string) => new Date(iso).toLocaleDateString(getFormatLocale(), { day: 'numeric', month: 'long' })
+
+  return (
+    <div className="min-h-full pb-10">
+      <ScreenHeader title={coach.name} onBack={back} />
+      <div className="mx-auto flex max-w-xl flex-col gap-3 p-4">
+        <Card>
+          <CoachCardView coach={coach} />
+          <p className="mt-3 text-xs text-muted">{t('coachSpace.directory.addressLater')}</p>
+        </Card>
+
+        {waiting ? (
+          <Card title={t('coachSpace.directory.sentTitle')}>
+            <p className="text-sm">{t('coachSpace.directory.sentText', { date: dateOf(waiting.created_at) })}</p>
+            {waiting.message && <p className="mt-2 whitespace-pre-wrap rounded-xl bg-surface p-3 text-sm">{waiting.message}</p>}
+            <FormError message={cancel.error ? errorMessage(cancel.error) : null} />
+            <Button variant="ghost" className="mt-2 text-danger" disabled={cancel.isPending}
+              onClick={() => cancel.mutate(waiting.id, { onSuccess: () => void page.refetch() })}>
+              {t('coachSpace.directory.cancel')}
+            </Button>
+          </Card>
+        ) : blocked ? (
+          <Card><p className="text-sm">{blockedText(blocked, t)}</p>
+            {blocked === 'connected' && <Link to="/trener" className="mt-2 inline-block font-semibold text-brand-dark underline">{t('coachSpace.directory.toMyCoach')}</Link>}
+          </Card>
+        ) : (
+          <Card title={t('coachSpace.directory.askTitle')}>
+            {request?.status === 'declined' && (
+              <p className="mb-3 rounded-xl bg-surface p-3 text-sm">{t('coachSpace.directory.declinedBefore')}</p>
+            )}
+            <form className="flex flex-col gap-3" onSubmit={(e) => {
+              e.preventDefault()
+              send.mutate({ coach_id: coach.id, message: message.trim(), ...sharing }, { onSuccess: () => void page.refetch() })
+            }}>
+              <label className="flex flex-col gap-1.5">
+                <span className="text-sm font-medium">{t('coachSpace.directory.message')}</span>
+                <textarea
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                  maxLength={500}
+                  rows={4}
+                  placeholder={t('coachSpace.directory.messagePlaceholder')}
+                  className="app-input w-full rounded-2xl border border-line bg-card px-4 py-3 text-base outline-none focus:border-brand"
+                />
+              </label>
+              <SharingOptions values={sharing} onChange={setSharing} />
+              <FormError message={send.error ? errorMessage(send.error) : null} />
+              <Button disabled={send.isPending}>{send.isPending ? t('common.saving') : t('coachSpace.directory.send')}</Button>
+              <p className="text-xs text-muted">{t('coachSpace.directory.sendHint')}</p>
+            </form>
+          </Card>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function blockedText(blocked: Exclude<RequestBlock, null>, t: (key: string) => string): string {
+  return t(`coachSpace.directory.blocked_${blocked}`)
+}
