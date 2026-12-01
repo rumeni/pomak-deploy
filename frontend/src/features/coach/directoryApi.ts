@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { api } from '../../lib/api'
 import { type CoachCard, type Sharing, type Specialty, type WorkMode } from './api'
@@ -97,12 +97,29 @@ export function useCancelRequest() {
   })
 }
 
-/** Requests waiting for this coach. */
+export interface RequestPage {
+  results: ConnectionRequest[]
+  /** The id to continue after, or null on the last page. */
+  next: string | null
+  /** All waiting requests (first page only). */
+  count: number | null
+}
+
+/**
+ * Requests waiting for this coach, oldest first, a page at a time. Asked on its own (not only when
+ * the overview's count says so) and again every minute and on return to the app, so a new
+ * request shows up without reloading.
+ */
 export function useCoachRequests(enabled = true) {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: COACH_REQUESTS,
-    queryFn: async () => (await api.get<ConnectionRequest[]>('/coach/requests/')).data,
+    initialPageParam: null as string | null,
+    queryFn: async ({ pageParam }) =>
+      (await api.get<RequestPage>('/coach/requests/', { params: pageParam ? { after: pageParam } : undefined })).data,
+    getNextPageParam: (last) => last.next,
     enabled,
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
   })
 }
 

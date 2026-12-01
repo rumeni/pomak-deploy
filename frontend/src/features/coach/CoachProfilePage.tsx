@@ -246,7 +246,7 @@ function Switch({ label, text, checked, disabled, onChange }: { label: string; t
         <span className="block font-semibold">{label}</span>
         <span className="block text-sm text-muted">{text}</span>
       </span>
-      <span className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${checked ? 'bg-brand' : 'bg-line'}`} aria-hidden>
+      <span className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${checked ? 'bg-accent' : 'bg-line'}`} aria-hidden>
         <span className={`absolute top-0.5 size-6 rounded-full bg-white shadow transition-transform ${checked ? 'translate-x-[22px]' : 'translate-x-0.5'}`} />
       </span>
     </button>

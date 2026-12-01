@@ -1,3 +1,5 @@
+from unittest import mock
+
 from django.utils import timezone
 from rest_framework.test import APITestCase
 
@@ -85,14 +87,15 @@ class RequestTests(DirectoryTestCase):
 
         self.as_user(self.ana)
         inbox = self.client.get('/api/coach/requests/').data
-        self.assertEqual([(r['client']['name'], r['message']) for r in inbox], [('Marko', 'Želim da ojačam.')])
+        self.assertEqual([(r['client']['name'], r['message']) for r in inbox['results']], [('Marko', 'Želim da ojačam.')])
+        self.assertEqual((inbox['count'], inbox['next']), (1, None))
         self.assertEqual(self.client.get('/api/coach/dashboard/').data['connection_requests'], 1)
         accepted = self.client.post(f'/api/coach/requests/{request_id}/accept/')
         self.assertEqual(accepted.status_code, 200, accepted.data)
         connection = CoachConnection.objects.get(coach=self.ana, client=self.athlete, ended_at__isnull=True)
         self.assertTrue(connection.share_measurements)
         self.assertFalse(connection.share_nutrition)
-        self.assertEqual(self.client.get('/api/coach/requests/').data, [])
+        self.assertEqual(self.client.get('/api/coach/requests/').data['results'], [])
 
         self.as_user(self.athlete)
         self.assertEqual(self.client.get('/api/coach/dashboard/').data['connection']['coach']['name'], 'Ana')
@@ -168,3 +171,29 @@ class RequestTests(DirectoryTestCase):
         self.ask(self.ana)
         self.assertEqual([(r['role'], r['status']) for r in collect(self.athlete)['coaching']['connection_requests']], [('client', 'pending')])
         self.assertEqual([r['role'] for r in collect(self.ana)['coaching']['connection_requests']], ['coach'])
+
+
+class ScaleTests(DirectoryTestCase):
+    def test_coaches_taking_clients_are_never_cut_off_by_the_limit(self):
+        # Many full coaches whose names sort first, and one coach taking clients: with a limit of 3
+        # the one taking clients must still be in the list.
+        for i in range(4):
+            self.coach(f'aa{i}@example.test', f'Aaa {i}', accepting=False)
+        # Added last: in insertion (or name) order it would fall outside the first three.
+        self.coach('zoran@example.test', 'Zoran')
+        with mock.patch('coaching.directory.MAX_LISTED', 3):
+            names = [c['name'] for c in self.client.get('/api/coach/directory/').data['coaches']]
+        self.assertEqual(names, ['Ana', 'Bojan', 'Zoran'])
+
+    def test_every_waiting_request_can_be_reached_page_by_page(self):
+        athletes = [self.user(f'a{i}@example.test', name=f'A{i:02d}') for i in range(35)]
+        for athlete in athletes:
+            ConnectionRequest.objects.create(coach=self.ana, client=athlete)
+        self.as_user(self.ana)
+        first = self.client.get('/api/coach/requests/').data
+        self.assertEqual((len(first['results']), first['count']), (30, 35))
+        second = self.client.get('/api/coach/requests/', {'after': first['next']}).data
+        self.assertEqual((len(second['results']), second['next']), (5, None))
+        seen = [r['client']['name'] for r in first['results'] + second['results']]
+        self.assertEqual(seen, [f'A{i:02d}' for i in range(35)])
+        self.assertEqual(self.client.get('/api/coach/requests/', {'after': 'not-an-id'}).status_code, 400)

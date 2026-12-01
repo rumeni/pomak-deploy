@@ -814,6 +814,7 @@ export const en = {
       consent_share_nutrition: 'nutrition',
       consent_share_readiness: 'pre-workout check-in',
       consent_coach_sets_nutrition: 'you set the nutrition target',
+      moreRequests: 'Show more requests',
       accept: 'Accept',
       decline: 'Decline',
       declineConfirm: 'Decline the request from {{name}}?',

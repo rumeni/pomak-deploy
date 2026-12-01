@@ -830,6 +830,7 @@ export const sr = {
       consent_share_nutrition: 'ishranu',
       consent_share_readiness: 'osvrt pre treninga',
       consent_coach_sets_nutrition: 'cilj ishrane postavljaš ti',
+      moreRequests: 'Prikaži još zahteva',
       accept: 'Prihvati',
       decline: 'Odbij',
       declineConfirm: 'Odbiti zahtev od {{name}}?',

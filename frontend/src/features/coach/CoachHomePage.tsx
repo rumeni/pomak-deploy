@@ -37,7 +37,7 @@ export function CoachHomePage() {
           <Stat value={data?.bookings_today ?? null} label={t('coachSpace.stats.sessionsToday')} to="/trener/kalendar" />
         </div>
 
-        {!!data?.connection_requests && <ConnectionRequests />}
+        <ConnectionRequests />
         {!!data?.booking_requests && (
           <Link to="/trener/kalendar" className="app-card flex items-center justify-between gap-3 !p-4">
             <span className="font-semibold">{t('schedule.calendar.requests', { count: data.booking_requests })}</span>
@@ -158,13 +158,21 @@ function TaskItem({ task }: { task: CoachTask }) {
 function ConnectionRequests() {
   const { t } = useTranslation()
   const requests = useCoachRequests()
-  if (!requests.data?.length) return null
+  // `?? []`: an older server answered with a plain list; never break the overview over it.
+  const items = requests.data?.pages.flatMap((page) => page?.results ?? []) ?? []
+  if (!items.length) return null
+  const total = requests.data?.pages[0]?.count ?? items.length
   return (
     <section aria-labelledby="requests-title" className="flex flex-col gap-2">
-      <h2 id="requests-title" className="mt-1 text-lg font-bold tracking-tight">{t('coachSpace.directory.requestsTitle', { count: requests.data.length })}</h2>
+      <h2 id="requests-title" className="mt-1 text-lg font-bold tracking-tight">{t('coachSpace.directory.requestsTitle', { count: total })}</h2>
       <ul className="flex flex-col gap-2">
-        {requests.data.map((item) => <RequestItem key={item.id} item={item} />)}
+        {items.map((item) => <RequestItem key={item.id} item={item} />)}
       </ul>
+      {requests.hasNextPage && (
+        <Button variant="secondary" disabled={requests.isFetchingNextPage} onClick={() => void requests.fetchNextPage()}>
+          {requests.isFetchingNextPage ? t('common.loading') : t('coachSpace.directory.moreRequests')}
+        </Button>
+      )}
     </section>
   )
 }

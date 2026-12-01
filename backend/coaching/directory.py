@@ -11,7 +11,9 @@ only once the two work together (views.coach_card).
 from datetime import timedelta
 
 from django.db import IntegrityError, transaction
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import Q
+from django.db.models.functions import Lower
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers, status
@@ -27,6 +29,8 @@ from .models import CoachConnection, CoachProfile, ConnectionRequest
 from .views import active_connections, client_only, coach_card, coach_only, connection_summary, display_name, photo_version
 
 MAX_LISTED = 200
+# The coach's waiting requests come a page at a time (all of them can be reached).
+REQUESTS_PAGE = 30
 # Requests an athlete may send in a day (a declined or cancelled one counts too).
 MAX_DAILY_REQUESTS = 5
 # A decided request stays on the athlete's screen this long (accepted / declined).
@@ -83,8 +87,11 @@ class DirectoryView(APIView):
             coaches = coaches.filter(coach_profile__specialties__contains=[specialty])
         if q := params.get('q', '').strip()[:60]:
             coaches = coaches.filter(profile__display_name__icontains=q)
+        # Ordered in the database BEFORE the limit: past MAX_LISTED coaches, those taking clients
+        # still come first and none of them is cut off in favour of one who is not.
+        ordered = coaches.order_by('-coach_profile__accepting_clients', Lower('profile__display_name'), 'pk')
         rows = sorted(
-            (directory_card(c) for c in coaches[:MAX_LISTED]),
+            (directory_card(c) for c in ordered[:MAX_LISTED]),
             key=lambda card: (not card['accepting_clients'], card['name'].casefold()),
         )
         cities = sorted(
@@ -134,11 +141,26 @@ class RequestsView(APIView):
     """GET: the coach's waiting requests. POST: an athlete asks a listed coach."""
 
     def get(self, request):
+        """Oldest first, a page at a time: `after` is the last request of the page before (its id)."""
         coach_only(request)
         rows = ConnectionRequest.objects.select_related('coach__profile', 'client__profile').filter(
             coach=request.user, status=ConnectionRequest.Status.PENDING,
-        ).order_by('created_at')[:100]
-        return Response([request_summary(r) for r in rows])
+        )
+        if after := request.query_params.get('after'):
+            try:
+                last = rows.filter(pk=after).values('created_at', 'id').first()
+            except (ValueError, DjangoValidationError):
+                raise ValidationError({'after': _('Invalid ID.')}) from None
+            if last is not None:
+                rows = rows.filter(Q(created_at__gt=last['created_at']) | Q(created_at=last['created_at'], id__gt=last['id']))
+        page = list(rows.order_by('created_at', 'id')[:REQUESTS_PAGE + 1])
+        more = len(page) > REQUESTS_PAGE
+        page = page[:REQUESTS_PAGE]
+        return Response({
+            'results': [request_summary(r) for r in page],
+            'next': str(page[-1].id) if more else None,
+            'count': rows.count() if not after else None,
+        })
 
     def post(self, request):
         client_only(request)
