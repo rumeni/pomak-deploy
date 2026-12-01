@@ -176,6 +176,10 @@ class CoachProfile(TimeStampedModel):
     address = models.CharField(max_length=160, blank=True)
     # Set when the coach answered the starting questions.
     completed_at = models.DateTimeField(null=True, blank=True)
+    # Shown in the directory athletes browse ("Find a coach"); off until the coach turns it on.
+    listed = models.BooleanField(default=False, db_default=False)
+    # Listed but full: the profile stays visible, new requests are not possible.
+    accepting_clients = models.BooleanField(default=True, db_default=True)
 
 
 class CoachNote(TimeStampedModel):
@@ -338,3 +342,39 @@ class MealPlanItem(TimeStampedModel):
 
     class Meta:
         ordering = ['position']
+
+
+class ConnectionRequest(TimeStampedModel):
+    """An athlete asks a coach from the directory to work together; the coach accepts or declines.
+
+    Accepting starts the collaboration with the consents the athlete chose when asking. An athlete
+    has at most one request waiting at a time (and at most one coach).
+    """
+
+    class Status(models.TextChoices):
+        PENDING = 'pending', _('Waiting')
+        ACCEPTED = 'accepted', _('Accepted')
+        DECLINED = 'declined', _('Declined')
+        CANCELLED = 'cancelled', _('Cancelled')
+
+    coach = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='coach_requests_received')
+    client = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='coach_requests_sent')
+    message = models.CharField(max_length=500, blank=True)
+    share_measurements = models.BooleanField(default=False)
+    share_nutrition = models.BooleanField(default=False)
+    share_readiness = models.BooleanField(default=False)
+    coach_sets_nutrition = models.BooleanField(default=False)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    responded_at = models.DateTimeField(null=True, blank=True)
+    # The collaboration an accepted request started.
+    connection = models.ForeignKey(CoachConnection, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+
+    class Meta:
+        ordering = ['-created_at']
+        constraints = [
+            models.CheckConstraint(condition=~models.Q(coach=models.F('client')), name='request_not_self'),
+            models.UniqueConstraint(
+                fields=['client'], condition=models.Q(status='pending'), name='one_pending_request_per_client',
+            ),
+        ]
+        indexes = [models.Index(fields=['coach', 'status'], name='coach_request_inbox_idx')]

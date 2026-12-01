@@ -1061,3 +1061,40 @@ msgstr "Sa strane"
 
 msgid "From behind"
 msgstr "Otpozadi"
+
+msgid "This coach is not in the list."
+msgstr "Ovaj trener nije na spisku."
+
+msgid "End the collaboration with your current coach before asking another one."
+msgstr "Prekini saradnju sa sadašnjim trenerom pre nego što pošalješ zahtev drugom."
+
+msgid "You already have a request waiting. Cancel it to ask another coach."
+msgstr "Već imaš zahtev koji čeka odgovor. Otkaži ga da bi pitao drugog trenera."
+
+msgid "This coach is not taking new clients right now."
+msgstr "Ovaj trener trenutno ne prima nove klijente."
+
+msgid "You have sent many requests today. Try again tomorrow."
+msgstr "Danas si poslao mnogo zahteva. Pokušaj ponovo sutra."
+
+msgid "New request"
+msgstr "Novi zahtev"
+
+#, python-format
+msgid "%(name)s would like to train with you."
+msgstr "%(name)s želi da trenira sa tobom."
+
+msgid "Accepted your request. You can now train together."
+msgstr "Prihvatio/la je tvoj zahtev. Sada možete da trenirate zajedno."
+
+msgid "Cannot take your request right now."
+msgstr "Trenutno ne može da prihvati tvoj zahtev."
+
+msgid "This athlete already has a coach."
+msgstr "Ovaj vežbač već ima trenera."
+
+msgid "Waiting"
+msgstr "Čeka"
+
+msgid "Accepted"
+msgstr "Prihvaćen"

@@ -60,6 +60,9 @@
 /* These utility names represent a dark surface or dark text on the LIGHT theme.
    Keep their contrast when the semantic text token becomes light in Dark mode. */
 :root[data-pomak-mode='dark'] .bg-ink { background-color: #292a2c; }
+/* A selected pill tab (Overview, task views, measurement kinds ...): in Dark the brand colour is the
+   same grey as the other pills, so the selected one turns light instead and stays obvious. */
+:root[data-pomak-mode='dark'] [role='tab'][aria-selected='true'].bg-brand { background-color: #f0f0ee; border-color: #f0f0ee; color: #141615; }
 :root[data-pomak-mode='dark'] .text-brand,
 :root[data-pomak-mode='dark'] .text-brand-dark { color: #f0f0ee; }
 

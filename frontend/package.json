@@ -34,7 +34,7 @@
     "react-dom": "^19.2.8",
     "react-hook-form": "^7.88.0",
     "react-i18next": "^17.0.15",
-    "react-router-dom": "^7.18.4",
+    "react-router-dom": "^7.18.5",
     "tesseract.js": "^7.0.0",
     "zod": "^4.6.5"
   },

@@ -183,6 +183,7 @@ function EditProfile({ profile }: { profile: CoachProfile }) {
           <CoachCardView coach={{ id: profile.id ?? '', name: profile.name, ...draftCard(draft), photo: profile.photo ?? null }} />
           <PhotoControls hasPhoto={!!profile.photo} />
         </Card>
+        <DirectorySettings profile={profile} />
         <form className="flex flex-col gap-4" onSubmit={submit} noValidate>
           <Card><div className="flex flex-col gap-4"><ExperienceFields draft={draft} set={set} /></div></Card>
           <Card><div className="flex flex-col gap-4"><WhereFields draft={draft} set={set} /></div></Card>
@@ -196,6 +197,59 @@ function EditProfile({ profile }: { profile: CoachProfile }) {
         </Link>
       </div>
     </div>
+  )
+}
+
+/** Whether athletes find this coach in "Find a coach", and whether new requests are possible. Saved at once. */
+function DirectorySettings({ profile }: { profile: CoachProfile }) {
+  const { t } = useTranslation()
+  const save = useSaveCoachProfile()
+  const listed = !!profile.listed
+  const accepting = profile.accepting_clients ?? true
+  return (
+    <Card title={t('coachSpace.directory.settingsTitle')}>
+      <div className="flex flex-col gap-3">
+        <Switch
+          label={t('coachSpace.directory.listed')}
+          text={t('coachSpace.directory.listedText')}
+          checked={listed}
+          disabled={save.isPending}
+          onChange={(value) => save.mutate({ listed: value })}
+        />
+        {listed && (
+          <Switch
+            label={t('coachSpace.directory.accepting')}
+            text={t('coachSpace.directory.acceptingText')}
+            checked={accepting}
+            disabled={save.isPending}
+            onChange={(value) => save.mutate({ accepting_clients: value })}
+          />
+        )}
+        <p className="text-xs text-muted">{t('coachSpace.directory.privacy')}</p>
+        <FormError message={save.error ? errorMessage(save.error) : null} />
+      </div>
+    </Card>
+  )
+}
+
+function Switch({ label, text, checked, disabled, onChange }: { label: string; text: string; checked: boolean; disabled: boolean; onChange: (value: boolean) => void }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      className="flex min-h-14 w-full items-center gap-3 rounded-xl text-left disabled:opacity-60"
+    >
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">{label}</span>
+        <span className="block text-sm text-muted">{text}</span>
+      </span>
+      <span className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${checked ? 'bg-accent' : 'bg-line'}`} aria-hidden>
+        <span className={`absolute top-0.5 size-6 rounded-full bg-white shadow transition-transform ${checked ? 'translate-x-[22px]' : 'translate-x-0.5'}`} />
+      </span>
+    </button>
   )
 }
 

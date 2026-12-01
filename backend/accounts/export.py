@@ -14,7 +14,10 @@ from django.utils import timezone
 
 from nutrition.models import Food, MealEntry, NutritionDay, NutritionTarget, SavedMeal
 from scheduling.models import Booking, SessionPackage
-from coaching.models import CoachAssignment, CoachConnection, CoachMessage, CoachNote, CoachProfile, ExerciseInstruction, MealPlanItem
+from coaching.models import (
+    CoachAssignment, CoachConnection, CoachMessage, CoachNote, CoachProfile, ConnectionRequest, ExerciseInstruction,
+    MealPlanItem,
+)
 from progress.models import Goal, Measurement, ProgressPhoto, WeeklyCheckIn
 from training.models import Exercise, Routine, ScheduleDay, SessionExercise, WorkoutSession
 
@@ -66,6 +69,12 @@ def collect(user) -> dict:
                 {'sender_role': 'coach' if m.sender_id == m.connection.coach_id else 'client',
                  'text': m.text, 'created_at': m.created_at, 'has_picture': m.image_id is not None}
                 for m in CoachMessage.objects.filter(connection__in=connections).select_related('connection').order_by('created_at')
+            ],
+            # Requests to work with a coach from the directory, sent or received.
+            'connection_requests': [
+                {'role': 'coach' if r.coach_id == user.pk else 'client', 'status': r.status, 'message': r.message,
+                 'created_at': r.created_at, 'responded_at': r.responded_at}
+                for r in ConnectionRequest.objects.filter(Q(coach=user) | Q(client=user)).order_by('created_at')
             ],
             'assigned_routines': list(CoachAssignment.objects.filter(connection__client=user).values('routine__name', 'created_at')),
             # Sessions booked with a coach (as client or as coach).

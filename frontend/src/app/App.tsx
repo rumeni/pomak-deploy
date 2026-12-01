@@ -18,6 +18,7 @@ import { BookSessionPage } from '../features/schedule/BookSessionPage'
 import { CoachCalendarPage } from '../features/schedule/CoachCalendarPage'
 import { ScheduleSettingsPage } from '../features/schedule/ScheduleSettingsPage'
 import { CoachOnly, CoachRoot, InviteLinkLoggedOut, InviteLinkPage } from '../features/coach/CoachRoutes'
+import { CoachPublicPage, FindCoachPage } from '../features/coach/FindCoach'
 import { usePendingInviteRedirect } from '../features/coach/pendingInvite'
 import { lastSpace } from '../features/coach/workspace'
 import { LoginPage } from '../features/auth/LoginPage'
@@ -117,6 +118,8 @@ export function App() {
         <Route path="/povezi/:code" element={<InviteLinkPage />} />
       </Route>
       <Route path="/trener/pocetak" element={me.profile.is_coach ? <CoachProfilePage onboarding /> : <Navigate to="/trener" replace />} />
+      <Route path="/treneri" element={<FindCoachPage />} />
+      <Route path="/treneri/:id" element={<CoachPublicPage />} />
       <Route path="/trener/programi/sablon/:id" element={<CoachOnly><TemplateEditorPage /></CoachOnly>} />
       <Route path="/trener/programi/dodela" element={<CoachOnly><AssignTemplatePage /></CoachOnly>} />
       <Route path="/trener/klijenti/:id/plan" element={<CoachOnly><PlanEditorPage /></CoachOnly>} />
