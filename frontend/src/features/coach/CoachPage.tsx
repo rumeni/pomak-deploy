@@ -6,7 +6,9 @@ import coachPhoto from '../../assets/photos/coach.webp'
 import { Button, Card, Field, FormError, PageHeader } from '../../components/ui'
 import { errorMessage } from '../../lib/api'
 import { getFormatLocale } from '../../lib/format'
+import { Avatar } from './Avatar'
 import { CoachCardView } from './CoachCardView'
+import { coachPhotoPath } from './pictures'
 import { CoachMessages } from './CoachMessages'
 import { MyBookingsCard } from '../schedule/MyBookingsCard'
 import { MyPlanCard } from './MyPlanCard'
@@ -37,9 +39,11 @@ export function CoachPage() {
           <Card><FormError message={t('errors.loadFailed')} /><Button variant="secondary" onClick={() => void dashboard.refetch()}>{t('common.retry')}</Button></Card>
         )}
         {data && (data.connection
-          ? <Collaboration connection={data.connection} coach={data.coach ?? null} notes={data.shared_notes ?? []} assignments={data.assignments} />
+          ? <Collaboration connection={data.connection} coach={data.coach ?? null} notes={data.shared_notes ?? []} assignments={data.assignments}
+              archived={data.archived ?? []} unread={data.unread_messages ?? 0} />
           : <ConnectFlow />)}
-        {data && (data.archived?.length ?? 0) > 0 && <PastCollaborations rows={data.archived!} />}
+        {/* With a coach, past collaborations are under Sharing; without one, at the bottom. */}
+        {data && !data.connection && (data.archived?.length ?? 0) > 0 && <PastCollaborations rows={data.archived!} />}
       </div>
     </>
   )
@@ -182,51 +186,157 @@ function BenefitIcon({ kind }: { kind: typeof BENEFITS[number] }) {
   )
 }
 
-function Collaboration({ connection, coach, notes, assignments }: {
+const COLLAB_TABS = ['overview', 'messages', 'profile', 'sharing'] as const
+type CollabTab = typeof COLLAB_TABS[number]
+
+/**
+ * The athlete with a coach: a short strip (who, since when, write a message), then one section at
+ * a time instead of everything in one long page. The section is in the address (?odeljak=).
+ */
+function Collaboration({ connection, coach, notes, assignments, archived, unread }: {
   connection: Connection
   coach: CoachCard | null
   notes: CoachNote[]
   assignments: CoachAssignment[]
+  archived: Connection[]
+  unread: number
 }) {
+  const { t } = useTranslation()
+  const [params, setParams] = useSearchParams()
+  const requested = params.get('odeljak') as CollabTab | null
+  const tab: CollabTab = requested && COLLAB_TABS.includes(requested) ? requested : 'overview'
+  const open = (next: CollabTab) => setParams(next === 'overview' ? {} : { odeljak: next }, { replace: true })
+  const name = coach?.name ?? connection.coach.name
+
+  return (
+    <>
+      <section className="app-card flex items-center gap-3 !p-4" aria-label={t('coach.myCoach')}>
+        <Avatar name={name || '?'} size="lg" photo={coach ? coachPhotoPath(coach) : null} />
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t('coach.myCoach')}</p>
+          <p className="truncate text-lg font-bold">{name}</p>
+          <p className="text-xs text-muted">{t('coach.connectedAt', { date: dateLabel(connection.connected_at) })}</p>
+        </div>
+        <Button size="sm" variant={tab === 'messages' ? 'secondary' : 'primary'} onClick={() => open('messages')} aria-label={t('coach.writeMessage')}>
+          {t('coach.writeShort')}
+        </Button>
+      </section>
+
+      <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="tablist" aria-label={t('coach.sections')}>
+        {COLLAB_TABS.map((value) => (
+          <button
+            key={value}
+            type="button"
+            role="tab"
+            aria-selected={tab === value}
+            onClick={() => open(value)}
+            className={`flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-semibold ${tab === value ? 'border-brand bg-brand text-white' : 'border-line bg-card'}`}
+          >
+            {t(`coach.tabs.${value}`)}
+            {value === 'messages' && unread > 0 && (
+              <span className="min-w-5 rounded-full bg-accent px-1.5 text-center text-xs font-bold text-white">{unread}</span>
+            )}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'overview' && (
+        <>
+          <MyPlanCard />
+          <MyBookingsCard />
+          {notes.length > 0 && <NotesFromCoach notes={notes} />}
+          <AssignedWorkouts assignments={assignments} />
+        </>
+      )}
+      {tab === 'messages' && (
+        // The section's tab already says "Messages": no second title over the conversation.
+        <CoachMessages key={connection.id} title="" selfId={connection.client.id} workoutLink={(w) => `/trening/istorija/${w}`} weekLink={(w) => `/napredak/nedelja?od=${w}`} />
+      )}
+      {tab === 'profile' && (
+        <Card>
+          {coach ? <CoachCardView coach={coach} /> : <p className="text-lg font-semibold">{name}</p>}
+        </Card>
+      )}
+      {tab === 'sharing' && (
+        <>
+          <SharingAndEnd connection={connection} />
+          {archived.length > 0 && <PastCollaborations rows={archived} />}
+        </>
+      )}
+    </>
+  )
+}
+
+/** The coach's notes for the athlete: the latest ones, the rest on request. */
+function NotesFromCoach({ notes }: { notes: CoachNote[] }) {
+  const { t } = useTranslation()
+  const [all, setAll] = useState(false)
+  const shown = all ? notes : notes.slice(0, 2)
+  return (
+    <Card title={t('coachSpace.connect.notesFromCoach')}>
+      <ul className="flex flex-col gap-2">
+        {shown.map((note) => (
+          <li key={note.id} className="rounded-xl bg-brand-soft/50 p-3 text-sm">
+            <p className="whitespace-pre-wrap">{note.text}</p>
+            <p className="mt-1 text-xs text-muted">{dateLabel(note.created_at)}</p>
+          </li>
+        ))}
+      </ul>
+      {notes.length > 2 && (
+        <Button variant="ghost" size="sm" className="mt-2" onClick={() => setAll((v) => !v)}>
+          {all ? t('coach.showLess') : t('coach.showAll', { count: notes.length })}
+        </Button>
+      )}
+    </Card>
+  )
+}
+
+/** Workouts the coach gave: the first few here, all of them are on the Training tab too. */
+function AssignedWorkouts({ assignments }: { assignments: CoachAssignment[] }) {
+  const { t } = useTranslation()
+  const [all, setAll] = useState(false)
+  const shown = all ? assignments : assignments.slice(0, 3)
+  return (
+    <Card title={t('coach.assignedRoutines')}>
+      {assignments.length === 0 && <p className="text-sm text-muted">{t('coach.noAssignments')}</p>}
+      <ul className="flex flex-col gap-2">
+        {shown.map((assignment) => (
+          <li key={assignment.id}>
+            <Link to={`/trening/rutine/${assignment.routine_id}`} className="flex min-h-12 items-center justify-between rounded-xl border border-line px-4 font-semibold active:bg-brand-soft">
+              <span className="truncate">{assignment.name}</span>
+              <span className="text-muted" aria-hidden>›</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {assignments.length > 3 && (
+        <Button variant="ghost" size="sm" className="mt-2" onClick={() => setAll((v) => !v)}>
+          {all ? t('coach.showLess') : t('coach.showAll', { count: assignments.length })}
+        </Button>
+      )}
+      {assignments.length > 0 && <p className="mt-2 text-xs text-muted">{t('coach.routinesInTraining')}</p>}
+    </Card>
+  )
+}
+
+/** What the coach may see, and ending the collaboration. */
+function SharingAndEnd({ connection }: { connection: Connection }) {
   const { t } = useTranslation()
   const disconnect = useDisconnectCoach()
   return (
     <>
-      <Card title={t('coach.myCoach')}>
-        {coach ? <CoachCardView coach={coach} /> : <p className="text-lg font-semibold">{connection.coach.name}</p>}
-        <p className="mt-3 text-sm text-muted">{t('coach.connectedAt', { date: dateLabel(connection.connected_at) })}</p>
-      </Card>
-      {notes.length > 0 && (
-        <Card title={t('coachSpace.connect.notesFromCoach')}>
-          <ul className="flex flex-col gap-2">
-            {notes.map((note) => (
-              <li key={note.id} className="rounded-xl bg-brand-soft/50 p-3 text-sm">
-                <p className="whitespace-pre-wrap">{note.text}</p>
-                <p className="mt-1 text-xs text-muted">{dateLabel(note.created_at)}</p>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
-      <MyPlanCard />
-      <MyBookingsCard />
-      <Card title={t('coach.assignedRoutines')}>
-        {assignments.length === 0 && <p className="text-muted">{t('coach.noAssignments')}</p>}
-        {assignments.map((assignment) => (
-          <Link key={assignment.id} to={`/trening/rutine/${assignment.routine_id}`} className="block rounded-xl border border-line px-4 py-3 font-semibold active:bg-brand-soft">
-            {assignment.name} ›
-          </Link>
-        ))}
-        <p className="mt-2 text-xs text-muted">{t('coach.routinesInTraining')}</p>
-      </Card>
-      <CoachMessages key={connection.id} selfId={connection.client.id} workoutLink={(w) => `/trening/istorija/${w}`} weekLink={(w) => `/napredak/nedelja?od=${w}`} />
-      <Card title={t('coach.sharingTitle')}>
+      {/* The consent list carries its own title ("What your coach can see"). */}
+      <Card>
         <ConnectedSharingSettings
           key={`${connection.id}:${connection.access_version ?? 0}:${connection.share_measurements}:${connection.share_nutrition}:${connection.share_readiness}:${connection.coach_sets_nutrition}`}
           connection={connection}
         />
         <p className="mt-2 text-xs text-muted">{t('coach.revokeAnytime')}</p>
-        <Button variant="ghost" className="mt-3 w-full text-danger" disabled={disconnect.isPending} onClick={() => {
+      </Card>
+      <Card>
+        <p className="font-semibold">{t('coach.endTitle')}</p>
+        <p className="mt-1 text-sm text-muted">{t('coach.endText')}</p>
+        <Button variant="ghost" className="mt-2 w-full text-danger" disabled={disconnect.isPending} onClick={() => {
           if (window.confirm(t('coach.disconnectConfirm'))) disconnect.mutate(undefined)
         }}>
           {t('coach.disconnect')}
