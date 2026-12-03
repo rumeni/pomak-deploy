@@ -9,6 +9,8 @@ import { useCreateExercise, useExercises, type Exercise, type Muscle, type NewEx
 import { EQUIPMENT, MEASUREMENTS, MUSCLES } from './labels'
 import { ExerciseThumbButton } from './ExerciseHeading'
 import { ExerciseInfoSheet } from './ExerciseInfoSheet'
+import { MuscleMap } from './MuscleMap'
+import { filterRegion } from './muscleRegions'
 
 /** Izbor vežbi preko celog ekrana. Može da se izabere više vežbi odjednom. */
 /**
@@ -28,11 +30,17 @@ export function ExercisePicker({
   const { t } = useTranslation()
   const [q, setQ] = useState('')
   const [muscle, setMuscle] = useState<Muscle | ''>('')
+  const [showMap, setShowMap] = useState(false)
+  const mapOpenRef = useRef(false)
+  const [region, setRegion] = useState('')
   const [selected, setSelected] = useState<Exercise[]>([])
   const [creating, setCreating] = useState(false)
   const [info, setInfo] = useState<Exercise | null>(null)
   const search = useDebounced(q)
   const { data: exercises, isLoading, isError } = useExercises(search, muscle)
+
+  const visibleExercises = filterRegion(exercises, muscle, region)
+  const chooseMuscle = (value: Muscle | '') => { setMuscle(value); setRegion('') }
 
   // Sistemsko "nazad" zatvara izbor umesto da napusti ceo ekran rutine: izbor dodaje
   // svoj zapis u istoriju, a zatvaranje (bilo kojim putem) ide preko history.back().
@@ -42,17 +50,37 @@ export function ExercisePicker({
   }, [onClose])
   useEffect(() => {
     window.history.pushState({ picker: true }, '')
-    const onPop = () => onCloseRef.current()
+    const onPop = () => {
+      if (mapOpenRef.current) {
+        mapOpenRef.current = false
+        setShowMap(false)
+      } else onCloseRef.current()
+    }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
   }, [])
   const close = () => window.history.back()
+  const openMap = () => {
+    window.history.pushState({ picker: true, anatomy: true }, '')
+    mapOpenRef.current = true
+    setShowMap(true)
+  }
 
   const toggle = (exercise: Exercise) =>
     setSelected((list) =>
       list.some((e) => e.id === exercise.id)
         ? list.filter((e) => e.id !== exercise.id)
         : single ? [exercise] : [...list, exercise])
+
+  if (showMap) {
+    return <Overlay><MuscleMap initialMuscle={muscle} initialRegion={region} onClose={close}
+      onApply={(value, area) => {
+        setMuscle(value)
+        setRegion(area)
+        setQ('')
+        close()
+      }}/></Overlay>
+  }
 
   if (creating) {
     return (
@@ -91,7 +119,7 @@ export function ExercisePicker({
             <button
               key={m.value}
               type="button"
-              onClick={() => setMuscle(m.value)}
+              onClick={() => chooseMuscle(m.value)}
               aria-pressed={muscle === m.value}
               className={`min-h-9 shrink-0 rounded-full px-4 text-sm font-medium ${
                 muscle === m.value ? 'bg-brand text-white' : 'bg-card text-ink ring-1 ring-line'
@@ -103,11 +131,18 @@ export function ExercisePicker({
         </div>
       </div>
 
+      <div className="px-4">
+        <button type="button" onClick={openMap}
+          className="mx-auto flex min-h-12 w-full max-w-xl items-center justify-between rounded-xl border border-line bg-card px-4 font-semibold">
+          <span>{t('anatomy.title')}</span><span aria-hidden="true" className="text-accent">›</span>
+        </button>
+        {region && <button type="button" className="my-2 min-h-10 rounded-full border border-accent px-3 text-sm font-semibold" onClick={() => setRegion('')}>{t('anatomy.' + region)} ×</button>}
+      </div>
       <ul className="flex flex-col px-4 pb-40">
         {isLoading && <li className="py-6 text-center text-muted">{t('common.loading')}</li>}
         {isError && <li className="py-6 text-center text-danger">{t('picker.loadFailed')}</li>}
-        {exercises?.length === 0 && <li className="py-6 text-center text-muted">{t('picker.noResults', { q: search })}</li>}
-        {exercises?.map((exercise) => {
+        {visibleExercises?.length === 0 && <li className="py-6 text-center text-muted">{t('picker.noResults', { q: search })}</li>}
+        {visibleExercises?.map((exercise) => {
           const isSelected = selected.some((e) => e.id === exercise.id)
           return (
             <li key={exercise.id} className="border-b border-line last:border-0">
