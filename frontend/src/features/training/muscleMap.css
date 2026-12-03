@@ -1,0 +1,11 @@
+/* Local to the picker; all surrounding surfaces use Pomak's semantic tokens. */
+.muscle-map-stage {
+  display: grid; place-items: center; overflow: hidden; height: 340px;
+  border-radius: 14px; background: radial-gradient(ellipse at 50% 35%, #383b3d, #141615 75%);
+}
+.muscle-map-stage--zoom { height: 240px; }
+.muscle-map-figure { height: 100%; max-width: 100%; width: auto; padding: 8px; animation: muscle-map-enter 220ms ease-out both; }
+.muscle-map-zone { cursor: pointer; outline: none; }
+.muscle-map-zone:hover > path:first-child, .muscle-map-zone:focus-visible > path:first-child { stroke: var(--color-accent); stroke-width: 2; }
+@keyframes muscle-map-enter { from { opacity:.65; transform:scale(.94); } to { opacity:1; transform:scale(1); } }
+@media(prefers-reduced-motion:reduce) { .muscle-map-figure { animation:none; } }
