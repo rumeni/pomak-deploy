@@ -10,6 +10,9 @@ describe('anatomy map data', () => {
       expect(GROUPS.every(m=>groups.has(m))).toBe(true)
       for (const z of [...figure.front.zones,...figure.back.zones]) {
         if (z.region) expect(muscleRegions(z.muscle)[z.region]?.length).toBeGreaterThan(0)
+        expect(z.path).toMatch(/^M[\s\S]*[CQ][\s\S]*Z$/)
+        expect(z.hitPadding).toBeGreaterThanOrEqual(3)
+        expect(z.hitPadding).toBeLessThanOrEqual(5)
       }
     }
   })

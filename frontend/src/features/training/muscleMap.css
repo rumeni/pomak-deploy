@@ -8,8 +8,11 @@
 .muscle-map-figure { display:block; height:100%; width:100%; overflow:hidden; animation:muscle-map-enter 240ms cubic-bezier(.2,.8,.2,1) both; }
 .muscle-map-caption { position:absolute; left:12px; bottom:10px; color:#b0b0ad; font-size:10px; text-transform:uppercase; letter-spacing:.1em; pointer-events:none; }
 .muscle-map-zone { cursor:pointer; outline:none; }
-.muscle-map-zone path { fill:transparent; stroke:transparent; transition:fill .16s ease,stroke .16s ease; }
-.muscle-map-zone.is-selected path { fill:var(--color-accent); fill-opacity:.54; stroke:var(--color-accent); stroke-width:1.3; }
-.muscle-map-zone:hover path,.muscle-map-zone:focus-visible path { fill:var(--color-accent); fill-opacity:.3; stroke:var(--color-accent); stroke-width:2; }
+/* Invisible hit area extends beyond the visible contour, especially at full-body scale. */
+.muscle-map-hit { fill:transparent; stroke:transparent; stroke-linejoin:round; pointer-events:all; }
+.muscle-map-paint { fill:transparent; stroke:transparent; stroke-linejoin:round; stroke-linecap:round; pointer-events:none; vector-effect:non-scaling-stroke; transition:fill .16s ease,stroke .16s ease,fill-opacity .16s ease; }
+.muscle-map-zone.is-selected .muscle-map-paint { fill:var(--color-accent); fill-opacity:.34; stroke:var(--color-accent); stroke-opacity:.82; stroke-width:.85; }
+.muscle-map-zone:focus-visible .muscle-map-paint { fill:var(--color-accent); fill-opacity:.42; stroke:var(--color-accent); stroke-width:1.5; }
+@media(hover:hover) { .muscle-map-zone:hover .muscle-map-paint { fill:var(--color-accent); fill-opacity:.26; stroke:var(--color-accent); stroke-width:.85; } .muscle-map-zone.is-selected:hover .muscle-map-paint { fill-opacity:.42; } }
 @keyframes muscle-map-enter { from { opacity:.6; transform:scale(.96); } to { opacity:1; transform:scale(1); } }
-@media(prefers-reduced-motion:reduce) { .muscle-map-figure { animation:none; } .muscle-map-zone path { transition:none; } }
+@media(prefers-reduced-motion:reduce) { .muscle-map-figure { animation:none; } .muscle-map-paint { transition:none; } }

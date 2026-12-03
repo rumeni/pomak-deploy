@@ -20,11 +20,14 @@ function Anatomy({figure,side,muscle,region,zoom,onPick,onRegion}: {
       const active=muscle===z.muscle&&(!region||region===z.region)
       const pick=()=>{if(zoom&&z.region)onRegion(z.region);else onPick(z.muscle)}
       const label=z.region&&zoom?t('anatomy.'+z.region):t('muscle.'+z.muscle)
+      const mirror='translate('+center*2+' 0) scale(-1 1)'
       return <g key={i} role="button" tabIndex={0} aria-label={label} aria-pressed={active}
         className={'muscle-map-zone'+(active?' is-selected':'')} onClick={pick}
         onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick()}}}>
-        <path d={z.path}/>
-        <path d={z.path} transform={'translate('+center*2+' 0) scale(-1 1)'}/>
+        <path className="muscle-map-hit" d={z.path} strokeWidth={(z.hitPadding??5)*2} aria-hidden="true"/>
+        <path className="muscle-map-hit" d={z.path} strokeWidth={(z.hitPadding??5)*2} transform={mirror} aria-hidden="true"/>
+        <path className="muscle-map-paint" d={z.path} aria-hidden="true"/>
+        <path className="muscle-map-paint" d={z.path} transform={mirror} aria-hidden="true"/>
       </g>
     })}
   </svg>
