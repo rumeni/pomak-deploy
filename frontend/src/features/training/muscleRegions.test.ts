@@ -21,7 +21,8 @@ describe('muscle region filter', () => {
   it('preserves custom exercises in the whole group and leaves the regular picker untouched', () => {
     expect(filterRegion(exercises, 'chest', '')).toBe(exercises)
     expect(filterRegion(exercises, '', '')).toBe(exercises)
-    expect(muscleRegions('biceps')).toEqual({})
+    expect(muscleRegions('cardio')).toEqual({})
+    expect(muscleRegions('biceps').brachialis).toContain('hammer-curl')
   })
   it('does not confuse stale data from a different muscle group', () => {
     expect(filterRegion([make('incline-bench-press', 'back')], 'chest', 'upper')).toEqual([])

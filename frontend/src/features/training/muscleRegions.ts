@@ -25,6 +25,23 @@ export const REGIONS = {
     calves: ['calf-raise','seated-calf-raise','leg-press-calf-raise'],
     adductors: ['hip-adduction','lateral-lunge'],
   },
+  biceps: {
+    flexion: ['barbell-curl','dumbbell-curl','preacher-curl','cable-curl','ez-bar-curl','incline-dumbbell-curl','concentration-curl','machine-curl','dumbbell-preacher-curl'],
+    brachialis: ['hammer-curl','reverse-curl','cable-hammer-curl'],
+  },
+  triceps: {
+    pressing: ['dips','triceps-pushdown','close-grip-bench-press','weighted-dips','assisted-dips','bench-dips','rope-pushdown','dumbbell-kickback','diamond-push-up','triceps-dip-machine'],
+    overhead: ['overhead-triceps-extension','overhead-cable-extension','skull-crusher','dumbbell-skull-crusher'],
+  },
+  core: {
+    upperAbs: ['crunch','cable-crunch','sit-up','ab-wheel','plank'],
+    lowerAbs: ['hanging-leg-raise','lying-leg-raise','hanging-knee-raise','reverse-crunch','hollow-hold','dead-bug','ab-wheel','mountain-climber'],
+    obliques: ['side-plank','russian-twist','bicycle-crunch','pallof-press','plank'],
+  },
+  glutes: {
+    gluteMax: ['hip-thrust','glute-bridge','cable-kickback','sumo-deadlift','single-leg-glute-bridge','hip-thrust-machine','cable-pull-through','donkey-kick','kettlebell-sumo-squat'],
+    gluteMed: ['hip-abduction','fire-hydrant','band-lateral-walk'],
+  },
 } satisfies Partial<Record<Muscle, Record<string, string[]>>>
 
 export function muscleRegions(muscle: Muscle | ''): Record<string, string[]> {

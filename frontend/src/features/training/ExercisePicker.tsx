@@ -31,6 +31,7 @@ export function ExercisePicker({
   const [q, setQ] = useState('')
   const [muscle, setMuscle] = useState<Muscle | ''>('')
   const [showMap, setShowMap] = useState(false)
+  const mapOpenRef = useRef(false)
   const [region, setRegion] = useState('')
   const [selected, setSelected] = useState<Exercise[]>([])
   const [creating, setCreating] = useState(false)
@@ -49,17 +50,37 @@ export function ExercisePicker({
   }, [onClose])
   useEffect(() => {
     window.history.pushState({ picker: true }, '')
-    const onPop = () => onCloseRef.current()
+    const onPop = () => {
+      if (mapOpenRef.current) {
+        mapOpenRef.current = false
+        setShowMap(false)
+      } else onCloseRef.current()
+    }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
   }, [])
   const close = () => window.history.back()
+  const openMap = () => {
+    window.history.pushState({ picker: true, anatomy: true }, '')
+    mapOpenRef.current = true
+    setShowMap(true)
+  }
 
   const toggle = (exercise: Exercise) =>
     setSelected((list) =>
       list.some((e) => e.id === exercise.id)
         ? list.filter((e) => e.id !== exercise.id)
         : single ? [exercise] : [...list, exercise])
+
+  if (showMap) {
+    return <Overlay><MuscleMap initialMuscle={muscle} initialRegion={region} onClose={close}
+      onApply={(value, area) => {
+        setMuscle(value)
+        setRegion(area)
+        setQ('')
+        close()
+      }}/></Overlay>
+  }
 
   if (creating) {
     return (
@@ -111,11 +132,10 @@ export function ExercisePicker({
       </div>
 
       <div className="px-4">
-        <button type="button" aria-expanded={showMap} onClick={() => setShowMap(value => !value)}
+        <button type="button" onClick={openMap}
           className="mx-auto flex min-h-12 w-full max-w-xl items-center justify-between rounded-xl border border-line bg-card px-4 font-semibold">
-          <span>{t('anatomy.title')}</span><span aria-hidden="true" className="text-accent">{showMap ? '−' : '+'}</span>
+          <span>{t('anatomy.title')}</span><span aria-hidden="true" className="text-accent">›</span>
         </button>
-        {showMap && <MuscleMap muscle={muscle} region={region} onMuscle={chooseMuscle} onRegion={setRegion} onShowResults={() => setShowMap(false)} />}
         {region && <button type="button" className="my-2 min-h-10 rounded-full border border-accent px-3 text-sm font-semibold" onClick={() => setRegion('')}>{t('anatomy.' + region)} ×</button>}
       </div>
       <ul className="flex flex-col px-4 pb-40">
