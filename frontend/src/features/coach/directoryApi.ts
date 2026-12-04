@@ -1,11 +1,14 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { api } from '../../lib/api'
+import type { Point } from './geo'
 import { type CoachCard, type Sharing, type Specialty, type WorkMode } from './api'
 
 /** A coach in the directory: the public card (no street address) and whether they take clients. */
 export interface DirectoryCoach extends CoachCard {
   accepting_clients: boolean
+  location?: Point | null
+  distance_km?: number
 }
 
 export interface DirectoryFilters {
@@ -13,6 +16,9 @@ export interface DirectoryFilters {
   mode: '' | Exclude<WorkMode, 'both'>
   specialty: '' | Specialty
   q: string
+  lat?: number
+  lon?: number
+  radius_km?: number
 }
 
 export interface Directory {
@@ -51,11 +57,12 @@ export function useDirectory(filters: DirectoryFilters) {
   return useQuery({
     queryKey: [...DIRECTORY, filters],
     queryFn: async () => {
-      const params = Object.fromEntries(Object.entries(filters).filter(([, v]) => v))
+      const params = Object.fromEntries(Object.entries(filters).filter(([, v]) => v !== '' && v !== undefined))
       return (await api.get<Directory>('/coach/directory/', { params })).data
     },
     placeholderData: keepPreviousData,
     staleTime: 60_000,
+    gcTime: filters.lat !== undefined ? 0 : 5 * 60_000,
   })
 }
 
