@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const server = vi.hoisted(() => ({
   page: null as unknown as Record<string, unknown>,
   posts: [] as { url: string; body: unknown }[],
+  gets: [] as { url: string; params: unknown }[],
 }))
 
 const coach = vi.hoisted(() => ({
@@ -19,7 +20,14 @@ const coach = vi.hoisted(() => ({
 
 vi.mock('../../lib/api', () => ({
   api: {
-    get: vi.fn(async (url: string) => {
+    get: vi.fn(async (url: string, options?: { params?: Record<string, unknown> }) => {
+      server.gets.push({ url, params: options?.params })
+      if (url === '/coach/directory/') {
+        return { data: { cities: ['Novi Sad'], specialties: ['strength'], coaches: [{
+          ...coach, location: { lat: 45.255, lon: 19.845 },
+          ...(options?.params?.lat !== undefined ? { distance_km: 0.5 } : {}),
+        }] } }
+      }
       if (url === '/coach/directory/coach-1/') return { data: server.page }
       throw new Error(`unexpected GET ${url}`)
     }),
@@ -45,7 +53,13 @@ vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: () => {} },
 }))
 
-const { CoachPublicPage } = await import('./FindCoach')
+vi.mock('./geo', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./geo')>()
+  return { ...actual, currentPoint: vi.fn() }
+})
+
+const { CoachPublicPage, FindCoachPage } = await import('./FindCoach')
+const { currentPoint } = await import('./geo')
 
 let root: Root
 let host: HTMLDivElement
@@ -54,14 +68,14 @@ async function settle() {
   for (let i = 0; i < 15; i++) await act(async () => { await new Promise((r) => setTimeout(r, 5)) })
 }
 
-async function mount() {
+async function mount(directory = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   root = createRoot(host)
   await act(async () => {
     root.render(
       <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={['/treneri/coach-1']}>
-          <Routes><Route path="/treneri/:id" element={<CoachPublicPage />} /></Routes>
+        <MemoryRouter initialEntries={[directory ? '/treneri' : '/treneri/coach-1']}>
+          <Routes><Route path="/treneri" element={<FindCoachPage />} /><Route path="/treneri/:id" element={<CoachPublicPage />} /></Routes>
         </MemoryRouter>
       </QueryClientProvider>,
     )
@@ -75,6 +89,8 @@ beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   server.page = { coach, request: null, blocked: null }
   server.posts = []
+  server.gets = []
+  vi.mocked(currentPoint).mockReset()
   host = document.createElement('div')
   document.body.appendChild(host)
 })
@@ -121,5 +137,39 @@ describe('a coach profile from the directory', () => {
     expect(host.textContent).toContain('coachSpace.directory.blocked_has_coach')
     expect(host.querySelector('textarea')).toBeNull()
     expect(button('coachSpace.directory.send')).toBeUndefined()
+  })
+})
+
+describe('coach directory location search', () => {
+  it('shows a map pin, searches its center and clears the radius filter', async () => {
+    await mount(true)
+    await act(async () => { button('coachSpace.directory.map')!.click() })
+    expect(host.querySelector('a[aria-label="Ana Trener"]')?.getAttribute('href')).toBe('/treneri/coach-1')
+    await act(async () => { button('coachSpace.directory.searchHere')!.click() })
+    await settle()
+    expect(server.gets.at(-1)?.params).toEqual({ lat: 45.255, lon: 19.845, radius_km: 10 })
+    expect(host.textContent).toContain('coachSpace.directory.distance')
+    await act(async () => { button('coachSpace.directory.clearNearby')!.click() })
+    await settle()
+    expect(button('coachSpace.directory.clearNearby')).toBeUndefined()
+  })
+
+  it('requests GPS only on demand and searches even at zero coordinates', async () => {
+    vi.mocked(currentPoint).mockResolvedValue({ lat: 0, lon: 0 })
+    await mount(true)
+    expect(currentPoint).not.toHaveBeenCalled()
+    await act(async () => { button('coachSpace.directory.nearMe')!.click() })
+    await settle()
+    expect(server.gets.at(-1)?.params).toEqual({ lat: 0, lon: 0, radius_km: 10 })
+  })
+
+  it('keeps manual map search available if GPS is denied', async () => {
+    vi.mocked(currentPoint).mockRejectedValue(new Error('denied'))
+    await mount(true)
+    await act(async () => { button('coachSpace.directory.nearMe')!.click() })
+    await settle()
+    expect(host.textContent).toContain('coachSpace.directory.locationError')
+    await act(async () => { button('coachSpace.directory.map')!.click() })
+    expect(button('coachSpace.directory.searchHere')).toBeDefined()
   })
 })

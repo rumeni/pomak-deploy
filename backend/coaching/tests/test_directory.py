@@ -76,6 +76,14 @@ class DirectoryListTests(DirectoryTestCase):
         self.assertEqual(self.client.get(url, {**query, 'city': 'Beograd'}).data['coaches'], [])
         self.assertIsNone(self.client.get(f'/api/coach/directory/{self.bojan.pk}/').data['coach']['location'])
 
+    def test_nearest_coach_is_selected_before_result_cap(self):
+        CoachProfile.objects.filter(user=self.ana).update(public_latitude=45.270, public_longitude=19.845)
+        CoachProfile.objects.filter(user=self.full).update(public_latitude=45.255, public_longitude=19.845)
+        with mock.patch('coaching.directory.MAX_LISTED', 1):
+            response = self.client.get('/api/coach/directory/', {'lat': 45.255, 'lon': 19.845, 'radius_km': 5})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([row['name'] for row in response.data['coaches']], ['Ceca'])
+
     def test_invalid_nearby_queries(self):
         for query in ({'lat': 'nan', 'lon': 20}, {'lat': 91, 'lon': 20},
                       {'lat': 45}, {'radius_km': 5}, {'lat': 45, 'lon': 181},

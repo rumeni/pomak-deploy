@@ -123,7 +123,7 @@ export function FindCoachPage() {
           {origin && <p className="text-xs text-muted">{t('coachSpace.directory.nearbyHint')}</p>}
         </div>
         {map && <Card>
-          <CoachLocationMap key={mapVersion} center={center} onCenterChange={setCenter} pins={pins} userPoint={origin} picker initialZoom={mapZoom} />
+          <CoachLocationMap key={mapVersion} center={center} onCenterChange={setCenter} pins={pins} userPoint={origin} radiusKm={filters.radius_km} picker initialZoom={mapZoom} />
           <Button type="button" variant="secondary" className="mt-2 w-full" disabled={locating} onClick={() => searchAt(center)}>{t('coachSpace.directory.searchHere')}</Button>
           <p className="mt-2 text-xs text-muted">{t('coachSpace.directory.mapHint')}</p>
         </Card>}
