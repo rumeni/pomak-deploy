@@ -330,6 +330,8 @@ class TaskActionSerializer(serializers.Serializer):
 
 
 class CoachProfileSerializer(serializers.ModelSerializer):
+    public_latitude = serializers.FloatField(required=False, allow_null=True)
+    public_longitude = serializers.FloatField(required=False, allow_null=True)
     specialties = serializers.ListField(
         child=serializers.ChoiceField(choices=CoachProfile.SPECIALTIES), max_length=len(CoachProfile.SPECIALTIES),
         required=False,
@@ -341,7 +343,8 @@ class CoachProfileSerializer(serializers.ModelSerializer):
         model = CoachProfile
         fields = [
             'years_experience', 'specialties', 'qualifications', 'bio', 'work_mode',
-            'gym_name', 'city', 'address', 'listed', 'accepting_clients', 'completed_at', 'complete',
+            'gym_name', 'city', 'address', 'public_latitude', 'public_longitude',
+            'listed', 'accepting_clients', 'completed_at', 'complete',
         ]
         read_only_fields = ['completed_at']
 
@@ -351,6 +354,21 @@ class CoachProfileSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         current = {f: getattr(self.instance, f) for f in self.Meta.fields if f != 'complete'} if self.instance else {}
         merged = {**current, **attrs}
+        from .location import coordinates
+
+        keys = ('public_latitude', 'public_longitude')
+        supplied = any(key in attrs for key in keys)
+        if supplied and not all(key in attrs for key in keys):
+            raise serializers.ValidationError({'location': _('Both coordinates are required.')})
+        if supplied:
+            point = coordinates(merged.get(keys[0]), merged.get(keys[1]))
+            if point and merged.get('work_mode') not in (CoachProfile.WorkMode.IN_PERSON, CoachProfile.WorkMode.BOTH):
+                raise serializers.ValidationError({'location': _('Only in-person training venues can be mapped.')})
+            # Persist only the approximate public location, not the precise GPS fix.
+            attrs.update(dict(zip(keys, (round(point[0], 3), round(point[1], 3)) if point else (None, None))))
+        elif (merged.get('work_mode') == CoachProfile.WorkMode.ONLINE
+              or any(key in attrs and attrs[key] != current.get(key) for key in ('city', 'gym_name', 'address'))):
+            attrs.update(dict.fromkeys(keys))
         if attrs.get('complete') or (self.instance and self.instance.completed_at):
             errors = {}
             if merged.get('years_experience') is None:
@@ -376,6 +394,7 @@ def profile_response(user, profile):
     data = CoachProfileSerializer(profile).data if profile else {
         'years_experience': None, 'completed_at': None, 'specialties': [], 'qualifications': '', 'bio': '',
         'work_mode': '', 'gym_name': '', 'city': '', 'address': '', 'listed': False, 'accepting_clients': True,
+        'public_latitude': None, 'public_longitude': None,
     }
     return {**data, 'id': str(user.id), 'name': display_name(user), 'photo': photo_version(user),
             'specialty_choices': list(CoachProfile.SPECIALTIES)}

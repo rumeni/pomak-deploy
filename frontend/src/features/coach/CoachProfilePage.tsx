@@ -7,6 +7,8 @@ import { errorMessage } from '../../lib/api'
 import { PictureError, shrinkPicture, useCoachPhoto } from './pictures'
 import { useCoachProfile, useSaveCoachProfile, type CoachCard, type CoachProfile, type CoachProfileInput, type Specialty, type WorkMode } from './api'
 import { CoachCardView } from './CoachCardView'
+import { CoachLocationMap } from './CoachLocationMap'
+import { currentPoint, publicPoint, SERBIA, type Point } from './geo'
 
 type Draft = {
   years_experience: string
@@ -15,6 +17,7 @@ type Draft = {
   gym_name: string
   city: string
   address: string
+  location: Point | null
   qualifications: string
   bio: string
 }
@@ -27,6 +30,7 @@ function toDraft(p: CoachProfile): Draft {
     gym_name: p.gym_name,
     city: p.city,
     address: p.address,
+    location: publicPoint(p.public_latitude, p.public_longitude),
     qualifications: p.qualifications,
     bio: p.bio,
   }
@@ -55,6 +59,8 @@ function toInput(d: Draft): CoachProfileInput {
     gym_name: d.gym_name.trim(),
     city: d.city.trim(),
     address: d.address.trim(),
+    public_latitude: d.work_mode === 'online' ? null : d.location?.lat ?? null,
+    public_longitude: d.work_mode === 'online' ? null : d.location?.lon ?? null,
     qualifications: d.qualifications.trim(),
     bio: d.bio.trim(),
   }
@@ -302,16 +308,57 @@ function WhereFields({ draft, set }: FieldsProps) {
         name="work_mode"
         legend={t('coachSpace.profile.workMode')}
         value={draft.work_mode}
-        onChange={(work_mode) => set({ work_mode })}
+        onChange={(work_mode) => set({ work_mode, ...(work_mode === 'online' ? { location: null } : {}) })}
         options={(['in_person', 'online', 'both'] as const).map((value) => ({ value, title: t(`coachSpace.workMode.${value}`) }))}
       />
-      <Field label={`${t('coachSpace.profile.gym')} (${t('common.optional')})`} name="gym_name" maxLength={120} value={draft.gym_name} onChange={(e) => set({ gym_name: e.target.value })} />
+      <Field label={`${t('coachSpace.profile.gym')} (${t('common.optional')})`} name="gym_name" maxLength={120} value={draft.gym_name} onChange={(e) => set({ gym_name: e.target.value, location: null })} />
       <Field
         label={draft.work_mode === 'online' ? `${t('coachSpace.profile.city')} (${t('common.optional')})` : t('coachSpace.profile.city')}
-        name="city" maxLength={80} autoComplete="address-level2" value={draft.city} onChange={(e) => set({ city: e.target.value })}
+        name="city" maxLength={80} autoComplete="address-level2" value={draft.city} onChange={(e) => set({ city: e.target.value, location: null })}
       />
-      <Field label={`${t('coachSpace.profile.address')} (${t('common.optional')})`} name="address" maxLength={160} value={draft.address} onChange={(e) => set({ address: e.target.value })} />
+      <Field label={`${t('coachSpace.profile.address')} (${t('common.optional')})`} name="address" maxLength={160} value={draft.address} onChange={(e) => set({ address: e.target.value, location: null })} />
+      {(draft.work_mode === 'in_person' || draft.work_mode === 'both') && <PublicVenuePicker key={draft.city + '|' + draft.gym_name + '|' + draft.address} value={draft.location} onChange={(location) => set({ location })} />}
     </>
+  )
+}
+
+function PublicVenuePicker({ value, onChange }: { value: Point | null; onChange: (point: Point | null) => void }) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  const [center, setCenter] = useState(value ?? SERBIA)
+  const [zoom, setZoom] = useState(value ? 15 : 7)
+  const [version, setVersion] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(false)
+  const locate = async () => {
+    setBusy(true)
+    setError(false)
+    try {
+      setCenter(await currentPoint())
+      setZoom(15)
+      setVersion((v) => v + 1)
+    } catch {
+      setError(true)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="flex flex-col gap-2 rounded-xl border border-line p-3">
+      <p className="font-semibold">{t('coachSpace.directory.publicVenue')}</p>
+      <p className="text-xs text-muted">{t('coachSpace.directory.venuePrivacy')}</p>
+      {value && <p className="text-sm text-brand-dark">{t('coachSpace.directory.pinSet')}</p>}
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="secondary" disabled={busy} onClick={() => setOpen(!open)}>{t(open ? 'coachSpace.directory.closeMap' : 'coachSpace.directory.chooseVenue')}</Button>
+        {value && <Button type="button" variant="ghost" disabled={busy} onClick={() => { onChange(null); setOpen(false) }}>{t('coachSpace.directory.removePin')}</Button>}
+      </div>
+      {open && <>
+        <CoachLocationMap key={version} center={center} onCenterChange={setCenter} picker initialZoom={zoom} />
+        <Button type="button" variant="secondary" disabled={busy} onClick={() => void locate()}>{t(busy ? 'coachSpace.directory.locating' : 'coachSpace.directory.useCurrentVenue')}</Button>
+        {error && <p role="alert" className="text-sm text-danger">{t('coachSpace.directory.locationError')}</p>}
+        <Button type="button" disabled={busy} onClick={() => { onChange(publicPoint(center.lat, center.lon)); setOpen(false) }}>{t('coachSpace.directory.confirmVenue')}</Button>
+      </>}
+    </div>
   )
 }
 

@@ -26,6 +26,7 @@ from core.views import require_object_body
 from notifications.push import notify
 
 from .models import CoachConnection, CoachProfile, ConnectionRequest
+from .location import distance_expression, nearby_params
 from .views import active_connections, client_only, coach_card, coach_only, connection_summary, display_name, photo_version
 
 MAX_LISTED = 200
@@ -49,7 +50,16 @@ def directory_card(user):
     """The public card: as a client sees it before connecting, without the street address."""
     card = coach_card(user)
     card.pop('address', None)
-    card['accepting_clients'] = user.coach_profile.accepting_clients
+    profile = user.coach_profile
+    card['accepting_clients'] = profile.accepting_clients
+    # Only a separately chosen approximate public venue; never the private street address.
+    if (profile.work_mode in (CoachProfile.WorkMode.IN_PERSON, CoachProfile.WorkMode.BOTH)
+            and profile.public_latitude is not None and profile.public_longitude is not None):
+        card['location'] = {'lat': profile.public_latitude, 'lon': profile.public_longitude}
+    else:
+        card['location'] = None
+    if hasattr(user, 'distance_km'):
+        card['distance_km'] = round(user.distance_km, 2)
     return card
 
 
@@ -87,13 +97,23 @@ class DirectoryView(APIView):
             coaches = coaches.filter(coach_profile__specialties__contains=[specialty])
         if q := params.get('q', '').strip()[:60]:
             coaches = coaches.filter(profile__display_name__icontains=q)
+        nearby = nearby_params(params)
         # Ordered in the database BEFORE the limit: past MAX_LISTED coaches, those taking clients
         # still come first and none of them is cut off in favour of one who is not.
-        ordered = coaches.order_by('-coach_profile__accepting_clients', Lower('profile__display_name'), 'pk')
-        rows = sorted(
-            (directory_card(c) for c in ordered[:MAX_LISTED]),
-            key=lambda card: (not card['accepting_clients'], card['name'].casefold()),
-        )
+        if nearby:
+            lat, lon, radius = nearby
+            coaches = coaches.filter(
+                coach_profile__work_mode__in=[CoachProfile.WorkMode.IN_PERSON, CoachProfile.WorkMode.BOTH],
+                coach_profile__public_latitude__isnull=False, coach_profile__public_longitude__isnull=False,
+            ).annotate(distance_km=distance_expression(lat, lon)).filter(distance_km__lte=radius)
+            ordered = coaches.order_by('distance_km', '-coach_profile__accepting_clients', Lower('profile__display_name'), 'pk')
+            rows = [directory_card(c) for c in ordered[:MAX_LISTED]]
+        else:
+            ordered = coaches.order_by('-coach_profile__accepting_clients', Lower('profile__display_name'), 'pk')
+            rows = sorted(
+                (directory_card(c) for c in ordered[:MAX_LISTED]),
+                key=lambda card: (not card['accepting_clients'], card['name'].casefold()),
+            )
         cities = sorted(
             {c.strip() for c in listed_coaches().exclude(pk=request.user.pk).values_list('coach_profile__city', flat=True) if c and c.strip()},
             key=str.casefold,
