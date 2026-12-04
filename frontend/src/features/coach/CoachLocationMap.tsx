@@ -108,8 +108,8 @@ export function CoachLocationMap({ center, onCenterChange, pins = [], userPoint,
         <a href={ATTRIBUTION_URL} target="_blank" rel="noreferrer" className="absolute bottom-0 right-0 z-30 bg-white/90 px-1 text-[10px] text-black underline">{ATTRIBUTION}</a>
       </div>
       <div className="flex flex-wrap items-center justify-center gap-1">
-        {([[-100, 0, '←', 'west'], [0, -100, '↑', 'north'], [0, 100, '↓', 'south'], [100, 0, '→', 'east']] as const).map(([x, y, label, dir]) =>
-          <button key={dir} type="button" aria-label={t('coachSpace.directory.pan_' + dir)} className="min-h-10 min-w-10 rounded-lg border border-line bg-card font-bold" onClick={() => move(x, y)}>{label}</button>)}
+        {([[-100, 0, '←', t('coachSpace.directory.pan_west')], [0, -100, '↑', t('coachSpace.directory.pan_north')], [0, 100, '↓', t('coachSpace.directory.pan_south')], [100, 0, '→', t('coachSpace.directory.pan_east')]] as const).map(([x, y, label, description]) =>
+          <button key={label} type="button" aria-label={description} className="min-h-10 min-w-10 rounded-lg border border-line bg-card font-bold" onClick={() => move(x, y)}>{label}</button>)}
         <button type="button" aria-label={t('coachSpace.directory.zoomOut')} disabled={zoom <= 3} className="min-h-10 min-w-10 rounded-lg border border-line bg-card font-bold disabled:opacity-40" onClick={() => { setZoom((z) => z - 1); setSelected(null) }}>−</button>
         <button type="button" aria-label={t('coachSpace.directory.zoomIn')} disabled={zoom >= 17} className="min-h-10 min-w-10 rounded-lg border border-line bg-card font-bold disabled:opacity-40" onClick={() => { setZoom((z) => z + 1); setSelected(null) }}>+</button>
       </div>
