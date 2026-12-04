@@ -174,6 +174,9 @@ class CoachProfile(TimeStampedModel):
     gym_name = models.CharField(max_length=120, blank=True)
     city = models.CharField(max_length=80, blank=True)
     address = models.CharField(max_length=160, blank=True)
+    # Optional, explicitly selected public training venue (never derived from the private address).
+    public_latitude = models.FloatField(null=True, blank=True)
+    public_longitude = models.FloatField(null=True, blank=True)
     # Set when the coach answered the starting questions.
     completed_at = models.DateTimeField(null=True, blank=True)
     # Shown in the directory athletes browse ("Find a coach"); off until the coach turns it on.
