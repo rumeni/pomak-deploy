@@ -14,6 +14,8 @@ import {
   type DirectoryCoach, type DirectoryFilters, type RequestBlock,
 } from './directoryApi'
 import { coachPhotoPath } from './pictures'
+import { CoachLocationMap } from './CoachLocationMap'
+import { currentPoint, publicPoint, RADII, SERBIA, type Point } from './geo'
 
 const NO_FILTERS: DirectoryFilters = { city: '', mode: '', specialty: '', q: '' }
 
@@ -24,7 +26,51 @@ export function FindCoachPage() {
   const [filters, setFilters] = useState(NO_FILTERS)
   const directory = useDirectory(filters)
   const set = (patch: Partial<DirectoryFilters>) => setFilters((f) => ({ ...f, ...patch }))
-  const filtered = filters.city || filters.mode || filters.specialty || filters.q
+  const [map, setMap] = useState(false)
+  const [center, setCenter] = useState<Point>(SERBIA)
+  const [mapZoom, setMapZoom] = useState(7)
+  const [mapVersion, setMapVersion] = useState(0)
+  const [locating, setLocating] = useState(false)
+  const [locationError, setLocationError] = useState(false)
+  const [radius, setRadius] = useState(10)
+  const origin = publicPoint(filters.lat, filters.lon)
+  const rows = directory.isPlaceholderData ? [] : (directory.data?.coaches ?? [])
+  const pins = rows.flatMap((coach) => coach.location ? [{ id: coach.id, label: coach.name, location: coach.location, href: '/treneri/' + coach.id }] : [])
+  const filtered = filters.city || filters.mode || filters.specialty || filters.q || origin
+  const searchAt = (point: Point, km = radius) => {
+    const rounded = publicPoint(point.lat, point.lon)
+    if (!rounded) return
+    setFilters((f) => ({
+      ...f, lat: rounded.lat, lon: rounded.lon, radius_km: km,
+      mode: f.mode === 'online' ? '' : f.mode,
+    }))
+  }
+  const locate = async () => {
+    setLocating(true)
+    setLocationError(false)
+    try {
+      const point = await currentPoint()
+      setCenter(point)
+      setMapZoom(12)
+      setMapVersion((v) => v + 1)
+      searchAt(point)
+    } catch {
+      setLocationError(true)
+    } finally {
+      setLocating(false)
+    }
+  }
+  const showMap = () => {
+    if (!map) {
+      setCenter(origin ?? pins[0]?.location ?? SERBIA)
+      setMapZoom(origin ? 12 : pins.length === 1 ? 13 : 7)
+    }
+    setMap(!map)
+  }
+  const clearNearby = () => {
+    set({ lat: undefined, lon: undefined, radius_km: undefined })
+    setLocationError(false)
+  }
 
   return (
     <div className="min-h-full pb-10">
@@ -46,7 +92,7 @@ export function FindCoachPage() {
               <option value="">{t('coachSpace.directory.anyCity')}</option>
               {directory.data?.cities.map((city) => <option key={city} value={city}>{city}</option>)}
             </select>
-            <select aria-label={t('coachSpace.directory.mode')} value={filters.mode} onChange={(e) => set({ mode: e.target.value as DirectoryFilters['mode'] })} className={selectClass}>
+            <select aria-label={t('coachSpace.directory.mode')} value={filters.mode} disabled={locating} onChange={(e) => set({ mode: e.target.value as DirectoryFilters['mode'], ...(e.target.value === 'online' ? { lat: undefined, lon: undefined, radius_km: undefined } : {}) })} className={selectClass}>
               <option value="">{t('coachSpace.directory.anyMode')}</option>
               <option value="in_person">{t('coachSpace.workMode.in_person')}</option>
               <option value="online">{t('coachSpace.workMode.online')}</option>
@@ -56,23 +102,47 @@ export function FindCoachPage() {
               {directory.data?.specialties.map((s) => <option key={s} value={s}>{t(`coachSpace.specialty.${s}`)}</option>)}
             </select>
           </div>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="secondary" className="flex-1" disabled={locating} onClick={() => void locate()}>{t(locating ? 'coachSpace.directory.locating' : 'coachSpace.directory.nearMe')}</Button>
+            <Button type="button" variant="secondary" className="flex-1" onClick={showMap}>{t(map ? 'coachSpace.directory.list' : 'coachSpace.directory.map')}</Button>
+          </div>
+          {locationError && <p role="alert" className="text-sm text-danger">{t('coachSpace.directory.locationError')}</p>}
+          {(origin || map) && <div className="flex flex-wrap items-center gap-2">
+            <label className="flex flex-1 items-center gap-2 text-sm">
+              {t('coachSpace.directory.radius')}
+              <select className={selectClass} value={radius} disabled={locating} onChange={(e) => {
+                const value = Number(e.target.value)
+                setRadius(value)
+                if (origin) set({ radius_km: value })
+              }}>
+                {RADII.map((km) => <option key={km} value={km}>{km} km</option>)}
+              </select>
+            </label>
+            {origin && <Button type="button" variant="ghost" disabled={locating} onClick={clearNearby}>{t('coachSpace.directory.clearNearby')}</Button>}
+          </div>}
+          {origin && <p className="text-xs text-muted">{t('coachSpace.directory.nearbyHint')}</p>}
         </div>
+        {map && <Card>
+          <CoachLocationMap key={mapVersion} center={center} onCenterChange={setCenter} pins={pins} userPoint={origin} radiusKm={filters.radius_km} picker initialZoom={mapZoom} />
+          <Button type="button" variant="secondary" className="mt-2 w-full" disabled={locating} onClick={() => searchAt(center)}>{t('coachSpace.directory.searchHere')}</Button>
+          <p className="mt-2 text-xs text-muted">{t('coachSpace.directory.mapHint')}</p>
+        </Card>}
 
-        {directory.isLoading && <p className="py-4 text-center text-muted">{t('common.loading')}</p>}
+        {(directory.isLoading || directory.isPlaceholderData) && <p className="py-4 text-center text-muted">{t('common.loading')}</p>}
         {directory.isError && !directory.data && (
           <Card>
             <FormError message={errorMessage(directory.error)} />
             <Button variant="secondary" className="mt-3" onClick={() => void directory.refetch()}>{t('common.retry')}</Button>
           </Card>
         )}
-        {directory.data?.coaches.length === 0 && (
+        {!directory.isPlaceholderData && directory.data?.coaches.length === 0 && (
           <Card className="text-center">
             <p className="font-semibold">{filtered ? t('coachSpace.directory.noMatch') : t('coachSpace.directory.empty')}</p>
-            {filtered && <Button variant="ghost" className="mt-2" onClick={() => setFilters(NO_FILTERS)}>{t('coachSpace.directory.clearFilters')}</Button>}
+            {filtered && <Button variant="ghost" className="mt-2" disabled={locating} onClick={() => { setFilters(NO_FILTERS); setLocationError(false) }}>{t('coachSpace.directory.clearFilters')}</Button>}
           </Card>
         )}
         <ul className="flex flex-col gap-2">
-          {directory.data?.coaches.map((coach) => <CoachRow key={coach.id} coach={coach} />)}
+          {rows.map((coach) => <CoachRow key={coach.id} coach={coach} />)}
         </ul>
         <Link to="/trener" className="py-2 text-center text-sm font-semibold text-brand-dark underline">{t('coachSpace.directory.haveCode')}</Link>
       </div>
@@ -96,6 +166,7 @@ function CoachRow({ coach }: { coach: DirectoryCoach }) {
             ].filter(Boolean).join(' · ')}
           </span>
           {place && <span className="block truncate text-sm">{place}</span>}
+          {coach.distance_km !== undefined && <span className="block text-sm font-semibold text-brand-dark">{t('coachSpace.directory.distance', { km: coach.distance_km.toLocaleString(getFormatLocale(), { maximumFractionDigits: 2 }) })}</span>}
           {coach.specialties.length > 0 && (
             <span className="mt-2 flex flex-wrap gap-1.5">
               {coach.specialties.slice(0, 3).map((s) => (

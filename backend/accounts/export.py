@@ -64,6 +64,7 @@ def collect(user) -> dict:
             ],
             'coach_profile': CoachProfile.objects.filter(user=user).values(
                 'years_experience', 'specialties', 'qualifications', 'bio', 'work_mode', 'gym_name', 'city', 'address',
+                'public_latitude', 'public_longitude',
             ).first(),
             'messages': [
                 {'sender_role': 'coach' if m.sender_id == m.connection.coach_id else 'client',

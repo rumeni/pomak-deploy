@@ -58,6 +58,58 @@ class DirectoryListTests(DirectoryTestCase):
         self.assertEqual(names(specialty='weight_loss'), ['Bojan'])
         self.assertEqual(names(q='an'), ['Ana', 'Bojan'])
 
+    def test_nearby_filters_before_limit_and_orders_by_distance(self):
+        CoachProfile.objects.filter(user=self.ana).update(public_latitude=45.255, public_longitude=19.845)
+        CoachProfile.objects.filter(user=self.full).update(public_latitude=45.270, public_longitude=19.845)
+        CoachProfile.objects.filter(user__in=[self.bojan, self.hidden]).update(public_latitude=45.255, public_longitude=19.845)
+        url = '/api/coach/directory/'
+        query = {'lat': 45.255, 'lon': 19.845, 'radius_km': 5}
+        response = self.client.get(url, query)
+        self.assertEqual(response.status_code, 200, response.data)
+        rows = response.data['coaches']
+        self.assertEqual([c['name'] for c in rows], ['Ana', 'Ceca'])
+        self.assertEqual(rows[0]['distance_km'], 0)
+        self.assertAlmostEqual(rows[1]['distance_km'], 1.67, places=1)
+        self.assertEqual(rows[0]['location'], {'lat': 45.255, 'lon': 19.845})
+        self.assertNotIn('address', rows[0])
+        self.assertEqual([c['name'] for c in self.client.get(url, {**query, 'radius_km': 1}).data['coaches']], ['Ana'])
+        self.assertEqual(self.client.get(url, {**query, 'city': 'Beograd'}).data['coaches'], [])
+        self.assertIsNone(self.client.get(f'/api/coach/directory/{self.bojan.pk}/').data['coach']['location'])
+
+    def test_nearest_coach_is_selected_before_result_cap(self):
+        CoachProfile.objects.filter(user=self.ana).update(public_latitude=45.270, public_longitude=19.845)
+        CoachProfile.objects.filter(user=self.full).update(public_latitude=45.255, public_longitude=19.845)
+        with mock.patch('coaching.directory.MAX_LISTED', 1):
+            response = self.client.get('/api/coach/directory/', {'lat': 45.255, 'lon': 19.845, 'radius_km': 5})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([row['name'] for row in response.data['coaches']], ['Ceca'])
+
+    def test_invalid_nearby_queries(self):
+        for query in ({'lat': 'nan', 'lon': 20}, {'lat': 91, 'lon': 20},
+                      {'lat': 45}, {'radius_km': 5}, {'lat': 45, 'lon': 181},
+                      {'lat': 45, 'lon': 20, 'radius_km': 2}):
+            with self.subTest(query=query):
+                self.assertEqual(self.client.get('/api/coach/directory/', query).status_code, 400)
+
+    def test_public_pin_is_optional_rounded_and_removable(self):
+        self.as_user(self.ana)
+        url = '/api/coach/profile/'
+        self.assertEqual(self.client.put(url, {'public_latitude': 45}, format='json').status_code, 400)
+        self.assertEqual(self.client.put(url, {'public_latitude': 95, 'public_longitude': 20}, format='json').status_code, 400)
+        result = self.client.put(url, {'public_latitude': 45.25542, 'public_longitude': 19.84528}, format='json')
+        self.assertEqual(result.status_code, 200, result.data)
+        self.assertEqual(result.data['public_latitude'], 45.255)
+        self.assertEqual(result.data['public_longitude'], 19.845)
+        self.as_user(self.athlete)
+        card = self.client.get(f'/api/coach/directory/{self.ana.pk}/').data['coach']
+        self.assertEqual(card['location'], {'lat': 45.255, 'lon': 19.845})
+        self.assertNotIn('address', card)
+        self.as_user(self.ana)
+        result = self.client.put(url, {'work_mode': 'online'}, format='json')
+        self.assertIsNone(result.data['public_latitude'])
+        self.assertIsNone(result.data['public_longitude'])
+        self.assertEqual(self.client.put(url, {'public_latitude': 45, 'public_longitude': 20}, format='json').status_code, 400)
+
     def test_a_coach_who_did_not_finish_the_profile_is_not_listed(self):
         CoachProfile.objects.filter(user=self.ana).update(completed_at=None)
         self.assertNotIn('Ana', [c['name'] for c in self.client.get('/api/coach/directory/').data['coaches']])

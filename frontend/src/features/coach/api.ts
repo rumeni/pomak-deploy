@@ -76,6 +76,8 @@ export interface CoachProfile {
   gym_name: string
   city: string
   address: string
+  public_latitude?: number | null
+  public_longitude?: number | null
   /** Shown in the directory athletes browse ("Find a coach"). */
   listed?: boolean
   /** Listed but not taking new clients: no new requests. */
@@ -325,7 +327,7 @@ export function useSaveCoachProfile() {
       // Right away, not after a refetch: the coach space must not send the coach back to the questions.
       qc.setQueryData<CoachDashboard>(DASHBOARD, (old) =>
         old?.role === 'coach' ? { ...old, profile_completed: !!profile.completed_at } : old)
-      return qc.invalidateQueries({ queryKey: DASHBOARD })
+      return Promise.all([qc.invalidateQueries({ queryKey: DASHBOARD }), qc.invalidateQueries({ queryKey: ['coach-directory'] })])
     },
   })
 }
