@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import { MapCoachPreview } from './MapCoachPreview'
 
 import { Avatar } from './Avatar'
 import { mapScale, measuredRadiusZoom, project, publicPoint, type RadiusFit, transformView, type Point } from './geo'
@@ -9,7 +9,7 @@ const TILE = 256
 const TILE_URL = import.meta.env.VITE_COACH_MAP_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 const ATTRIBUTION = import.meta.env.VITE_COACH_MAP_ATTRIBUTION || '© OpenStreetMap contributors'
 const ATTRIBUTION_URL = import.meta.env.VITE_COACH_MAP_ATTRIBUTION_URL || 'https://www.openstreetmap.org/copyright'
-export interface MapPin { id: string; label: string; location: Point; href: string; photo?: string | null; detail?: string; distance?: string }
+export interface MapPin { id: string; label: string; location: Point; href: string; photo?: string | null; detail?: string; distance?: string; experience?: string; mode?: string; specialties?: string[]; accepting?: boolean }
 type Pixel = { x: number; y: number }
 type View = { center: Point; zoom: number }
 
@@ -186,13 +186,13 @@ export function RasterCoachLocationMap({ center, onCenterChange, onMovingChange,
           const label = group.map((pin) => pin.label).join(', ')
           const isActive = group.some((pin) => selected?.includes(pin.id))
           return <button key={key} type="button" aria-label={label} aria-pressed={isActive} onClick={() => setSelected(isActive ? null : group.map((pin) => pin.id))}
-            className={`absolute z-20 grid size-12 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-[3px] shadow-lg ${isActive ? 'border-brand bg-brand' : 'border-white bg-card'}`} style={{ left: pos.x, top: pos.y }}>
+            className={`absolute grid size-12 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-[3px] shadow-lg ${isActive ? 'z-[25] border-accent bg-accent ring-4 ring-accent/30' : 'z-20 border-accent bg-card'}`} style={{ left: pos.x, top: pos.y }}>
             {group.length === 1 ? <Avatar name={group[0].label} photo={group[0].photo} /> : <span className="grid size-10 place-items-center rounded-full bg-brand font-bold text-white">{group.length}</span>}
           </button>
         })}
         {picker && <span aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 z-30 -translate-x-1/2 -translate-y-full drop-shadow-md"><svg width="36" height="44" viewBox="0 0 36 44" fill="#2563eb" stroke="white" strokeWidth="2"><path d="M18 42C14 34 3 25 3 17a15 15 0 1 1 30 0c0 8-11 17-15 25Z"/><circle cx="18" cy="17" r="5" fill="white" stroke="none"/></svg></span>}
         {onSearch && <div className="pointer-events-none absolute inset-x-0 top-3 z-30 flex justify-center px-3"><button type="button" onClick={() => { if (!pointers.current.size && !locating) onSearch(view.current.center) }} disabled={locating || moving} className="pointer-events-auto flex min-h-11 items-center gap-2 rounded-full bg-card/95 px-4 text-xs font-bold text-ink shadow-lg ring-1 ring-line/70 backdrop-blur disabled:opacity-60"><svg aria-hidden className="size-4 text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>{t('coachSpace.directory.searchHere')}</button></div>}
-        <div className="absolute bottom-14 right-3 z-30 flex flex-col items-center gap-2">
+        <div className={`absolute bottom-14 right-3 z-30 flex flex-col items-center gap-2 ${active.length ? 'invisible' : ''}`}>
           {onLocate && <button type="button" className={control} aria-label={t('coachSpace.directory.nearMe')} disabled={locating} onClick={onLocate}><LocateIcon /></button>}
           <div className="flex flex-col divide-y divide-line overflow-hidden rounded-full bg-card/95 text-ink shadow-lg ring-1 ring-line/70 backdrop-blur">
             <button type="button" aria-label={t('coachSpace.directory.zoomIn')} disabled={zoom >= 18} className="grid size-11 place-items-center text-xl disabled:opacity-40" onClick={() => changeZoom(1)}>+</button>
@@ -205,13 +205,9 @@ export function RasterCoachLocationMap({ center, onCenterChange, onMovingChange,
         </div>
         <a href={ATTRIBUTION_URL} target="_blank" rel="noreferrer" className="absolute bottom-0 right-0 z-30 bg-white/95 px-1 text-[10px] text-black underline">{ATTRIBUTION}</a>
       </div>
+      {active.length > 0 && <MapCoachPreview pins={active} onClose={() => setSelected(null)} />}
       {failed && <p role="status" className="px-3 py-2 text-xs text-muted">{t('coachSpace.directory.tileError')}</p>}
-      {active.length > 0 && <div className="space-y-2 rounded-t-2xl border-t border-line bg-card p-3 shadow-sm">
-        <div className="flex justify-between items-center"><p className="text-xs font-semibold text-muted">{t('coachSpace.directory.selectedCoaches')}</p><button type="button" aria-label={t('coachSpace.directory.closeMapSelection')} className="grid size-11 place-items-center rounded-full bg-surface text-xl" onClick={() => setSelected(null)}>×</button></div>
-        {active.map((pin) => <Link key={pin.id} to={pin.href} aria-label={pin.label} className="flex items-center gap-3 rounded-xl bg-surface p-3">
-          <Avatar name={pin.label} photo={pin.photo} /><span className="min-w-0 flex-1"><span className="block truncate font-bold">{pin.label}</span>{pin.detail && <span className="block truncate text-xs text-muted">{pin.detail}</span>}{pin.distance && <span className="block text-xs font-semibold text-brand-dark">{pin.distance}</span>}</span><span className="text-sm font-semibold text-brand-dark">{t('coachSpace.directory.viewProfile')} ›</span>
-        </Link>)}
-      </div>}
+
     </div>
   )
 }

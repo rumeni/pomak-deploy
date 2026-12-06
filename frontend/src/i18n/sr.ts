@@ -810,6 +810,7 @@ export const sr = {
       confirmVenue: 'Potvrdi centar kao javnu lokaciju',
       haveCodeText: 'Unesi pozivni kod koji ti je trener poslao.',
       emptyTab: 'Još nema trenera na spisku. Ako imaš pozivni kod od trenera, unesi ga ispod.',
+      acceptingNew: 'Prima nove klijente',
       exploreCoaches: 'Istraži trenere',
       exploreMap: 'Istraži mapu',
       discoveryHint: 'Pronađi trenera za svoje ciljeve, u blizini ili online.',

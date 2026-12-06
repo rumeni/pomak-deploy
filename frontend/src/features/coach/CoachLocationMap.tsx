@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import { MapCoachPreview } from './MapCoachPreview'
 import type { Map as VectorMap } from 'maplibre-gl'
 
 import { Avatar } from './Avatar'
@@ -105,8 +105,8 @@ function VectorCoachLocationMap({ center, onCenterChange, onMovingChange, pins =
         setView({ center: cameraPoint(p.lng, p.lat), zoom: m.getZoom() + 1 })
       }
       m.on('move', () => {
-        if (frame) return
-        frame = requestAnimationFrame(() => { frame = 0; updateCamera() })
+        if (cancelled || fallbackRequested || frame) return
+        frame = requestAnimationFrame(() => { frame = 0; if (!cancelled && !fallbackRequested) updateCamera() })
       })
       m.on('movestart', () => { if (cancelled || fallbackRequested) return; setMoving(true); latest.current.onMovingChange?.(true); setSelected(null) })
       m.on('moveend', () => {
@@ -156,12 +156,12 @@ function VectorCoachLocationMap({ center, onCenterChange, onMovingChange, pins =
 
   useEffect(() => {
     const m = map.current
-    if (!m) return
+    if (!m || !picker) return
     const p = cameraPoint(m.getCenter().lng, m.getCenter().lat)
     if (Math.abs(p.lat - center.lat) > 0.000001 || Math.abs(p.lon - center.lon) > 0.000001) {
       m.jumpTo({ center: [center.lon, center.lat] })
     }
-  }, [center.lat, center.lon])
+  }, [center.lat, center.lon, picker])
 
   // Commands run only for a new fit request, not on every camera move.
   useEffect(() => {
@@ -229,13 +229,13 @@ function VectorCoachLocationMap({ center, onCenterChange, onMovingChange, pins =
           const label = group.map((pin) => pin.label).join(', ')
           const isActive = group.some((pin) => selected?.includes(pin.id))
           return <button key={key} type="button" aria-label={label} aria-pressed={isActive} onClick={() => setSelected(isActive ? null : group.map((pin) => pin.id))}
-            className={`absolute z-20 grid size-12 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-[3px] shadow-lg ${isActive ? 'border-brand bg-brand' : 'border-white bg-card'}`} style={{ left: pos.x, top: pos.y }}>
+            className={`absolute grid size-12 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-[3px] shadow-lg ${isActive ? 'z-[25] border-accent bg-accent ring-4 ring-accent/30' : 'z-20 border-accent bg-card'}`} style={{ left: pos.x, top: pos.y }}>
             {group.length === 1 ? <Avatar name={group[0].label} photo={group[0].photo} /> : <span className="grid size-10 place-items-center rounded-full bg-brand font-bold text-white">{group.length}</span>}
           </button>
         })}
         {picker && <span aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 z-30 -translate-x-1/2 -translate-y-full drop-shadow-md"><svg width="36" height="44" viewBox="0 0 36 44" fill="#2563eb" stroke="white" strokeWidth="2"><path d="M18 42C14 34 3 25 3 17a15 15 0 1 1 30 0c0 8-11 17-15 25Z"/><circle cx="18" cy="17" r="5" fill="white" stroke="none"/></svg></span>}
         {onSearch && <div className="pointer-events-none absolute inset-x-0 top-3 z-30 flex justify-center px-3"><button type="button" onClick={searchCurrent} disabled={locating || moving || !ready} className="pointer-events-auto flex min-h-11 items-center gap-2 rounded-full bg-card/95 px-4 text-xs font-bold text-ink shadow-lg ring-1 ring-line/70 backdrop-blur disabled:opacity-60"><svg aria-hidden className="size-4 text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>{t('coachSpace.directory.searchHere')}</button></div>}
-        <div className="absolute bottom-14 right-3 z-30 flex flex-col items-center gap-2">
+        <div className={`absolute bottom-14 right-3 z-30 flex flex-col items-center gap-2 ${active.length ? 'invisible' : ''}`}>
           {onLocate && <button type="button" className={control} aria-label={t('coachSpace.directory.nearMe')} disabled={locating} onClick={onLocate}><LocateIcon /></button>}
           <div className="flex flex-col divide-y divide-line overflow-hidden rounded-full bg-card/95 text-ink shadow-lg ring-1 ring-line/70 backdrop-blur">
             <button type="button" aria-label={t('coachSpace.directory.zoomIn')} disabled={!ready || zoom >= 18} className="grid size-11 place-items-center text-xl disabled:opacity-40" onClick={() => changeZoom(1)}>+</button>
@@ -246,18 +246,14 @@ function VectorCoachLocationMap({ center, onCenterChange, onMovingChange, pins =
           <span>{scale.meters >= 1000 ? `${scale.meters / 1000} km` : `${scale.meters} m`}</span>
           <div className="h-1.5 border-x border-b-2 border-current" style={{ width: scale.pixels }} />
         </div>
+        {active.length > 0 && <MapCoachPreview pins={active} onClose={() => setSelected(null)} />}
       </div>
       {failed && <div role="status" className="flex items-center justify-between gap-2 px-3 py-2 text-xs text-muted"><span>{t('coachSpace.directory.tileError')}</span><button type="button" className="min-h-10 rounded-lg bg-surface px-3 font-semibold" onClick={() => {
         const m = map.current
         const p = m?.getCenter()
         onFallback(m && p ? { center: cameraPoint(p.lng, p.lat), zoom: m.getZoom() + 1 } : undefined)
       }}>{t('coachSpace.directory.map')} ↻</button></div>}
-      {active.length > 0 && <div className="space-y-2 rounded-t-2xl border-t border-line bg-card p-3 shadow-sm">
-        <div className="flex justify-between items-center"><p className="text-xs font-semibold text-muted">{t('coachSpace.directory.selectedCoaches')}</p><button type="button" aria-label={t('coachSpace.directory.closeMapSelection')} className="grid size-11 place-items-center rounded-full bg-surface text-xl" onClick={() => setSelected(null)}>×</button></div>
-        {active.map((pin) => <Link key={pin.id} to={pin.href} aria-label={pin.label} className="flex items-center gap-3 rounded-xl bg-surface p-3">
-          <Avatar name={pin.label} photo={pin.photo} /><span className="min-w-0 flex-1"><span className="block truncate font-bold">{pin.label}</span>{pin.detail && <span className="block truncate text-xs text-muted">{pin.detail}</span>}{pin.distance && <span className="block text-xs font-semibold text-brand-dark">{pin.distance}</span>}</span><span className="text-sm font-semibold text-brand-dark">{t('coachSpace.directory.viewProfile')} ›</span>
-        </Link>)}
-      </div>}
+
     </div>
   )
 }
