@@ -409,6 +409,39 @@ describe('coach directory location search', () => {
     expect(button('coachSpace.directory.searchHere')?.disabled).toBe(false)
   })
 
+  it('allows raster dragging, pinching and double-click zoom inside the directory section', async () => {
+    camera.fail = true
+    await mount(true)
+    await act(async () => { button('coachSpace.directory.map')!.click() })
+    await vi.waitFor(async () => { await settle(); expect(button('coachSpace.directory.searchHere')?.disabled).toBe(false) })
+    const region = host.querySelector<HTMLDivElement>('[role="region"][aria-label="coachSpace.directory.map"]')!
+    expect(region.closest('section')).not.toBeNull()
+    const pointer = (type: string, pointerId: number, clientX: number, clientY: number) =>
+      region.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId, clientX, clientY }))
+    await act(async () => { pointer('pointerdown', 1, 100, 100) })
+    expect(button('coachSpace.directory.searchHere')?.disabled).toBe(true)
+    await act(async () => { pointer('pointermove', 1, 180, 100); pointer('pointerup', 1, 180, 100) })
+    expect(button('coachSpace.directory.searchHere')?.disabled).toBe(false)
+    const tile = region.querySelector<HTMLImageElement>('img')!
+    const initialZoom = Number(tile.src.match(/\/(\d+)\/\d+\/\d+\.png$/)?.[1])
+    expect(Number.isFinite(initialZoom)).toBe(true)
+    await act(async () => {
+      pointer('pointerdown', 1, 100, 100)
+      pointer('pointerdown', 2, 150, 100)
+      pointer('pointermove', 2, 200, 100)
+      pointer('pointerup', 1, 100, 100)
+      pointer('pointerup', 2, 200, 100)
+    })
+    const zoomAfterPinch = Number(region.querySelector<HTMLImageElement>('img')!.src.match(/\/(\d+)\/\d+\/\d+\.png$/)?.[1])
+    expect(zoomAfterPinch).toBe(initialZoom + 1)
+    await act(async () => { region.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })) })
+    const zoomAfterDoubleClick = Number(region.querySelector<HTMLImageElement>('img')!.src.match(/\/(\d+)\/\d+\/\d+\.png$/)?.[1])
+    expect(zoomAfterDoubleClick).toBe(zoomAfterPinch + 1)
+    await act(async () => { button('coachSpace.directory.searchHere')!.click() })
+    await settle()
+    expect(server.gets.at(-1)?.params).not.toEqual({ lat: 45.255, lon: 19.845, radius_km: 5 })
+  })
+
   it('falls back to raster and retains manual search when WebGL is unavailable', async () => {
     camera.fail = true
     await mount(true)

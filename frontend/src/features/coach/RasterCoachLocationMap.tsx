@@ -87,7 +87,7 @@ export function RasterCoachLocationMap({ center, onCenterChange, onMovingChange,
     return { x: e.clientX - rect.left - rect.width / 2, y: e.clientY - rect.top - rect.height / 2 }
   }
   function down(e: PointerEvent<HTMLDivElement>) {
-    if (e.button !== 0 || (e.target as Element).closest('button,a,section') || pointers.current.size >= 2) return
+    if (e.button !== 0 || (e.target as Element).closest('button,a') || pointers.current.size >= 2) return
     pointers.current.set(e.pointerId, point(e))
     e.currentTarget.setPointerCapture?.(e.pointerId)
     setMoving(true)
@@ -172,7 +172,7 @@ export function RasterCoachLocationMap({ center, onCenterChange, onMovingChange,
       <div ref={viewport} role="region" aria-label={t('coachSpace.directory.map')} tabIndex={0}
         className={`relative h-[min(68dvh,620px)] min-h-[340px] w-full touch-none select-none overflow-hidden bg-surface outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand ${moving ? 'cursor-grabbing' : 'cursor-grab'}`}
         onPointerDown={down} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end} onKeyDown={keyboard}
-        onDoubleClick={(e) => { if (!(e.target as Element).closest('button,a,section')) changeZoom(1) }}>
+        onDoubleClick={(e) => { if (!(e.target as Element).closest('button,a')) changeZoom(1) }}>
         {tiles.map((tile) => <img key={tile.key} src={tile.url} alt="" draggable={false} onError={() => setFailed(true)}
           className="pointer-events-none absolute max-w-none" style={{ left: tile.x, top: tile.y, width: tileSize + 0.5, height: tileSize + 0.5 }} />)}
         {search && radiusPixels > 0 && radiusPixels < Math.max(size.width, size.height) * 8 && <span aria-hidden
