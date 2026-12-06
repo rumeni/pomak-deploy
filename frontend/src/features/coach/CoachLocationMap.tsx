@@ -28,6 +28,7 @@ type Props = {
   searchPoint?: Point | null
   manualSearch?: boolean
   fitRequest?: RadiusFit | null
+  onFitConsumed?: (request: RadiusFit) => void
   accuracyMeters?: number
   radiusKm?: number
   picker?: boolean
@@ -38,11 +39,15 @@ type Props = {
 }
 
 export function CoachLocationMap(props: Props) {
-  const [fallback, setFallback] = useState(false)
-  return fallback ? <RasterCoachLocationMap {...props} /> : <VectorCoachLocationMap {...props} onFallback={() => { props.onMovingChange?.(false); setFallback(true) }} />
+  const [fallback, setFallback] = useState<{ zoom: number } | null>(null)
+  return fallback ? <RasterCoachLocationMap {...props} initialZoom={fallback.zoom} /> : <VectorCoachLocationMap {...props} onFallback={(view) => {
+    if (view) props.onCenterChange(view.center)
+    props.onMovingChange?.(false)
+    setFallback({ zoom: view?.zoom ?? props.initialZoom ?? 7 })
+  }} />
 }
 
-function VectorCoachLocationMap({ center, onCenterChange, onMovingChange, pins = [], userPoint, searchPoint = userPoint, manualSearch = false, accuracyMeters, radiusKm, fitRequest, picker = false, initialZoom = 7, onLocate, locating = false, onSearch, onFallback }: Props & { onFallback: () => void }) {
+function VectorCoachLocationMap({ center, onCenterChange, onMovingChange, pins = [], userPoint, searchPoint = userPoint, manualSearch = false, accuracyMeters, radiusKm, fitRequest, onFitConsumed, picker = false, initialZoom = 7, onLocate, locating = false, onSearch, onFallback }: Props & { onFallback: (view?: View) => void }) {
   const { t } = useTranslation()
   const dark = useSyncExternalStore(subscribeTheme, isDark, () => false)
   const [view, setView] = useState<View>({ center, zoom: initialZoom })
@@ -72,8 +77,7 @@ function VectorCoachLocationMap({ center, onCenterChange, onMovingChange, pins =
       fallbackRequested = true
       clearTimeout(startupTimeout)
       const p = instance?.getCenter()
-      if (p) latest.current.onCenterChange(cameraPoint(p.lng, p.lat))
-      latest.current.onFallback()
+      latest.current.onFallback(p && instance ? { center: cameraPoint(p.lng, p.lat), zoom: instance.getZoom() + 1 } : undefined)
     }
     // A stalled style/worker must never leave an unusable blank map indefinitely.
     const startupTimeout = setTimeout(fallbackToRaster, 12000)
@@ -104,7 +108,7 @@ function VectorCoachLocationMap({ center, onCenterChange, onMovingChange, pins =
         if (frame) return
         frame = requestAnimationFrame(() => { frame = 0; updateCamera() })
       })
-      m.on('movestart', () => { setMoving(true); latest.current.onMovingChange?.(true); setSelected(null) })
+      m.on('movestart', () => { if (cancelled || fallbackRequested) return; setMoving(true); latest.current.onMovingChange?.(true); setSelected(null) })
       m.on('moveend', () => {
         if (cancelled || fallbackRequested) return
         updateCamera()
@@ -165,8 +169,10 @@ function VectorCoachLocationMap({ center, onCenterChange, onMovingChange, pins =
     const el = viewport.current
     if (!ready || !m || !el || !fitRequest) return
     const zoom = vectorZoom(measuredRadiusZoom(fitRequest, el.getBoundingClientRect()))
+    // Consume the command before animating so a later renderer switch cannot replay it.
+    onFitConsumed?.(fitRequest)
     m.easeTo({ center: [fitRequest.point.lon, fitRequest.point.lat], zoom, duration: 300 })
-  }, [ready, fitRequest])
+  }, [ready, fitRequest, onFitConsumed])
 
   const searchCurrent = () => {
     const m = map.current
@@ -242,9 +248,9 @@ function VectorCoachLocationMap({ center, onCenterChange, onMovingChange, pins =
         </div>
       </div>
       {failed && <div role="status" className="flex items-center justify-between gap-2 px-3 py-2 text-xs text-muted"><span>{t('coachSpace.directory.tileError')}</span><button type="button" className="min-h-10 rounded-lg bg-surface px-3 font-semibold" onClick={() => {
-        const p = map.current?.getCenter()
-        if (p) onCenterChange(cameraPoint(p.lng, p.lat))
-        onFallback()
+        const m = map.current
+        const p = m?.getCenter()
+        onFallback(m && p ? { center: cameraPoint(p.lng, p.lat), zoom: m.getZoom() + 1 } : undefined)
       }}>{t('coachSpace.directory.map')} ↻</button></div>}
       {active.length > 0 && <div className="space-y-2 rounded-t-2xl border-t border-line bg-card p-3 shadow-sm">
         <div className="flex justify-between items-center"><p className="text-xs font-semibold text-muted">{t('coachSpace.directory.selectedCoaches')}</p><button type="button" aria-label={t('coachSpace.directory.closeMapSelection')} className="grid size-11 place-items-center rounded-full bg-surface text-xl" onClick={() => setSelected(null)}>×</button></div>

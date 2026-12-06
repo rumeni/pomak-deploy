@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
@@ -35,6 +35,12 @@ export function FindCoachPage() {
   const [gpsFix, setGpsFix] = useState<LocationFix | null>(null)
   const [searchSource, setSearchSource] = useState<'gps' | 'map' | null>(null)
   const [fitRequest, setFitRequest] = useState<RadiusFit | null>(null)
+  const [cameraMoving, setCameraMoving] = useState(false)
+  const movingRef = useRef(false)
+  const updateMoving = useCallback((moving: boolean) => { movingRef.current = moving; setCameraMoving(moving) }, [])
+  const consumeFit = useCallback((request: RadiusFit) => {
+    setFitRequest(current => current === request ? null : current)
+  }, [])
   const [resultsOpen, setResultsOpen] = useState(true)
   const [mapFiltersOpen, setMapFiltersOpen] = useState(false)
   const [radius, setRadius] = useState<number>(DEFAULT_RADIUS_KM)
@@ -58,6 +64,7 @@ export function FindCoachPage() {
     try {
       const point = await currentPoint()
       setGpsFix(point)
+      updateMoving(false)
       setFitRequest(null)
       setCenter(point)
       setMapZoom(nearbyZoom(point, radius))
@@ -72,6 +79,7 @@ export function FindCoachPage() {
     }
   }
   const showMap = () => {
+    updateMoving(false)
     if (!map) {
       const point = cameraAnchor ?? pins[0]?.location ?? SERBIA
       setFitRequest(null)
@@ -91,6 +99,9 @@ export function FindCoachPage() {
     setFitRequest({ point: rounded, radiusKm: radius })
   }
   const changeRadius = (km: number) => {
+    // Establish the first search anchor only after the live camera has settled.
+    // Subsequent radius changes can reuse the committed anchor during animation.
+    if (map && !cameraAnchor && movingRef.current) return
     setRadius(km)
     // A chip is a search action, not merely a future preference. Keep the
     // committed anchor until the user explicitly searches a different area.
@@ -173,7 +184,7 @@ export function FindCoachPage() {
               </div>
             </div>
             <div role="group" aria-labelledby="coach-radius-label" className="grid grid-cols-5 gap-1 rounded-full bg-surface p-1 ring-1 ring-line/60">
-              {RADII.map(km => <button key={km} type="button" disabled={locating} aria-pressed={radius === km} onClick={() => changeRadius(km)} className={`min-h-11 rounded-full px-1 text-xs font-bold tabular-nums transition-colors ${radius === km ? 'bg-accent text-black shadow-sm' : 'text-muted hover:bg-card'}`}>{km} km</button>)}
+              {RADII.map(km => <button key={km} type="button" disabled={locating || (map && !cameraAnchor && cameraMoving)} aria-pressed={radius === km} onClick={() => changeRadius(km)} className={`min-h-11 rounded-full px-1 text-xs font-bold tabular-nums transition-colors ${radius === km ? 'bg-accent text-black shadow-sm' : 'text-muted hover:bg-card'}`}>{km} km</button>)}
             </div>
           </div>}
           {origin && <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-1 text-xs font-medium text-muted" role="status">
@@ -183,7 +194,7 @@ export function FindCoachPage() {
           {origin && !map && <p className="text-xs text-muted">{t('coachSpace.directory.nearbyHint')}</p>}
         </div>
         {map && <section className="flex flex-col gap-2">
-          <CoachLocationMap key={mapVersion} center={center} onCenterChange={setCenter} pins={pins} userPoint={gpsFix} searchPoint={origin} manualSearch={searchSource === 'map'} accuracyMeters={gpsFix?.accuracy} radiusKm={filters.radius_km} fitRequest={fitRequest} initialZoom={mapZoom} onLocate={() => void locate()} locating={locating} onSearch={searchMap} />
+          <CoachLocationMap key={mapVersion} center={center} onCenterChange={setCenter} onMovingChange={updateMoving} onFitConsumed={consumeFit} pins={pins} userPoint={gpsFix} searchPoint={origin} manualSearch={searchSource === 'map'} accuracyMeters={gpsFix?.accuracy} radiusKm={filters.radius_km} fitRequest={fitRequest} initialZoom={mapZoom} onLocate={() => void locate()} locating={locating} onSearch={searchMap} />
           <div className="rounded-2xl bg-card px-3 py-1 ring-1 ring-line/60">
             <button type="button" aria-expanded={resultsOpen} onClick={() => setResultsOpen(v => !v)} className="flex min-h-11 w-full items-center justify-between gap-2 text-sm font-bold">
               <span>{t('coachSpace.directory.resultsCount', { count: rows.length })}</span>

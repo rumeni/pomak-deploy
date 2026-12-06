@@ -299,6 +299,50 @@ describe('coach directory location search', () => {
     expect(host.querySelector('[data-search-radius="10"]')).not.toBeNull()
   })
 
+  it('waits for an unfiltered camera pan to settle before creating the first radius anchor', async () => {
+    await mount(true)
+    await act(async () => { button('coachSpace.directory.map')!.click() })
+    await vi.waitFor(async () => { await settle(); expect(button('coachSpace.directory.searchHere')?.disabled).toBe(false) })
+    const requests = server.gets.length
+    await act(async () => {
+      camera.handlers.get('movestart')!()
+      camera.center = [20.42, 44.81]
+    })
+    expect(button('10 km')?.disabled).toBe(true)
+    await act(async () => { button('10 km')!.click() })
+    await settle()
+    expect(server.gets.length).toBe(requests)
+    await act(async () => {
+      camera.center = [20.45, 44.82]
+      camera.handlers.get('moveend')!()
+    })
+    expect(button('10 km')?.disabled).toBe(false)
+    await act(async () => { button('10 km')!.click() })
+    await settle()
+    expect(server.gets.at(-1)?.params).toEqual({ lat: 44.82, lon: 20.45, radius_km: 10 })
+  })
+
+  it('retains the explored center and zoom on fallback after a consumed fit', async () => {
+    await mount(true)
+    await act(async () => { button('coachSpace.directory.map')!.click() })
+    await vi.waitFor(async () => { await settle(); expect(button('coachSpace.directory.searchHere')?.disabled).toBe(false) })
+    await act(async () => { button('5 km')!.click() })
+    await settle()
+    await act(async () => {
+      camera.handlers.get('movestart')!()
+      camera.center = [20.45, 44.82]
+      camera.zoom = 13
+      camera.handlers.get('moveend')!()
+    })
+    await act(async () => { camera.handlers.get('webglcontextlost')!() })
+    await settle()
+    expect(host.querySelector('a[href="https://www.openstreetmap.org/copyright"]')).not.toBeNull()
+    expect(host.textContent).toContain('500 m')
+    await act(async () => { button('coachSpace.directory.searchHere')!.click() })
+    await settle()
+    expect(server.gets.at(-1)?.params).toEqual({ lat: 44.82, lon: 20.45, radius_km: 5 })
+  })
+
   it('rejects coarse location without sending a nearby search', async () => {
     vi.mocked(currentPoint).mockRejectedValue(new Error('imprecise'))
     await mount(true)

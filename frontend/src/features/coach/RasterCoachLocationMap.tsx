@@ -18,7 +18,7 @@ function LocateIcon() {
 }
 const control = 'grid size-11 place-items-center rounded-full bg-card/95 text-ink shadow-lg ring-1 ring-line/70 backdrop-blur disabled:opacity-50'
 
-export function RasterCoachLocationMap({ center, onCenterChange, onMovingChange, pins = [], userPoint, searchPoint = userPoint, manualSearch = false, accuracyMeters, radiusKm, fitRequest, picker = false, initialZoom = 7, onLocate, locating = false, onSearch }: {
+export function RasterCoachLocationMap({ center, onCenterChange, onMovingChange, pins = [], userPoint, searchPoint = userPoint, manualSearch = false, accuracyMeters, radiusKm, fitRequest, onFitConsumed, picker = false, initialZoom = 7, onLocate, locating = false, onSearch }: {
   center: Point
   onCenterChange: (point: Point) => void
   onMovingChange?: (moving: boolean) => void
@@ -27,6 +27,7 @@ export function RasterCoachLocationMap({ center, onCenterChange, onMovingChange,
   searchPoint?: Point | null
   manualSearch?: boolean
   fitRequest?: RadiusFit | null
+  onFitConsumed?: (request: RadiusFit) => void
   accuracyMeters?: number
   radiusKm?: number
   picker?: boolean
@@ -67,7 +68,8 @@ export function RasterCoachLocationMap({ center, onCenterChange, onMovingChange,
     onCenterChange(next.center)
     setZoom(next.zoom)
     setSelected(null)
-  }, [fitRequest, onCenterChange])
+    onFitConsumed?.(fitRequest)
+  }, [fitRequest, onCenterChange, onFitConsumed])
 
   function apply(next: View) {
     view.current = next
