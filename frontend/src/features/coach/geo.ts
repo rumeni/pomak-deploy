@@ -2,6 +2,7 @@ export type Point = { lat: number; lon: number }
 export type LocationFix = Point & { accuracy: number }
 export const SERBIA: Point = { lat: 44.1, lon: 20.8 }
 export const RADII = [1, 5, 10, 25, 50] as const
+export const DEFAULT_RADIUS_KM = 5
 export const MAX_LAT = 85
 
 export function publicPoint(lat: number | null | undefined, lon: number | null | undefined): Point | null {
@@ -62,6 +63,20 @@ export function radiusZoom(point: Point, radiusKm: number, width = 320): number 
   const diameter = Math.max(1, 2 * radiusKm)
   const kmPerWorld = 40075.017 * Math.cos(point.lat * Math.PI / 180)
   return Math.max(3, Math.min(17, Math.log2(kmPerWorld * Math.max(160, width - 64) / (256 * diameter))))
+}
+
+/** GPS opens at neighborhood scale; fitting the search radius is a separate action. */
+export function nearbyZoom(point: Point, radiusKm: number): number {
+  return Math.min(17, Math.max(14, radiusZoom(point, radiusKm)))
+}
+
+/** A metric distance scale using a round 1/2/5 step in at most 92 CSS pixels. */
+export function mapScale(point: Point, zoom: number): { meters: number; pixels: number } {
+  const metersPerPixel = 40075017 * Math.cos(point.lat * Math.PI / 180) / (256 * 2 ** zoom)
+  const max = metersPerPixel * 92
+  const magnitude = 10 ** Math.floor(Math.log10(max))
+  const meters = [5, 2, 1].map(n => n * magnitude).find(n => n <= max) ?? magnitude
+  return { meters, pixels: meters / metersPerPixel }
 }
 
 /** Keep the geographic point under a finger fixed while dragging or pinching. */
