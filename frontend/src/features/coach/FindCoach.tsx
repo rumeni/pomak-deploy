@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
 import { Button, Card, FormError, LoadingScreen, ScreenHeader, selectClass } from '../../components/ui'
 import { errorMessage } from '../../lib/api'
@@ -26,7 +26,8 @@ export function FindCoachPage() {
   const [filters, setFilters] = useState(NO_FILTERS)
   const directory = useDirectory(filters)
   const set = (patch: Partial<DirectoryFilters>) => setFilters((f) => ({ ...f, ...patch }))
-  const [map, setMap] = useState(false)
+  const [params] = useSearchParams()
+  const [map, setMap] = useState(() => params.get('view') === 'map')
   const [center, setCenter] = useState<Point>(SERBIA)
   const [mapZoom, setMapZoom] = useState(7)
   const [mapVersion, setMapVersion] = useState(0)
@@ -263,18 +264,25 @@ export function CoachPreviewList() {
   const { t } = useTranslation()
   const directory = useDirectory(NO_FILTERS)
   const coaches = directory.data?.coaches ?? []
-  if (directory.isLoading) return <p className="text-sm text-muted">{t('common.loading')}</p>
-  if (directory.isError && !directory.data) return <FormError message={errorMessage(directory.error)} />
-  if (!coaches.length) return <p className="text-sm text-muted">{t('coachSpace.directory.emptyTab')}</p>
   return (
-    <>
-      <ul className="flex flex-col gap-2">
-        {coaches.slice(0, 3).map((coach) => <CoachRow key={coach.id} coach={coach} />)}
-      </ul>
-      <Link to="/treneri" className="app-button mt-3 inline-flex min-h-12 w-full items-center justify-center bg-brand px-5 font-semibold text-white">
-        {t('coachSpace.directory.seeAll', { count: coaches.length })}
+    <div className="flex flex-col gap-3">
+      <p className="text-sm leading-relaxed text-muted">{t('coachSpace.directory.discoveryHint')}</p>
+      <Link to="/treneri" className="app-button flex min-h-12 w-full items-center justify-center gap-2 bg-accent px-4 font-bold text-black">
+        <svg aria-hidden className="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+        {t('coachSpace.directory.exploreCoaches')}
+        <svg aria-hidden className="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6"/></svg>
       </Link>
-    </>
+      <Link to="/treneri?view=map" className="app-button flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line bg-surface px-3 text-sm font-semibold text-ink">
+        <svg aria-hidden className="size-5 shrink-0 text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/></svg>
+        {t('coachSpace.directory.exploreMap')}
+      </Link>
+      {directory.isLoading ? <p className="text-sm text-muted">{t('common.loading')}</p>
+        : directory.isError && !directory.data ? <FormError message={errorMessage(directory.error)} />
+        : !coaches.length ? <p className="text-sm text-muted">{t('coachSpace.directory.emptyTab')}</p>
+        : <ul className="flex flex-col gap-2">
+            {coaches.slice(0, 3).map((coach) => <CoachRow key={coach.id} coach={coach} />)}
+          </ul>}
+    </div>
   )
 }
 

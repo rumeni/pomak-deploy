@@ -119,7 +119,7 @@ function CodeEntry({ open, onOpen, children }: { open: boolean; onOpen: () => vo
 
 const BENEFITS = ['plan', 'feedback', 'sessions', 'privacy'] as const
 
-/** No coach yet: a request waiting (or its answer), what a coach adds, how it works, a few coaches. */
+/** No coach yet: a request waiting (or its answer), discovery, and what a coach adds. */
 function FindCoachCard() {
   const { t } = useTranslation()
   const requests = useMyRequests()
@@ -141,14 +141,6 @@ function FindCoachCard() {
 
       {latest?.status !== 'pending' && (
         <Card title={t('coachSpace.directory.findTitle')}>
-          <ol className="mb-4 grid grid-cols-3 gap-2 text-center text-xs">
-            {(['step1', 'step2', 'step3'] as const).map((step, i) => (
-              <li key={step} className="flex flex-col items-center gap-1.5 rounded-xl bg-surface px-1.5 py-2.5">
-                <span className="flex size-6 items-center justify-center rounded-full bg-brand text-[11px] font-bold text-white">{i + 1}</span>
-                <span className="font-medium leading-tight">{t(`coachSpace.directory.${step}`)}</span>
-              </li>
-            ))}
-          </ol>
           <CoachPreviewList />
         </Card>
       )}
