@@ -51,7 +51,7 @@ export function CoachLocationMap({ center, onCenterChange, pins = [], userPoint,
     measure()
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null
     observer?.observe(el)
-    return () => observer?.disconnect()
+    return () => { observer?.disconnect() }
   }, [])
 
   function apply(next: View) {
@@ -79,6 +79,7 @@ export function CoachLocationMap({ center, onCenterChange, pins = [], userPoint,
     const prev = pointers.current.get(e.pointerId)
     if (!prev) return
     const next = point(e)
+    if (next.x === prev.x && next.y === prev.y) return
     const other = [...pointers.current.entries()].find(([id]) => id !== e.pointerId)?.[1]
     pointers.current.set(e.pointerId, next)
     const v = view.current
@@ -164,7 +165,7 @@ export function CoachLocationMap({ center, onCenterChange, pins = [], userPoint,
           </button>
         })}
         {picker && <span aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 z-30 -translate-x-1/2 -translate-y-full drop-shadow-md"><svg width="36" height="44" viewBox="0 0 36 44" fill="#2563eb" stroke="white" strokeWidth="2"><path d="M18 42C14 34 3 25 3 17a15 15 0 1 1 30 0c0 8-11 17-15 25Z"/><circle cx="18" cy="17" r="5" fill="white" stroke="none"/></svg></span>}
-        {onSearch && <div className="absolute left-0 right-0 top-3 z-30 flex justify-center px-14 pointer-events-none"><button type="button" onClick={onSearch} disabled={locating || moving} className="pointer-events-auto min-h-11 rounded-full bg-card px-4 text-sm font-bold shadow-lg ring-1 ring-line/60 disabled:opacity-60">{t('coachSpace.directory.searchHere')}</button></div>}
+        {onSearch && <div className="pointer-events-none absolute inset-x-0 top-3 z-30 flex justify-center pl-3 pr-16"><button type="button" onClick={onSearch} disabled={locating || moving} className="pointer-events-auto min-h-11 rounded-full bg-card px-4 text-sm font-bold shadow-lg ring-1 ring-line/60 disabled:opacity-60">{t('coachSpace.directory.searchHere')}</button></div>}
         <div className="absolute right-3 top-3 z-30 flex flex-col gap-2">
           {onLocate && <button type="button" className={control} aria-label={t('coachSpace.directory.nearMe')} disabled={locating} onClick={onLocate}><LocateIcon /></button>}
           <div className="flex flex-col divide-y divide-line overflow-hidden rounded-xl bg-card shadow-md ring-1 ring-line/60">

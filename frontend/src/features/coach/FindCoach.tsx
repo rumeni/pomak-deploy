@@ -35,7 +35,7 @@ export function FindCoachPage() {
   const [radius, setRadius] = useState(10)
   const origin = publicPoint(filters.lat, filters.lon)
   const rows = directory.isPlaceholderData ? [] : (directory.data?.coaches ?? [])
-  const pins = rows.flatMap((coach) => coach.location ? [{ id: coach.id, label: coach.name, location: coach.location, href: '/treneri/' + coach.id }] : [])
+  const pins = rows.flatMap((coach) => coach.location ? [{ id: coach.id, label: coach.name, location: coach.location, href: '/treneri/' + coach.id, photo: coachPhotoPath(coach), detail: [coach.gym_name, coach.city].filter(Boolean).join(', '), distance: coach.distance_km !== undefined ? t('coachSpace.directory.distance', { km: coach.distance_km.toLocaleString(getFormatLocale(), { maximumFractionDigits: 2 }) }) : undefined }] : [])
   const filtered = filters.city || filters.mode || filters.specialty || filters.q || origin
   const searchAt = (point: Point, km = radius) => {
     const rounded = publicPoint(point.lat, point.lon)
@@ -51,7 +51,8 @@ export function FindCoachPage() {
     try {
       const point = await currentPoint()
       setCenter(point)
-      setMapZoom(12)
+      setMapZoom(radius <= 1 ? 14 : radius <= 5 ? 12 : radius <= 10 ? 11 : 10)
+      setMap(true)
       setMapVersion((v) => v + 1)
       searchAt(point)
     } catch {
@@ -63,7 +64,7 @@ export function FindCoachPage() {
   const showMap = () => {
     if (!map) {
       setCenter(origin ?? pins[0]?.location ?? SERBIA)
-      setMapZoom(origin ? 12 : pins.length === 1 ? 13 : 7)
+      setMapZoom(origin ? (radius <= 1 ? 14 : radius <= 5 ? 12 : radius <= 10 ? 11 : 10) : pins.length === 1 ? 13 : 7)
     }
     setMap(!map)
   }
@@ -76,7 +77,7 @@ export function FindCoachPage() {
     <div className="min-h-full pb-10">
       <ScreenHeader title={t('coachSpace.directory.title')} onBack={() => navigate('/trener')} />
       <div className="mx-auto flex max-w-xl flex-col gap-3 p-4">
-        <p className="text-sm text-muted">{t('coachSpace.directory.intro')}</p>
+        {!map && <p className="text-sm text-muted">{t('coachSpace.directory.intro')}</p>}
         <div className="flex flex-col gap-2 rounded-2xl bg-card p-3 shadow-sm ring-1 ring-line/60">
           <label className="sr-only" htmlFor="coach-search">{t('coachSpace.directory.search')}</label>
           <input
@@ -87,7 +88,7 @@ export function FindCoachPage() {
             placeholder={t('coachSpace.directory.search')}
             className="app-input min-h-12 w-full rounded-2xl border border-line bg-surface px-4 text-base outline-none focus:border-brand"
           />
-          <div className="grid grid-cols-2 gap-2 [&>select:last-child]:col-span-2 min-[520px]:grid-cols-3 min-[520px]:[&>select:last-child]:col-span-1">
+          <div className="grid grid-cols-2 gap-2 [&>select]:min-w-0 [&>select]:w-full [&>select]:text-sm [&>select:last-child]:col-span-2 min-[520px]:grid-cols-3 min-[520px]:[&>select:last-child]:col-span-1">
             <select aria-label={t('coachSpace.profile.city')} value={filters.city} onChange={(e) => set({ city: e.target.value })} className={selectClass}>
               <option value="">{t('coachSpace.directory.anyCity')}</option>
               {directory.data?.cities.map((city) => <option key={city} value={city}>{city}</option>)}
@@ -104,7 +105,7 @@ export function FindCoachPage() {
           </div>
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="secondary" className="flex-1" disabled={locating} onClick={() => void locate()}>{t(locating ? 'coachSpace.directory.locating' : 'coachSpace.directory.nearMe')}</Button>
-            <Button type="button" variant="secondary" className="flex-1" onClick={showMap}>{t(map ? 'coachSpace.directory.list' : 'coachSpace.directory.map')}</Button>
+            <Button type="button" variant="secondary" className="flex-1 gap-2" onClick={showMap}>{map ? <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg> : <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/></svg>}{t(map ? 'coachSpace.directory.list' : 'coachSpace.directory.map')}</Button>
           </div>
           {locationError && <p role="alert" className="text-sm text-danger">{t('coachSpace.directory.locationError')}</p>}
           {(origin || map) && <div className="flex flex-wrap items-center gap-2">
@@ -122,11 +123,13 @@ export function FindCoachPage() {
           </div>}
           {origin && <p className="text-xs text-muted">{t('coachSpace.directory.nearbyHint')}</p>}
         </div>
-        {map && <Card>
-          <CoachLocationMap key={mapVersion} center={center} onCenterChange={setCenter} pins={pins} userPoint={origin} radiusKm={filters.radius_km} picker initialZoom={mapZoom} />
-          <Button type="button" variant="secondary" className="mt-2 w-full" disabled={locating} onClick={() => searchAt(center)}>{t('coachSpace.directory.searchHere')}</Button>
-          <p className="mt-2 text-xs text-muted">{t('coachSpace.directory.mapHint')}</p>
-        </Card>}
+        {map && <section className="flex flex-col gap-2">
+          <CoachLocationMap key={mapVersion} center={center} onCenterChange={setCenter} pins={pins} userPoint={origin} radiusKm={filters.radius_km} initialZoom={mapZoom} onLocate={() => void locate()} locating={locating} onSearch={() => searchAt(center)} />
+          <div className="flex items-start justify-between gap-3 px-1">
+            <p className="text-xs text-muted">{t('coachSpace.directory.mapHint')}</p>
+            <span className="shrink-0 text-xs font-semibold text-brand-dark">{t('coachSpace.directory.mapCount', { count: pins.length })}</span>
+          </div>
+        </section>}
 
         {(directory.isLoading || directory.isPlaceholderData) && <p className="py-4 text-center text-muted">{t('common.loading')}</p>}
         {directory.isError && !directory.data && (
