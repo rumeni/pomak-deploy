@@ -92,7 +92,13 @@ vi.mock('maplibre-gl', () => ({
     getStyle() { return { layers: [] } }
     setLayoutProperty() {}
     jumpTo(options: { center: [number, number] }) { camera.center = options.center }
-    easeTo(options: { zoom: number }) { camera.zoom = options.zoom }
+    isMoving() { return false }
+    easeTo(options: { zoom: number; center?: [number, number] }) {
+      camera.handlers.get('movestart')?.()
+      if (options.center) camera.center = options.center
+      camera.zoom = options.zoom
+      camera.handlers.get('moveend')?.()
+    }
   },
 }))
 const { CoachPublicPage, FindCoachPage } = await import('./FindCoach')
@@ -231,7 +237,7 @@ describe('coach directory location search', () => {
     expect(host.querySelector('[aria-label="coachSpace.directory.gpsLocation"]')).not.toBeNull()
   })
 
-  it('keeps advanced filters out of the way until requested and changes radius without resetting GPS camera', async () => {
+  it('keeps advanced filters hidden and fits every radius around the committed GPS anchor', async () => {
     vi.mocked(currentPoint).mockResolvedValue({ lat: 44.812345, lon: 20.456789, accuracy: 18 })
     await mount(true)
     expect(host.querySelector('select')).toBeNull()
@@ -246,9 +252,95 @@ describe('coach directory location search', () => {
     await settle()
     expect(button('1 km')?.getAttribute('aria-pressed')).toBe('true')
     expect(server.gets.at(-1)?.params).toEqual({ lat: 44.812, lon: 20.457, radius_km: 1 })
-    expect(camera.zoom).toBe(before)
+    expect(camera.zoom).toBeLessThan(before)
+    const small = camera.zoom
+    expect(camera.center).toEqual([20.456789, 44.812345])
+    expect(host.querySelector('[data-search-radius="1"]')).not.toBeNull()
+    await act(async () => { button('25 km')!.click() })
+    await settle()
+    expect(camera.zoom).toBeLessThan(small)
+    expect(camera.center).toEqual([20.456789, 44.812345])
+    expect(server.gets.at(-1)?.params).toEqual({ lat: 44.812, lon: 20.457, radius_km: 25 })
+    expect(host.querySelector('[data-search-radius="25"]')).not.toBeNull()
     await act(async () => { button('coachSpace.directory.fitArea')!.click() })
-    await vi.waitFor(async () => { await settle(); expect(camera.zoom).toBeLessThan(before) })
+    await settle()
+    expect(camera.center).toEqual([20.456789, 44.812345])
+  })
+
+  it('uses the live map center for explicit area search and retains the GPS marker separately', async () => {
+    vi.mocked(currentPoint).mockResolvedValue({ lat: 44.812345, lon: 20.456789, accuracy: 18 })
+    await mount(true)
+    await act(async () => { button('coachSpace.directory.nearMe')!.click() })
+    await vi.waitFor(async () => { await settle(); expect(button('coachSpace.directory.searchHere')?.disabled).toBe(false) })
+    await act(async () => { camera.center = [20.5, 44.85] })
+    await act(async () => { button('coachSpace.directory.searchHere')!.click() })
+    await settle()
+    expect(server.gets.at(-1)?.params).toEqual({ lat: 44.85, lon: 20.5, radius_km: 5 })
+    expect(host.textContent).toContain('coachSpace.directory.selectedArea')
+    expect(host.querySelector('[aria-label="coachSpace.directory.searchCenter"]')).not.toBeNull()
+    await act(async () => { button('10 km')!.click() })
+    await settle()
+    expect(server.gets.at(-1)?.params).toEqual({ lat: 44.85, lon: 20.5, radius_km: 10 })
+    expect(camera.center).toEqual([20.5, 44.85])
+    await act(async () => { button('coachSpace.directory.nearMe')!.click() })
+    await settle()
+    expect(server.gets.at(-1)?.params).toEqual({ lat: 44.812, lon: 20.457, radius_km: 10 })
+    expect(host.textContent).toContain('coachSpace.directory.aroundYou')
+    expect(host.querySelector('[aria-label="coachSpace.directory.searchCenter"]')).toBeNull()
+  })
+
+  it('selecting a radius on an unfiltered map searches immediately', async () => {
+    await mount(true)
+    await act(async () => { button('coachSpace.directory.map')!.click() })
+    await vi.waitFor(async () => { await settle(); expect(button('coachSpace.directory.searchHere')?.disabled).toBe(false) })
+    await act(async () => { button('10 km')!.click() })
+    await settle()
+    expect(server.gets.at(-1)?.params).toEqual({ lat: 45.255, lon: 19.845, radius_km: 10 })
+    expect(host.querySelector('[data-search-radius="10"]')).not.toBeNull()
+  })
+
+  it('waits for an unfiltered camera pan to settle before creating the first radius anchor', async () => {
+    await mount(true)
+    await act(async () => { button('coachSpace.directory.map')!.click() })
+    await vi.waitFor(async () => { await settle(); expect(button('coachSpace.directory.searchHere')?.disabled).toBe(false) })
+    const requests = server.gets.length
+    await act(async () => {
+      camera.handlers.get('movestart')!()
+      camera.center = [20.42, 44.81]
+    })
+    expect(button('10 km')?.disabled).toBe(true)
+    await act(async () => { button('10 km')!.click() })
+    await settle()
+    expect(server.gets.length).toBe(requests)
+    await act(async () => {
+      camera.center = [20.45, 44.82]
+      camera.handlers.get('moveend')!()
+    })
+    expect(button('10 km')?.disabled).toBe(false)
+    await act(async () => { button('10 km')!.click() })
+    await settle()
+    expect(server.gets.at(-1)?.params).toEqual({ lat: 44.82, lon: 20.45, radius_km: 10 })
+  })
+
+  it('retains the explored center and zoom on fallback after a consumed fit', async () => {
+    await mount(true)
+    await act(async () => { button('coachSpace.directory.map')!.click() })
+    await vi.waitFor(async () => { await settle(); expect(button('coachSpace.directory.searchHere')?.disabled).toBe(false) })
+    await act(async () => { button('5 km')!.click() })
+    await settle()
+    await act(async () => {
+      camera.handlers.get('movestart')!()
+      camera.center = [20.45, 44.82]
+      camera.zoom = 13
+      camera.handlers.get('moveend')!()
+    })
+    await act(async () => { camera.handlers.get('webglcontextlost')!() })
+    await settle()
+    expect(host.querySelector('a[href="https://www.openstreetmap.org/copyright"]')).not.toBeNull()
+    expect(host.textContent).toContain('500 m')
+    await act(async () => { button('coachSpace.directory.searchHere')!.click() })
+    await settle()
+    expect(server.gets.at(-1)?.params).toEqual({ lat: 44.82, lon: 20.45, radius_km: 5 })
   })
 
   it('rejects coarse location without sending a nearby search', async () => {
