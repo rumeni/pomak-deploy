@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import type { Map as VectorMap } from 'maplibre-gl'
@@ -50,7 +50,9 @@ function VectorCoachLocationMap({ center, onCenterChange, onMovingChange, pins =
   const viewport = useRef<HTMLDivElement>(null)
   const map = useRef<VectorMap | null>(null)
   const latest = useRef({ center, initialZoom, onCenterChange, onMovingChange, onFallback, dark })
-  latest.current = { center, initialZoom, onCenterChange, onMovingChange, onFallback, dark }
+  useLayoutEffect(() => {
+    latest.current = { center, initialZoom, onCenterChange, onMovingChange, onFallback, dark }
+  }, [center, initialZoom, onCenterChange, onMovingChange, onFallback, dark])
   const style = useRef<string | null>(null)
 
   useEffect(() => {
