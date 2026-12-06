@@ -1,4 +1,5 @@
 export type Point = { lat: number; lon: number }
+export type LocationFix = Point & { accuracy: number }
 export const SERBIA: Point = { lat: 44.1, lon: 20.8 }
 export const RADII = [1, 5, 10, 25, 50] as const
 export const MAX_LAT = 85
@@ -21,15 +22,46 @@ export function unproject(x: number, y: number, zoom: number): Point {
   return { lat: Math.max(-MAX_LAT, Math.min(MAX_LAT, lat)), lon: ((x / size * 360 % 360) + 360) % 360 - 180 }
 }
 
-export function currentPoint(): Promise<Point> {
+/** Obtain a fresh device fix rather than accepting a city-level network estimate. */
+export function currentPoint(geolocation: Geolocation | undefined = globalThis.navigator?.geolocation): Promise<LocationFix> {
   return new Promise((resolve, reject) => {
-    if (!navigator.geolocation) { reject(new Error('unavailable')); return }
-    navigator.geolocation.getCurrentPosition(({ coords }) => {
-      const point = publicPoint(coords.latitude, coords.longitude)
-      if (point) resolve(point)
-      else reject(new Error('invalid'))
-    }, reject, { enableHighAccuracy: false, timeout: 12000, maximumAge: 60000 })
+    if (!geolocation) { reject(new Error('unavailable')); return }
+    let id: number | undefined
+    let finished = false
+    let best: LocationFix | undefined
+    const finish = (fix?: LocationFix, reason = 'imprecise') => {
+      if (finished) return
+      finished = true
+      clearTimeout(timer)
+      if (id !== undefined) geolocation.clearWatch(id)
+      if (fix) resolve(fix)
+      else reject(new Error(reason))
+    }
+    const timer = setTimeout(() => finish(best && best.accuracy <= 250 ? best : undefined), 15000)
+    try {
+      id = geolocation.watchPosition(({ coords, timestamp }) => {
+        if (finished || Date.now() - timestamp > 30000) return
+        const { latitude: lat, longitude: lon, accuracy } = coords
+        if (!publicPoint(lat, lon) || !Number.isFinite(accuracy) || accuracy <= 0) return
+        const fix = { lat, lon, accuracy }
+        if (!best || fix.accuracy < best.accuracy) best = fix
+        if (fix.accuracy <= 100) finish(fix)
+      }, (error) => {
+        if (error.code === 1) finish(undefined, 'denied')
+        else if (error.code !== 3 && !best) finish(undefined, 'unavailable')
+      }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 })
+      if (finished) geolocation.clearWatch(id)
+    } catch {
+      finish(undefined, 'unavailable')
+    }
   })
+}
+
+/** Fit the selected radius in a narrow phone viewport using legacy 256px world zoom. */
+export function radiusZoom(point: Point, radiusKm: number, width = 320): number {
+  const diameter = Math.max(1, 2 * radiusKm)
+  const kmPerWorld = 40075.017 * Math.cos(point.lat * Math.PI / 180)
+  return Math.max(3, Math.min(17, Math.log2(kmPerWorld * Math.max(160, width - 64) / (256 * diameter))))
 }
 
 /** Keep the geographic point under a finger fixed while dragging or pinching. */

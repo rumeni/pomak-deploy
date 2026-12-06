@@ -18,12 +18,14 @@ function LocateIcon() {
 }
 const control = 'grid size-11 place-items-center rounded-xl bg-card text-xl font-semibold text-current shadow-md ring-1 ring-line/60 disabled:opacity-50'
 
-export function RasterCoachLocationMap({ center, onCenterChange, onMovingChange, pins = [], userPoint, radiusKm, picker = false, initialZoom = 7, onLocate, locating = false, onSearch }: {
+export function RasterCoachLocationMap({ center, onCenterChange, onMovingChange, pins = [], userPoint, searchPoint = userPoint, accuracyMeters, radiusKm, picker = false, initialZoom = 7, onLocate, locating = false, onSearch }: {
   center: Point
   onCenterChange: (point: Point) => void
   onMovingChange?: (moving: boolean) => void
   pins?: MapPin[]
   userPoint?: Point | null
+  searchPoint?: Point | null
+  accuracyMeters?: number
   radiusKm?: number
   picker?: boolean
   initialZoom?: number
@@ -147,19 +149,22 @@ export function RasterCoachLocationMap({ center, onCenterChange, onMovingChange,
   }
   const active = selected ? pins.filter((pin) => selected.includes(pin.id)) : []
   const user = userPoint ? position(userPoint) : null
-  const radiusPixels = userPoint && radiusKm ? radiusKm * 256 * 2 ** zoom / (40075.017 * Math.cos(userPoint.lat * Math.PI / 180)) : 0
+  const search = searchPoint ? position(searchPoint) : null
+  const radiusPixels = searchPoint && radiusKm ? radiusKm * 256 * 2 ** zoom / (40075.017 * Math.cos(searchPoint.lat * Math.PI / 180)) : 0
+  const accuracyPixels = userPoint && accuracyMeters ? Math.max(8, accuracyMeters / 1000 * 256 * 2 ** zoom / (40075.017 * Math.cos(userPoint.lat * Math.PI / 180))) : 0
   return (
     <div className="relative overflow-hidden rounded-2xl border border-line bg-card">
       <div ref={viewport} role="region" aria-label={t('coachSpace.directory.map')} tabIndex={0}
-        className={`relative h-[min(52dvh,420px)] min-h-[280px] w-full touch-none select-none overflow-hidden bg-surface outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand ${moving ? 'cursor-grabbing' : 'cursor-grab'}`}
+        className={`relative h-[min(58dvh,520px)] min-h-[300px] w-full touch-none select-none overflow-hidden bg-surface outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand ${moving ? 'cursor-grabbing' : 'cursor-grab'}`}
         onPointerDown={down} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end} onKeyDown={keyboard}
         onDoubleClick={(e) => { if (!(e.target as Element).closest('button,a')) changeZoom(1) }}>
         {tiles.map((tile) => <img key={tile.key} src={tile.url} alt="" draggable={false} onError={() => setFailed(true)}
           className="pointer-events-none absolute max-w-none" style={{ left: tile.x, top: tile.y, width: tileSize + 0.5, height: tileSize + 0.5 }} />)}
-        {user && radiusPixels > 0 && radiusPixels < Math.max(size.width, size.height) * 8 && <span aria-hidden
+        {search && radiusPixels > 0 && radiusPixels < Math.max(size.width, size.height) * 8 && <span aria-hidden
           className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-blue-600/50 bg-blue-500/10"
-          style={{ left: user.x, top: user.y, width: radiusPixels * 2, height: radiusPixels * 2 }} />}
-        {user && visible(user) && <span role="img" aria-label={t('coachSpace.directory.searchCenter')} className="pointer-events-none absolute z-10 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-blue-600 shadow" style={{ left: user.x, top: user.y }} />}
+          style={{ left: search.x, top: search.y, width: radiusPixels * 2, height: radiusPixels * 2 }} />}
+        {user && accuracyPixels > 0 && <span aria-hidden className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2 rounded-full border border-blue-500/50 bg-blue-500/20" style={{ left: user.x, top: user.y, width: accuracyPixels * 2, height: accuracyPixels * 2 }} />}
+        {user && visible(user) && <span role="img" aria-label={t(accuracyMeters ? 'coachSpace.directory.gpsLocation' : 'coachSpace.directory.searchCenter')} className="pointer-events-none absolute z-10 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-blue-600 shadow" style={{ left: user.x, top: user.y }} />}
         {[...groups.entries()].map(([key, group]) => {
           const pos = position(group[0].location)
           const label = group.map((pin) => pin.label).join(', ')

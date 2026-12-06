@@ -332,17 +332,17 @@ export function PublicVenuePicker({ value, onChange }: { value: Point | null; on
   const movingRef = useRef(false)
   const updateMoving = (value: boolean) => { movingRef.current = value; setMoving(value) }
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState(false)
+  const [error, setError] = useState<'unavailable' | 'imprecise' | null>(null)
   const locate = async () => {
     setBusy(true)
-    setError(false)
+    setError(null)
     try {
       setCenter(await currentPoint())
       setZoom(15)
       updateMoving(false)
       setVersion((v) => v + 1)
-    } catch {
-      setError(true)
+    } catch (failure) {
+      setError(failure instanceof Error && failure.message === 'imprecise' ? 'imprecise' : 'unavailable')
     } finally {
       setBusy(false)
     }
@@ -359,7 +359,7 @@ export function PublicVenuePicker({ value, onChange }: { value: Point | null; on
       {open && <>
         <CoachLocationMap key={version} center={center} onCenterChange={setCenter} onMovingChange={updateMoving} picker initialZoom={zoom} />
         <Button type="button" variant="secondary" disabled={busy} onClick={() => void locate()}>{t(busy ? 'coachSpace.directory.locating' : 'coachSpace.directory.useCurrentVenue')}</Button>
-        {error && <p role="alert" className="text-sm text-danger">{t('coachSpace.directory.locationError')}</p>}
+        {error && <p role="alert" className="text-sm text-danger">{t(error === 'imprecise' ? 'coachSpace.directory.locationImprecise' : 'coachSpace.directory.locationError')}</p>}
         <Button type="button" disabled={busy || moving} onClick={() => { if (movingRef.current || busy) return; onChange(publicPoint(center.lat, center.lon)); setOpen(false) }}>{t('coachSpace.directory.confirmVenue')}</Button>
       </>}
     </div>
