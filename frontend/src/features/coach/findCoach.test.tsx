@@ -144,7 +144,11 @@ describe('coach directory location search', () => {
   it('shows a map pin, searches its center and clears the radius filter', async () => {
     await mount(true)
     await act(async () => { button('coachSpace.directory.map')!.click() })
+    const marker = host.querySelector<HTMLButtonElement>('button[aria-label="Ana Trener"]')!
+    expect(marker).not.toBeNull()
+    await act(async () => { marker.click() })
     expect(host.querySelector('a[aria-label="Ana Trener"]')?.getAttribute('href')).toBe('/treneri/coach-1')
+    expect(host.querySelector('button[aria-label="coachSpace.directory.pan_west"]')).toBeNull()
     await act(async () => { button('coachSpace.directory.searchHere')!.click() })
     await settle()
     expect(server.gets.at(-1)?.params).toEqual({ lat: 45.255, lon: 19.845, radius_km: 10 })
