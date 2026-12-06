@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent, type KeyboardEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 
@@ -39,7 +39,7 @@ export function CoachLocationMap({ center, onCenterChange, pins = [], userPoint,
   const viewport = useRef<HTMLDivElement>(null)
   const pointers = useRef(new Map<number, Pixel>())
   const view = useRef<View>({ center, zoom })
-  view.current = { center, zoom }
+  useLayoutEffect(() => { view.current = { center, zoom } }, [center, zoom])
 
   useEffect(() => {
     const el = viewport.current
