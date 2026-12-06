@@ -1,6 +1,6 @@
 export type Point = { lat: number; lon: number }
 export type LocationFix = Point & { accuracy: number }
-export type RadiusFit = { point: Point; radiusKm: number }
+export type RadiusFit = { point: Point; radiusKm: number; zoom?: number }
 export const SERBIA: Point = { lat: 44.1, lon: 20.8 }
 export const RADII = [1, 5, 10, 25, 50] as const
 export const DEFAULT_RADIUS_KM = 5
@@ -25,21 +25,24 @@ export function unproject(x: number, y: number, zoom: number): Point {
 }
 
 /** Obtain a fresh device fix rather than accepting a city-level network estimate. */
-export function currentPoint(geolocation: Geolocation | undefined = globalThis.navigator?.geolocation): Promise<LocationFix> {
+export function currentPoint(geolocation: Geolocation | undefined = globalThis.navigator?.geolocation, stabilize = false): Promise<LocationFix> {
   return new Promise((resolve, reject) => {
     if (!geolocation) { reject(new Error('unavailable')); return }
     let id: number | undefined
     let finished = false
     let best: LocationFix | undefined
+    let latestPrecise: LocationFix | undefined
+    let stabilizationTimer: ReturnType<typeof setTimeout> | undefined
     const finish = (fix?: LocationFix, reason = 'imprecise') => {
       if (finished) return
       finished = true
       clearTimeout(timer)
+      clearTimeout(stabilizationTimer)
       if (id !== undefined) geolocation.clearWatch(id)
       if (fix) resolve(fix)
       else reject(new Error(reason))
     }
-    const timer = setTimeout(() => finish(best && best.accuracy <= 250 ? best : undefined), 15000)
+    const timer = setTimeout(() => finish(latestPrecise ?? (best && best.accuracy <= 250 ? best : undefined)), 15000)
     try {
       id = geolocation.watchPosition(({ coords, timestamp }) => {
         if (finished || Date.now() - timestamp > 30000) return
@@ -47,7 +50,12 @@ export function currentPoint(geolocation: Geolocation | undefined = globalThis.n
         if (!publicPoint(lat, lon) || !Number.isFinite(accuracy) || accuracy <= 0) return
         const fix = { lat, lon, accuracy }
         if (!best || fix.accuracy < best.accuracy) best = fix
-        if (fix.accuracy <= 100) finish(fix)
+        if (fix.accuracy <= 100) {
+          if (!stabilize) { finish(fix); return }
+          // Give the mobile GPS radio a bounded window to replace its initial estimate.
+          latestPrecise = fix
+          if (stabilizationTimer === undefined) stabilizationTimer = setTimeout(() => finish(latestPrecise), 2000)
+        }
       }, (error) => {
         if (error.code === 1) finish(undefined, 'denied')
         else if (error.code !== 3 && !best) finish(undefined, 'unavailable')
@@ -68,7 +76,7 @@ export function radiusZoom(point: Point, radiusKm: number, width = 320, height =
 }
 
 export function measuredRadiusZoom(fit: RadiusFit, viewport: { width: number; height: number }): number {
-  return radiusZoom(fit.point, fit.radiusKm, viewport.width > 0 ? viewport.width : 320, viewport.height > 0 ? viewport.height : 500)
+  return fit.zoom ?? radiusZoom(fit.point, fit.radiusKm, viewport.width > 0 ? viewport.width : 320, viewport.height > 0 ? viewport.height : 500)
 }
 
 /** GPS opens at neighborhood scale; fitting the search radius is a separate action. */

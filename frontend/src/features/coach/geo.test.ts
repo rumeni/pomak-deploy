@@ -66,6 +66,21 @@ describe('fresh precise device location', () => {
     expect(d.clearWatch).toHaveBeenCalledWith(7)
   })
 
+  it('stabilizes the first precise GPS reading and prefers a newer reading', async () => {
+    vi.useFakeTimers()
+    try {
+      const d = device()
+      const promise = currentPoint(d.geolocation, true)
+      d.emit(44.1, 20.8, 11)
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(d.clearWatch).not.toHaveBeenCalled()
+      d.emit(44.812345, 20.456789, 12)
+      await vi.advanceTimersByTimeAsync(1000)
+      await expect(promise).resolves.toEqual({ lat: 44.812345, lon: 20.456789, accuracy: 12 })
+      expect(d.clearWatch).toHaveBeenCalledWith(7)
+    } finally { vi.useRealTimers() }
+  })
+
   it('rejects an inaccurate city-level fix at the deadline', async () => {
     vi.useFakeTimers()
     try {

@@ -231,6 +231,13 @@ describe('coach directory location search', () => {
     expect(marker).not.toBeNull()
     await act(async () => { marker.click() })
     expect(host.querySelector('a[aria-label="Ana Trener"]')?.getAttribute('href')).toBe('/treneri/coach-1')
+    const preview = host.querySelector('section[aria-label="coachSpace.directory.selectedCoaches"]')!
+    expect(preview.closest('[role="region"]')).not.toBeNull()
+    expect(preview.textContent).toContain('coachSpace.card.years')
+    expect(preview.textContent).toContain('coachSpace.specialty.strength')
+    expect(preview.textContent).toContain('coachSpace.directory.acceptingNew')
+    await act(async () => { preview.querySelector<HTMLButtonElement>('button')!.click() })
+    expect(host.querySelector('section[aria-label="coachSpace.directory.selectedCoaches"]')).toBeNull()
     expect(host.querySelector('button[aria-label="coachSpace.directory.pan_west"]')).toBeNull()
     await act(async () => { button('coachSpace.directory.searchHere')!.click() })
     await settle()
@@ -255,9 +262,11 @@ describe('coach directory location search', () => {
     await mount(true)
     await act(async () => { button('coachSpace.directory.map')!.click() })
     await vi.waitFor(async () => { await settle(); expect(camera.handlers.has('load')).toBe(true) })
+    const originalContainer = camera.container
     await act(async () => { button('coachSpace.directory.nearMe')!.click() })
     await vi.waitFor(async () => {
       await settle()
+      expect(camera.container).toBe(originalContainer)
       expect(camera.center).toEqual([20.456789, 44.812345])
       expect(camera.zoom).toBeGreaterThanOrEqual(13)
       expect(server.gets.at(-1)?.params).toEqual({ lat: 44.812, lon: 20.457, radius_km: 5 })

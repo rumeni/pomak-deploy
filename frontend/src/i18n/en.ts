@@ -794,6 +794,7 @@ export const en = {
       confirmVenue: 'Use the center as my public venue',
       haveCodeText: 'Enter the invite code your coach sent you.',
       emptyTab: 'No coaches listed yet. If you have an invite code from a coach, enter it below.',
+      acceptingNew: 'Taking new clients',
       exploreCoaches: 'Explore coaches',
       exploreMap: 'Explore map',
       discoveryHint: 'Find a coach who fits your goals, nearby or online.',

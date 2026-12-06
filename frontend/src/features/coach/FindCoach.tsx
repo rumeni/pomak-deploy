@@ -30,8 +30,8 @@ export function FindCoachPage() {
   const [map, setMap] = useState(() => params.get('view') === 'map')
   const [center, setCenter] = useState<Point>(SERBIA)
   const [mapZoom, setMapZoom] = useState(7)
-  const [mapVersion, setMapVersion] = useState(0)
   const [locating, setLocating] = useState(false)
+  const locatingRef = useRef(false)
   const [locationError, setLocationError] = useState<'unavailable' | 'imprecise' | null>(null)
   const [gpsFix, setGpsFix] = useState<LocationFix | null>(null)
   const [searchSource, setSearchSource] = useState<'gps' | 'map' | null>(null)
@@ -48,7 +48,7 @@ export function FindCoachPage() {
   const origin = publicPoint(filters.lat, filters.lon)
   const cameraAnchor = searchSource === 'gps' && gpsFix ? gpsFix : origin
   const rows = directory.isPlaceholderData ? [] : (directory.data?.coaches ?? [])
-  const pins = rows.flatMap((coach) => coach.location ? [{ id: coach.id, label: coach.name, location: coach.location, href: '/treneri/' + coach.id, photo: coachPhotoPath(coach), detail: [coach.gym_name, coach.city].filter(Boolean).join(', '), distance: coach.distance_km !== undefined ? t('coachSpace.directory.distance', { km: coach.distance_km.toLocaleString(getFormatLocale(), { maximumFractionDigits: 2 }) }) : undefined }] : [])
+  const pins = rows.flatMap((coach) => coach.location ? [{ id: coach.id, label: coach.name, location: coach.location, href: '/treneri/' + coach.id, photo: coachPhotoPath(coach), experience: coach.years_experience != null ? t('coachSpace.card.years', { count: coach.years_experience }) : undefined, mode: coach.work_mode ? t(`coachSpace.workMode.${coach.work_mode}`) : undefined, specialties: coach.specialties.map(s => t(`coachSpace.specialty.${s}`)), accepting: coach.accepting_clients, detail: [coach.gym_name, coach.city].filter(Boolean).join(', '), distance: coach.distance_km !== undefined ? t('coachSpace.directory.distance', { km: coach.distance_km.toLocaleString(getFormatLocale(), { maximumFractionDigits: 2 }) }) : undefined }] : [])
   const filtered = filters.city || filters.mode || filters.specialty || filters.q || origin
   const searchAt = (point: Point, km = radius, source: 'gps' | 'map' = 'map') => {
     const rounded = publicPoint(point.lat, point.lon)
@@ -60,26 +60,32 @@ export function FindCoachPage() {
     }))
   }
   const locate = async () => {
+    if (locatingRef.current) return
+    locatingRef.current = true
     setLocating(true)
     setLocationError(null)
     try {
-      const point = await currentPoint()
+      const point = await currentPoint(undefined, true)
       setGpsFix(point)
       updateMoving(false)
-      setFitRequest(null)
-      setCenter(point)
-      setMapZoom(nearbyZoom(point, radius))
+      const zoom = nearbyZoom(point, radius)
+      if (!map) {
+        setCenter(point)
+        setMapZoom(zoom)
+      }
+      setFitRequest({ point, radiusKm: radius, zoom })
       setMapFiltersOpen(false)
       setMap(true)
-      setMapVersion((v) => v + 1)
       searchAt(point, radius, 'gps')
     } catch (error) {
       setLocationError(error instanceof Error && error.message === 'imprecise' ? 'imprecise' : 'unavailable')
     } finally {
+      locatingRef.current = false
       setLocating(false)
     }
   }
   const showMap = () => {
+    if (locatingRef.current) return
     updateMoving(false)
     if (!map) {
       const point = cameraAnchor ?? pins[0]?.location ?? SERBIA
@@ -171,7 +177,7 @@ export function FindCoachPage() {
             <Button type="button" variant="secondary" className="flex min-w-0 items-center justify-center gap-1.5 !min-h-11 !px-2 !text-sm" disabled={locating} onClick={() => void locate()}>
               <svg aria-hidden className="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>{t(locating ? 'coachSpace.directory.locating' : 'coachSpace.directory.nearMe')}
             </Button>
-            <Button type="button" variant="secondary" className="flex min-w-0 items-center justify-center gap-1.5 !min-h-11 !px-2 !text-sm" onClick={showMap}>
+            <Button type="button" variant="secondary" className="flex min-w-0 items-center justify-center gap-1.5 !min-h-11 !px-2 !text-sm" disabled={locating} onClick={showMap}>
               {map ? <svg aria-hidden className="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg> : <svg aria-hidden className="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/></svg>}{t(map ? 'coachSpace.directory.list' : 'coachSpace.directory.map')}
             </Button>
           </div>
@@ -195,7 +201,7 @@ export function FindCoachPage() {
           {origin && !map && <p className="text-xs text-muted">{t('coachSpace.directory.nearbyHint')}</p>}
         </div>
         {map && <section className="flex flex-col gap-2">
-          <CoachLocationMap key={mapVersion} center={center} onCenterChange={setCenter} onMovingChange={updateMoving} onFitConsumed={consumeFit} pins={pins} userPoint={gpsFix} searchPoint={origin} manualSearch={searchSource === 'map'} accuracyMeters={gpsFix?.accuracy} radiusKm={filters.radius_km} fitRequest={fitRequest} initialZoom={mapZoom} onLocate={() => void locate()} locating={locating} onSearch={searchMap} />
+          <CoachLocationMap center={center} onCenterChange={setCenter} onMovingChange={updateMoving} onFitConsumed={consumeFit} pins={pins} userPoint={gpsFix} searchPoint={origin} manualSearch={searchSource === 'map'} accuracyMeters={gpsFix?.accuracy} radiusKm={filters.radius_km} fitRequest={fitRequest} initialZoom={mapZoom} onLocate={() => void locate()} locating={locating} onSearch={searchMap} />
           <div className="rounded-2xl bg-card px-3 py-1 ring-1 ring-line/60">
             <button type="button" aria-expanded={resultsOpen} onClick={() => setResultsOpen(v => !v)} className="flex min-h-11 w-full items-center justify-between gap-2 text-sm font-bold">
               <span>{t('coachSpace.directory.resultsCount', { count: rows.length })}</span>
