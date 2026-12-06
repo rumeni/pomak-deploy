@@ -6,7 +6,7 @@ import type { Map as VectorMap } from 'maplibre-gl'
 import { Avatar } from './Avatar'
 import { project, publicPoint, type Point } from './geo'
 import { RasterCoachLocationMap, type MapPin } from './RasterCoachLocationMap'
-import { cameraPoint, vectorStyle, vectorZoom } from './vectorMap'
+import { cameraPoint, singleNameField, vectorStyle, vectorZoom } from './vectorMap'
 import { subscribeTheme } from '../../lib/theme'
 
 export type { MapPin } from './RasterCoachLocationMap'
@@ -25,6 +25,8 @@ type Props = {
   onMovingChange?: (moving: boolean) => void
   pins?: MapPin[]
   userPoint?: Point | null
+  searchPoint?: Point | null
+  accuracyMeters?: number
   radiusKm?: number
   picker?: boolean
   initialZoom?: number
@@ -38,7 +40,7 @@ export function CoachLocationMap(props: Props) {
   return fallback ? <RasterCoachLocationMap {...props} /> : <VectorCoachLocationMap {...props} onFallback={() => { props.onMovingChange?.(false); setFallback(true) }} />
 }
 
-function VectorCoachLocationMap({ center, onCenterChange, onMovingChange, pins = [], userPoint, radiusKm, picker = false, initialZoom = 7, onLocate, locating = false, onSearch, onFallback }: Props & { onFallback: () => void }) {
+function VectorCoachLocationMap({ center, onCenterChange, onMovingChange, pins = [], userPoint, searchPoint = userPoint, accuracyMeters, radiusKm, picker = false, initialZoom = 7, onLocate, locating = false, onSearch, onFallback }: Props & { onFallback: () => void }) {
   const { t } = useTranslation()
   const dark = useSyncExternalStore(subscribeTheme, isDark, () => false)
   const [view, setView] = useState<View>({ center, zoom: initialZoom })
@@ -102,11 +104,19 @@ function VectorCoachLocationMap({ center, onCenterChange, onMovingChange, pins =
       })
       m.on('movestart', () => { setMoving(true); latest.current.onMovingChange?.(true); setSelected(null) })
       m.on('moveend', () => {
+        if (cancelled || fallbackRequested) return
         updateCamera()
         const p = m.getCenter()
         latest.current.onCenterChange(cameraPoint(p.lng, p.lat))
         setMoving(false)
         latest.current.onMovingChange?.(false)
+      })
+      // Simplify only labels combining both scripts; road shields and icons are untouched.
+      m.on('style.load', () => {
+        for (const layer of m.getStyle().layers ?? []) {
+          if (layer.type !== 'symbol' || !singleNameField(layer.layout?.['text-field'])) continue
+          m.setLayoutProperty(layer.id, 'text-field', ['coalesce', ['get', 'name:latin'], ['get', 'name'], ['get', 'name:nonlatin'], ''])
+        }
       })
       m.on('load', () => { clearTimeout(startupTimeout); setReady(true); setFailed(false); updateCamera() })
       m.on('webglcontextlost', fallbackToRaster)
@@ -170,7 +180,9 @@ function VectorCoachLocationMap({ center, onCenterChange, onMovingChange, pins =
   }
   const active = selected ? pins.filter((pin) => selected.includes(pin.id)) : []
   const user = userPoint ? position(userPoint) : null
-  const radiusPixels = userPoint && radiusKm ? radiusKm * 256 * 2 ** zoom / (40075.017 * Math.cos(userPoint.lat * Math.PI / 180)) : 0
+  const search = searchPoint ? position(searchPoint) : null
+  const radiusPixels = searchPoint && radiusKm ? radiusKm * 256 * 2 ** zoom / (40075.017 * Math.cos(searchPoint.lat * Math.PI / 180)) : 0
+  const accuracyPixels = userPoint && accuracyMeters ? Math.max(8, accuracyMeters / 1000 * 256 * 2 ** zoom / (40075.017 * Math.cos(userPoint.lat * Math.PI / 180))) : 0
   return (
     <div className="relative overflow-hidden rounded-2xl border border-line bg-card">
       <div role="region" aria-label={t('coachSpace.directory.map')} className="relative h-[min(62dvh,560px)] min-h-[320px] w-full overflow-hidden bg-surface">
@@ -181,10 +193,11 @@ function VectorCoachLocationMap({ center, onCenterChange, onMovingChange, pins =
           <div ref={viewport} style={{ width: '100%', height: '100%' }} />
         </div>
         {!ready && !failed && <div aria-hidden className="pointer-events-none absolute inset-0 grid place-items-center"><span className="size-7 animate-spin rounded-full border-2 border-brand border-t-transparent" /></div>}
-        {user && radiusPixels > 0 && radiusPixels < Math.max(size.width, size.height) * 8 && <span aria-hidden
+        {search && radiusPixels > 0 && radiusPixels < Math.max(size.width, size.height) * 8 && <span aria-hidden
           className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-blue-600/50 bg-blue-500/10"
-          style={{ left: user.x, top: user.y, width: radiusPixels * 2, height: radiusPixels * 2 }} />}
-        {user && visible(user) && <span role="img" aria-label={t('coachSpace.directory.searchCenter')} className="pointer-events-none absolute z-10 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-blue-600 shadow" style={{ left: user.x, top: user.y }} />}
+          style={{ left: search.x, top: search.y, width: radiusPixels * 2, height: radiusPixels * 2 }} />}
+        {user && accuracyPixels > 0 && <span aria-hidden className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2 rounded-full border border-blue-500/50 bg-blue-500/20" style={{ left: user.x, top: user.y, width: accuracyPixels * 2, height: accuracyPixels * 2 }} />}
+        {user && visible(user) && <span role="img" aria-label={t(accuracyMeters ? 'coachSpace.directory.gpsLocation' : 'coachSpace.directory.searchCenter')} className="pointer-events-none absolute z-10 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-blue-600 shadow" style={{ left: user.x, top: user.y }} />}
         {[...groups.entries()].map(([key, group]) => {
           const pos = position(group[0].location)
           const label = group.map((pin) => pin.label).join(', ')

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cameraPoint, vectorStyle, vectorZoom } from './vectorMap'
+import { cameraPoint, singleNameField, vectorStyle, vectorZoom } from './vectorMap'
 
 describe('vector coach map', () => {
   it('uses OpenFreeMap light and dark styles and supports provider overrides', () => {
@@ -19,4 +19,11 @@ describe('vector coach map', () => {
     expect(cameraPoint(180, 90)).toEqual({ lon: -180, lat: 85 })
     expect(cameraPoint(20.45678, 44.81234).lon).toBeCloseTo(20.45678, 8)
   })
+})
+
+it('only simplifies labels combining both scripts, not highway references', () => {
+  expect(singleNameField(['concat', ['get', 'name:latin'], '/', ['get', 'name:nonlatin']])).toBe(true)
+  expect(singleNameField('{name:latin}\n{name:nonlatin}')).toBe(true)
+  expect(singleNameField(['get', 'ref'])).toBe(false)
+  expect(singleNameField(undefined)).toBe(false)
 })

@@ -89,6 +89,8 @@ vi.mock('maplibre-gl', () => ({
     remove() { camera.handlers.clear() }
     setStyle() {}
     isStyleLoaded() { return true }
+    getStyle() { return { layers: [] } }
+    setLayoutProperty() {}
     jumpTo(options: { center: [number, number] }) { camera.center = options.center }
     easeTo(options: { zoom: number }) { camera.zoom = options.zoom }
   },
@@ -205,12 +207,36 @@ describe('coach directory location search', () => {
   })
 
   it('requests GPS only on demand and searches even at zero coordinates', async () => {
-    vi.mocked(currentPoint).mockResolvedValue({ lat: 0, lon: 0 })
+    vi.mocked(currentPoint).mockResolvedValue({ lat: 0, lon: 0, accuracy: 12 })
     await mount(true)
     expect(currentPoint).not.toHaveBeenCalled()
     await act(async () => { button('coachSpace.directory.nearMe')!.click() })
     await settle()
     expect(server.gets.at(-1)?.params).toEqual({ lat: 0, lon: 0, radius_km: 10 })
+  })
+
+  it('centers the live vector camera on the exact GPS fix but queries only rounded coordinates', async () => {
+    vi.mocked(currentPoint).mockResolvedValue({ lat: 44.812345, lon: 20.456789, accuracy: 18 })
+    await mount(true)
+    await act(async () => { button('coachSpace.directory.map')!.click() })
+    await vi.waitFor(async () => { await settle(); expect(camera.handlers.has('load')).toBe(true) })
+    await act(async () => { button('coachSpace.directory.nearMe')!.click() })
+    await vi.waitFor(async () => {
+      await settle()
+      expect(camera.center).toEqual([20.456789, 44.812345])
+      expect(server.gets.at(-1)?.params).toEqual({ lat: 44.812, lon: 20.457, radius_km: 10 })
+      expect(host.textContent).toContain('coachSpace.directory.gpsAccuracy')
+    })
+    expect(host.querySelector('[aria-label="coachSpace.directory.gpsLocation"]')).not.toBeNull()
+  })
+
+  it('rejects coarse location without sending a nearby search', async () => {
+    vi.mocked(currentPoint).mockRejectedValue(new Error('imprecise'))
+    await mount(true)
+    await act(async () => { button('coachSpace.directory.nearMe')!.click() })
+    await settle()
+    expect(host.textContent).toContain('coachSpace.directory.locationImprecise')
+    expect(server.gets.at(-1)?.params).toEqual({})
   })
 
   it('keeps manual map search available if GPS is denied', async () => {
