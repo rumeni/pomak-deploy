@@ -1,26 +1,28 @@
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type KeyboardEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
+import type { Map as VectorMap } from 'maplibre-gl'
 
 import { Avatar } from './Avatar'
-import { project, publicPoint, transformView, type Point } from './geo'
+import { project, publicPoint, type Point } from './geo'
+import { RasterCoachLocationMap, type MapPin } from './RasterCoachLocationMap'
+import { cameraPoint, vectorStyle, vectorZoom } from './vectorMap'
+import { subscribeTheme } from '../../lib/theme'
 
-const TILE = 256
-const TILE_URL = import.meta.env.VITE_COACH_MAP_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
-const ATTRIBUTION = import.meta.env.VITE_COACH_MAP_ATTRIBUTION || '© OpenStreetMap contributors'
-const ATTRIBUTION_URL = import.meta.env.VITE_COACH_MAP_ATTRIBUTION_URL || 'https://www.openstreetmap.org/copyright'
-export interface MapPin { id: string; label: string; location: Point; href: string; photo?: string | null; detail?: string; distance?: string }
+export type { MapPin } from './RasterCoachLocationMap'
 type Pixel = { x: number; y: number }
 type View = { center: Point; zoom: number }
-
+const styleFor = (dark: boolean) => vectorStyle(dark, import.meta.env.VITE_COACH_MAP_LIGHT_STYLE_URL, import.meta.env.VITE_COACH_MAP_DARK_STYLE_URL)
+const isDark = () => document.documentElement.dataset.pomakMode === 'dark'
 function LocateIcon() {
   return <svg aria-hidden width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor" stroke="none"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>
 }
 const control = 'grid size-11 place-items-center rounded-xl bg-card text-xl font-semibold text-current shadow-md ring-1 ring-line/60 disabled:opacity-50'
 
-export function CoachLocationMap({ center, onCenterChange, pins = [], userPoint, radiusKm, picker = false, initialZoom = 7, onLocate, locating = false, onSearch }: {
+type Props = {
   center: Point
   onCenterChange: (point: Point) => void
+  onMovingChange?: (moving: boolean) => void
   pins?: MapPin[]
   userPoint?: Point | null
   radiusKm?: number
@@ -29,103 +31,116 @@ export function CoachLocationMap({ center, onCenterChange, pins = [], userPoint,
   onLocate?: () => void
   locating?: boolean
   onSearch?: () => void
-}) {
+}
+
+export function CoachLocationMap(props: Props) {
+  const [fallback, setFallback] = useState(false)
+  return fallback ? <RasterCoachLocationMap {...props} /> : <VectorCoachLocationMap {...props} onFallback={() => { props.onMovingChange?.(false); setFallback(true) }} />
+}
+
+function VectorCoachLocationMap({ center, onCenterChange, onMovingChange, pins = [], userPoint, radiusKm, picker = false, initialZoom = 7, onLocate, locating = false, onSearch, onFallback }: Props & { onFallback: () => void }) {
   const { t } = useTranslation()
-  const [zoom, setZoom] = useState(initialZoom)
+  const dark = useSyncExternalStore(subscribeTheme, isDark, () => false)
+  const [view, setView] = useState<View>({ center, zoom: initialZoom })
   const [size, setSize] = useState({ width: 512, height: 384 })
   const [failed, setFailed] = useState(false)
+  const [ready, setReady] = useState(false)
   const [selected, setSelected] = useState<string[] | null>(null)
   const [moving, setMoving] = useState(false)
   const viewport = useRef<HTMLDivElement>(null)
-  const pointers = useRef(new Map<number, Pixel>())
-  const view = useRef<View>({ center, zoom })
-  useLayoutEffect(() => { view.current = { center, zoom } }, [center, zoom])
+  const map = useRef<VectorMap | null>(null)
+  const latest = useRef({ center, initialZoom, onCenterChange, onMovingChange, onFallback, dark })
+  useLayoutEffect(() => {
+    latest.current = { center, initialZoom, onCenterChange, onMovingChange, onFallback, dark }
+  }, [center, initialZoom, onCenterChange, onMovingChange, onFallback, dark])
+  const style = useRef<string | null>(null)
 
   useEffect(() => {
     const el = viewport.current
     if (!el) return
+    let cancelled = false
+    let instance: VectorMap | undefined
+    let observer: ResizeObserver | undefined
+    let frame = 0
     const measure = () => {
       const { width, height } = el.getBoundingClientRect()
-      if (width > 0 && height > 0) setSize((old) => old.width === width && old.height === height ? old : { width, height })
+      if (width > 0 && height > 0) setSize(old => old.width === width && old.height === height ? old : { width, height })
+      instance?.resize()
     }
-    measure()
-    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null
-    observer?.observe(el)
-    return () => { observer?.disconnect() }
+    void Promise.all([import('maplibre-gl'), import('maplibre-gl/dist/maplibre-gl.css')]).then(([lib]) => {
+      if (cancelled) return
+      const start = latest.current
+      style.current = styleFor(start.dark)
+      const m = new lib.Map({
+        container: el, style: style.current, center: [start.center.lon, start.center.lat],
+        zoom: vectorZoom(start.initialZoom), minZoom: 2, maxZoom: 17,
+        maxPitch: 0, dragRotate: false, pitchWithRotate: false,
+        touchPitch: false, renderWorldCopies: true, attributionControl: { compact: true },
+      })
+      instance = m
+      map.current = m
+      m.touchZoomRotate.disableRotation()
+      m.keyboard.disableRotation()
+      const updateCamera = () => {
+        const p = m.getCenter()
+        setView({ center: cameraPoint(p.lng, p.lat), zoom: m.getZoom() + 1 })
+      }
+      m.on('move', () => {
+        if (frame) return
+        frame = requestAnimationFrame(() => { frame = 0; updateCamera() })
+      })
+      m.on('movestart', () => { setMoving(true); latest.current.onMovingChange?.(true); setSelected(null) })
+      m.on('moveend', () => {
+        updateCamera()
+        const p = m.getCenter()
+        latest.current.onCenterChange(cameraPoint(p.lng, p.lat))
+        setMoving(false)
+        latest.current.onMovingChange?.(false)
+      })
+      m.on('load', () => { setReady(true); setFailed(false); updateCamera() })
+      m.on('error', () => setFailed(true))
+      m.on('idle', () => { if (m.isStyleLoaded()) setFailed(false) })
+      measure()
+      if (typeof ResizeObserver !== 'undefined') {
+        observer = new ResizeObserver(measure)
+        observer.observe(el)
+      }
+    }).catch(() => { if (!cancelled) latest.current.onFallback() })
+    return () => {
+      cancelled = true
+      if (frame) cancelAnimationFrame(frame)
+      observer?.disconnect()
+      instance?.remove()
+      map.current = null
+    }
   }, [])
 
-  function apply(next: View) {
-    view.current = next
-    onCenterChange(next.center)
-    setZoom(next.zoom)
-    setSelected(null)
-    setFailed(false)
-  }
-  function changeZoom(delta: number) {
-    const v = view.current
-    apply(transformView(v.center, v.zoom, v.zoom + delta, { x: 0, y: 0 }, { x: 0, y: 0 }))
-  }
-  function point(e: PointerEvent<HTMLDivElement>): Pixel {
-    const rect = e.currentTarget.getBoundingClientRect()
-    return { x: e.clientX - rect.left - rect.width / 2, y: e.clientY - rect.top - rect.height / 2 }
-  }
-  function down(e: PointerEvent<HTMLDivElement>) {
-    if (e.button !== 0 || (e.target as Element).closest('button,a') || pointers.current.size >= 2) return
-    pointers.current.set(e.pointerId, point(e))
-    e.currentTarget.setPointerCapture?.(e.pointerId)
-    setMoving(true)
-  }
-  function move(e: PointerEvent<HTMLDivElement>) {
-    const prev = pointers.current.get(e.pointerId)
-    if (!prev) return
-    const next = point(e)
-    if (next.x === prev.x && next.y === prev.y) return
-    const other = [...pointers.current.entries()].find(([id]) => id !== e.pointerId)?.[1]
-    pointers.current.set(e.pointerId, next)
-    const v = view.current
-    if (!other) {
-      apply(transformView(v.center, v.zoom, v.zoom, prev, next))
-      return
+  useEffect(() => {
+    const m = map.current
+    if (!m) return
+    const next = styleFor(dark)
+    if (style.current !== next) {
+      style.current = next
+      m.setStyle(next)
     }
-    const oldDistance = Math.max(1, Math.hypot(prev.x - other.x, prev.y - other.y))
-    const newDistance = Math.max(1, Math.hypot(next.x - other.x, next.y - other.y))
-    const midpoint = (p: Pixel) => ({ x: (p.x + other.x) / 2, y: (p.y + other.y) / 2 })
-    apply(transformView(v.center, v.zoom, v.zoom + Math.log2(newDistance / oldDistance), midpoint(prev), midpoint(next)))
-  }
-  function end(e: PointerEvent<HTMLDivElement>) {
-    pointers.current.delete(e.pointerId)
-    if (!pointers.current.size) setMoving(false)
-  }
-  function keyboard(e: KeyboardEvent<HTMLDivElement>) {
-    if (e.target !== e.currentTarget) return
-    const deltas: Record<string, Pixel> = { ArrowLeft: { x: 80, y: 0 }, ArrowRight: { x: -80, y: 0 }, ArrowUp: { x: 0, y: 80 }, ArrowDown: { x: 0, y: -80 } }
-    const v = view.current
-    if (deltas[e.key]) {
-      e.preventDefault()
-      apply(transformView(v.center, v.zoom, v.zoom, { x: 0, y: 0 }, deltas[e.key]))
-    } else if (e.key === '+' || e.key === '=' || e.key === '-') {
-      e.preventDefault()
-      changeZoom(e.key === '-' ? -1 : 1)
-    }
-  }
+  }, [dark])
 
-  // Real CSS pixels: preserve square map tiles at every aspect ratio. Fractional zoom
-  // scales the existing XYZ level smoothly between integer levels during pinch.
-  const tileZoom = Math.floor(zoom)
-  const scale = 2 ** (zoom - tileZoom)
-  const tileSize = TILE * scale
-  const world = project(center, zoom)
-  const left = world.x - size.width / 2
-  const top = world.y - size.height / 2
-  const n = 2 ** tileZoom
-  const tiles = []
-  for (let y = Math.floor(top / tileSize); y < Math.ceil((top + size.height) / tileSize); y++) {
-    if (y < 0 || y >= n) continue
-    for (let x = Math.floor(left / tileSize); x < Math.ceil((left + size.width) / tileSize); x++) {
-      const tx = ((x % n) + n) % n
-      tiles.push({ key: tileZoom + '/' + x + '/' + y, url: TILE_URL.replace('{z}', String(tileZoom)).replace('{x}', String(tx)).replace('{y}', String(y)), x: x * tileSize - left, y: y * tileSize - top })
+  useEffect(() => {
+    const m = map.current
+    if (!m) return
+    const p = cameraPoint(m.getCenter().lng, m.getCenter().lat)
+    if (Math.abs(p.lat - center.lat) > 0.000001 || Math.abs(p.lon - center.lon) > 0.000001) {
+      m.jumpTo({ center: [center.lon, center.lat] })
     }
+  }, [center.lat, center.lon])
+
+  const changeZoom = (delta: number) => {
+    const m = map.current
+    if (m) m.easeTo({ zoom: Math.max(2, Math.min(17, m.getZoom() + delta)), duration: 250 })
   }
+  const zoom = view.zoom
+  const world = project(view.center, zoom)
+  const top = world.y - size.height / 2
   const position = (p: Point) => {
     const projected = project(p, zoom)
     const span = 256 * 2 ** zoom
@@ -145,12 +160,9 @@ export function CoachLocationMap({ center, onCenterChange, pins = [], userPoint,
   const radiusPixels = userPoint && radiusKm ? radiusKm * 256 * 2 ** zoom / (40075.017 * Math.cos(userPoint.lat * Math.PI / 180)) : 0
   return (
     <div className="relative overflow-hidden rounded-2xl border border-line bg-card">
-      <div ref={viewport} role="region" aria-label={t('coachSpace.directory.map')} tabIndex={0}
-        className={`relative h-[min(52dvh,420px)] min-h-[280px] w-full touch-none select-none overflow-hidden bg-surface outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand ${moving ? 'cursor-grabbing' : 'cursor-grab'}`}
-        onPointerDown={down} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end} onKeyDown={keyboard}
-        onDoubleClick={(e) => { if (!(e.target as Element).closest('button,a')) changeZoom(1) }}>
-        {tiles.map((tile) => <img key={tile.key} src={tile.url} alt="" draggable={false} onError={() => setFailed(true)}
-          className="pointer-events-none absolute max-w-none" style={{ left: tile.x, top: tile.y, width: tileSize + 0.5, height: tileSize + 0.5 }} />)}
+      <div role="region" aria-label={t('coachSpace.directory.map')} className="relative h-[min(62dvh,560px)] min-h-[320px] w-full overflow-hidden bg-surface">
+        <div ref={viewport} className="absolute inset-0" />
+        {!ready && !failed && <div aria-hidden className="pointer-events-none absolute inset-0 grid place-items-center"><span className="size-7 animate-spin rounded-full border-2 border-brand border-t-transparent" /></div>}
         {user && radiusPixels > 0 && radiusPixels < Math.max(size.width, size.height) * 8 && <span aria-hidden
           className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-blue-600/50 bg-blue-500/10"
           style={{ left: user.x, top: user.y, width: radiusPixels * 2, height: radiusPixels * 2 }} />}
@@ -165,17 +177,20 @@ export function CoachLocationMap({ center, onCenterChange, pins = [], userPoint,
           </button>
         })}
         {picker && <span aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 z-30 -translate-x-1/2 -translate-y-full drop-shadow-md"><svg width="36" height="44" viewBox="0 0 36 44" fill="#2563eb" stroke="white" strokeWidth="2"><path d="M18 42C14 34 3 25 3 17a15 15 0 1 1 30 0c0 8-11 17-15 25Z"/><circle cx="18" cy="17" r="5" fill="white" stroke="none"/></svg></span>}
-        {onSearch && <div className="pointer-events-none absolute inset-x-0 top-3 z-30 flex justify-center pl-3 pr-16"><button type="button" onClick={onSearch} disabled={locating || moving} className="pointer-events-auto min-h-11 rounded-full bg-card px-4 text-sm font-bold shadow-lg ring-1 ring-line/60 disabled:opacity-60">{t('coachSpace.directory.searchHere')}</button></div>}
+        {onSearch && <div className="pointer-events-none absolute inset-x-0 top-3 z-30 flex justify-center pl-3 pr-16"><button type="button" onClick={onSearch} disabled={locating || moving || !ready} className="pointer-events-auto min-h-11 rounded-full bg-card px-4 text-sm font-bold shadow-lg ring-1 ring-line/60 disabled:opacity-60">{t('coachSpace.directory.searchHere')}</button></div>}
         <div className="absolute right-3 top-3 z-30 flex flex-col gap-2">
           {onLocate && <button type="button" className={control} aria-label={t('coachSpace.directory.nearMe')} disabled={locating} onClick={onLocate}><LocateIcon /></button>}
           <div className="flex flex-col divide-y divide-line overflow-hidden rounded-xl bg-card shadow-md ring-1 ring-line/60">
-            <button type="button" aria-label={t('coachSpace.directory.zoomIn')} disabled={zoom >= 18} className="grid size-11 place-items-center text-2xl disabled:opacity-40" onClick={() => changeZoom(1)}>+</button>
-            <button type="button" aria-label={t('coachSpace.directory.zoomOut')} disabled={zoom <= 3} className="grid size-11 place-items-center text-2xl disabled:opacity-40" onClick={() => changeZoom(-1)}>−</button>
+            <button type="button" aria-label={t('coachSpace.directory.zoomIn')} disabled={!ready || zoom >= 18} className="grid size-11 place-items-center text-2xl disabled:opacity-40" onClick={() => changeZoom(1)}>+</button>
+            <button type="button" aria-label={t('coachSpace.directory.zoomOut')} disabled={!ready || zoom <= 3} className="grid size-11 place-items-center text-2xl disabled:opacity-40" onClick={() => changeZoom(-1)}>−</button>
           </div>
         </div>
-        <a href={ATTRIBUTION_URL} target="_blank" rel="noreferrer" className="absolute bottom-0 right-0 z-30 bg-white/95 px-1 text-[10px] text-black underline">{ATTRIBUTION}</a>
       </div>
-      {failed && <p role="status" className="px-3 py-2 text-xs text-muted">{t('coachSpace.directory.tileError')}</p>}
+      {failed && <div role="status" className="flex items-center justify-between gap-2 px-3 py-2 text-xs text-muted"><span>{t('coachSpace.directory.tileError')}</span><button type="button" className="min-h-10 rounded-lg bg-surface px-3 font-semibold" onClick={() => {
+        const p = map.current?.getCenter()
+        if (p) onCenterChange(cameraPoint(p.lng, p.lat))
+        onFallback()
+      }}>{t('coachSpace.directory.map')} ↻</button></div>}
       {active.length > 0 && <div className="space-y-2 border-t border-line p-3">
         <div className="flex justify-between items-center"><p className="text-xs font-semibold text-muted">{t('coachSpace.directory.selectedCoaches')}</p><button type="button" aria-label={t('coachSpace.directory.closeMapSelection')} className="grid size-9 place-items-center rounded-full bg-surface text-xl" onClick={() => setSelected(null)}>×</button></div>
         {active.map((pin) => <Link key={pin.id} to={pin.href} aria-label={pin.label} className="flex items-center gap-3 rounded-xl bg-surface p-3">
