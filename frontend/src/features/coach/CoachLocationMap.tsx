@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import type { Map as VectorMap } from 'maplibre-gl'
 
 import { Avatar } from './Avatar'
-import { mapScale, project, publicPoint, type Point } from './geo'
+import { mapScale, measuredRadiusZoom, project, publicPoint, type RadiusFit, type Point } from './geo'
 import { RasterCoachLocationMap, type MapPin } from './RasterCoachLocationMap'
 import { cameraPoint, singleNameField, vectorStyle, vectorZoom } from './vectorMap'
 import { subscribeTheme } from '../../lib/theme'
@@ -26,13 +26,15 @@ type Props = {
   pins?: MapPin[]
   userPoint?: Point | null
   searchPoint?: Point | null
+  manualSearch?: boolean
+  fitRequest?: RadiusFit | null
   accuracyMeters?: number
   radiusKm?: number
   picker?: boolean
   initialZoom?: number
   onLocate?: () => void
   locating?: boolean
-  onSearch?: () => void
+  onSearch?: (point: Point) => void
 }
 
 export function CoachLocationMap(props: Props) {
@@ -40,7 +42,7 @@ export function CoachLocationMap(props: Props) {
   return fallback ? <RasterCoachLocationMap {...props} /> : <VectorCoachLocationMap {...props} onFallback={() => { props.onMovingChange?.(false); setFallback(true) }} />
 }
 
-function VectorCoachLocationMap({ center, onCenterChange, onMovingChange, pins = [], userPoint, searchPoint = userPoint, accuracyMeters, radiusKm, picker = false, initialZoom = 7, onLocate, locating = false, onSearch, onFallback }: Props & { onFallback: () => void }) {
+function VectorCoachLocationMap({ center, onCenterChange, onMovingChange, pins = [], userPoint, searchPoint = userPoint, manualSearch = false, accuracyMeters, radiusKm, fitRequest, picker = false, initialZoom = 7, onLocate, locating = false, onSearch, onFallback }: Props & { onFallback: () => void }) {
   const { t } = useTranslation()
   const dark = useSyncExternalStore(subscribeTheme, isDark, () => false)
   const [view, setView] = useState<View>({ center, zoom: initialZoom })
@@ -157,6 +159,22 @@ function VectorCoachLocationMap({ center, onCenterChange, onMovingChange, pins =
     }
   }, [center.lat, center.lon])
 
+  // Commands run only for a new fit request, not on every camera move.
+  useEffect(() => {
+    const m = map.current
+    const el = viewport.current
+    if (!ready || !m || !el || !fitRequest) return
+    const zoom = vectorZoom(measuredRadiusZoom(fitRequest, el.getBoundingClientRect()))
+    m.easeTo({ center: [fitRequest.point.lon, fitRequest.point.lat], zoom, duration: 300 })
+  }, [ready, fitRequest])
+
+  const searchCurrent = () => {
+    const m = map.current
+    if (!m || !ready || moving || locating || m.isMoving()) return
+    const p = m.getCenter()
+    onSearch?.(cameraPoint(p.lng, p.lat))
+  }
+
   const changeZoom = (delta: number) => {
     const m = map.current
     if (m) m.easeTo({ zoom: Math.max(2, Math.min(17, m.getZoom() + delta)), duration: 250 })
@@ -191,12 +209,13 @@ function VectorCoachLocationMap({ center, onCenterChange, onMovingChange, pins =
             absolute positioning on a separate wrapper and give its canvas host
             explicit dimensions so the library cannot collapse the map height. */}
         <div className="absolute inset-0">
-          <div ref={viewport} style={{ width: '100%', height: '100%' }} />
+          <div ref={viewport} className="coach-vector-map" style={{ width: '100%', height: '100%' }} />
         </div>
         {!ready && !failed && <div aria-hidden className="pointer-events-none absolute inset-0 grid place-items-center"><span className="size-7 animate-spin rounded-full border-2 border-brand border-t-transparent" /></div>}
         {search && radiusPixels > 0 && radiusPixels < Math.max(size.width, size.height) * 8 && <span aria-hidden
-          className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2 rounded-full border border-dashed border-accent/70 bg-accent/[0.025]"
+          data-search-radius={radiusKm} className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed border-accent/90 bg-accent/[0.04]"
           style={{ left: search.x, top: search.y, width: radiusPixels * 2, height: radiusPixels * 2 }} />}
+        {manualSearch && search && visible(search) && <span role="img" aria-label={t('coachSpace.directory.searchCenter')} className="pointer-events-none absolute z-10 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-accent shadow-sm" style={{ left: search.x, top: search.y }} />}
         {user && accuracyPixels > 0 && <span aria-hidden className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2 rounded-full border border-blue-500/50 bg-blue-500/20" style={{ left: user.x, top: user.y, width: accuracyPixels * 2, height: accuracyPixels * 2 }} />}
         {user && visible(user) && <span role="img" aria-label={t(accuracyMeters ? 'coachSpace.directory.gpsLocation' : 'coachSpace.directory.searchCenter')} className="pointer-events-none absolute z-10 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-blue-600 shadow" style={{ left: user.x, top: user.y }} />}
         {[...groups.entries()].map(([key, group]) => {
@@ -209,7 +228,7 @@ function VectorCoachLocationMap({ center, onCenterChange, onMovingChange, pins =
           </button>
         })}
         {picker && <span aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 z-30 -translate-x-1/2 -translate-y-full drop-shadow-md"><svg width="36" height="44" viewBox="0 0 36 44" fill="#2563eb" stroke="white" strokeWidth="2"><path d="M18 42C14 34 3 25 3 17a15 15 0 1 1 30 0c0 8-11 17-15 25Z"/><circle cx="18" cy="17" r="5" fill="white" stroke="none"/></svg></span>}
-        {onSearch && <div className="pointer-events-none absolute inset-x-0 top-3 z-30 flex justify-center px-3"><button type="button" onClick={onSearch} disabled={locating || moving || !ready} className="pointer-events-auto flex min-h-11 items-center gap-2 rounded-full bg-card/95 px-4 text-xs font-bold text-ink shadow-lg ring-1 ring-line/70 backdrop-blur disabled:opacity-60"><svg aria-hidden className="size-4 text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>{t('coachSpace.directory.searchHere')}</button></div>}
+        {onSearch && <div className="pointer-events-none absolute inset-x-0 top-3 z-30 flex justify-center px-3"><button type="button" onClick={searchCurrent} disabled={locating || moving || !ready} className="pointer-events-auto flex min-h-11 items-center gap-2 rounded-full bg-card/95 px-4 text-xs font-bold text-ink shadow-lg ring-1 ring-line/70 backdrop-blur disabled:opacity-60"><svg aria-hidden className="size-4 text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>{t('coachSpace.directory.searchHere')}</button></div>}
         <div className="absolute bottom-14 right-3 z-30 flex flex-col items-center gap-2">
           {onLocate && <button type="button" className={control} aria-label={t('coachSpace.directory.nearMe')} disabled={locating} onClick={onLocate}><LocateIcon /></button>}
           <div className="flex flex-col divide-y divide-line overflow-hidden rounded-full bg-card/95 text-ink shadow-lg ring-1 ring-line/70 backdrop-blur">
@@ -227,8 +246,8 @@ function VectorCoachLocationMap({ center, onCenterChange, onMovingChange, pins =
         if (p) onCenterChange(cameraPoint(p.lng, p.lat))
         onFallback()
       }}>{t('coachSpace.directory.map')} ↻</button></div>}
-      {active.length > 0 && <div className="space-y-2 rounded-t-2xl border-t border-line bg-card p-3 shadow-sm"><div aria-hidden className="mx-auto h-1 w-9 rounded-full bg-line" />
-        <div className="flex justify-between items-center"><p className="text-xs font-semibold text-muted">{t('coachSpace.directory.selectedCoaches')}</p><button type="button" aria-label={t('coachSpace.directory.closeMapSelection')} className="grid size-9 place-items-center rounded-full bg-surface text-xl" onClick={() => setSelected(null)}>×</button></div>
+      {active.length > 0 && <div className="space-y-2 rounded-t-2xl border-t border-line bg-card p-3 shadow-sm">
+        <div className="flex justify-between items-center"><p className="text-xs font-semibold text-muted">{t('coachSpace.directory.selectedCoaches')}</p><button type="button" aria-label={t('coachSpace.directory.closeMapSelection')} className="grid size-11 place-items-center rounded-full bg-surface text-xl" onClick={() => setSelected(null)}>×</button></div>
         {active.map((pin) => <Link key={pin.id} to={pin.href} aria-label={pin.label} className="flex items-center gap-3 rounded-xl bg-surface p-3">
           <Avatar name={pin.label} photo={pin.photo} /><span className="min-w-0 flex-1"><span className="block truncate font-bold">{pin.label}</span>{pin.detail && <span className="block truncate text-xs text-muted">{pin.detail}</span>}{pin.distance && <span className="block text-xs font-semibold text-brand-dark">{pin.distance}</span>}</span><span className="text-sm font-semibold text-brand-dark">{t('coachSpace.directory.viewProfile')} ›</span>
         </Link>)}

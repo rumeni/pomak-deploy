@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { project, unproject, publicPoint, transformView, currentPoint, radiusZoom, nearbyZoom, mapScale } from './geo'
+import { project, unproject, publicPoint, transformView, currentPoint, radiusZoom, nearbyZoom, mapScale, measuredRadiusZoom } from './geo'
 
 describe('coach location', () => {
   it('accepts zero, rounds public coordinates and rejects invalid or partial locations', () => {
@@ -115,4 +115,17 @@ it('keeps GPS at neighborhood scale independently of a wide search radius', () =
   const scale = mapScale(point, 14)
   expect(scale.meters).toBeGreaterThan(0)
   expect(scale.pixels).toBeLessThanOrEqual(92)
+})
+
+it('fits each radius using real map width and height rather than the default phone width', () => {
+  const point = { lat: 44.81, lon: 20.45 }
+  for (const viewport of [{ width: 350, height: 500 }, { width: 560, height: 420 }]) {
+    const usable = Math.min(viewport.width - 64, viewport.height - 144)
+    for (const radiusKm of [1, 5, 10, 25, 50]) {
+      const z = measuredRadiusZoom({ point, radiusKm }, viewport)
+      const diameter = 2 * radiusKm * 256 * 2 ** z / (40075.017 * Math.cos(point.lat * Math.PI / 180))
+      expect(diameter).toBeCloseTo(usable, 5)
+    }
+  }
+  expect(measuredRadiusZoom({ point, radiusKm: 5 }, { width: 0, height: 0 })).toBe(radiusZoom(point, 5))
 })

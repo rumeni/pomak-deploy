@@ -1,5 +1,6 @@
 export type Point = { lat: number; lon: number }
 export type LocationFix = Point & { accuracy: number }
+export type RadiusFit = { point: Point; radiusKm: number }
 export const SERBIA: Point = { lat: 44.1, lon: 20.8 }
 export const RADII = [1, 5, 10, 25, 50] as const
 export const DEFAULT_RADIUS_KM = 5
@@ -58,11 +59,16 @@ export function currentPoint(geolocation: Geolocation | undefined = globalThis.n
   })
 }
 
-/** Fit the selected radius in a narrow phone viewport using legacy 256px world zoom. */
-export function radiusZoom(point: Point, radiusKm: number, width = 320): number {
+/** Fit the full diameter in the measured CSS viewport, with room for floating controls. */
+export function radiusZoom(point: Point, radiusKm: number, width = 320, height = 500): number {
   const diameter = Math.max(1, 2 * radiusKm)
   const kmPerWorld = 40075.017 * Math.cos(point.lat * Math.PI / 180)
-  return Math.max(3, Math.min(17, Math.log2(kmPerWorld * Math.max(160, width - 64) / (256 * diameter))))
+  const usable = Math.max(1, Math.min(width - 64, height - 144))
+  return Math.max(3, Math.min(17, Math.log2(kmPerWorld * usable / (256 * diameter))))
+}
+
+export function measuredRadiusZoom(fit: RadiusFit, viewport: { width: number; height: number }): number {
+  return radiusZoom(fit.point, fit.radiusKm, viewport.width > 0 ? viewport.width : 320, viewport.height > 0 ? viewport.height : 500)
 }
 
 /** GPS opens at neighborhood scale; fitting the search radius is a separate action. */

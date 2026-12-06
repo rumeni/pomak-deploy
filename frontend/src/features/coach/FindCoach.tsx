@@ -15,7 +15,7 @@ import {
 } from './directoryApi'
 import { coachPhotoPath } from './pictures'
 import { CoachLocationMap } from './CoachLocationMap'
-import { currentPoint, publicPoint, radiusZoom, nearbyZoom, DEFAULT_RADIUS_KM, RADII, SERBIA, type LocationFix, type Point } from './geo'
+import { currentPoint, publicPoint, nearbyZoom, DEFAULT_RADIUS_KM, RADII, SERBIA, type LocationFix, type Point, type RadiusFit } from './geo'
 
 const NO_FILTERS: DirectoryFilters = { city: '', mode: '', specialty: '', q: '' }
 
@@ -33,15 +33,20 @@ export function FindCoachPage() {
   const [locating, setLocating] = useState(false)
   const [locationError, setLocationError] = useState<'unavailable' | 'imprecise' | null>(null)
   const [gpsFix, setGpsFix] = useState<LocationFix | null>(null)
+  const [searchSource, setSearchSource] = useState<'gps' | 'map' | null>(null)
+  const [fitRequest, setFitRequest] = useState<RadiusFit | null>(null)
+  const [resultsOpen, setResultsOpen] = useState(true)
   const [mapFiltersOpen, setMapFiltersOpen] = useState(false)
   const [radius, setRadius] = useState<number>(DEFAULT_RADIUS_KM)
   const origin = publicPoint(filters.lat, filters.lon)
+  const cameraAnchor = searchSource === 'gps' && gpsFix ? gpsFix : origin
   const rows = directory.isPlaceholderData ? [] : (directory.data?.coaches ?? [])
   const pins = rows.flatMap((coach) => coach.location ? [{ id: coach.id, label: coach.name, location: coach.location, href: '/treneri/' + coach.id, photo: coachPhotoPath(coach), detail: [coach.gym_name, coach.city].filter(Boolean).join(', '), distance: coach.distance_km !== undefined ? t('coachSpace.directory.distance', { km: coach.distance_km.toLocaleString(getFormatLocale(), { maximumFractionDigits: 2 }) }) : undefined }] : [])
   const filtered = filters.city || filters.mode || filters.specialty || filters.q || origin
-  const searchAt = (point: Point, km = radius) => {
+  const searchAt = (point: Point, km = radius, source: 'gps' | 'map' = 'map') => {
     const rounded = publicPoint(point.lat, point.lon)
     if (!rounded) return
+    setSearchSource(source)
     setFilters((f) => ({
       ...f, lat: rounded.lat, lon: rounded.lon, radius_km: km,
       mode: f.mode === 'online' ? '' : f.mode,
@@ -53,12 +58,13 @@ export function FindCoachPage() {
     try {
       const point = await currentPoint()
       setGpsFix(point)
+      setFitRequest(null)
       setCenter(point)
       setMapZoom(nearbyZoom(point, radius))
       setMapFiltersOpen(false)
       setMap(true)
       setMapVersion((v) => v + 1)
-      searchAt(point)
+      searchAt(point, radius, 'gps')
     } catch (error) {
       setLocationError(error instanceof Error && error.message === 'imprecise' ? 'imprecise' : 'unavailable')
     } finally {
@@ -67,7 +73,8 @@ export function FindCoachPage() {
   }
   const showMap = () => {
     if (!map) {
-      const point = origin ?? pins[0]?.location ?? SERBIA
+      const point = cameraAnchor ?? pins[0]?.location ?? SERBIA
+      setFitRequest(null)
       setCenter(point)
       setMapZoom(origin ? nearbyZoom(point, radius) : pins.length === 1 ? 14 : 7)
       setMapFiltersOpen(false)
@@ -75,21 +82,31 @@ export function FindCoachPage() {
     setMap(!map)
   }
   const fitArea = () => {
-    if (!origin) return
-    const roundedGps = gpsFix && publicPoint(gpsFix.lat, gpsFix.lon)
-    const point = gpsFix && roundedGps && roundedGps.lat === origin.lat && roundedGps.lon === origin.lon ? gpsFix : origin
-    setCenter(point)
-    setMapZoom(radiusZoom(point, radius))
-    setMapVersion(v => v + 1)
+    if (cameraAnchor) setFitRequest({ point: cameraAnchor, radiusKm: radius })
+  }
+  const searchMap = (point: Point) => {
+    const rounded = publicPoint(point.lat, point.lon)
+    if (!rounded) return
+    searchAt(rounded, radius, 'map')
+    setFitRequest({ point: rounded, radiusKm: radius })
   }
   const changeRadius = (km: number) => {
     setRadius(km)
-    if (origin) set({ radius_km: km })
+    // A chip is a search action, not merely a future preference. Keep the
+    // committed anchor until the user explicitly searches a different area.
+    const point = cameraAnchor ?? (map ? center : null)
+    if (!point) return
+    const rounded = publicPoint(point.lat, point.lon)
+    if (!rounded) return
+    searchAt(point, km, searchSource ?? 'map')
+    if (map) setFitRequest({ point: searchSource === 'gps' ? point : rounded, radiusKm: km })
   }
   const activeFilters = Number(Boolean(filters.city)) + Number(Boolean(filters.mode)) + Number(Boolean(filters.specialty))
   const clearNearby = () => {
     set({ lat: undefined, lon: undefined, radius_km: undefined })
     setGpsFix(null)
+    setSearchSource(null)
+    setFitRequest(null)
     setLocationError(null)
   }
 
@@ -98,7 +115,7 @@ export function FindCoachPage() {
       <ScreenHeader title={t('coachSpace.directory.title')} onBack={() => navigate('/trener')} />
       <div className="mx-auto flex max-w-xl flex-col gap-3 px-3 py-3">
         {!map && <p className="text-sm text-muted">{t('coachSpace.directory.intro')}</p>}
-        <div className="flex flex-col gap-2 rounded-2xl bg-card p-2.5 shadow-sm ring-1 ring-line/60">
+        <div className="flex flex-col gap-1.5 rounded-2xl bg-card p-2 shadow-sm ring-1 ring-line/60">
           <div className="flex items-center gap-2">
             <label className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-xl bg-surface px-3 ring-1 ring-line">
               <svg aria-hidden className="size-5 shrink-0 text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
@@ -120,7 +137,7 @@ export function FindCoachPage() {
             </label>
             <label className="grid gap-1 text-xs font-semibold text-muted">
               {t('coachSpace.directory.mode')}
-              <select value={filters.mode} disabled={locating} onChange={e => { if (e.target.value === 'online') setGpsFix(null); set({ mode: e.target.value as DirectoryFilters['mode'], ...(e.target.value === 'online' ? { lat: undefined, lon: undefined, radius_km: undefined } : {}) }) }} className={selectClass}>
+              <select value={filters.mode} disabled={locating} onChange={e => { if (e.target.value === 'online') { setGpsFix(null); setSearchSource(null); setFitRequest(null) } set({ mode: e.target.value as DirectoryFilters['mode'], ...(e.target.value === 'online' ? { lat: undefined, lon: undefined, radius_km: undefined } : {}) }) }} className={selectClass}>
                 <option value="">{t('coachSpace.directory.anyMode')}</option>
                 <option value="in_person">{t('coachSpace.workMode.in_person')}</option>
                 <option value="online">{t('coachSpace.workMode.online')}</option>
@@ -159,16 +176,21 @@ export function FindCoachPage() {
               {RADII.map(km => <button key={km} type="button" disabled={locating} aria-pressed={radius === km} onClick={() => changeRadius(km)} className={`min-h-11 rounded-full px-1 text-xs font-bold tabular-nums transition-colors ${radius === km ? 'bg-accent text-black shadow-sm' : 'text-muted hover:bg-card'}`}>{km} km</button>)}
             </div>
           </div>}
-          {gpsFix && <p role="status" className="flex items-center gap-2 px-1 text-xs font-medium text-muted"><span aria-hidden className="size-2 rounded-full bg-blue-500" />{t('coachSpace.directory.gpsAccuracy', { meters: Math.ceil(gpsFix.accuracy) })}</p>}
+          {origin && <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-1 text-xs font-medium text-muted" role="status">
+            <span className="flex items-center gap-1.5"><span aria-hidden className={`size-2 rounded-full ${searchSource === 'gps' ? 'bg-blue-500' : 'bg-accent'}`} />{t(searchSource === 'gps' ? 'coachSpace.directory.aroundYou' : 'coachSpace.directory.selectedArea', { km: radius })}</span>
+            {gpsFix && <span>{t('coachSpace.directory.gpsAccuracy', { meters: Math.ceil(gpsFix.accuracy) })}</span>}
+          </div>}
           {origin && !map && <p className="text-xs text-muted">{t('coachSpace.directory.nearbyHint')}</p>}
         </div>
         {map && <section className="flex flex-col gap-2">
-          <CoachLocationMap key={mapVersion} center={center} onCenterChange={setCenter} pins={pins} userPoint={gpsFix ?? origin} searchPoint={origin} accuracyMeters={gpsFix?.accuracy} radiusKm={filters.radius_km} initialZoom={mapZoom} onLocate={() => void locate()} locating={locating} onSearch={() => searchAt(center)} />
-          <div className="flex items-start justify-between gap-3 px-1">
-            <p className="text-xs text-muted">{t('coachSpace.directory.mapHint')}</p>
-            <span className="shrink-0 text-xs font-semibold text-brand-dark">{t('coachSpace.directory.mapCount', { count: pins.length })}</span>
+          <CoachLocationMap key={mapVersion} center={center} onCenterChange={setCenter} pins={pins} userPoint={gpsFix} searchPoint={origin} manualSearch={searchSource === 'map'} accuracyMeters={gpsFix?.accuracy} radiusKm={filters.radius_km} fitRequest={fitRequest} initialZoom={mapZoom} onLocate={() => void locate()} locating={locating} onSearch={searchMap} />
+          <div className="rounded-2xl bg-card px-3 py-1 ring-1 ring-line/60">
+            <button type="button" aria-expanded={resultsOpen} onClick={() => setResultsOpen(v => !v)} className="flex min-h-11 w-full items-center justify-between gap-2 text-sm font-bold">
+              <span>{t('coachSpace.directory.resultsCount', { count: rows.length })}</span>
+              <span className="flex items-center gap-2 text-xs text-muted">{t('coachSpace.directory.mapCount', { count: pins.length })}<svg aria-hidden className={`size-4 transition-transform ${resultsOpen ? 'rotate-180' : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
+            </button>
+            {resultsOpen && <p className="pb-2 text-xs text-muted">{t('coachSpace.directory.mapHint')}{origin ? ' ' + t('coachSpace.directory.nearbyHint') : ''}</p>}
           </div>
-          {origin && <p className="px-1 text-xs text-muted">{t('coachSpace.directory.nearbyHint')}</p>}
         </section>}
 
         {(directory.isLoading || directory.isPlaceholderData) && <p className="py-4 text-center text-muted">{t('common.loading')}</p>}
@@ -181,12 +203,12 @@ export function FindCoachPage() {
         {!directory.isPlaceholderData && directory.data?.coaches.length === 0 && (
           <Card className="text-center">
             <p className="font-semibold">{filtered ? t('coachSpace.directory.noMatch') : t('coachSpace.directory.empty')}</p>
-            {filtered && <Button variant="ghost" className="mt-2" disabled={locating} onClick={() => { setFilters(NO_FILTERS); setGpsFix(null); setLocationError(null) }}>{t('coachSpace.directory.clearFilters')}</Button>}
+            {filtered && <Button variant="ghost" className="mt-2" disabled={locating} onClick={() => { setFilters(NO_FILTERS); setGpsFix(null); setSearchSource(null); setFitRequest(null); setLocationError(null) }}>{t('coachSpace.directory.clearFilters')}</Button>}
           </Card>
         )}
-        <ul className="flex flex-col gap-2">
+        {(!map || resultsOpen) && <ul className="flex flex-col gap-2">
           {rows.map((coach) => <CoachRow key={coach.id} coach={coach} />)}
-        </ul>
+        </ul>}
         <Link to="/trener" className="py-2 text-center text-sm font-semibold text-brand-dark underline">{t('coachSpace.directory.haveCode')}</Link>
       </div>
     </div>
