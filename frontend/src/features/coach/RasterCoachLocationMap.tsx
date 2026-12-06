@@ -147,7 +147,7 @@ export function RasterCoachLocationMap({ center, onCenterChange, onMovingChange,
     const key = Math.floor(pos.x / 56) + ',' + Math.floor(pos.y / 56)
     groups.set(key, [...(groups.get(key) ?? []), pin])
   }
-  const scale = mapScale(center, zoom)
+  const distanceScale = mapScale(center, zoom)
   const active = selected ? pins.filter((pin) => selected.includes(pin.id)) : []
   const user = userPoint ? position(userPoint) : null
   const search = searchPoint ? position(searchPoint) : null
@@ -185,8 +185,8 @@ export function RasterCoachLocationMap({ center, onCenterChange, onMovingChange,
           </div>
         </div>
         <div aria-hidden className="pointer-events-none absolute bottom-14 left-3 z-20 rounded-lg bg-card/95 px-2 py-1.5 text-center text-[10px] font-semibold text-ink shadow-sm ring-1 ring-line/50">
-          <span>{scale.meters >= 1000 ? `${scale.meters / 1000} km` : `${scale.meters} m`}</span>
-          <div className="h-1.5 border-x border-b-2 border-current" style={{ width: scale.pixels }} />
+          <span>{distanceScale.meters >= 1000 ? `${distanceScale.meters / 1000} km` : `${distanceScale.meters} m`}</span>
+          <div className="h-1.5 border-x border-b-2 border-current" style={{ width: distanceScale.pixels }} />
         </div>
         <a href={ATTRIBUTION_URL} target="_blank" rel="noreferrer" className="absolute bottom-0 right-0 z-30 bg-white/95 px-1 text-[10px] text-black underline">{ATTRIBUTION}</a>
       </div>
