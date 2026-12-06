@@ -151,12 +151,12 @@ export function FindCoachPage() {
             <div className="flex items-center justify-between gap-1 px-1">
               <span id="coach-radius-label" className="text-xs font-semibold text-muted">{t('coachSpace.directory.radius')}</span>
               <div className="flex items-center gap-2">
-                {origin && map && <button type="button" disabled={locating} onClick={fitArea} className="min-h-10 px-1 text-xs font-semibold text-brand-dark">{t('coachSpace.directory.fitArea')}</button>}
-                {origin && <button type="button" disabled={locating} onClick={clearNearby} className="min-h-10 px-1 text-xs font-semibold text-muted">{t('coachSpace.directory.clearNearby')}</button>}
+                {origin && map && <button type="button" disabled={locating} onClick={fitArea} className="min-h-11 px-1 text-xs font-semibold text-brand-dark">{t('coachSpace.directory.fitArea')}</button>}
+                {origin && <button type="button" disabled={locating} onClick={clearNearby} className="min-h-11 px-1 text-xs font-semibold text-muted">{t('coachSpace.directory.clearNearby')}</button>}
               </div>
             </div>
             <div role="group" aria-labelledby="coach-radius-label" className="grid grid-cols-5 gap-1 rounded-full bg-surface p-1 ring-1 ring-line/60">
-              {RADII.map(km => <button key={km} type="button" disabled={locating} aria-pressed={radius === km} onClick={() => changeRadius(km)} className={`min-h-10 rounded-full px-1 text-xs font-bold tabular-nums transition-colors ${radius === km ? 'bg-accent text-black shadow-sm' : 'text-muted hover:bg-card'}`}>{km} km</button>)}
+              {RADII.map(km => <button key={km} type="button" disabled={locating} aria-pressed={radius === km} onClick={() => changeRadius(km)} className={`min-h-11 rounded-full px-1 text-xs font-bold tabular-nums transition-colors ${radius === km ? 'bg-accent text-black shadow-sm' : 'text-muted hover:bg-card'}`}>{km} km</button>)}
             </div>
           </div>}
           {gpsFix && <p role="status" className="flex items-center gap-2 px-1 text-xs font-medium text-muted"><span aria-hidden className="size-2 rounded-full bg-blue-500" />{t('coachSpace.directory.gpsAccuracy', { meters: Math.ceil(gpsFix.accuracy) })}</p>}
