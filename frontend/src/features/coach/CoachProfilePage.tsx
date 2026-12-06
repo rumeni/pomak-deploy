@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
 
@@ -322,12 +322,15 @@ function WhereFields({ draft, set }: FieldsProps) {
   )
 }
 
-function PublicVenuePicker({ value, onChange }: { value: Point | null; onChange: (point: Point | null) => void }) {
+export function PublicVenuePicker({ value, onChange }: { value: Point | null; onChange: (point: Point | null) => void }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [center, setCenter] = useState(value ?? SERBIA)
   const [zoom, setZoom] = useState(value ? 15 : 7)
   const [version, setVersion] = useState(0)
+  const [moving, setMoving] = useState(false)
+  const movingRef = useRef(false)
+  const updateMoving = (value: boolean) => { movingRef.current = value; setMoving(value) }
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
   const locate = async () => {
@@ -336,6 +339,7 @@ function PublicVenuePicker({ value, onChange }: { value: Point | null; onChange:
     try {
       setCenter(await currentPoint())
       setZoom(15)
+      updateMoving(false)
       setVersion((v) => v + 1)
     } catch {
       setError(true)
@@ -349,14 +353,14 @@ function PublicVenuePicker({ value, onChange }: { value: Point | null; onChange:
       <p className="text-xs text-muted">{t('coachSpace.directory.venuePrivacy')}</p>
       {value && <p className="text-sm text-brand-dark">{t('coachSpace.directory.pinSet')}</p>}
       <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="secondary" disabled={busy} onClick={() => setOpen(!open)}>{t(open ? 'coachSpace.directory.closeMap' : 'coachSpace.directory.chooseVenue')}</Button>
+        <Button type="button" variant="secondary" disabled={busy} onClick={() => { updateMoving(false); setOpen(!open) }}>{t(open ? 'coachSpace.directory.closeMap' : 'coachSpace.directory.chooseVenue')}</Button>
         {value && <Button type="button" variant="ghost" disabled={busy} onClick={() => { onChange(null); setOpen(false) }}>{t('coachSpace.directory.removePin')}</Button>}
       </div>
       {open && <>
-        <CoachLocationMap key={version} center={center} onCenterChange={setCenter} picker initialZoom={zoom} />
+        <CoachLocationMap key={version} center={center} onCenterChange={setCenter} onMovingChange={updateMoving} picker initialZoom={zoom} />
         <Button type="button" variant="secondary" disabled={busy} onClick={() => void locate()}>{t(busy ? 'coachSpace.directory.locating' : 'coachSpace.directory.useCurrentVenue')}</Button>
         {error && <p role="alert" className="text-sm text-danger">{t('coachSpace.directory.locationError')}</p>}
-        <Button type="button" disabled={busy} onClick={() => { onChange(publicPoint(center.lat, center.lon)); setOpen(false) }}>{t('coachSpace.directory.confirmVenue')}</Button>
+        <Button type="button" disabled={busy || moving} onClick={() => { if (movingRef.current || busy) return; onChange(publicPoint(center.lat, center.lon)); setOpen(false) }}>{t('coachSpace.directory.confirmVenue')}</Button>
       </>}
     </div>
   )

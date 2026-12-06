@@ -58,7 +58,41 @@ vi.mock('./geo', async (importOriginal) => {
   return { ...actual, currentPoint: vi.fn() }
 })
 
+// Model camera events explicitly instead of relying on WebGL or network tiles in happy-dom.
+const camera = vi.hoisted(() => ({
+  center: [0, 0] as [number, number],
+  zoom: 6,
+  handlers: new Map<string, () => void>(),
+  disableKeyboardRotation: vi.fn(),
+  fail: false,
+}))
+vi.mock('maplibre-gl', () => ({
+  Map: class {
+    touchZoomRotate = { disableRotation: vi.fn() }
+    keyboard = { disableRotation: camera.disableKeyboardRotation }
+    constructor(options: { center: [number, number]; zoom: number }) {
+      if (camera.fail) throw new Error('WebGL unavailable')
+      camera.center = options.center
+      camera.zoom = options.zoom
+      camera.handlers.clear()
+    }
+    on(event: string, fn: () => void) {
+      camera.handlers.set(event, fn)
+      if (event === 'load') queueMicrotask(fn)
+      return this
+    }
+    getCenter() { return { lng: camera.center[0], lat: camera.center[1] } }
+    getZoom() { return camera.zoom }
+    resize() {}
+    remove() { camera.handlers.clear() }
+    setStyle() {}
+    isStyleLoaded() { return true }
+    jumpTo(options: { center: [number, number] }) { camera.center = options.center }
+    easeTo(options: { zoom: number }) { camera.zoom = options.zoom }
+  },
+}))
 const { CoachPublicPage, FindCoachPage } = await import('./FindCoach')
+const { PublicVenuePicker } = await import('./CoachProfilePage')
 const { currentPoint } = await import('./geo')
 
 let root: Root
@@ -91,6 +125,9 @@ beforeEach(() => {
   server.posts = []
   server.gets = []
   vi.mocked(currentPoint).mockReset()
+  camera.handlers.clear()
+  camera.disableKeyboardRotation.mockClear()
+  camera.fail = false
   host = document.createElement('div')
   document.body.appendChild(host)
 })
@@ -144,6 +181,8 @@ describe('coach directory location search', () => {
   it('shows a map pin, searches its center and clears the radius filter', async () => {
     await mount(true)
     await act(async () => { button('coachSpace.directory.map')!.click() })
+    await vi.waitFor(async () => { await settle(); expect(button('coachSpace.directory.searchHere')?.disabled).toBe(false) })
+    expect(camera.disableKeyboardRotation).toHaveBeenCalledOnce()
     const marker = host.querySelector<HTMLButtonElement>('button[aria-label="Ana Trener"]')!
     expect(marker).not.toBeNull()
     await act(async () => { marker.click() })
@@ -175,5 +214,36 @@ describe('coach directory location search', () => {
     expect(host.textContent).toContain('coachSpace.directory.locationError')
     await act(async () => { button('coachSpace.directory.map')!.click() })
     expect(button('coachSpace.directory.searchHere')).toBeDefined()
+  })
+
+  it('falls back to raster and retains manual search when WebGL is unavailable', async () => {
+    camera.fail = true
+    await mount(true)
+    await act(async () => { button('coachSpace.directory.map')!.click() })
+    await vi.waitFor(async () => { await settle(); expect(button('coachSpace.directory.searchHere')?.disabled).toBe(false) })
+    await act(async () => { button('coachSpace.directory.searchHere')!.click() })
+    await settle()
+    expect(server.gets.at(-1)?.params).toEqual({ lat: 45.255, lon: 19.845, radius_km: 10 })
+  })
+})
+
+describe('public venue camera synchronization', () => {
+  it('blocks confirmation while the vector camera moves and saves the settled center', async () => {
+    const save = vi.fn()
+    root = createRoot(host)
+    await act(async () => { root.render(<MemoryRouter><PublicVenuePicker value={null} onChange={save} /></MemoryRouter>) })
+    await act(async () => { button('coachSpace.directory.chooseVenue')!.click() })
+    await vi.waitFor(async () => { await settle(); expect(camera.handlers.has('moveend')).toBe(true) })
+    await act(async () => {
+      camera.handlers.get('movestart')!()
+      camera.center = [19.8454, 45.2554]
+    })
+    expect(button('coachSpace.directory.confirmVenue')?.disabled).toBe(true)
+    await act(async () => { button('coachSpace.directory.confirmVenue')!.click() })
+    expect(save).not.toHaveBeenCalled()
+    await act(async () => { camera.handlers.get('moveend')!() })
+    expect(button('coachSpace.directory.confirmVenue')?.disabled).toBe(false)
+    await act(async () => { button('coachSpace.directory.confirmVenue')!.click() })
+    expect(save).toHaveBeenCalledWith({ lat: 45.255, lon: 19.845 })
   })
 })

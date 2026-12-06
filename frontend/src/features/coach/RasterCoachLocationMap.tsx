@@ -18,9 +18,10 @@ function LocateIcon() {
 }
 const control = 'grid size-11 place-items-center rounded-xl bg-card text-xl font-semibold text-current shadow-md ring-1 ring-line/60 disabled:opacity-50'
 
-export function RasterCoachLocationMap({ center, onCenterChange, pins = [], userPoint, radiusKm, picker = false, initialZoom = 7, onLocate, locating = false, onSearch }: {
+export function RasterCoachLocationMap({ center, onCenterChange, onMovingChange, pins = [], userPoint, radiusKm, picker = false, initialZoom = 7, onLocate, locating = false, onSearch }: {
   center: Point
   onCenterChange: (point: Point) => void
+  onMovingChange?: (moving: boolean) => void
   pins?: MapPin[]
   userPoint?: Point | null
   radiusKm?: number
@@ -74,6 +75,7 @@ export function RasterCoachLocationMap({ center, onCenterChange, pins = [], user
     pointers.current.set(e.pointerId, point(e))
     e.currentTarget.setPointerCapture?.(e.pointerId)
     setMoving(true)
+    onMovingChange?.(true)
   }
   function move(e: PointerEvent<HTMLDivElement>) {
     const prev = pointers.current.get(e.pointerId)
@@ -94,7 +96,10 @@ export function RasterCoachLocationMap({ center, onCenterChange, pins = [], user
   }
   function end(e: PointerEvent<HTMLDivElement>) {
     pointers.current.delete(e.pointerId)
-    if (!pointers.current.size) setMoving(false)
+    if (!pointers.current.size) {
+      setMoving(false)
+      onMovingChange?.(false)
+    }
   }
   function keyboard(e: KeyboardEvent<HTMLDivElement>) {
     if (e.target !== e.currentTarget) return

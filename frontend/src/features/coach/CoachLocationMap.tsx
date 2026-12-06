@@ -22,6 +22,7 @@ const control = 'grid size-11 place-items-center rounded-xl bg-card text-xl font
 type Props = {
   center: Point
   onCenterChange: (point: Point) => void
+  onMovingChange?: (moving: boolean) => void
   pins?: MapPin[]
   userPoint?: Point | null
   radiusKm?: number
@@ -34,10 +35,10 @@ type Props = {
 
 export function CoachLocationMap(props: Props) {
   const [fallback, setFallback] = useState(false)
-  return fallback ? <RasterCoachLocationMap {...props} /> : <VectorCoachLocationMap {...props} onFallback={() => setFallback(true)} />
+  return fallback ? <RasterCoachLocationMap {...props} /> : <VectorCoachLocationMap {...props} onFallback={() => { props.onMovingChange?.(false); setFallback(true) }} />
 }
 
-function VectorCoachLocationMap({ center, onCenterChange, pins = [], userPoint, radiusKm, picker = false, initialZoom = 7, onLocate, locating = false, onSearch, onFallback }: Props & { onFallback: () => void }) {
+function VectorCoachLocationMap({ center, onCenterChange, onMovingChange, pins = [], userPoint, radiusKm, picker = false, initialZoom = 7, onLocate, locating = false, onSearch, onFallback }: Props & { onFallback: () => void }) {
   const { t } = useTranslation()
   const dark = useSyncExternalStore(subscribeTheme, isDark, () => false)
   const [view, setView] = useState<View>({ center, zoom: initialZoom })
@@ -48,8 +49,8 @@ function VectorCoachLocationMap({ center, onCenterChange, pins = [], userPoint, 
   const [moving, setMoving] = useState(false)
   const viewport = useRef<HTMLDivElement>(null)
   const map = useRef<VectorMap | null>(null)
-  const latest = useRef({ center, initialZoom, onCenterChange, onFallback, dark })
-  latest.current = { center, initialZoom, onCenterChange, onFallback, dark }
+  const latest = useRef({ center, initialZoom, onCenterChange, onMovingChange, onFallback, dark })
+  latest.current = { center, initialZoom, onCenterChange, onMovingChange, onFallback, dark }
   const style = useRef<string | null>(null)
 
   useEffect(() => {
@@ -77,6 +78,7 @@ function VectorCoachLocationMap({ center, onCenterChange, pins = [], userPoint, 
       instance = m
       map.current = m
       m.touchZoomRotate.disableRotation()
+      m.keyboard.disableRotation()
       const updateCamera = () => {
         const p = m.getCenter()
         setView({ center: cameraPoint(p.lng, p.lat), zoom: m.getZoom() + 1 })
@@ -85,12 +87,13 @@ function VectorCoachLocationMap({ center, onCenterChange, pins = [], userPoint, 
         if (frame) return
         frame = requestAnimationFrame(() => { frame = 0; updateCamera() })
       })
-      m.on('movestart', () => { setMoving(true); setSelected(null) })
+      m.on('movestart', () => { setMoving(true); latest.current.onMovingChange?.(true); setSelected(null) })
       m.on('moveend', () => {
         updateCamera()
-        setMoving(false)
         const p = m.getCenter()
         latest.current.onCenterChange(cameraPoint(p.lng, p.lat))
+        setMoving(false)
+        latest.current.onMovingChange?.(false)
       })
       m.on('load', () => { setReady(true); setFailed(false); updateCamera() })
       m.on('error', () => setFailed(true))
@@ -181,7 +184,11 @@ function VectorCoachLocationMap({ center, onCenterChange, pins = [], userPoint, 
           </div>
         </div>
       </div>
-      {failed && <div role="status" className="flex items-center justify-between gap-2 px-3 py-2 text-xs text-muted"><span>{t('coachSpace.directory.tileError')}</span><button type="button" className="min-h-10 rounded-lg bg-surface px-3 font-semibold" onClick={onFallback}>{t('coachSpace.directory.map')} ↻</button></div>}
+      {failed && <div role="status" className="flex items-center justify-between gap-2 px-3 py-2 text-xs text-muted"><span>{t('coachSpace.directory.tileError')}</span><button type="button" className="min-h-10 rounded-lg bg-surface px-3 font-semibold" onClick={() => {
+        const p = map.current?.getCenter()
+        if (p) onCenterChange(cameraPoint(p.lng, p.lat))
+        onFallback()
+      }}>{t('coachSpace.directory.map')} ↻</button></div>}
       {active.length > 0 && <div className="space-y-2 border-t border-line p-3">
         <div className="flex justify-between items-center"><p className="text-xs font-semibold text-muted">{t('coachSpace.directory.selectedCoaches')}</p><button type="button" aria-label={t('coachSpace.directory.closeMapSelection')} className="grid size-9 place-items-center rounded-full bg-surface text-xl" onClick={() => setSelected(null)}>×</button></div>
         {active.map((pin) => <Link key={pin.id} to={pin.href} aria-label={pin.label} className="flex items-center gap-3 rounded-xl bg-surface p-3">
