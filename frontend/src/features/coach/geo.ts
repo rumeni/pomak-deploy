@@ -31,3 +31,11 @@ export function currentPoint(): Promise<Point> {
     }, reject, { enableHighAccuracy: false, timeout: 12000, maximumAge: 60000 })
   })
 }
+
+/** Keep the geographic point under a finger fixed while dragging or pinching. */
+export function transformView(center: Point, oldZoom: number, requestedZoom: number, from: { x: number; y: number }, to: { x: number; y: number }) {
+  const zoom = Math.max(3, Math.min(18, requestedZoom))
+  const world = project(center, oldZoom)
+  const scale = 2 ** (zoom - oldZoom)
+  return { center: unproject((world.x + from.x) * scale - to.x, (world.y + from.y) * scale - to.y, zoom), zoom }
+}
