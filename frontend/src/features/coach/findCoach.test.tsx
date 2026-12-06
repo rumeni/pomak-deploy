@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 // A tiny fake server for one listed coach.
 const server = vi.hoisted(() => ({
   page: null as unknown as Record<string, unknown>,
+  emptyDirectory: false,
   posts: [] as { url: string; body: unknown }[],
   gets: [] as { url: string; params: unknown }[],
 }))
@@ -23,7 +24,7 @@ vi.mock('../../lib/api', () => ({
     get: vi.fn(async (url: string, options?: { params?: Record<string, unknown> }) => {
       server.gets.push({ url, params: options?.params })
       if (url === '/coach/directory/') {
-        return { data: { cities: ['Novi Sad'], specialties: ['strength'], coaches: [{
+        return { data: { cities: ['Novi Sad'], specialties: ['strength'], coaches: server.emptyDirectory ? [] : [{
           ...coach, location: { lat: 45.255, lon: 19.845 },
           ...(options?.params?.lat !== undefined ? { distance_km: 0.5 } : {}),
         }] } }
@@ -101,7 +102,7 @@ vi.mock('maplibre-gl', () => ({
     }
   },
 }))
-const { CoachPublicPage, FindCoachPage } = await import('./FindCoach')
+const { CoachPublicPage, FindCoachPage, CoachPreviewList } = await import('./FindCoach')
 const { PublicVenuePicker } = await import('./CoachProfilePage')
 const { currentPoint } = await import('./geo')
 
@@ -112,14 +113,14 @@ async function settle() {
   for (let i = 0; i < 15; i++) await act(async () => { await new Promise((r) => setTimeout(r, 5)) })
 }
 
-async function mount(directory = false) {
+async function mount(directory = false, entry?: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   root = createRoot(host)
   await act(async () => {
     root.render(
       <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={[directory ? '/treneri' : '/treneri/coach-1']}>
-          <Routes><Route path="/treneri" element={<FindCoachPage />} /><Route path="/treneri/:id" element={<CoachPublicPage />} /></Routes>
+        <MemoryRouter initialEntries={[entry ?? (directory ? '/treneri' : '/treneri/coach-1')]}>
+          <Routes><Route path="/trener" element={<CoachPreviewList />} /><Route path="/treneri" element={<FindCoachPage />} /><Route path="/treneri/:id" element={<CoachPublicPage />} /></Routes>
         </MemoryRouter>
       </QueryClientProvider>,
     )
@@ -132,6 +133,7 @@ const button = (text: string) => [...host.querySelectorAll('button')].find((b) =
 beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   server.page = { coach, request: null, blocked: null }
+  server.emptyDirectory = false
   server.posts = []
   server.gets = []
   vi.mocked(currentPoint).mockReset()
@@ -146,6 +148,33 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount())
   host.remove()
+})
+
+describe('coach discovery entry', () => {
+  it('always offers clear directory and map links above the coach preview', async () => {
+    await mount(false, '/trener')
+    const links = [...host.querySelectorAll<HTMLAnchorElement>('a')]
+    expect(links.map(a => a.getAttribute('href'))).toEqual(['/treneri', '/treneri?view=map', '/treneri/coach-1'])
+    expect(links[0].textContent).toContain('coachSpace.directory.exploreCoaches')
+    expect(links[1].textContent).toContain('coachSpace.directory.exploreMap')
+    expect(host.textContent).not.toContain('coachSpace.directory.seeAll')
+  })
+
+  it('keeps both discovery links available even when no coach is listed', async () => {
+    server.emptyDirectory = true
+    await mount(false, '/trener')
+    expect(host.querySelector('a[href="/treneri"]')).not.toBeNull()
+    expect(host.querySelector('a[href="/treneri?view=map"]')).not.toBeNull()
+    expect(host.textContent).toContain('coachSpace.directory.emptyTab')
+  })
+
+  it('opens the map directly from the coach tab without requesting location permission', async () => {
+    await mount(false, '/trener')
+    await act(async () => { host.querySelector<HTMLAnchorElement>('a[href="/treneri?view=map"]')!.click() })
+    await vi.waitFor(async () => { await settle(); expect(button('coachSpace.directory.searchHere')?.disabled).toBe(false) })
+    expect(button('coachSpace.directory.list')).toBeDefined()
+    expect(currentPoint).not.toHaveBeenCalled()
+  })
 })
 
 describe('a coach profile from the directory', () => {
