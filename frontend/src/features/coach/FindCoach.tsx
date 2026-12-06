@@ -15,7 +15,7 @@ import {
 } from './directoryApi'
 import { coachPhotoPath } from './pictures'
 import { CoachLocationMap } from './CoachLocationMap'
-import { currentPoint, publicPoint, radiusZoom, RADII, SERBIA, type LocationFix, type Point } from './geo'
+import { currentPoint, publicPoint, radiusZoom, nearbyZoom, DEFAULT_RADIUS_KM, RADII, SERBIA, type LocationFix, type Point } from './geo'
 
 const NO_FILTERS: DirectoryFilters = { city: '', mode: '', specialty: '', q: '' }
 
@@ -34,7 +34,7 @@ export function FindCoachPage() {
   const [locationError, setLocationError] = useState<'unavailable' | 'imprecise' | null>(null)
   const [gpsFix, setGpsFix] = useState<LocationFix | null>(null)
   const [mapFiltersOpen, setMapFiltersOpen] = useState(false)
-  const [radius, setRadius] = useState(10)
+  const [radius, setRadius] = useState<number>(DEFAULT_RADIUS_KM)
   const origin = publicPoint(filters.lat, filters.lon)
   const rows = directory.isPlaceholderData ? [] : (directory.data?.coaches ?? [])
   const pins = rows.flatMap((coach) => coach.location ? [{ id: coach.id, label: coach.name, location: coach.location, href: '/treneri/' + coach.id, photo: coachPhotoPath(coach), detail: [coach.gym_name, coach.city].filter(Boolean).join(', '), distance: coach.distance_km !== undefined ? t('coachSpace.directory.distance', { km: coach.distance_km.toLocaleString(getFormatLocale(), { maximumFractionDigits: 2 }) }) : undefined }] : [])
@@ -54,7 +54,7 @@ export function FindCoachPage() {
       const point = await currentPoint()
       setGpsFix(point)
       setCenter(point)
-      setMapZoom(radiusZoom(point, radius))
+      setMapZoom(nearbyZoom(point, radius))
       setMapFiltersOpen(false)
       setMap(true)
       setMapVersion((v) => v + 1)
@@ -67,12 +67,26 @@ export function FindCoachPage() {
   }
   const showMap = () => {
     if (!map) {
-      setCenter(origin ?? pins[0]?.location ?? SERBIA)
-      setMapZoom(origin ? radiusZoom(origin, radius) : pins.length === 1 ? 13 : 7)
+      const point = origin ?? pins[0]?.location ?? SERBIA
+      setCenter(point)
+      setMapZoom(origin ? nearbyZoom(point, radius) : pins.length === 1 ? 14 : 7)
       setMapFiltersOpen(false)
     }
     setMap(!map)
   }
+  const fitArea = () => {
+    if (!origin) return
+    const roundedGps = gpsFix && publicPoint(gpsFix.lat, gpsFix.lon)
+    const point = gpsFix && roundedGps && roundedGps.lat === origin.lat && roundedGps.lon === origin.lon ? gpsFix : origin
+    setCenter(point)
+    setMapZoom(radiusZoom(point, radius))
+    setMapVersion(v => v + 1)
+  }
+  const changeRadius = (km: number) => {
+    setRadius(km)
+    if (origin) set({ radius_km: km })
+  }
+  const activeFilters = Number(Boolean(filters.city)) + Number(Boolean(filters.mode)) + Number(Boolean(filters.specialty))
   const clearNearby = () => {
     set({ lat: undefined, lon: undefined, radius_km: undefined })
     setGpsFix(null)
@@ -85,55 +99,65 @@ export function FindCoachPage() {
       <div className="mx-auto flex max-w-xl flex-col gap-3 px-3 py-3">
         {!map && <p className="text-sm text-muted">{t('coachSpace.directory.intro')}</p>}
         <div className="flex flex-col gap-2 rounded-2xl bg-card p-2.5 shadow-sm ring-1 ring-line/60">
-          {map && <Button type="button" size="sm" variant="ghost" className="flex items-center justify-between gap-2 !px-2" aria-expanded={mapFiltersOpen} onClick={() => setMapFiltersOpen(!mapFiltersOpen)}><span>{t('coachSpace.directory.filters')}{filters.city || filters.mode || filters.specialty || filters.q ? ' •' : ''}</span><span aria-hidden>{mapFiltersOpen ? '−' : '+'}</span></Button>}
-          {(!map || mapFiltersOpen) && <>
-          <label className="sr-only" htmlFor="coach-search">{t('coachSpace.directory.search')}</label>
-          <input
-            id="coach-search"
-            type="search"
-            value={filters.q}
-            onChange={(e) => set({ q: e.target.value })}
-            placeholder={t('coachSpace.directory.search')}
-            className="app-input min-h-11 w-full rounded-xl border border-line bg-surface px-3 text-base outline-none focus:border-brand"
-          />
-          <div className="grid grid-cols-2 gap-2 [&>select]:min-w-0 [&>select]:w-full [&>select]:text-sm [&>select:last-child]:col-span-2 min-[520px]:grid-cols-3 min-[520px]:[&>select:last-child]:col-span-1">
-            <select aria-label={t('coachSpace.profile.city')} value={filters.city} onChange={(e) => set({ city: e.target.value })} className={selectClass}>
-              <option value="">{t('coachSpace.directory.anyCity')}</option>
-              {directory.data?.cities.map((city) => <option key={city} value={city}>{city}</option>)}
-            </select>
-            <select aria-label={t('coachSpace.directory.mode')} value={filters.mode} disabled={locating} onChange={(e) => { if (e.target.value === 'online') setGpsFix(null); set({ mode: e.target.value as DirectoryFilters['mode'], ...(e.target.value === 'online' ? { lat: undefined, lon: undefined, radius_km: undefined } : {}) }) }} className={selectClass}>
-              <option value="">{t('coachSpace.directory.anyMode')}</option>
-              <option value="in_person">{t('coachSpace.workMode.in_person')}</option>
-              <option value="online">{t('coachSpace.workMode.online')}</option>
-            </select>
-            <select aria-label={t('coachSpace.profile.specialties')} value={filters.specialty} onChange={(e) => set({ specialty: e.target.value as DirectoryFilters['specialty'] })} className={selectClass}>
-              <option value="">{t('coachSpace.directory.anySpecialty')}</option>
-              {directory.data?.specialties.map((s) => <option key={s} value={s}>{t(`coachSpace.specialty.${s}`)}</option>)}
-            </select>
+          <div className="flex items-center gap-2">
+            <label className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-xl bg-surface px-3 ring-1 ring-line">
+              <svg aria-hidden className="size-5 shrink-0 text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+              <span className="sr-only">{t('coachSpace.directory.search')}</span>
+              <input id="coach-search" type="search" value={filters.q} onChange={e => set({ q: e.target.value })} placeholder={t('coachSpace.directory.search')} className="min-w-0 flex-1 bg-transparent py-2 text-base outline-none" />
+            </label>
+            <Button type="button" size="sm" variant="secondary" className="flex shrink-0 items-center gap-1.5 !min-h-11 !px-3" aria-expanded={mapFiltersOpen} aria-controls="coach-filter-panel" onClick={() => setMapFiltersOpen(!mapFiltersOpen)}>
+              <svg aria-hidden className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="17" r="2" fill="currentColor"/></svg>
+              <span>{t('coachSpace.directory.filtersShort')}</span>{activeFilters > 0 && <span className="grid size-5 place-items-center rounded-full bg-accent text-xs font-bold text-black">{activeFilters}</span>}
+            </Button>
           </div>
-          </>}
-          <div className="grid grid-cols-2 gap-2">
-            <Button type="button" variant="secondary" className="flex min-w-0 items-center justify-center gap-2 !px-2" disabled={locating} onClick={() => void locate()}>{t(locating ? 'coachSpace.directory.locating' : 'coachSpace.directory.nearMe')}</Button>
-            <Button type="button" variant="secondary" className="flex min-w-0 items-center justify-center gap-2 !px-2" onClick={showMap}>{map ? <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg> : <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/></svg>}{t(map ? 'coachSpace.directory.list' : 'coachSpace.directory.map')}</Button>
-          </div>
-          {locationError && <p role="alert" className="text-sm text-danger">{t(locationError === 'imprecise' ? 'coachSpace.directory.locationImprecise' : 'coachSpace.directory.locationError')}</p>}
-          {(origin || map) && <div className="flex flex-wrap items-center gap-2">
-            <label className="flex flex-1 items-center gap-2 text-sm">
-              {t('coachSpace.directory.radius')}
-              <select className={selectClass} value={radius} disabled={locating} onChange={(e) => {
-                const value = Number(e.target.value)
-                setRadius(value)
-                if (origin) {
-                  set({ radius_km: value })
-                  setCenter(origin)
-                  setMapZoom(radiusZoom(origin, value))
-                  setMapVersion(v => v + 1)
-                }
-              }}>
-                {RADII.map((km) => <option key={km} value={km}>{km} km</option>)}
+          {mapFiltersOpen && <div id="coach-filter-panel" className="grid gap-2 rounded-xl border border-line p-3">
+            <label className="grid gap-1 text-xs font-semibold text-muted">
+              {t('coachSpace.profile.city')}
+              <select value={filters.city} onChange={e => set({ city: e.target.value })} className={selectClass}>
+                <option value="">{t('coachSpace.directory.anyCity')}</option>
+                {directory.data?.cities.map(city => <option key={city} value={city}>{city}</option>)}
               </select>
             </label>
-            {origin && <Button type="button" variant="ghost" disabled={locating} onClick={clearNearby}>{t('coachSpace.directory.clearNearby')}</Button>}
+            <label className="grid gap-1 text-xs font-semibold text-muted">
+              {t('coachSpace.directory.mode')}
+              <select value={filters.mode} disabled={locating} onChange={e => { if (e.target.value === 'online') setGpsFix(null); set({ mode: e.target.value as DirectoryFilters['mode'], ...(e.target.value === 'online' ? { lat: undefined, lon: undefined, radius_km: undefined } : {}) }) }} className={selectClass}>
+                <option value="">{t('coachSpace.directory.anyMode')}</option>
+                <option value="in_person">{t('coachSpace.workMode.in_person')}</option>
+                <option value="online">{t('coachSpace.workMode.online')}</option>
+              </select>
+            </label>
+            <label className="grid gap-1 text-xs font-semibold text-muted">
+              {t('coachSpace.profile.specialties')}
+              <select value={filters.specialty} onChange={e => set({ specialty: e.target.value as DirectoryFilters['specialty'] })} className={selectClass}>
+                <option value="">{t('coachSpace.directory.anySpecialty')}</option>
+                {directory.data?.specialties.map(s => <option key={s} value={s}>{t(`coachSpace.specialty.${s}`)}</option>)}
+              </select>
+            </label>
+            <div className="flex items-center justify-between gap-2">
+              <Button type="button" size="sm" variant="ghost" onClick={() => set({ city: '', mode: '', specialty: '' })}>{t('coachSpace.directory.clearFilters')}</Button>
+              <Button type="button" size="sm" variant="secondary" onClick={() => setMapFiltersOpen(false)}>{t('coachSpace.directory.showResults')}</Button>
+            </div>
+          </div>}
+          <div className="grid grid-cols-2 gap-2">
+            <Button type="button" variant="secondary" className="flex min-w-0 items-center justify-center gap-1.5 !min-h-11 !px-2 !text-sm" disabled={locating} onClick={() => void locate()}>
+              <svg aria-hidden className="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>{t(locating ? 'coachSpace.directory.locating' : 'coachSpace.directory.nearMe')}
+            </Button>
+            <Button type="button" variant="secondary" className="flex min-w-0 items-center justify-center gap-1.5 !min-h-11 !px-2 !text-sm" onClick={showMap}>
+              {map ? <svg aria-hidden className="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg> : <svg aria-hidden className="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/></svg>}{t(map ? 'coachSpace.directory.list' : 'coachSpace.directory.map')}
+            </Button>
+          </div>
+          {locationError && <p role="alert" className="px-1 text-sm text-danger">{t(locationError === 'imprecise' ? 'coachSpace.directory.locationImprecise' : 'coachSpace.directory.locationError')}</p>}
+          {(origin || map) && <div className="flex flex-col gap-1">
+            <div className="flex items-center justify-between gap-1 px-1">
+              <span id="coach-radius-label" className="text-xs font-semibold text-muted">{t('coachSpace.directory.radius')}</span>
+              <div className="flex items-center gap-2">
+                {origin && map && <button type="button" disabled={locating} onClick={fitArea} className="min-h-11 px-1 text-xs font-semibold text-brand-dark">{t('coachSpace.directory.fitArea')}</button>}
+                {origin && <button type="button" disabled={locating} onClick={clearNearby} className="min-h-11 px-1 text-xs font-semibold text-muted">{t('coachSpace.directory.clearNearby')}</button>}
+              </div>
+            </div>
+            <div role="group" aria-labelledby="coach-radius-label" className="grid grid-cols-5 gap-1 rounded-full bg-surface p-1 ring-1 ring-line/60">
+              {RADII.map(km => <button key={km} type="button" disabled={locating} aria-pressed={radius === km} onClick={() => changeRadius(km)} className={`min-h-11 rounded-full px-1 text-xs font-bold tabular-nums transition-colors ${radius === km ? 'bg-accent text-black shadow-sm' : 'text-muted hover:bg-card'}`}>{km} km</button>)}
+            </div>
           </div>}
           {gpsFix && <p role="status" className="flex items-center gap-2 px-1 text-xs font-medium text-muted"><span aria-hidden className="size-2 rounded-full bg-blue-500" />{t('coachSpace.directory.gpsAccuracy', { meters: Math.ceil(gpsFix.accuracy) })}</p>}
           {origin && !map && <p className="text-xs text-muted">{t('coachSpace.directory.nearbyHint')}</p>}
