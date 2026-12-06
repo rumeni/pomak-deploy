@@ -165,14 +165,34 @@ jobs:
           npx cap sync android
           git diff --exit-code -- android/capacitor.settings.gradle android/app/capacitor.build.gradle
       - name: Build Android debug APK
+        shell: bash
         run: |
           cd android
           chmod +x ./gradlew
+          args=(assembleDebug --no-daemon)
           if [ "$GITHUB_REF" = 'refs/heads/main' ]; then
-            ./gradlew assembleDebug --no-daemon --no-build-cache
+            args+=(--no-build-cache)
           else
-            ./gradlew assembleDebug --no-daemon --build-cache
+            args+=(--build-cache)
           fi
+          # Maven Central can temporarily throttle shared hosted runners.
+          # Retry only a documented HTTP 429 from that repository; every
+          # other failure remains fatal and production still needs a real APK.
+          log=$(mktemp)
+          trap 'rm -f "$log"' EXIT
+          for attempt in 1 2 3; do
+            if ./gradlew "${args[@]}" 2>&1 | tee "$log"; then
+              exit 0
+            else
+              status=$?
+            fi
+            if [ "$attempt" -eq 3 ] || ! grep -Eq 'repo\.maven\.apache\.org.*(status code 429|HTTP 429|429 Too Many Requests)' "$log"; then
+              exit "$status"
+            fi
+            delay=$((attempt * 60))
+            echo "::warning::Maven Central returned HTTP 429; retrying Android build in ${delay}s"
+            sleep "$delay"
+          done
       - name: Report Android debug APK size
         run: |
           apk=android/app/build/outputs/apk/debug/app-debug.apk
