@@ -62,13 +62,24 @@ function VectorCoachLocationMap({ center, onCenterChange, onMovingChange, pins =
     let instance: VectorMap | undefined
     let observer: ResizeObserver | undefined
     let frame = 0
+    let fallbackRequested = false
+    const fallbackToRaster = () => {
+      if (cancelled || fallbackRequested) return
+      fallbackRequested = true
+      clearTimeout(startupTimeout)
+      const p = instance?.getCenter()
+      if (p) latest.current.onCenterChange(cameraPoint(p.lng, p.lat))
+      latest.current.onFallback()
+    }
+    // A stalled style/worker must never leave an unusable blank map indefinitely.
+    const startupTimeout = setTimeout(fallbackToRaster, 12000)
     const measure = () => {
       const { width, height } = el.getBoundingClientRect()
       if (width > 0 && height > 0) setSize(old => old.width === width && old.height === height ? old : { width, height })
       instance?.resize()
     }
     void Promise.all([import('maplibre-gl'), import('maplibre-gl/dist/maplibre-gl.css')]).then(([lib]) => {
-      if (cancelled) return
+      if (cancelled || fallbackRequested) return
       const start = latest.current
       style.current = styleFor(start.dark)
       const m = new lib.Map({
@@ -97,7 +108,8 @@ function VectorCoachLocationMap({ center, onCenterChange, onMovingChange, pins =
         setMoving(false)
         latest.current.onMovingChange?.(false)
       })
-      m.on('load', () => { setReady(true); setFailed(false); updateCamera() })
+      m.on('load', () => { clearTimeout(startupTimeout); setReady(true); setFailed(false); updateCamera() })
+      m.on('webglcontextlost', fallbackToRaster)
       m.on('error', () => setFailed(true))
       m.on('idle', () => { if (m.isStyleLoaded()) setFailed(false) })
       measure()
@@ -105,9 +117,10 @@ function VectorCoachLocationMap({ center, onCenterChange, onMovingChange, pins =
         observer = new ResizeObserver(measure)
         observer.observe(el)
       }
-    }).catch(() => { if (!cancelled) latest.current.onFallback() })
+    }).catch(fallbackToRaster)
     return () => {
       cancelled = true
+      clearTimeout(startupTimeout)
       if (frame) cancelAnimationFrame(frame)
       observer?.disconnect()
       instance?.remove()
@@ -161,7 +174,12 @@ function VectorCoachLocationMap({ center, onCenterChange, onMovingChange, pins =
   return (
     <div className="relative overflow-hidden rounded-2xl border border-line bg-card">
       <div role="region" aria-label={t('coachSpace.directory.map')} className="relative h-[min(62dvh,560px)] min-h-[320px] w-full overflow-hidden bg-surface">
-        <div ref={viewport} className="absolute inset-0" />
+        {/* MapLibre adds position:relative in its unlayered stylesheet. Keep the
+            absolute positioning on a separate wrapper and give its canvas host
+            explicit dimensions so the library cannot collapse the map height. */}
+        <div className="absolute inset-0">
+          <div ref={viewport} style={{ width: '100%', height: '100%' }} />
+        </div>
         {!ready && !failed && <div aria-hidden className="pointer-events-none absolute inset-0 grid place-items-center"><span className="size-7 animate-spin rounded-full border-2 border-brand border-t-transparent" /></div>}
         {user && radiusPixels > 0 && radiusPixels < Math.max(size.width, size.height) * 8 && <span aria-hidden
           className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-blue-600/50 bg-blue-500/10"
