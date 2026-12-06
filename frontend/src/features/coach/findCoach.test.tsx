@@ -65,13 +65,15 @@ const camera = vi.hoisted(() => ({
   handlers: new Map<string, () => void>(),
   disableKeyboardRotation: vi.fn(),
   fail: false,
+  container: null as HTMLElement | null,
 }))
 vi.mock('maplibre-gl', () => ({
   Map: class {
     touchZoomRotate = { disableRotation: vi.fn() }
     keyboard = { disableRotation: camera.disableKeyboardRotation }
-    constructor(options: { center: [number, number]; zoom: number }) {
+    constructor(options: { center: [number, number]; zoom: number; container: HTMLElement }) {
       if (camera.fail) throw new Error('WebGL unavailable')
+      camera.container = options.container
       camera.center = options.center
       camera.zoom = options.zoom
       camera.handlers.clear()
@@ -128,6 +130,7 @@ beforeEach(() => {
   camera.handlers.clear()
   camera.disableKeyboardRotation.mockClear()
   camera.fail = false
+  camera.container = null
   host = document.createElement('div')
   document.body.appendChild(host)
 })
@@ -183,6 +186,10 @@ describe('coach directory location search', () => {
     await act(async () => { button('coachSpace.directory.map')!.click() })
     await vi.waitFor(async () => { await settle(); expect(button('coachSpace.directory.searchHere')?.disabled).toBe(false) })
     expect(camera.disableKeyboardRotation).toHaveBeenCalledOnce()
+    expect(camera.container?.style.width).toBe('100%')
+    expect(camera.container?.style.height).toBe('100%')
+    expect(camera.container?.parentElement?.classList.contains('absolute')).toBe(true)
+    expect(camera.container?.classList.contains('absolute')).toBe(false)
     const marker = host.querySelector<HTMLButtonElement>('button[aria-label="Ana Trener"]')!
     expect(marker).not.toBeNull()
     await act(async () => { marker.click() })
@@ -214,6 +221,15 @@ describe('coach directory location search', () => {
     expect(host.textContent).toContain('coachSpace.directory.locationError')
     await act(async () => { button('coachSpace.directory.map')!.click() })
     expect(button('coachSpace.directory.searchHere')).toBeDefined()
+  })
+
+  it('falls back to raster on WebGL context loss after loading', async () => {
+    await mount(true)
+    await act(async () => { button('coachSpace.directory.map')!.click() })
+    await vi.waitFor(async () => { await settle(); expect(camera.handlers.has('webglcontextlost')).toBe(true) })
+    await act(async () => { camera.handlers.get('webglcontextlost')!() })
+    expect(host.querySelector('a[href="https://www.openstreetmap.org/copyright"]')).not.toBeNull()
+    expect(button('coachSpace.directory.searchHere')?.disabled).toBe(false)
   })
 
   it('falls back to raster and retains manual search when WebGL is unavailable', async () => {
