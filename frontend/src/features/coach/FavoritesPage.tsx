@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
 
 import { Button, Card, FormError, ScreenHeader } from '../../components/ui'
+import { CompareLink } from './ComparePage'
 import { errorMessage } from '../../lib/api'
 import { useDebounced } from '../../lib/useDebounced'
 import { CoachRow } from './FindCoach'
@@ -37,6 +38,7 @@ export function FavoritesPage() {
               {t(`coachSpace.favorites.sort_${s}`)}
             </button>
           ))}
+          <CompareLink />
         </div>
       </div>
       <div className="mx-auto flex w-full max-w-xl flex-col gap-2 px-3">

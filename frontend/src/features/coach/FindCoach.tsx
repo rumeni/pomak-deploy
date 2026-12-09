@@ -9,6 +9,8 @@ import { useDebounced } from '../../lib/useDebounced'
 import type { Sharing } from './api'
 import { Avatar } from './Avatar'
 import { CoachCardView } from './CoachCardView'
+import { CompareLink, CompareToggle } from './ComparePage'
+import { ShareProfileButton } from './ShareProfile'
 import { CoachDiscoveryMap, type DiscoveryPin, type MapFocus, type MapView } from './CoachDiscoveryMap'
 import { PrivateReviewSection, ReviewsSection } from './CoachReviews'
 import { SharingOptions } from './SharingOptions'
@@ -143,6 +145,7 @@ export function FindCoachPage() {
             {t('coachSpace.filters.button')}
             {advancedOn > 0 && <span className="grid min-w-5 place-items-center rounded-full bg-accent px-1 text-xs text-black">{advancedOn}</span>}
           </button>
+          <CompareLink />
           {SORTS.map((s) => (
             <button key={s} type="button" aria-pressed={sort === s} onClick={() => chooseSort(s)}
               className={`min-h-10 shrink-0 rounded-full px-3.5 text-sm font-semibold ring-1 ${sort === s ? 'bg-accent text-black ring-accent' : 'bg-card text-ink ring-line'}`}>
@@ -356,12 +359,18 @@ export function CoachPublicPage() {
 
   return (
     <div className="min-h-full pb-10">
-      <ScreenHeader title={coach.name} onBack={back} action={<FavoriteButton coachId={coach.id} name={coach.name} favorite={!!coach.favorite} />} />
+      <ScreenHeader title={coach.name} onBack={back} action={
+        <span className="flex items-center">
+          <ShareProfileButton coachId={coach.id} name={coach.name} />
+          <FavoriteButton coachId={coach.id} name={coach.name} favorite={!!coach.favorite} />
+        </span>
+      } />
       <div className="mx-auto flex max-w-xl flex-col gap-3 p-4">
         <Card>
           <CoachCardView coach={coach} />
           <AvailabilityBadge coach={coach} withNote className="mt-3" />
           <p className="mt-3 text-xs text-muted">{t('coachSpace.directory.addressLater')}</p>
+          <div className="mt-3"><CompareToggle coachId={coach.id} /></div>
         </Card>
         <PriceList services={page.data.services ?? []} />
         <ReviewsSection coachId={coach.id} />

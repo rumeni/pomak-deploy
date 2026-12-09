@@ -5,14 +5,14 @@ import { Avatar } from './Avatar'
 import { coachPhotoPath } from './pictures'
 
 /** Who the coach is: shown to a client before connecting and on the Coach tab afterwards. */
-export function CoachCardView({ coach }: { coach: CoachCard }) {
+export function CoachCardView({ coach, photoPath }: { coach: CoachCard; photoPath?: string | null }) {
   const { t } = useTranslation()
   const place = [coach.gym_name, coach.city].filter(Boolean).join(', ')
   const mapsQuery = [coach.gym_name, coach.address, coach.city].filter(Boolean).join(', ')
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-3">
-        <Avatar name={coach.name || '?'} size="lg" photo={coachPhotoPath(coach)} />
+        <Avatar name={coach.name || '?'} size="lg" photo={photoPath !== undefined ? photoPath : coachPhotoPath(coach)} />
         <div className="min-w-0">
           <p className="truncate text-lg font-bold">{coach.name}</p>
           <p className="text-sm text-muted">

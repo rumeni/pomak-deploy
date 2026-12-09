@@ -101,3 +101,77 @@ With a price filter, each card carries `matched_price`, the price that was compa
 - the picture version is an annotation;
 - favorites are an `EXISTS`;
 - the profile comes through `select_related`.
+
+## Public profile and sharing
+
+A listed coach's profile can be opened without an account, from a link the coach (or anyone)
+shares.
+
+| URL | What |
+|---|---|
+| `/t/<coach_id>` (web app) | The short link people share. Vercel sends it to the API's share page. |
+| `GET /api/public/coaches/<id>/share/` | A small HTML page with Open Graph and Twitter tags (name, city, start of the bio, picture), `noindex`, then an instant redirect to `/treneri/<id>`. |
+| `GET /api/public/coaches/<id>/` | The public card, the visible price list and up to 10 visible reviews. |
+| `GET /api/public/coaches/<id>/photo/` | The picture, only while the coach is listed. |
+
+**What is public.** Exactly what the directory card shows:
+- name, picture, bio, experience, work mode and specialties;
+- qualifications (self-reported);
+- gym and city, and the separately chosen public venue pin;
+- rating, availability and visible services.
+
+**What is never public:**
+- the email, the street address, clients, programs and favorites;
+- the name of a review's author: public reviews are anonymous;
+- a coach without a display name shows as "Trener", because `display_name()` would fall back to
+  the start of the email address.
+
+**Unlisted means gone.** All three endpoints return 404 as soon as the coach is no longer
+listed, inactive or unfinished. Responses are `Cache-Control: no-store`, so no copy outlives it.
+
+**Never connects.** Opening a profile does not create a request or a collaboration. Without an
+account, the page offers sign-up or login and remembers the profile in `localStorage` for 24
+hours (`pomak.pendingCoach`). After onboarding the person lands back on the profile. A pending
+private invitation (QR or code) takes precedence and the remembered profile is dropped.
+
+**Rate limit.**
+- 60 requests per address per minute across the three endpoints.
+- Counted in the same PostgreSQL buckets as the auth throttle (`AuthThrottleBucket`, its own
+  key prefix), because an in-memory count would be per serverless instance. The daily cron
+  removes old buckets.
+- Distributed scraping still needs the Vercel firewall.
+
+**Share options** (`ShareProfile.tsx`):
+- the system share sheet (Android app, or a browser that has one);
+- WhatsApp (`wa.me`), Viber (`viber://forward`) and SMS (`sms:?&body=`);
+- Instagram: there is no web link that pre-fills a message, so the link is copied and the
+  person pastes it;
+- copy link.
+
+Coaches find "Podeli svoj javni profil" in their profile while they are listed.
+
+**Android.** A shared link opens in the browser. App Links (opening straight in the app) need
+release signing and `assetlinks.json` (#114), so they are not part of this.
+
+`PUBLIC_WEB_URL` (backend env, default `https://pomak-web.vercel.app`) is the origin used in the
+preview tags.
+
+## Comparing coaches
+
+`GET /api/coach/compare/?ids=a,b[,c][&lat=&lon=]`:
+- needs an account and returns listed coaches only, in the order asked, each with the visible
+  price list;
+- coaches no longer listed (and the athlete himself) are left out, and `missing` counts them;
+- 2 or 3 distinct ids are required, otherwise 400.
+
+The selection (at most 3) is kept per account in `localStorage` (`pomak.compare.<user_id>`).
+- It is never sent anywhere except as this query.
+- Logging in as someone else shows that account's own list.
+
+The screen (`/treneri/uporedi`):
+- shows the coaches side by side in two or three columns, phone first;
+- has rows for availability, rating, starting price, services, free consultation, experience,
+  work mode, place, specialties and qualifications;
+- shows "Nije navedeno" where a coach entered nothing.
+
+There is no score, ranking or AI summary.

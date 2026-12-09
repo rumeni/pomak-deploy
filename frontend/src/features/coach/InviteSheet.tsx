@@ -1,5 +1,3 @@
-import { Capacitor } from '@capacitor/core'
-import { Share } from '@capacitor/share'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
@@ -12,13 +10,8 @@ import {
   type CoachInvitation,
 } from './api'
 import { inviteTimeLeft, pickShownInvitation } from './inviteState'
+import { copyText, shareNatively, webOrigin } from '../../lib/share'
 import { formatInviteCode, inviteLink, qrModules, qrPath } from './workspace'
-
-/** The public web app: the Android app runs on https://localhost, which a client cannot open. */
-function webOrigin(): string {
-  if (!Capacitor.isNativePlatform()) return window.location.origin
-  return (import.meta.env.VITE_WEB_URL as string | undefined) ?? 'https://pomak-web.vercel.app'
-}
 
 /**
  * "Add a client": opens straight on a ready invitation (the newest waiting one, or a new one),
@@ -177,25 +170,6 @@ function InviteDetails({ id, fallback, onReplace, onAnother, creating, createErr
   )
 }
 
-async function copyText(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text)
-    return true
-  } catch {
-    // Older WebViews: the selection way.
-    const area = document.createElement('textarea')
-    area.value = text
-    area.setAttribute('readonly', '')
-    area.style.position = 'fixed'
-    area.style.opacity = '0'
-    document.body.appendChild(area)
-    area.select()
-    const ok = document.execCommand?.('copy') ?? false
-    area.remove()
-    return ok
-  }
-}
-
 function CodeAndShare({ code, link }: { code: string; link: string }) {
   const { t } = useTranslation()
   const [copied, setCopied] = useState<'code' | 'link' | null>(null)
@@ -210,21 +184,8 @@ function CodeAndShare({ code, link }: { code: string; link: string }) {
   }
   const text = t('coachSpace.invite.shareText', { code: formatInviteCode(code) })
   const share = async () => {
-    try {
-      if (Capacitor.isNativePlatform()) {
-        await Share.share({ title: 'POMAK', text, url: link, dialogTitle: t('coachSpace.invite.share') })
-        return
-      }
-      if (navigator.share) {
-        await navigator.share({ title: 'POMAK', text, url: link })
-        return
-      }
-    } catch (error) {
-      // Closing the share sheet is not an error.
-      if (error instanceof DOMException && error.name === 'AbortError') return
-      if (error instanceof Error && /cancel/i.test(error.message)) return
-    }
-    await copy('link')
+    const result = await shareNatively({ title: 'POMAK', text, url: link, dialogTitle: t('coachSpace.invite.share') })
+    if (result === 'unsupported') await copy('link')
   }
 
   return (

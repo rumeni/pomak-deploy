@@ -43,11 +43,11 @@ export function PrivateReviewSection({ coachId }: { coachId: string }) {
   return <Card title={t('coachSpace.reviews.yourReview')}><OwnReview coachId={coachId} mine={page.data.mine} canReview={false} /></Card>
 }
 
-function VerifiedIcon() {
+export function VerifiedIcon() {
   return <svg aria-hidden className="size-4 shrink-0 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>
 }
 
-function ReviewItem({ review }: { review: CoachReview }) {
+export function ReviewItem({ review }: { review: CoachReview }) {
   const { t } = useTranslation()
   return (
     <li className="py-3">
