@@ -24,7 +24,6 @@ import { ComparePage } from '../features/coach/ComparePage'
 import { usePendingCoachRedirect } from '../features/coach/pendingCoach'
 import { PublicCoachPage } from '../features/coach/PublicCoachPage'
 import { CoachPublicPage, FindCoachPage } from '../features/coach/FindCoach'
-import { usePendingInviteRedirect } from '../features/coach/pendingInvite'
 import { lastSpace } from '../features/coach/workspace'
 import { LoginPage } from '../features/auth/LoginPage'
 import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage, EmailVerificationPendingPage } from '../features/auth/AccountEmailPages'
@@ -66,10 +65,12 @@ export function App() {
   const location = useLocation()
   const { t } = useTranslation()
   useOutboxSync(me?.id)
-  // A client who opened an invite link before logging in continues to it once inside.
-  usePendingInviteRedirect(!!me && !me.profile.is_coach && !!me.profile.onboarding_completed_at)
-  // Someone who opened a shared coach profile before logging in comes back to it.
-  usePendingCoachRedirect(!!me && !!me.profile.onboarding_completed_at)
+  // Choose exactly one post-login destination, prioritizing a client's private invitation.
+  const readyForRedirect = !!me && !loading && !unreachable && !!me.profile.onboarding_completed_at
+    && (!me.email_verification_required || me.email_verified)
+    && !['/lozinka/reset', '/potvrda-emaila'].includes(location.pathname)
+    && !canAccessAccountDeletion(location.pathname, !!me)
+  usePendingCoachRedirect(readyForRedirect, !!me && !me.profile.is_coach)
 
   if (loading) {
     return <div className="flex h-full items-center justify-center text-muted">{t('common.loading')}</div>

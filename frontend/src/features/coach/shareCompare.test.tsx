@@ -39,7 +39,7 @@ const { PublicCoachPage } = await import('./PublicCoachPage')
 const { ComparePage, CompareToggle } = await import('./ComparePage')
 const { ShareProfileSheet } = await import('./ShareProfile')
 const { usePendingCoachRedirect } = await import('./pendingCoach')
-const { savePendingInvite } = await import('./workspace')
+const { savePendingInvite, peekPendingInvite } = await import('./workspace')
 
 let root: Root | null = null
 let host: HTMLDivElement
@@ -291,8 +291,14 @@ describe('coming back after login', () => {
   it('a private invitation goes first and the profile is forgotten', async () => {
     savePendingCoach(ANA)
     savePendingInvite('ABCD2345')
-    await render(<Redirect ready />, '/danas')
+    await render(<Redirect ready={false} />, '/danas')
     expect(where.path).toBe('/danas')
+    expect(peekPendingInvite()).toBe('ABCD2345')
+    act(() => root!.unmount())
+    // This is the single redirect coordinator used by App, not an isolated competing effect.
+    await render(<Redirect ready />, '/danas')
+    expect(where.path).toBe('/povezi/ABCD2345')
+    expect(peekPendingInvite()).toBeNull()
     expect(takePendingCoach()).toBeNull()
   })
 })
