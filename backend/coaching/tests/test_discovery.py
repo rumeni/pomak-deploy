@@ -113,6 +113,37 @@ class ReviewTests(DirectoryTestCase):
         self.assertEqual((removed.status_code, removed.data['count'], removed.data['mine']), (200, 0, None))
         self.assertFalse(CoachReview.objects.exists())
 
+    def test_review_author_without_name_never_exposes_email(self):
+        unnamed = self.user('private.identifier@example.test', name='')
+        worked_together(self.ana, unnamed, 30)
+        self.as_user(unnamed)
+        saved = self.review(self.ana, 5)
+        self.assertEqual(saved.status_code, 200)
+        self.assertEqual(saved.data['mine']['author'], '')
+        self.as_user(self.athlete)
+        self.assertEqual(self.page(self.ana)['reviews'][0]['author'], '')
+        self.as_user(self.ana)
+        self.assertEqual(self.client.get('/api/coach/reviews/').data['reviews'][0]['author'], '')
+
+    def test_author_can_remove_review_after_coach_unlists_without_exposing_other_reviews(self):
+        worked_together(self.ana, self.athlete, 30)
+        self.assertEqual(self.review(self.ana, 2).status_code, 200)
+        other = self.user('another@example.test', name='Another')
+        worked_together(self.ana, other, 30)
+        self.as_user(other)
+        self.assertEqual(self.review(self.ana, 5, 'Other review').status_code, 200)
+        CoachProfile.objects.filter(user=self.ana).update(listed=False)
+        self.as_user(self.athlete)
+        private = self.page(self.ana)
+        self.assertEqual(private['mine']['rating'], 2)
+        self.assertEqual((private['reviews'], private['count'], private['average'], private['can_review']), ([], 0, None, False))
+        removed = self.client.delete(f'{URL}{self.ana.pk}/review/')
+        self.assertEqual(removed.status_code, 200)
+        self.assertIsNone(removed.data['mine'])
+        self.assertEqual(self.client.get(f'{URL}{self.ana.pk}/reviews/').status_code, 404)
+        self.assertEqual(self.client.delete(f'{URL}{self.ana.pk}/review/').status_code, 200)
+        self.assertEqual(CoachReview.objects.get(coach=self.ana).author_id, other.pk)
+
     def test_the_coach_answers_publicly_and_reports_but_never_edits(self):
         worked_together(self.ana, self.athlete, 30)
         review_id = self.review(self.ana, 1, 'Loše.').data['mine']['id']

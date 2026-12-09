@@ -10,7 +10,7 @@ import type { Sharing } from './api'
 import { Avatar } from './Avatar'
 import { CoachCardView } from './CoachCardView'
 import { CoachDiscoveryMap, type DiscoveryPin, type MapFocus, type MapView } from './CoachDiscoveryMap'
-import { ReviewsSection } from './CoachReviews'
+import { PrivateReviewSection, ReviewsSection } from './CoachReviews'
 import { SharingOptions } from './SharingOptions'
 import {
   useCancelRequest, useDirectory, useDirectoryCoach, useSendRequest,
@@ -146,7 +146,16 @@ export function FindCoachPage() {
         <div className="relative mx-3 h-[calc(100dvh-15.5rem)] min-h-[360px] overflow-hidden rounded-2xl ring-1 ring-line">
           <CoachDiscoveryMap pins={pins} user={gps} selectedId={selected} onSelect={setSelected} onViewChange={setMapView}
             focus={focus} initial={initial} onUnavailable={() => setMapUnavailable(true)} onLocate={() => void locate(true)} locating={locating} />
-          {settledView && directory.data && !chosen && (
+          {settledView && directory.isError && (
+            <div className="absolute inset-x-2 top-2 z-30 rounded-xl border border-line bg-card p-3 shadow-lg">
+              <FormError message={errorMessage(directory.error)} />
+              <Button variant="secondary" className="mt-2 w-full" disabled={directory.isFetching} onClick={() => void directory.refetch()}>{t('common.retry')}</Button>
+            </div>
+          )}
+          {settledView && directory.isFetching && !directory.isError && !chosen && (
+            <p role="status" className="pointer-events-none absolute inset-x-0 top-3 z-10 mx-auto w-fit rounded-full bg-card/95 px-3 py-1.5 text-xs font-semibold shadow">{t('common.loading')}</p>
+          )}
+          {settledView && directory.data && !directory.isError && !directory.isFetching && !chosen && (
             <p role="status" className="pointer-events-none absolute inset-x-0 top-3 z-10 mx-auto w-fit max-w-[90%] rounded-full bg-card/95 px-3 py-1.5 text-center text-xs font-semibold shadow ring-1 ring-line/70">
               {pins.length ? t('coachSpace.discovery.inArea', { count: pins.length }) : t('coachSpace.discovery.emptyArea')}
               {directory.data.truncated ? ' · ' + t('coachSpace.discovery.truncated') : ''}
@@ -298,6 +307,7 @@ export function CoachPublicPage() {
       <>
         <ScreenHeader title={t('coachSpace.directory.title')} onBack={back} />
         <p className="p-6 text-center text-muted">{page.error ? errorMessage(page.error) : t('coachSpace.directory.gone')}</p>
+        {id && <div className="mx-auto max-w-xl px-4 pb-6"><PrivateReviewSection coachId={id} /></div>}
       </>
     )
   }

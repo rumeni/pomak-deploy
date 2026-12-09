@@ -760,6 +760,9 @@ export const en = {
       truncated: 'zoom in for all',
       youAreHere: 'You are here',
       locate: 'My location',
+      clusterChoose_one: '{{count}} coach, choose',
+      clusterChoose_other: '{{count}} coaches, choose',
+      clusterMembers: 'Coaches at this location',
       clusterLabel_one: '{{count}} coach, zoom in',
       clusterLabel_other: '{{count}} coaches, zoom in',
       distanceNeedsLocation: 'For "Nearest", allow location access or open the map.',
@@ -774,6 +777,7 @@ export const en = {
     },
     reviews: {
       title: 'Client ratings',
+      anonymous: 'Anonymous client',
       none: 'No ratings yet',
       count_one: '{{count}} rating',
       count_other: '{{count}} ratings',

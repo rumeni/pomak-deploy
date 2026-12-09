@@ -775,6 +775,10 @@ export const sr = {
       truncated: 'približi za sve',
       youAreHere: 'Ti si ovde',
       locate: 'Moja lokacija',
+      clusterChoose_one: '{{count}} trener, izaberi',
+      clusterChoose_few: '{{count}} trenera, izaberi',
+      clusterChoose_other: '{{count}} trenera, izaberi',
+      clusterMembers: 'Treneri na ovoj lokaciji',
       clusterLabel_one: '{{count}} trener, uvećaj',
       clusterLabel_few: '{{count}} trenera, uvećaj',
       clusterLabel_other: '{{count}} trenera, uvećaj',
@@ -790,6 +794,7 @@ export const sr = {
     },
     reviews: {
       title: 'Ocene klijenata',
+      anonymous: 'Anonimni klijent',
       none: 'Još nema ocena',
       count_one: '{{count}} ocena',
       count_few: '{{count}} ocene',

@@ -46,6 +46,7 @@ export function CoachDiscoveryMap({ pins, user, selectedId, onSelect, onViewChan
   const userMarker = useRef<Marker | null>(null)
   const [placed, setPlaced] = useState<Placed[]>([])
   const [ready, setReady] = useState(false)
+  const [openCluster, setOpenCluster] = useState<string | null>(null)
   const latest = useRef({ pins, onSelect, onViewChange, onUnavailable, initial, dark })
   useLayoutEffect(() => { latest.current = { pins, onSelect, onViewChange, onUnavailable, initial, dark } })
 
@@ -124,7 +125,8 @@ export function CoachDiscoveryMap({ pins, user, selectedId, onSelect, onViewChan
       })
       m.on('load', () => { clearTimeout(startup); setReady(true); recluster(); emit() })
       m.on('moveend', () => { recluster(); emit() })
-      m.on('click', () => latest.current.onSelect(null))
+      m.on('movestart', () => setOpenCluster(null))
+      m.on('click', () => { setOpenCluster(null); latest.current.onSelect(null) })
       m.on('webglcontextlost', unavailable)
     }).catch(unavailable)
     return () => {
@@ -179,6 +181,7 @@ export function CoachDiscoveryMap({ pins, user, selectedId, onSelect, onViewChan
   }
   const byId = new Map(pins.map((pin) => [pin.id, pin]))
   const locale = getFormatLocale()
+  const members = (placed.find((item) => item.key === openCluster)?.ids ?? []).flatMap((id) => byId.get(id) ?? [])
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-surface">
@@ -188,9 +191,16 @@ export function CoachDiscoveryMap({ pins, user, selectedId, onSelect, onViewChan
         const group = ids.flatMap((id) => byId.get(id) ?? [])
         if (!group.length) return null
         if (group.length > 1) {
+          const sameLocation = group.every((p) => p.location.lat === group[0].location.lat && p.location.lon === group[0].location.lon)
+          const canChoose = sameLocation || (map.current?.getZoom() ?? 0) >= 17
           return createPortal(
-            <button type="button" aria-label={t('coachSpace.discovery.clusterLabel', { count: group.length })}
-              onClick={(e) => { e.stopPropagation(); clusterZoom(map.current, group) }}
+            <button type="button" aria-label={t(canChoose ? 'coachSpace.discovery.clusterChoose' : 'coachSpace.discovery.clusterLabel', { count: group.length })}
+              onClick={(e) => {
+                e.stopPropagation()
+                onSelect(null)
+                if (canChoose) setOpenCluster(key)
+                else { setOpenCluster(null); clusterZoom(map.current, group) }
+              }}
               className="grid size-12 place-items-center rounded-full border-[3px] border-white bg-brand text-base font-bold text-white shadow-lg">{group.length}</button>,
             el, key)
         }
@@ -199,13 +209,35 @@ export function CoachDiscoveryMap({ pins, user, selectedId, onSelect, onViewChan
         const stars = ratingLabel(pin.rating, locale)
         return createPortal(
           <button type="button" aria-label={pin.name} aria-pressed={active}
-            onClick={(e) => { e.stopPropagation(); onSelect(active ? null : pin.id) }}
+            onClick={(e) => { e.stopPropagation(); setOpenCluster(null); onSelect(active ? null : pin.id) }}
             className={`relative grid size-12 place-items-center rounded-full border-[3px] bg-card shadow-lg transition-transform ${active ? 'scale-125 border-accent ring-4 ring-accent/30' : 'border-accent'}`}>
             <Avatar name={pin.name} photo={pin.photo} />
             {stars && <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-ink px-1.5 text-[10px] font-bold leading-4 text-white">★ {stars}</span>}
           </button>,
           el, key)
       })}
+      {members.length > 1 && (
+        <section aria-label={t('coachSpace.discovery.clusterMembers')} className="absolute inset-x-2 bottom-2 z-20 rounded-2xl border border-line bg-card p-3 shadow-2xl">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="font-bold">{t('coachSpace.discovery.clusterMembers')}</h3>
+            <button type="button" aria-label={t('coachSpace.discovery.close')} onClick={() => setOpenCluster(null)} className="grid size-11 shrink-0 place-items-center rounded-full bg-surface text-xl">×</button>
+          </div>
+          <ul className="max-h-48 overflow-y-auto divide-y divide-line">
+            {members.map((pin) => (
+              <li key={pin.id}>
+                <button type="button" onClick={() => { setOpenCluster(null); onSelect(pin.id) }} className="flex min-h-14 w-full items-center gap-3 px-1 py-2 text-left">
+                  <Avatar name={pin.name} photo={pin.photo} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{pin.name}</span>
+                    <span className="block text-xs text-muted">{pin.rating != null ? '★ ' + ratingLabel(pin.rating, locale) : t('coachSpace.reviews.none')}</span>
+                  </span>
+                  <span aria-hidden>›</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <div className="absolute bottom-6 right-3 z-10 flex flex-col items-center gap-2">
         <button type="button" className={control} aria-label={t('coachSpace.discovery.locate')} disabled={locating} onClick={onLocate}>
           <svg aria-hidden width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor" stroke="none"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>
