@@ -19,7 +19,7 @@ vi.mock('../../lib/api', () => ({
   api: {
     get: vi.fn(async (url: string, config?: { params?: Record<string, unknown> }) => {
       server.calls.push(`GET ${url}${config?.params ? ` ${JSON.stringify(config.params)}` : ''}`)
-      const data = server.respond?.(url)
+      const data = await server.respond?.(url)
       if (data instanceof Error) throw data
       return { data }
     }),
@@ -77,6 +77,7 @@ async function render(node: ReactNode, at = '/') {
     )
   })
   await settle()
+  return client
 }
 
 beforeEach(() => {
@@ -177,6 +178,39 @@ describe('the public profile without an account', () => {
     expect(where.path).toBe('/registracija')
     expect(takePendingCoach()).toBe(ANA)
     expect(server.calls.filter((c) => !c.startsWith('GET'))).toEqual([])
+  })
+
+  it('keeps an open share sheet through a background refresh and removes a withdrawn profile', async () => {
+    const profile = { coach: coach(ANA, { name: 'Ana' }), services: [], reviews: [] }
+    server.respond = () => profile
+    const client = await render(<PublicCoachPage />, `/treneri/${ANA}`)
+    const share = host.querySelector<HTMLButtonElement>('button[aria-label="coachSpace.share.open(Ana)"]')!
+    expect(share).not.toBeNull()
+    await act(async () => { share.click() })
+    const link = () => document.querySelector('a[href^="https://wa.me/"]')
+    expect(link()).not.toBeNull()
+
+    let respond!: (value: typeof profile) => void
+    server.respond = () => new Promise<typeof profile>((resolve) => { respond = resolve })
+    let refreshing!: Promise<void>
+    await act(async () => {
+      refreshing = client.invalidateQueries({ queryKey: ['public-coach', ANA] })
+    })
+    await settle()
+    expect(server.calls.length).toBe(2)
+    expect(link()).not.toBeNull()
+    expect(host.textContent).toContain('Ana')
+
+    await act(async () => { respond(profile); await refreshing })
+    await settle()
+    expect(link()).not.toBeNull()
+
+    server.respond = () => Object.assign(new Error('gone'), { response: { status: 404 } })
+    await act(async () => { await client.invalidateQueries({ queryKey: ['public-coach', ANA] }) })
+    await settle()
+    expect(link()).toBeNull()
+    expect(host.textContent).toContain('coachSpace.publicProfile.goneTitle')
+    expect(host.querySelector('button[aria-label="coachSpace.share.open(Ana)"]')).toBeNull()
   })
 
   it('a profile that is no longer public says so', async () => {

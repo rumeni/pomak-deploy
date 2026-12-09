@@ -29,7 +29,9 @@ export function PublicCoachPage() {
     navigate(path)
   }
 
-  if (valid && (page.isLoading || page.isFetching)) return <LoadingScreen />
+  // Background revalidation must not unmount an already loaded profile or its share sheet.
+  // The error branch still removes the profile immediately if revalidation fails (including 404).
+  if (valid && !page.data && (page.isLoading || page.isFetching)) return <LoadingScreen />
   if (!valid || !page.data || page.isError || page.fetchStatus === 'paused') {
     const gone = !valid || (page.error as { response?: { status?: number } } | null)?.response?.status === 404
     return (
