@@ -8,6 +8,7 @@ import { CoachClientsPage } from '../features/coach/CoachClientsPage'
 import { ArchivePage, CoachInboxPage } from '../features/coach/CoachInboxPage'
 import { CoachProfilePage } from '../features/coach/CoachProfilePage'
 import { CoachServicesPage, ServiceEditorPage } from '../features/coach/CoachServicesPage'
+import { FavoritesPage } from '../features/coach/FavoritesPage'
 import { CoachProgramsPage } from '../features/coach/CoachProgramsPage'
 import { AssignTemplatePage } from '../features/coach/AssignTemplatePage'
 import { PlanEditorPage } from '../features/coach/PlanEditorPage'
@@ -123,6 +124,7 @@ export function App() {
       </Route>
       <Route path="/trener/pocetak" element={me.profile.is_coach ? <CoachProfilePage onboarding /> : <Navigate to="/trener" replace />} />
       <Route path="/treneri" element={<FindCoachPage />} />
+      <Route path="/treneri/omiljeni" element={<FavoritesPage />} />
       <Route path="/treneri/:id" element={<CoachPublicPage />} />
       <Route path="/trener/programi/sablon/:id" element={<CoachOnly><TemplateEditorPage /></CoachOnly>} />
       <Route path="/trener/programi/dodela" element={<CoachOnly><AssignTemplatePage /></CoachOnly>} />

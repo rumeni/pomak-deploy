@@ -2,7 +2,7 @@ from django.urls import path
 
 from progress import photos as progress_photos
 
-from . import directory, services, invitations, plan_views, review_views, views
+from . import directory, favorites, invitations, plan_views, review_views, services, views
 
 urlpatterns = [
     path('dashboard/', views.DashboardView.as_view(), name='coach-dashboard'),
@@ -13,6 +13,8 @@ urlpatterns = [
     path('invitations/<uuid:pk>/renew/', invitations.InvitationRenewView.as_view(), name='coach-renew-invitation'),
     path('connect/', invitations.ConnectView.as_view(), name='coach-connect'),
     path('directory/', directory.DirectoryView.as_view(), name='coach-directory'),
+    path('favorites/', favorites.FavoritesView.as_view(), name='coach-favorites'),
+    path('favorites/<uuid:coach_id>/', favorites.FavoriteView.as_view(), name='coach-favorite'),
     path('services/', services.CoachServicesView.as_view(), name='coach-services'),
     path('services/order/', services.CoachServiceOrderView.as_view(), name='coach-services-order'),
     path('services/<uuid:pk>/', services.CoachServiceView.as_view(), name='coach-service'),

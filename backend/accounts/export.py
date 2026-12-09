@@ -15,7 +15,7 @@ from django.utils import timezone
 from nutrition.models import Food, MealEntry, NutritionDay, NutritionTarget, SavedMeal
 from scheduling.models import Booking, SessionPackage
 from coaching.models import (
-    CoachAssignment, CoachConnection, CoachMessage, CoachNote, CoachProfile, CoachService, ConnectionRequest, ExerciseInstruction,
+    CoachAssignment, CoachConnection, CoachMessage, CoachNote, CoachProfile, CoachService, ConnectionRequest, FavoriteCoach, ExerciseInstruction,
     CoachReview, MealPlanItem,
 )
 from progress.models import Goal, Measurement, ProgressPhoto, WeeklyCheckIn
@@ -69,8 +69,14 @@ def collect(user) -> dict:
             )),
             'coach_profile': CoachProfile.objects.filter(user=user).values(
                 'years_experience', 'specialties', 'qualifications', 'bio', 'work_mode', 'gym_name', 'city', 'address',
-                'public_latitude', 'public_longitude',
+                'public_latitude', 'public_longitude', 'listed', 'accepting_clients', 'availability', 'open_spots',
+                'availability_note',
             ).first(),
+            # Coaches this person saved (who saved a coach is never part of the coach's export).
+            'favorite_coaches': [
+                {'coach_id': str(f.coach_id), 'saved_at': f.created_at}
+                for f in FavoriteCoach.objects.filter(user=user).order_by('created_at')
+            ],
             'messages': [
                 {'sender_role': 'coach' if m.sender_id == m.connection.coach_id else 'client',
                  'text': m.text, 'created_at': m.created_at, 'has_picture': m.image_id is not None}

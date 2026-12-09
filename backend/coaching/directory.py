@@ -9,10 +9,11 @@ only once the two work together (views.coach_card).
 """
 
 from datetime import timedelta
+from decimal import Decimal, InvalidOperation
 
 from django.db import IntegrityError, transaction
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db.models import Avg, Case, Count, F, FloatField, Q, Value, When
+from django.db.models import Avg, Case, Count, Exists, F, FloatField, OuterRef, Q, Subquery, Value, When
 from django.db.models.functions import Lower
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -25,12 +26,12 @@ from accounts.models import User
 from core.views import require_object_body
 from notifications.push import notify
 
-from .models import CoachConnection, CoachProfile, CoachReview, ConnectionRequest
+from .models import CoachConnection, CoachProfile, CoachReview, CoachService, ConnectionRequest, FavoriteCoach
 from .location import distance_expression, map_area, nearby_params
 from .services import pricing_summary, public_services, service_summary, visible_services_prefetch
 from .views import (
     SHARING_FIELDS, active_connections, client_only, coach_card, coach_only, connection_summary, display_name,
-    photo_version, start_collaboration,
+    photo_version, start_collaboration, with_photo_versions,
 )
 
 MAX_LISTED = 200
@@ -40,8 +41,10 @@ REQUESTS_PAGE = 30
 MAX_DAILY_REQUESTS = 5
 # A decided request stays on the athlete's screen this long (accepted / declined).
 RECENT_DAYS = 14
-# Directory orders: recommended (taking clients, then best rated), nearest, best rated.
-SORTS = ('recommended', 'distance', 'rating')
+# Directory orders: recommended (taking clients, then best rated), nearest, best rated, and by the
+# price that matches the price filter (cheapest or dearest first).
+SORTS = ('recommended', 'distance', 'rating', 'price_asc', 'price_desc')
+PRICE_SORTS = ('price_asc', 'price_desc')
 # Reviews shown on a coach's public card, newest first.
 REVIEWS_SHOWN = 50
 IN_PERSON = [CoachProfile.WorkMode.IN_PERSON, CoachProfile.WorkMode.BOTH]
@@ -61,6 +64,11 @@ def listed_coaches():
 VISIBLE_REVIEW = Q(coach_reviews__hidden_at__isnull=True)
 
 
+def with_favorite(coaches, user):
+    """Whether this user saved each coach (one EXISTS per row, no extra query)."""
+    return coaches.annotate(is_favorite=Exists(FavoriteCoach.objects.filter(user=user, coach=OuterRef('pk'))))
+
+
 def with_ratings(coaches):
     """Average and count of the coach's visible reviews (an admin-hidden review never counts)."""
     return coaches.annotate(rating_avg=Avg('coach_reviews__rating', filter=VISIBLE_REVIEW),
@@ -77,12 +85,13 @@ def rating_of(user):
     return {'average': round(average, 1) if average is not None else None, 'count': count}
 
 
-def directory_card(user):
+def directory_card(user, price_filter=None):
     """The public card: as a client sees it before connecting, without the street address."""
     card = coach_card(user)
     card.pop('address', None)
     profile = user.coach_profile
     card['accepting_clients'] = profile.accepting_clients
+    card['availability'] = availability_of(profile)
     # Only a separately chosen approximate public venue; never the private street address.
     if (profile.work_mode in (CoachProfile.WorkMode.IN_PERSON, CoachProfile.WorkMode.BOTH)
             and profile.public_latitude is not None and profile.public_longitude is not None):
@@ -92,9 +101,96 @@ def directory_card(user):
     if getattr(user, 'distance_km', None) is not None and card['location'] is not None:
         card['distance_km'] = round(user.distance_km, 2)
     card['rating'] = rating_of(user)
-    # The lowest visible price with its unit ("from 2,000 RSD / session"), or null without a price list.
+    # The representative visible price with its category and unit, or null without a price list.
     card['pricing'] = pricing_summary(user)
+    # Only for the athlete looking: whether he saved this coach (never who else did).
+    if hasattr(user, 'is_favorite'):
+        card['favorite'] = user.is_favorite
+    if price_filter is not None:
+        card['matched_price'] = matched_price(user, price_filter)
     return card
+
+
+def availability_of(profile):
+    """How open the coach is to new clients (informative: not a calendar of free slots)."""
+    return {'status': profile.availability, 'open_spots': profile.open_spots, 'note': profile.availability_note}
+
+
+class PriceFilter:
+    """Which prices compare: one billing unit and one currency, optionally some categories.
+
+    A session is never compared with a monthly plan, nor RSD with EUR (no conversion). The amount
+    is the service's own (for a "from" price, its starting amount). Only visible services count."""
+
+    def __init__(self, unit, currency, categories, low, high):
+        self.unit, self.currency, self.categories, self.low, self.high = unit, currency, categories, low, high
+
+    def services(self):
+        rows = CoachService.objects.filter(
+            coach=OuterRef('pk'), visible=True, price__isnull=False, billing_period=self.unit, currency=self.currency,
+        )
+        if self.categories:
+            rows = rows.filter(category__in=self.categories)
+        if self.low is not None:
+            rows = rows.filter(price__gte=self.low)
+        if self.high is not None:
+            rows = rows.filter(price__lte=self.high)
+        return rows
+
+    def matches(self, service):
+        return (service.price is not None and service.billing_period == self.unit and service.currency == self.currency
+                and (not self.categories or service.category in self.categories)
+                and (self.low is None or service.price >= self.low)
+                and (self.high is None or service.price <= self.high))
+
+
+def matched_price(user, price_filter):
+    """The lowest price of this coach that the filter compares, as the card shows it."""
+    candidates = [s for s in public_services(user) if price_filter.matches(s)]
+    if not candidates:
+        return None
+    best = min(candidates, key=lambda s: (s.price, s.position, s.created_at))
+    return {'category': best.category, 'amount': str(best.price), 'currency': best.currency,
+            'billing_period': best.billing_period, 'sessions_count': best.sessions_count,
+            'from': best.price_type == CoachService.PriceType.FROM or len(candidates) > 1}
+
+
+def parse_amount(params, key):
+    raw = params.get(key, '').strip()
+    if not raw:
+        return None
+    try:
+        value = Decimal(raw)
+    except InvalidOperation:
+        value = None
+    if value is None or not value.is_finite() or not Decimal('0') <= value <= CoachService.MAX_PRICE:
+        raise ValidationError({key: _('Enter a price between 0 and %(max)s.') % {'max': f'{CoachService.MAX_PRICE:,.0f}'}})
+    return value
+
+
+def price_filter_from(params, sort):
+    """The price filter the query asks for, or None. Amounts and price sorting need a unit."""
+    categories = [c for c in params.get('service', '').split(',') if c]
+    if any(c not in CoachService.Category.values for c in categories) or len(categories) > len(CoachService.Category.values):
+        raise ValidationError({'service': _('Unknown kind of service.')})
+    unit = params.get('price_unit', '')
+    low, high = parse_amount(params, 'price_min'), parse_amount(params, 'price_max')
+    if not unit:
+        if low is not None or high is not None or sort in PRICE_SORTS:
+            raise ValidationError({'price_unit': _('Choose what the price is for (per session, monthly...).')})
+        return None
+    if unit not in CoachService.Billing.values:
+        raise ValidationError({'price_unit': _('Unknown billing period.')})
+    currency = params.get('currency', CoachService.Currency.RSD)
+    if currency not in CoachService.Currency.values:
+        raise ValidationError({'currency': _('Unknown currency.')})
+    if low is not None and high is not None and low > high:
+        raise ValidationError({'price_max': _('The highest price is below the lowest.')})
+    return PriceFilter(unit, currency, categories, low, high)
+
+
+def truthy(params, key):
+    return params.get(key, '').lower() in ('1', 'true')
 
 
 def request_summary(item):
@@ -125,8 +221,8 @@ class DirectoryView(APIView):
     def get(self, request):
         params = request.query_params
         coaches = with_ratings(listed_coaches().exclude(pk=request.user.pk).select_related('profile', 'coach_profile'))
-        # Each card's starting price: all coaches' visible services in one query, not one per coach.
-        coaches = coaches.prefetch_related(visible_services_prefetch())
+        # Each card's prices and picture come with the list: no query per coach.
+        coaches = with_photo_versions(with_favorite(coaches, request.user)).prefetch_related(visible_services_prefetch())
         if city := params.get('city', '').strip():
             coaches = coaches.filter(coach_profile__city__iexact=city)
         mode = params.get('mode', '')
@@ -141,6 +237,23 @@ class DirectoryView(APIView):
         sort = params.get('sort', '')
         if sort and sort not in SORTS:
             raise ValidationError({'sort': _('Unknown sort order.')})
+        # Services, prices and the rest: all in the database, before the limit below.
+        price_filter = price_filter_from(params, sort)
+        visible_services = CoachService.objects.filter(coach=OuterRef('pk'), visible=True)
+        # A kind of service: the coach offers (and shows) at least one of the chosen kinds.
+        if categories := [c for c in params.get('service', '').split(',') if c]:
+            coaches = coaches.filter(Exists(visible_services.filter(category__in=categories)))
+        if price_filter is not None:
+            matching = price_filter.services()
+            coaches = coaches.annotate(matched_amount=Subquery(matching.order_by('price').values('price')[:1]))
+            if price_filter.low is not None or price_filter.high is not None:
+                coaches = coaches.filter(Exists(matching))
+        if truthy(params, 'free_consultation'):
+            coaches = coaches.filter(Exists(visible_services.filter(free_consultation=True)))
+        if truthy(params, 'accepting'):
+            coaches = coaches.filter(coach_profile__accepting_clients=True)
+        if truthy(params, 'favorites'):
+            coaches = coaches.filter(is_favorite=True)
         if (area := map_area(params)) is not None:
             coaches = coaches.filter(PINNED & area)
         nearby = nearby_params(params)
@@ -163,9 +276,12 @@ class DirectoryView(APIView):
             'distance': (F('distance_km').asc(nulls_last=True), '-coach_profile__accepting_clients', *rated, *name),
             'rating': (*rated, '-coach_profile__accepting_clients', *name),
             'recommended': ('-coach_profile__accepting_clients', *rated, *name),
+            # Coaches without a price the filter compares come last, never as "free".
+            'price_asc': (F('matched_amount').asc(nulls_last=True), *rated, *name),
+            'price_desc': (F('matched_amount').desc(nulls_last=True), *rated, *name),
         }[sort]
         page = list(coaches.order_by(*order)[:MAX_LISTED + 1])
-        rows = [directory_card(c) for c in page[:MAX_LISTED]]
+        rows = [directory_card(c, price_filter) for c in page[:MAX_LISTED]]
         if sort == 'recommended':
             # Same order, with names compared the way people read them (case and accents).
             rows.sort(key=lambda card: (not card['accepting_clients'], card['rating']['average'] is None,
@@ -175,6 +291,8 @@ class DirectoryView(APIView):
             key=str.casefold,
         )
         return Response({'coaches': rows, 'cities': cities, 'specialties': list(CoachProfile.SPECIALTIES),
+                         'services': list(CoachService.Category.values), 'price_units': list(CoachService.Billing.values),
+                         'currencies': list(CoachService.Currency.values),
                          # More coaches matched than are shown: zoom the map in or filter.
                          'truncated': len(page) > MAX_LISTED, 'sorts': list(SORTS)})
 
@@ -183,7 +301,7 @@ class DirectoryCoachView(APIView):
     """One listed coach's public card, with what this athlete can do about it."""
 
     def get(self, request, coach_id):
-        coach = with_ratings(listed_coaches().select_related('profile', 'coach_profile')).prefetch_related(
+        coach = with_favorite(with_ratings(listed_coaches().select_related('profile', 'coach_profile')), request.user).prefetch_related(
             visible_services_prefetch(),
         ).filter(pk=coach_id).first()
         if coach is None:

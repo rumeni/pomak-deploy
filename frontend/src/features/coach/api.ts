@@ -2,6 +2,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClie
 
 import { api } from '../../lib/api'
 import type { CoachTask } from './tasks'
+import type { AvailabilityStatus } from './availabilityModel'
 
 export interface Connection {
   id: string
@@ -96,8 +97,11 @@ export interface CoachProfile {
   public_longitude?: number | null
   /** Shown in the directory athletes browse ("Find a coach"). */
   listed?: boolean
-  /** Listed but not taking new clients: no new requests. */
+  /** Listed but not taking new clients: no new requests. Follows `availability` (closed = false). */
   accepting_clients?: boolean
+  availability?: AvailabilityStatus
+  open_spots?: number | null
+  availability_note?: string
   completed_at: string | null
   specialty_choices: Specialty[]
 }

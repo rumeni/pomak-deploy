@@ -206,8 +206,42 @@ class CoachProfile(TimeStampedModel):
     completed_at = models.DateTimeField(null=True, blank=True)
     # Shown in the directory athletes browse ("Find a coach"); off until the coach turns it on.
     listed = models.BooleanField(default=False, db_default=False)
-    # Listed but full: the profile stays visible, new requests are not possible.
+    # Listed but full: the profile stays visible, new requests are not possible. Kept in step with
+    # `availability` (a database check): False exactly when availability is "closed". Older apps
+    # read and write only this flag.
     accepting_clients = models.BooleanField(default=True, db_default=True)
+
+    class Availability(models.TextChoices):
+        OPEN = 'open', _('Taking new clients')
+        LIMITED = 'limited', _('A few places left')
+        WAITLIST = 'waitlist', _('Waiting list')
+        CLOSED = 'closed', _('Not taking new clients')
+
+    MAX_OPEN_SPOTS = 50
+    # How open the coach is to new clients: informative, not a calendar of free slots. Requests
+    # are possible unless "closed"; a waiting list only tells the athlete it may take a while.
+    availability = models.CharField(max_length=10, choices=Availability.choices, default=Availability.OPEN,
+                                    db_default=Availability.OPEN)
+    # Only with "limited": how many places are left (optional).
+    open_spots = models.PositiveSmallIntegerField(null=True, blank=True)
+    availability_note = models.CharField(max_length=140, blank=True, default='', db_default='')
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(availability__in=['open', 'limited', 'waitlist', 'closed']),
+                                   name='coach_availability_valid'),
+            # One truth, two shapes: old apps read accepting_clients, new ones availability.
+            models.CheckConstraint(
+                condition=models.Q(availability='closed', accepting_clients=False)
+                | (~models.Q(availability='closed') & models.Q(accepting_clients=True)),
+                name='coach_availability_matches_accepting',
+            ),
+            models.CheckConstraint(
+                condition=models.Q(open_spots__isnull=True)
+                | models.Q(availability='limited', open_spots__gte=1, open_spots__lte=50),
+                name='coach_open_spots_only_when_limited',
+            ),
+        ]
 
 
 class CoachNote(TimeStampedModel):
@@ -502,7 +536,11 @@ class CoachService(TimeStampedModel):
 
     class Meta:
         ordering = ['position', 'created_at']
-        indexes = [models.Index(fields=['coach', 'visible', 'position'], name='coach_service_list_idx')]
+        indexes = [
+            models.Index(fields=['coach', 'visible', 'position'], name='coach_service_list_idx'),
+            # Price filters and sorting: the same coach, unit and currency, by amount.
+            models.Index(fields=['coach', 'billing_period', 'currency', 'price'], name='coach_service_price_idx'),
+        ]
         constraints = [
             # On request: never an amount. Exact / from: always an amount, above zero and at most
             # MAX_PRICE. `price__isnull=False` is spelled out: a CHECK passes when its expression is
@@ -538,3 +576,21 @@ class CoachService(TimeStampedModel):
     def __str__(self):
         return self.name
 
+
+
+class FavoriteCoach(TimeStampedModel):
+    """A coach an athlete saved to look at later. Private to the athlete: no endpoint shows a coach
+    who saved him. A coach who leaves the directory drops out of every favorites list (the row
+    stays, so he comes back if he is listed again)."""
+
+    MAX_PER_USER = 100
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='favorite_coaches')
+    coach = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='favorited_by')
+
+    class Meta:
+        ordering = ['-created_at']
+        constraints = [
+            models.UniqueConstraint(fields=['user', 'coach'], name='favorite_coach_once'),
+            models.CheckConstraint(condition=~models.Q(user=models.F('coach')), name='favorite_coach_not_self'),
+        ]

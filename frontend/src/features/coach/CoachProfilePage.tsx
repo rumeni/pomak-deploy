@@ -10,6 +10,7 @@ import { CoachCardView } from './CoachCardView'
 import { CoachLocationMap } from './CoachLocationMap'
 import { ReceivedReviews } from './CoachReviews'
 import { useMyServices } from './servicesApi'
+import { AvailabilityEditor } from './AvailabilityBadge'
 import { currentPoint, publicPoint, SERBIA, type Point } from './geo'
 
 type Draft = {
@@ -215,7 +216,10 @@ function DirectorySettings({ profile }: { profile: CoachProfile }) {
   const { t } = useTranslation()
   const save = useSaveCoachProfile()
   const listed = !!profile.listed
-  const accepting = profile.accepting_clients ?? true
+  const availability = {
+    status: profile.availability ?? (profile.accepting_clients === false ? 'closed' as const : 'open' as const),
+    open_spots: profile.open_spots ?? null, note: profile.availability_note ?? '',
+  }
   return (
     <Card title={t('coachSpace.directory.settingsTitle')}>
       <div className="flex flex-col gap-3">
@@ -227,13 +231,7 @@ function DirectorySettings({ profile }: { profile: CoachProfile }) {
           onChange={(value) => save.mutate({ listed: value })}
         />
         {listed && (
-          <Switch
-            label={t('coachSpace.directory.accepting')}
-            text={t('coachSpace.directory.acceptingText')}
-            checked={accepting}
-            disabled={save.isPending}
-            onChange={(value) => save.mutate({ accepting_clients: value })}
-          />
+          <AvailabilityEditor key={`${availability.status}|${availability.open_spots}|${availability.note}`} value={availability} saving={save.isPending} error={null} onSave={(patch) => save.mutate(patch)} />
         )}
         <p className="text-xs text-muted">{t('coachSpace.directory.privacy')}</p>
         <FormError message={save.error ? errorMessage(save.error) : null} />
