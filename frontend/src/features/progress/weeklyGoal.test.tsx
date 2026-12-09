@@ -170,6 +170,17 @@ describe('the home card', () => {
     expect(server.calls.find((c) => c.startsWith('PUT'))).toMatch(/^PUT \/progress\/weekly-goal\/ \{"target":5,"today":"\d{4}-\d{2}-\d{2}"\}$/)
   })
 
+  it('offers a new goal immediately after stopping, while retaining this week’s progress', async () => {
+    server.summary = { ...summary(), goal: null }
+    await render(<WeeklyGoalCard ownerId="u" />)
+    expect(host.querySelector('[role="progressbar"]')).not.toBeNull()
+    const set = [...host.querySelectorAll('button')].find((b) => b.textContent === 'streak.set')!
+    expect(set).toBeDefined()
+    await act(async () => { set.click() })
+    await settle()
+    expect(server.calls.some((c) => c.startsWith('PUT /progress/weekly-goal/'))).toBe(true)
+  })
+
   it('a reached goal taps the phone once per week, and not with reduced motion', async () => {
     server.summary = summary({ count: 3, met: true, remaining: 0 }, { current: 3, includes_this_week: true })
     await render(<WeeklyGoalCard ownerId="u" />)
@@ -193,6 +204,14 @@ describe('the progress section', () => {
     expect(host.textContent).toContain('streak.weeks(5)')
     expect(host.textContent).toContain('3/3 ✓')
     expect(host.textContent).toContain('streak.goalChanges(1)')
+  })
+
+  it('offers goal creation in progress after stopping during the week', async () => {
+    server.summary = { ...summary(), goal: null }
+    await render(<WeeklyStreakSection ownerId="u" />)
+    expect(host.querySelector('[role="progressbar"]')).not.toBeNull()
+    expect([...host.querySelectorAll('button')].some((b) => b.textContent === 'streak.set')).toBe(true)
+    expect(host.textContent).not.toContain('streak.stop')
   })
 
   it('changing the goal sends the new value only after a change', async () => {

@@ -49,7 +49,8 @@ export function WeeklyGoalCard({ ownerId }: { ownerId: string | undefined }) {
         <h2 className="font-semibold">{t('streak.title')}</h2>
         <Link to="/napredak#nedeljni-cilj" className="-my-2 flex min-h-11 items-center px-1 text-sm font-semibold text-brand-dark">{t('streak.details')} ›</Link>
       </div>
-      {data.week.target === null ? <SetGoal summary={data} /> : <WeekProgress summary={data} />}
+      {data.week.target !== null && <WeekProgress summary={data} />}
+      {!data.goal && <SetGoal summary={data} />}
     </Card>
   )
 }
@@ -174,7 +175,8 @@ export function WeeklyStreakSection({ ownerId }: { ownerId: string | undefined }
                 <Stat label={t('streak.currentLabel')} value={t('streak.weeks', { count: data.streak.current })} />
                 <Stat label={t('streak.longestLabel')} value={t('streak.weeks', { count: data.streak.longest })} />
               </div>
-              <div className="mt-4">{data.week.target === null ? <SetGoal summary={data} /> : <WeekProgress summary={data} />}</div>
+              <div className="mt-4">{data.week.target !== null && <WeekProgress summary={data} />}
+      {!data.goal && <SetGoal summary={data} />}</div>
             </Card>
             {data.goal && <ChangeGoal key={data.goal.id + data.goal.target} summary={data} />}
             <History summary={data} />
