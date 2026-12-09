@@ -138,7 +138,9 @@ class ServiceSerializer(serializers.Serializer):
 def lock_coach_list(user):
     """Inside a transaction: hold this coach's price list until it ends. Every add, edit, delete
     and reorder takes this lock first, so they run one after another for the same coach."""
-    User.objects.select_for_update().filter(pk=user.pk).first()
+    # NO KEY UPDATE: serializes these changes, but never blocks the deferred foreign-key checks
+    # (KEY SHARE at commit) of rows that point at this user, which could otherwise deadlock.
+    User.objects.select_for_update(no_key=True).filter(pk=user.pk).first()
 
 
 def owner_list(user):
