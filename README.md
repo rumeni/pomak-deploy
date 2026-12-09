@@ -33,6 +33,8 @@ Detalji: [`docs/STATUS.md`](docs/STATUS.md) · plan i model podataka: [`docs/PLA
 - Registracija kao korisnik ili trener, početno podešavanje u 3 koraka
 - Izvoz svih podataka (ZIP: JSON + CSV) i brisanje naloga
 
+Pravila cenovnika, omiljenih trenera, filtera i dostupnosti: [docs/COACH_MARKETPLACE.md](docs/COACH_MARKETPLACE.md).
+
 ## Tehnologije
 
 | Deo | Tehnologija |
