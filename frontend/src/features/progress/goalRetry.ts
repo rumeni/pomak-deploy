@@ -8,6 +8,8 @@ export function invalidateGoalRelatedQueries(queryClient: Pick<QueryClient, 'inv
   for (const key of GOAL_RELATED_QUERY_KEYS) {
     void queryClient.invalidateQueries({ queryKey: [key] })
   }
+  // A weekly workouts goal also drives the streak.
+  void queryClient.invalidateQueries({ queryKey: ['progress', 'streak'] })
 }
 
 /** Duplicate create UUID with DIFFERENT user choices; inspect saved goal. */

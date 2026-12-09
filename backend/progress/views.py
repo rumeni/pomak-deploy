@@ -7,6 +7,7 @@ from rest_framework import mixins, serializers, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
+from rest_framework import status
 from rest_framework.views import APIView
 
 from core.views import IdempotentCreateMixin
@@ -53,20 +54,35 @@ class GoalViewSet(IdempotentCreateMixin, mixins.ListModelMixin, mixins.CreateMod
         # Revalidate under a stable user-row lock: concurrent posts may both
         # pass the initial serializer check for the same active goal kind.
         with transaction.atomic():
-            User.objects.select_for_update().get(pk=self.request.user.pk)
+            User.objects.select_for_update(no_key=True).get(pk=self.request.user.pk)
             kind = serializer.validated_data['kind']
             if Goal.objects.filter(user=self.request.user, kind=kind, status=Goal.Status.ACTIVE).exists():
                 raise ValidationError(_('You already have an active goal of this kind.'))
             serializer.save(user=self.request.user)
 
+    @transaction.atomic
+    def destroy(self, request, *args, **kwargs):
+        User.objects.select_for_update(no_key=True).get(pk=request.user.pk)
+        goal = self.get_object()
+        if goal.kind == Goal.Kind.WORKOUTS:
+            # Legacy DELETE must not erase weekly history. Account deletion still cascades.
+            if goal.status == Goal.Status.ACTIVE:
+                goal.status = Goal.Status.ABANDONED
+                goal.closed_on = max(timezone.localdate(), goal.start_date)
+                goal.save(update_fields=['status', 'closed_on', 'updated_at'])
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        return super().destroy(request, *args, **kwargs)
+
     @action(detail=True, methods=['post'])
+    @transaction.atomic
     def close(self, request, pk=None):
+        User.objects.select_for_update(no_key=True).get(pk=request.user.pk)
         goal = self.get_object()
         body = GoalStatusSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         if goal.status == Goal.Status.ACTIVE:
             goal.status = body.validated_data['status']
-            goal.closed_on = timezone.localdate()
+            goal.closed_on = max(timezone.localdate(), goal.start_date)
             goal.save(update_fields=['status', 'closed_on', 'updated_at'])
         return Response(self.get_serializer(goal).data)
 

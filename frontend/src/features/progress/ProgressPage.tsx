@@ -12,6 +12,7 @@ import { measurementPoints } from './format'
 import { adultBmi } from './bmi'
 import { BmiPanel } from './BmiPanel'
 import { GoalsSection } from './GoalsSection'
+import { WeeklyStreakSection } from './WeeklyGoal'
 import { WeekCard } from './WeekCard'
 import { ExerciseThumb } from '../training/ExerciseImage'
 
@@ -20,6 +21,7 @@ export function ProgressPage() {
   const { t } = useTranslation()
   const location = useLocation()
   const navigate = useNavigate()
+  const { me } = useAuth()
   const pendingNotice = (location.state as { goalConflictNotice?: boolean } | null)?.goalConflictNotice === true
   // Preserve the notice on screen while consuming it from browser history.
   // A refresh or back/forward visit must not replay a stale conflict warning.
@@ -56,6 +58,7 @@ export function ProgressPage() {
           </span>
           <span aria-hidden className="text-2xl text-accent">›</span>
         </Link>
+        <WeeklyStreakSection ownerId={me?.id} />
         <GoalsSection />
         <WeightCard />
         <ExercisesCard />

@@ -302,9 +302,11 @@ class WorkoutSessionSerializer(serializers.ModelSerializer):
         model = WorkoutSession
         fields = [
             'id', 'routine_id', 'name', 'started_at', 'finished_at', 'plan_snapshot',
-            'feeling', 'notes', 'readiness', 'exercises', 'created_at', 'updated_at', 'edited_at',
+            'feeling', 'notes', 'readiness', 'exercises', 'created_at', 'updated_at', 'edited_at', 'utc_offset_minutes',
         ]
         read_only_fields = ['created_at', 'updated_at', 'edited_at']
+        # Optional: older app versions do not send it.
+        extra_kwargs = {'utc_offset_minutes': {'required': False, 'min_value': -WorkoutSession.MAX_UTC_OFFSET, 'max_value': WorkoutSession.MAX_UTC_OFFSET}}
 
     def validate_routine_id(self, routine):
         if routine is not None and routine.owner_id != self.context['request'].user.pk:

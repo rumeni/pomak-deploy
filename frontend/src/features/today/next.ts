@@ -9,6 +9,7 @@ export interface RecentWorkout {
   name: string
   routine_id: string | null
   started_at: string
+  utc_offset_minutes?: number | null
 }
 
 /** Canonical sent workouts plus valid offline entries for the home card. */
@@ -21,6 +22,7 @@ export function sessionsWithPending(server: RecentWorkout[], outbox: OutboxRow[]
     .map((row) => ({
       id: row.id, name: row.payload.name,
       routine_id: row.payload.routine_id, started_at: row.payload.started_at,
+      ...(row.payload.utc_offset_minutes != null ? { utc_offset_minutes: row.payload.utc_offset_minutes } : {}),
     }))
   return [...remote, ...queued].sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at))
 }

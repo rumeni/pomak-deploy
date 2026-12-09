@@ -1,6 +1,6 @@
 """Stanje ciljeva napretka i nedeljni pregled.
 
-Nedelja počinje ponedeljkom; dan treninga je lokalni datum početka (Europe/Belgrade).
+Nedelja počinje ponedeljkom; dan treninga je lokalni datum početka (sa sačuvanim UTC pomakom, ili Europe/Belgrade za stare treninge).
 Prosek ishrane se računa SAMO iz dana koje je korisnik označio kao kompletne, i uvek uz
 podatak koliko je takvih dana (AC-05): nepotpun dan bi lažno spustio prosek.
 """
@@ -9,10 +9,9 @@ import datetime
 from decimal import Decimal
 
 from django.db.models import Count, Q, Sum
-from django.utils import timezone
 
 from nutrition.models import MealEntry, NutritionDay, NutritionTarget
-from training.models import WorkoutSession
+from .streak import goal_for_week, workout_days
 
 from .models import Goal, Measurement
 
@@ -23,15 +22,9 @@ def monday_of(day: datetime.date) -> datetime.date:
     return day - datetime.timedelta(days=day.weekday())
 
 
-def _local_start(day: datetime.date) -> datetime.datetime:
-    return timezone.make_aware(datetime.datetime.combine(day, datetime.time.min))
-
-
 def workouts_between(user, first: datetime.date, last: datetime.date) -> int:
     """Broj treninga od `first` do `last` (uključivo), po lokalnom datumu početka."""
-    return WorkoutSession.objects.filter(
-        owner=user, started_at__gte=_local_start(first), started_at__lt=_local_start(last + datetime.timedelta(days=1)),
-    ).count()
+    return len(workout_days(user, first, last))
 
 
 def latest_measurement(user, kind, before: datetime.date | None = None):
@@ -117,8 +110,9 @@ def week_overview(user, monday: datetime.date) -> dict:
         'avg_target_kcal': _avg([Decimal(t.kcal) for t in targets if t], '1'),
     }
 
-    workouts_goal = Goal.objects.filter(user=user, kind=Goal.Kind.WORKOUTS, status=Goal.Status.ACTIVE).first()
-    workouts_target = int(workouts_goal.target_value) if workouts_goal else user.profile.weekly_workouts_target
+    goals = list(Goal.objects.filter(user=user, kind=Goal.Kind.WORKOUTS).order_by('start_date', 'created_at'))
+    workouts_goal = goal_for_week(goals, monday)
+    workouts_target = int(workouts_goal.target_value) if workouts_goal else None
 
     latest = latest_measurement(user, Measurement.Kind.WEIGHT, before=sunday + datetime.timedelta(days=1))
     in_week = latest is not None and latest.measured_on >= monday

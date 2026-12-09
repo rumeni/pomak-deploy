@@ -62,6 +62,8 @@ export interface ActiveWorkout {
   routineId: string | null
   name: string
   startedAt: string
+  /** Captured when the workout starts; legacy drafts may not have it. */
+  utcOffsetMinutes?: number | null
   planSnapshot: Routine | null
   /** Preserved when a rejected outbox session is restored for editing. */
   draftFeeling?: number | null
@@ -85,6 +87,7 @@ export function startFromRoutine(routine: Routine, previous: Record<string, Prev
     routineId: routine.id,
     name: routine.name,
     startedAt: now.toISOString(),
+    utcOffsetMinutes: -now.getTimezoneOffset(),
     planSnapshot: routine,
     previous,
     rest: null,
@@ -106,7 +109,7 @@ export function startFromRoutine(routine: Routine, previous: Record<string, Prev
 }
 
 export function startEmpty(name: string, now: Date): ActiveWorkout {
-  return { id: uuid(), routineId: null, name, startedAt: now.toISOString(), planSnapshot: null, previous: {}, rest: null, exercises: [] }
+  return { id: uuid(), routineId: null, name, startedAt: now.toISOString(), utcOffsetMinutes: -now.getTimezoneOffset(), planSnapshot: null, previous: {}, rest: null, exercises: [] }
 }
 
 export function emptyActiveSet(set_type: SetType = 'working'): ActiveSet {
@@ -601,6 +604,8 @@ export interface SessionPayload {
   notes: string
   /** Omitted when the check-in was skipped (and by older app versions). */
   readiness?: Readiness
+  /** This device's clock at the start (minutes east of UTC): the workout counts on that local day. */
+  utc_offset_minutes?: number
   exercises: { exercise_id: string; notes: string; superset?: number | null; sets: (LoggedSet & { completed_at: string | null })[] }[]
 }
 
@@ -689,6 +694,7 @@ export function toSessionPayload(workout: ActiveWorkout, finishedAt: Date, feeli
     name: workout.name,
     started_at: workout.startedAt,
     finished_at: finishedAt.toISOString(),
+    ...(workout.utcOffsetMinutes != null ? { utc_offset_minutes: workout.utcOffsetMinutes } : {}),
     plan_snapshot: workout.planSnapshot,
     feeling,
     notes,

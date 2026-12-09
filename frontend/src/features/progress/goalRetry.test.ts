@@ -18,11 +18,11 @@ describe('goal conflict recovery', () => {
     expect(goalAlreadySavedConflict(new Error('offline'))).toBe(false)
   })
 
-  it('refreshes goals, measurements and weekly views after an ambiguous create', () => {
+  it('refreshes goals, measurements, weekly views and the streak after an ambiguous create', () => {
     const invalidateQueries = vi.fn(async (_filters: { queryKey: readonly string[] }) => undefined)
     invalidateGoalRelatedQueries({ invalidateQueries } as unknown as Pick<QueryClient, 'invalidateQueries'>)
     expect(invalidateQueries.mock.calls.map(([filters]) => filters.queryKey)).toEqual([
-      ['measurements'], ['goals'], ['week'],
+      ['measurements'], ['goals'], ['week'], ['progress', 'streak'],
     ])
   })
 })

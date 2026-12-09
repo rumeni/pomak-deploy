@@ -72,6 +72,13 @@ const previous: Record<string, PreviousPerformance> = {
 const t0 = new Date('2026-09-25T10:00:00Z')
 const start = () => startFromRoutine(routine, previous, t0)
 
+it('keeps the offset captured at workout start, even after changing device time zone', () => {
+  const w = startEmpty('Travel', t0)
+  expect(w.utcOffsetMinutes).toBe(-t0.getTimezoneOffset())
+  expect(toSessionPayload({ ...w, utcOffsetMinutes: -300 }, t0, null, '').utc_offset_minutes).toBe(-300)
+  expect(toSessionPayload({ ...w, utcOffsetMinutes: undefined }, t0, null, '').utc_offset_minutes).toBeUndefined()
+})
+
 describe('start i ponuđene vrednosti', () => {
   it('prošli rezultat ima prednost nad planom, a plan se koristi kad nema istorije', () => {
     const w = start()

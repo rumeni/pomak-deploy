@@ -10,7 +10,7 @@ from rest_framework.test import APITestCase
 from accounts.models import User
 from nutrition.models import MealEntry, NutritionDay, NutritionTarget
 from progress.models import Goal, Measurement
-from training.models import WorkoutSession
+from training.models import Exercise, SessionExercise, SetLog, WorkoutSession
 
 TODAY = timezone.localdate
 
@@ -28,7 +28,9 @@ class Base(APITestCase):
         Measurement.objects.create(user=self.user, kind='weight', value=value, measured_on=day)
 
     def workout(self, when):
-        WorkoutSession.objects.create(owner=self.user, name='T', started_at=when, finished_at=when + datetime.timedelta(hours=1))
+        session = WorkoutSession.objects.create(owner=self.user, name='T', started_at=when, finished_at=when + datetime.timedelta(hours=1))
+        exercise = SessionExercise.objects.create(session=session, exercise=Exercise.objects.get(slug='bench-press'), position=0)
+        SetLog.objects.create(session_exercise=exercise, position=0, reps=5)
 
 
 class GoalTests(Base):

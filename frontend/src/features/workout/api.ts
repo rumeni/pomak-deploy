@@ -14,6 +14,7 @@ export interface WorkoutSession {
   routine_id: string | null
   name: string
   started_at: string
+  utc_offset_minutes?: number | null
   finished_at: string
   feeling: number | null
   notes: string

@@ -4,6 +4,10 @@ import { useTranslation } from 'react-i18next'
 import { Card } from '../../components/ui'
 import { addDays, formatDecimal, fromISODate, getFormatLocale, toISODate } from '../../lib/format'
 import { useWeek, type WeekOverview } from './api'
+import { useStreak } from './streakApi'
+import { withPending } from './streakModel'
+import { usePendingSessions } from '../workout/outbox'
+import { getCurrentUserId } from '../../lib/currentUser'
 import { mondayOf } from './week'
 
 const MACROS = ['protein_g', 'carbs_g', 'fat_g'] as const
@@ -14,6 +18,10 @@ export function WeekCard() {
   const thisWeek = mondayOf(toISODate(new Date()))
   const [start, setStart] = useState(thisWeek)
   const { data, isLoading, isError } = useWeek(start)
+  const ownerId = getCurrentUserId() ?? undefined
+  const streak = useStreak(start === thisWeek && !!ownerId)
+  const pending = usePendingSessions(ownerId)
+  const workouts = streak.data?.week.week_start === start ? withPending(streak.data, pending ?? []).week : undefined
   const end = addDays(start, 6)
   const fmt = new Intl.DateTimeFormat(getFormatLocale(), { day: 'numeric', month: 'numeric' })
   const title = start === thisWeek ? t('progress.thisWeek') : `${fmt.format(fromISODate(start))} – ${fmt.format(fromISODate(end))}`
@@ -27,7 +35,7 @@ export function WeekCard() {
       </div>
       {isLoading && <p className="py-4 text-center text-muted">{t('common.loading')}</p>}
       {isError && <p className="py-4 text-center text-danger">{t('progress.loadFailed')}</p>}
-      {data && <WeekBody week={data} />}
+      {data && <WeekBody week={workouts ? { ...data, workouts: { count: workouts.count, target: workouts.target } } : data} />}
     </Card>
   )
 }
