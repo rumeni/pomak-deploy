@@ -47,7 +47,7 @@ export function ComparePage() {
       <ScreenHeader title={t('coachSpace.compare.title')} onBack={() => navigate(-1)} />
       <div className="mx-auto flex max-w-3xl flex-col gap-3 p-4">
         {ids.length >= 2 && <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" size="sm" disabled={locating} onClick={() => void locate()}>{t(locating ? 'coachSpace.discovery.locating' : 'coachSpace.discovery.locate')}</Button>
+          <Button variant="secondary" size="sm" disabled={locating} onClick={() => void locate()}>{t(locating ? 'coachSpace.directory.locating' : 'coachSpace.discovery.locate')}</Button>
           {near && <Button variant="ghost" size="sm" onClick={() => { setNear(null); setLocationError(false) }}>{t('coachSpace.directory.clearNearby')}</Button>}
           {locationError && <p role="alert" className="text-sm text-muted">{t('coachSpace.directory.locationError')}</p>}
         </div>}
@@ -142,7 +142,7 @@ function CompareTable({ rows, onRemove }: { rows: CompareRow[]; onRemove: (id: s
       {line(t('coachSpace.compare.experience'), ({ coach }) => coach.years_experience != null ? t('coachSpace.card.years', { count: coach.years_experience }) : none)}
       {line(t('coachSpace.compare.workMode'), ({ coach }) => coach.work_mode ? t(`coachSpace.workMode.${coach.work_mode}`) : none)}
       {line(t('coachSpace.compare.place'), ({ coach }) => [coach.gym_name, coach.city].filter(Boolean).join(', ') || none)}
-      {rows.some(({ coach }) => coach.distance_km != null) && line(t('coachSpace.discovery.gpsLocation'), ({ coach }) => coach.distance_km != null ? t('coachSpace.discovery.distance', { km: coach.distance_km.toLocaleString(locale, { maximumFractionDigits: 1 }) }) : none)}
+      {rows.some(({ coach }) => coach.distance_km != null) && line(t('coachSpace.directory.gpsLocation'), ({ coach }) => coach.distance_km != null ? t('coachSpace.directory.distance', { km: coach.distance_km.toLocaleString(locale, { maximumFractionDigits: 1 }) }) : none)}
       {line(t('coachSpace.profile.specialties'), ({ coach }) => coach.specialties.length ? (
         <span className="flex flex-wrap gap-1">{coach.specialties.map((s) => (
           <span key={s} className="rounded-full bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand-dark">{t(`coachSpace.specialty.${s}`)}</span>
