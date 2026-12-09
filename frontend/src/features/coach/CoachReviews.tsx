@@ -111,7 +111,7 @@ export function ReceivedReviews() {
   if (!page.data?.reviews.length) return null
   return (
     <Card title={t('coachSpace.reviews.receivedTitle')}>
-      {page.data.average != null && <p className="flex items-center gap-2 text-sm"><Stars value={page.data.average} />{t('coachSpace.reviews.count', { count: page.data.count })}</p>}
+      {page.data.average != null && <p className="flex items-center gap-2 text-sm"><span className="text-lg font-bold tabular-nums">{ratingLabel(page.data.average, getFormatLocale())}</span><Stars value={page.data.average} />{t('coachSpace.reviews.count', { count: page.data.count })}</p>}
       <ul className="mt-2 flex flex-col divide-y divide-line">
         {page.data.reviews.map((review) => <ReceivedItem key={review.id} review={review} />)}
       </ul>
