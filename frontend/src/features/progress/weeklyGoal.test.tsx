@@ -9,6 +9,7 @@ import type { OutboxRow } from '../../lib/db'
 import type { StreakSummary } from './streakModel'
 
 const server = vi.hoisted(() => ({ calls: [] as string[], summary: null as unknown }))
+const identity = vi.hoisted(() => ({ ownerId: 'u', sessionId: 'login-a' }))
 const outbox = vi.hoisted(() => ({ rows: [] as unknown[] }))
 const haptics = vi.hoisted(() => ({ impact: vi.fn(async () => {}) }))
 
@@ -21,8 +22,12 @@ vi.mock('../../lib/api', () => ({
     put: vi.fn(async (url: string, body: unknown) => { server.calls.push(`PUT ${url} ${JSON.stringify(body)}`); return { data: server.summary } }),
     delete: vi.fn(async (url: string) => { server.calls.push(`DELETE ${url}`); return { data: server.summary } }),
   },
+  scopeIsCurrent: (scope: { ownerId: string; session: { id: string } }) =>
+    scope.ownerId === identity.ownerId && scope.session.id === identity.sessionId,
   errorMessage: () => 'Neuspelo.',
 }))
+vi.mock('../../lib/currentUser', () => ({ getCurrentUserId: () => identity.ownerId }))
+vi.mock('../../lib/tokens', () => ({ tokens: { session: () => ({ id: identity.sessionId }) } }))
 vi.mock('../workout/outbox', () => ({ usePendingSessions: () => outbox.rows }))
 vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => true } }))
 vi.mock('@capacitor/haptics', () => ({ Haptics: haptics, ImpactStyle: { Light: 'LIGHT' } }))
@@ -32,6 +37,8 @@ vi.mock('react-i18next', () => ({
 
 const { withPending, streakMessage, workoutDay, athleteToday } = await import('./streakModel')
 const { WeeklyGoalCard, WeeklyStreakSection } = await import('./WeeklyGoal')
+const { useSetWeeklyGoal, useStopWeeklyGoal } = await import('./streakApi')
+const { api } = await import('../../lib/api')
 
 const days = (counts: number[]) => counts.map((count, i) => ({ date: `2027-01-0${4 + i}`, count }))
 
@@ -128,11 +135,14 @@ async function render(node: React.ReactNode) {
   root = createRoot(host)
   await act(async () => { root!.render(<QueryClientProvider client={client}><MemoryRouter>{node}</MemoryRouter></QueryClientProvider>) })
   await settle()
+  return client
 }
 
 beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   localStorage.clear()
+  identity.ownerId = 'u'
+  identity.sessionId = 'login-a'
   server.calls = []
   outbox.rows = []
   haptics.impact.mockClear()
@@ -224,5 +234,42 @@ describe('the progress section', () => {
     await act(async () => { saveButton()!.click() })
     await settle()
     expect(server.calls.find((c) => c.startsWith('PUT'))).toContain('"target":2')
+  })
+})
+
+describe('weekly goal authentication isolation', () => {
+  it.each(['put', 'delete'] as const)('a late %s cannot repopulate the cache after logout and login', async (method) => {
+    let respond!: (response: { data: StreakSummary }) => void
+    const pending = new Promise<{ data: StreakSummary }>((resolve) => { respond = resolve })
+    vi.mocked(api[method]).mockImplementationOnce(() => pending as never)
+    function Mutation() {
+      const set = useSetWeeklyGoal()
+      const stop = useStopWeeklyGoal()
+      return <button onClick={() => method === 'put' ? set.mutate(4) : stop.mutate()}>submit</button>
+    }
+    const client = await render(<Mutation />)
+    await act(async () => { host.querySelector('button')!.click() })
+    await settle()
+    expect(api[method]).toHaveBeenCalled()
+    // A different login (even the same account) must not receive an old response.
+    identity.ownerId = method === 'put' ? 'other' : 'u'
+    identity.sessionId = 'login-b'
+    client.clear()
+    await act(async () => { respond({ data: summary() }); await pending })
+    await settle()
+    expect(client.getQueriesData({ queryKey: ['progress', 'streak'] })).toEqual([])
+  })
+
+  it('a successful change populates only the initiating account and login key', async () => {
+    server.summary = summary()
+    function Mutation() {
+      const set = useSetWeeklyGoal()
+      return <button onClick={() => set.mutate(3)}>submit</button>
+    }
+    const client = await render(<Mutation />)
+    await act(async () => { host.querySelector('button')!.click() })
+    await settle()
+    expect(client.getQueryData(['progress', 'streak', 'u', 'login-a', '2027-01-06'])).toEqual(server.summary)
+    expect(client.getQueryData(['progress', 'streak', 'other', 'login-b', '2027-01-06'])).toBeUndefined()
   })
 })
