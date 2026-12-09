@@ -14,17 +14,18 @@ import { formatDecimal, formatLongDate, formatShortDate, fromISODate, getFormatL
 import { uuid } from '../../lib/uuid'
 import { totals } from '../diary/model'
 import { useDiaryDay } from '../diary/store'
-import { useAddMeasurement, useMeasurements, useWeek } from '../progress/api'
+import { useAddMeasurement, useMeasurements } from '../progress/api'
 import { mondayOf } from '../progress/week'
+import { athleteToday, withPending, workoutDay } from '../progress/streakModel'
+import { useStreak } from '../progress/streakApi'
+import { addDays } from '../../lib/format'
 import { WeeklyGoalCard } from '../progress/WeeklyGoal'
 import { useRoutines } from '../training/api'
 import { ActiveWorkoutBanner } from '../workout/ActiveWorkoutBanner'
 import { useSessions } from '../workout/api'
-import { fromOutbox, fromServer } from '../workout/history'
 import { usePendingSessions } from '../workout/outbox'
 import { useStartWorkout } from '../workout/useStartWorkout'
 import { nextRoutine, sessionsWithPending } from './next'
-import { progressDate, weekActivity, workoutCountWithPending } from './week'
 import { useMyPlan } from '../coach/plansApi'
 import { weekdayOf } from '../coach/plans'
 import { scheduledToday, useSchedule } from '../training/schedule'
@@ -77,22 +78,20 @@ export function TodayPage() {
 function TodayHero({ ownerId, tracksTraining, tracksNutrition }: { ownerId: string | undefined; tracksTraining: boolean; tracksNutrition: boolean }) {
   const { t } = useTranslation()
   const now = new Date()
-  // Workout weeks match the server (Europe/Belgrade), but nutrition days are
-  // intentionally local, like the Diary and NutritionCard elsewhere in POMAK.
-  const workoutToday = progressDate(now)
+  const workoutToday = athleteToday(now)
   const nutritionToday = toISODate(now)
   const monday = mondayOf(workoutToday)
-  const week = useWeek(monday)
-  const { data: pages } = useSessions(tracksTraining ? ownerId : undefined)
-  const sessions = pages?.pages.flat() ?? []
+  const streak = useStreak(tracksTraining && !!ownerId)
   // Treninzi koji čekaju slanje (bez interneta) se vide odmah.
   const pending = usePendingSessions(tracksTraining ? ownerId : undefined)
   const { data: weights } = useMeasurements('weight')
   const { day } = useDiaryDay(tracksNutrition ? ownerId : undefined, nutritionToday)
 
   const weekday = new Intl.DateTimeFormat(getFormatLocale(), { weekday: 'narrow' })
-  const { days, trained, unsentThisWeek } = weekActivity((sessions ?? []).map(fromServer), (pending ?? []).filter((row) => !row.deleteRequested).map(fromOutbox), monday)
-  const workouts = week.data?.workouts
+  const workouts = streak.data ? withPending(streak.data, pending ?? []).week : undefined
+  const days = workouts?.days.map((d) => d.date) ?? Array.from({ length: 7 }, (_, i) => addDays(monday, i))
+  const localDays = (pending ?? []).filter((row) => !row.deleteRequested && !row.error && row.payload.exercises.some((e) => e.sets.length)).map((row) => workoutDay(row.payload.started_at, row.payload.utc_offset_minutes)).filter((d) => days.includes(d))
+  const trained = new Set(workouts ? workouts.days.filter((d) => d.count > 0).map((d) => d.date) : localDays)
   const latest = weights?.[0]
 
   return (
@@ -104,7 +103,7 @@ function TodayHero({ ownerId, tracksTraining, tracksNutrition }: { ownerId: stri
         {tracksTraining && (
           <div className="today-stat">
             <span className="stat-value">
-              {workoutCountWithPending(workouts?.count, unsentThisWeek) ?? '–'}
+              {workouts?.count ?? (localDays.length || '–')}
               {workouts?.target ? <small>/{workouts.target}</small> : null}
             </span>
             <span className="stat-label">{t('today.statWorkouts')}</span>
@@ -146,15 +145,14 @@ function TrainingCard() {
   const sessions = pages?.pages.flat() ?? []
   const pending = usePendingSessions(me?.id)
   const recent = sessionsWithPending(sessions, pending ?? [])
-  const today = progressDate(new Date())
-  const monday = mondayOf(today)
-  const week = useWeek(monday)
-  const { unsentThisWeek } = weekActivity(sessions.map(fromServer), (pending ?? []).map(fromOutbox), monday)
-  const weekCount = workoutCountWithPending(week.data?.workouts.count, unsentThisWeek)
+  const today = athleteToday()
+  const streak = useStreak(!!me?.id)
+  const week = streak.data ? withPending(streak.data, pending ?? []).week : undefined
+  const weekCount = week?.count ?? null
   const start = useStartWorkout()
   const [starting, setStarting] = useState(false)
 
-  const doneToday = recent.filter((s) => progressDate(new Date(s.started_at)) === today)
+  const doneToday = recent.filter((s) => workoutDay(s.started_at, s.utc_offset_minutes) === today)
   // A coach's plan decides today's workout; without one (or once trained today) the usual next routine.
   const plan = useMyPlan(!!me && !me.profile.is_coach)
   const planToday = plan.data?.today ?? null
@@ -184,10 +182,10 @@ function TrainingCard() {
         <h2 className="font-semibold">{t('today.training')}</h2>
         {weekCount !== null && (
           <span className="text-sm text-muted tabular-nums">
-            {week.data?.workouts.target
+            {week?.target
               ? t('today.weekCount', {
                   count: weekCount,
-                  target: week.data.workouts.target,
+                  target: week.target,
                 })
               : t('today.weekCountNoTarget', {
                   count: weekCount,

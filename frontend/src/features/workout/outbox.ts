@@ -63,6 +63,7 @@ export async function discardOutboxItem(ownerId: string, id: string): Promise<vo
       payload: {
         id, routine_id: null, name: '', started_at: row?.payload.started_at ?? time,
         finished_at: time, plan_snapshot: null, feeling: null,
+        ...(row?.payload.utc_offset_minutes != null ? { utc_offset_minutes: row.payload.utc_offset_minutes } : {}),
         notes: '', exercises: [],
       },
       exercises: [],
@@ -101,6 +102,7 @@ export async function restoreRejectedWorkout(ownerId: string, id: string): Promi
       routineId: row.payload.routine_id,
       name: row.payload.name,
       startedAt: row.payload.started_at,
+      utcOffsetMinutes: row.payload.utc_offset_minutes,
       planSnapshot: uploadSafePlanSnapshot(row.payload.plan_snapshot),
       draftFeeling: row.payload.feeling,
       draftNotes: row.payload.notes,

@@ -54,7 +54,7 @@ function summary(extra: Partial<StreakSummary['week']> = {}, streak: Partial<Str
 function row(id: string, startedAt: string, extra: Partial<OutboxRow> = {}, offset: number | undefined = 60): OutboxRow {
   return { id, ownerId: 'u', exercises: [], queuedAt: startedAt, attempts: 0, error: null,
     payload: { id, routine_id: null, name: 'T', started_at: startedAt, finished_at: startedAt, plan_snapshot: null, feeling: null, notes: '',
-      exercises: [], ...(offset === undefined ? {} : { utc_offset_minutes: offset }) }, ...extra } as OutboxRow
+      exercises: [{ exercise_id: 'e', notes: '', sets: [{ set_type: 'working', weight_kg: '50', reps: 5, duration_seconds: null, distance_m: null, completed_at: null }] }], ...(offset === undefined ? {} : { utc_offset_minutes: offset }) }, ...extra } as OutboxRow
 }
 
 describe('offline workouts in the week', () => {
@@ -72,6 +72,22 @@ describe('offline workouts in the week', () => {
     const undone = withPending(summary({ count: 3, met: true, remaining: 0, days: days([1, 1, 1, 0, 0, 0, 0]), session_ids: ['a', 'b', 'c'] }, { current: 3, includes_this_week: true }),
       [row('c', '2027-01-06T08:00:00Z', { deleteRequested: true })])
     expect([undone.week.count, undone.week.met, undone.streak.current]).toEqual([2, false, 2])
+  })
+
+  it('same-total changes update days and current history, including tombstones with another date', () => {
+    const base = { ...summary(), session_days: { a: '2027-01-04' } }
+    const merged = withPending(base, [row('a', '2027-01-06T08:00:00Z', { deleteRequested: true }), row('b', '2027-01-05T08:00:00Z')])
+    expect(merged.week.count).toBe(1)
+    expect(merged.week.days.map((d) => d.count)).toEqual([0, 1, 0, 0, 0, 0, 0])
+    expect(merged.week.session_ids).toEqual(['b'])
+    expect(merged.history[0]).toMatchObject({ count: 1, current: true })
+  })
+
+  it('undoing a new longest streak restores the completed-weeks record', () => {
+    const base = { ...summary({ count: 3, met: true, remaining: 0, days: days([1, 1, 1, 0, 0, 0, 0]), session_ids: ['a', 'b', 'c'] }, { current: 3, longest: 3, includes_this_week: true }), completed_longest: 2 }
+    const undone = withPending(base, [row('c', '2027-01-06T08:00:00Z', { deleteRequested: true })])
+    expect(undone.streak.longest).toBe(2)
+    expect(undone.history[0]).toMatchObject({ count: 2, met: false })
   })
 
   it('a refused workout, or one from another week, does not count', () => {

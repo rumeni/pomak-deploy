@@ -70,7 +70,7 @@ function WeekProgress({ summary }: { summary: StreakSummary }) {
         </p>
         <StreakBadge weeks={streak.current} />
       </div>
-      <div className="h-2.5 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuemin={0} aria-valuemax={target} aria-valuenow={week.count}
+      <div className="h-2.5 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuemin={0} aria-valuemax={target} aria-valuenow={Math.min(week.count, target)}
         aria-label={t('streak.progressAria', { count: week.count, target })}>
         <div className={`h-full rounded-full ${week.met ? 'bg-emerald-500' : 'bg-accent'} motion-safe:transition-[width] motion-safe:duration-700`} style={{ width: `${Math.round(share * 100)}%` }} />
       </div>

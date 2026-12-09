@@ -93,6 +93,17 @@ class StreakRulesTests(StreakTestCase):
         data = self.summary()
         self.assertEqual((data['history'][1]['count'], data['week']['count']), (0, 1))
 
+    def test_week_overview_uses_same_local_day_and_valid_sets(self):
+        self.goal(1, week(1))
+        self.workout(MON - datetime.timedelta(days=1), hour=23, offset=-300)
+        self.workout(MON, sets=0)
+        for start in (week(1), MON):
+            response = self.client.get('/api/progress/week/', {'start': start.isoformat()})
+            self.assertEqual(response.status_code, 200, response.data)
+            expected = 1 if start == week(1) else 0
+            self.assertEqual(response.data['workouts']['count'], expected)
+            self.assertEqual(response.data['workouts']['target'], 1)
+
     def test_moving_to_another_time_zone_does_not_shift_old_weeks(self):
         self.goal(1, week(1))
         self.workout(MON - datetime.timedelta(days=1), hour=23, offset=60)
@@ -161,6 +172,7 @@ class StreakRulesTests(StreakTestCase):
         self.assertEqual([d['count'] for d in data['week']['days']], [1, 0, 1, 0, 0, 0, 0])
         self.assertEqual(sorted(data['week']['session_ids']), sorted([str(a.id), str(b.id)]))
         self.assertEqual((data['week']['remaining'], data['week']['days_left']), (1, 4))
+        self.assertEqual(data['session_days'], {str(a.id): MON, str(b.id): MON + datetime.timedelta(days=2)})
 
     def test_no_goal_yet_suggests_the_answer_from_the_starting_questions(self):
         self.user.profile.weekly_workouts_target = 3
@@ -213,6 +225,16 @@ class WeeklyGoalTests(StreakTestCase):
         self.assertEqual(Goal.objects.get(status='active').target_value, Decimal(4))
         self.assertEqual(self.client.delete(f'/api/progress/weekly-goal/?today={TODAY}').status_code, 200)
         self.assertFalse(Goal.objects.filter(status='active').exists())
+
+    def test_legacy_delete_preserves_weekly_goal_history(self):
+        goal = self.goal(1, week(1))
+        self.workout(week(1))
+        self.assertEqual(self.client.delete(f'/api/progress/goals/{goal.pk}/').status_code, 204)
+        goal.refresh_from_db()
+        self.assertEqual(goal.status, Goal.Status.ABANDONED)
+        self.assertEqual(self.summary()['streak']['longest'], 1)
+        self.assertEqual(self.client.delete(f'/api/progress/goals/{goal.pk}/').status_code, 204)
+        self.assertTrue(Goal.objects.filter(pk=goal.pk).exists())
 
     def test_the_same_target_changes_nothing(self):
         self.goal(3, TODAY - WEEK)

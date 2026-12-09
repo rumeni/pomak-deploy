@@ -48,11 +48,16 @@ def valid_workouts(user):
     return WorkoutSession.objects.filter(owner=user).filter(Exists(has_sets))
 
 
-def workout_days(user, first_day: datetime.date) -> list[tuple[str, datetime.date]]:
+def workout_days(user, first_day: datetime.date, last_day: datetime.date | None = None) -> list[tuple[str, datetime.date]]:
     # A day of margin: a workout late on the day before in UTC can be local on first_day.
-    since = datetime.datetime.combine(first_day - datetime.timedelta(days=1), datetime.time.min, tzinfo=datetime.UTC)
-    rows = valid_workouts(user).filter(started_at__gte=since).values_list('id', 'started_at', 'utc_offset_minutes')
-    return [(str(pk), day) for pk, started, offset in rows if (day := local_day(started, offset)) >= first_day]
+    since = datetime.datetime.combine(max(first_day, datetime.date.min + datetime.timedelta(days=1)) - datetime.timedelta(days=1), datetime.time.min, tzinfo=datetime.UTC)
+    workouts = valid_workouts(user).filter(started_at__gte=since)
+    if last_day is not None and last_day <= datetime.date.max - datetime.timedelta(days=2):
+        until = datetime.datetime.combine(last_day + datetime.timedelta(days=2), datetime.time.min, tzinfo=datetime.UTC)
+        workouts = workouts.filter(started_at__lt=until)
+    rows = workouts.values_list('id', 'started_at', 'utc_offset_minutes')
+    return [(str(pk), day) for pk, started, offset in rows
+            if (day := local_day(started, offset)) >= first_day and (last_day is None or day <= last_day)]
 
 
 def goal_for_week(goals: list[Goal], monday: datetime.date) -> Goal | None:
@@ -77,7 +82,7 @@ def summary(user, today: datetime.date) -> dict:
     goals = list(Goal.objects.filter(user=user, kind=Goal.Kind.WORKOUTS).order_by('start_date', 'created_at'))
     first_monday = min([monday_of(goals[0].start_date), this_monday]) if goals else this_monday
 
-    days = workout_days(user, first_monday)
+    days = workout_days(user, first_monday, this_monday + datetime.timedelta(days=6))
     per_week = Counter(monday_of(day) for _, day in days)
     per_day = Counter(day for _, day in days if day >= this_monday)
 
@@ -96,6 +101,12 @@ def summary(user, today: datetime.date) -> dict:
     for week in weeks:
         run = run + 1 if week['met'] else 0
         longest = max(longest, run)
+    # Keep the completed-weeks maximum separately for an offline undo of a record streak.
+    completed_longest = 0
+    completed_run = 0
+    for week in weeks[:-1]:
+        completed_run = completed_run + 1 if week['met'] else 0
+        completed_longest = max(completed_longest, completed_run)
     # Current: back from the last finished week; the week still going only adds, never breaks.
     current = 0
     for week in reversed(weeks[:-1]):
@@ -128,6 +139,8 @@ def summary(user, today: datetime.date) -> dict:
             'session_ids': sorted(pk for pk, day in days if day >= this_monday),
         },
         'streak': {'current': current, 'longest': longest, 'includes_this_week': this_week['met']},
+        'completed_longest': completed_longest,
+        'session_days': {pk: day for pk, day in days if day >= this_monday},
         'history': [
             {k: w[k] for k in ('week_start', 'count', 'target', 'met', 'current')}
             for w in reversed(weeks[-HISTORY_WEEKS:]) if w['target'] is not None or w['count']
