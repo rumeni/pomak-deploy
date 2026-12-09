@@ -35,6 +35,8 @@ Detalji: [`docs/STATUS.md`](docs/STATUS.md) · plan i model podataka: [`docs/PLA
 
 Pravila cenovnika, omiljenih trenera, filtera i dostupnosti: [docs/COACH_MARKETPLACE.md](docs/COACH_MARKETPLACE.md).
 
+Nedeljni cilj treninga i niz uspešnih nedelja: [docs/WEEKLY_STREAK.md](docs/WEEKLY_STREAK.md).
+
 ## Tehnologije
 
 | Deo | Tehnologija |

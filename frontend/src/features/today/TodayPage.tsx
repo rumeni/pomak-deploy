@@ -16,6 +16,7 @@ import { totals } from '../diary/model'
 import { useDiaryDay } from '../diary/store'
 import { useAddMeasurement, useMeasurements, useWeek } from '../progress/api'
 import { mondayOf } from '../progress/week'
+import { WeeklyGoalCard } from '../progress/WeeklyGoal'
 import { useRoutines } from '../training/api'
 import { ActiveWorkoutBanner } from '../workout/ActiveWorkoutBanner'
 import { useSessions } from '../workout/api'
@@ -61,6 +62,7 @@ export function TodayPage() {
       <div className="today-main">
         <TodayHero ownerId={me?.id} tracksTraining={!!profile?.tracks_training} tracksNutrition={!!profile?.tracks_nutrition} />
         <div className="mt-4"><ActiveWorkoutBanner /></div>
+        {profile?.tracks_training && <div className="mt-4"><WeeklyGoalCard ownerId={me?.id} /></div>}
         <div className="today-dashboard-grid">
           {profile?.tracks_training && <TrainingCard />}
           {profile?.tracks_nutrition && me && <NutritionCard ownerId={me.id} />}

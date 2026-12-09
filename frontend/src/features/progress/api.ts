@@ -154,6 +154,8 @@ export function useCloseGoal() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['goals'] })
       void queryClient.invalidateQueries({ queryKey: ['week'] })
+      // The weekly workouts goal drives the streak.
+      void queryClient.invalidateQueries({ queryKey: ['progress', 'streak'] })
     },
   })
 }

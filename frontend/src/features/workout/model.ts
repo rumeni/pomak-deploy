@@ -601,6 +601,8 @@ export interface SessionPayload {
   notes: string
   /** Omitted when the check-in was skipped (and by older app versions). */
   readiness?: Readiness
+  /** This device's clock at the start (minutes east of UTC): the workout counts on that local day. */
+  utc_offset_minutes?: number
   exercises: { exercise_id: string; notes: string; superset?: number | null; sets: (LoggedSet & { completed_at: string | null })[] }[]
 }
 
@@ -689,6 +691,7 @@ export function toSessionPayload(workout: ActiveWorkout, finishedAt: Date, feeli
     name: workout.name,
     started_at: workout.startedAt,
     finished_at: finishedAt.toISOString(),
+    utc_offset_minutes: -new Date(workout.startedAt).getTimezoneOffset(),
     plan_snapshot: workout.planSnapshot,
     feeling,
     notes,

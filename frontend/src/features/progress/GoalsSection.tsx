@@ -13,8 +13,10 @@ export function GoalsSection() {
   const { t } = useTranslation()
   const { data, isLoading, isError } = useGoals()
   const close = useCloseGoal()
-  const active = data?.filter((g) => g.status === 'active') ?? []
-  const closed = data?.filter((g) => g.status !== 'active') ?? []
+  // The weekly workouts goal has its own section with the streak and history (WeeklyGoal.tsx).
+  const body = data?.filter((g) => g.kind !== 'workouts_per_week')
+  const active = body?.filter((g) => g.status === 'active') ?? []
+  const closed = body?.filter((g) => g.status !== 'active') ?? []
 
   return (
     <section className="flex flex-col gap-2">
@@ -26,7 +28,7 @@ export function GoalsSection() {
       </div>
       {isLoading && <p className="text-muted">{t('common.loading')}</p>}
       {isError && <p className="text-danger">{t('progress.loadFailed')}</p>}
-      {data && !active.length && <p className="text-sm text-muted">{t('progress.noGoals')}</p>}
+      {body && !active.length && <p className="text-sm text-muted">{t('progress.noGoals')}</p>}
       {active.map((goal) => (
         <ActiveGoal key={goal.id} goal={goal} onClose={(status) => close.mutate({ id: goal.id, status })} pending={close.isPending} />
       ))}

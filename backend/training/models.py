@@ -189,10 +189,23 @@ class WorkoutSession(TimeStampedModel):
     soreness_lower = models.PositiveSmallIntegerField(null=True, blank=True, validators=SCALE_VALIDATORS)
     # Set when the athlete corrects a finished workout, so the coach can see it was changed.
     edited_at = models.DateTimeField(null=True, blank=True)
+    # The athlete's clock at the start (minutes east of UTC, e.g. 60 in winter in Serbia). The
+    # workout counts on that local day and week, even after a move to another time zone. Older
+    # apps do not send it: then Europe/Belgrade applies.
+    utc_offset_minutes = models.SmallIntegerField(null=True, blank=True)
+
+    MAX_UTC_OFFSET = 14 * 60
 
     class Meta:
         ordering = ['-started_at']
         indexes = [models.Index(fields=['owner', '-started_at'])]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(utc_offset_minutes__isnull=True)
+                | models.Q(utc_offset_minutes__gte=-14 * 60, utc_offset_minutes__lte=14 * 60),
+                name='workout_session_utc_offset_range',
+            ),
+        ]
 
     def __str__(self):
         return f'{self.name} ({self.started_at:%Y-%m-%d})'
