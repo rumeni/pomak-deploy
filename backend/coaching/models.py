@@ -13,26 +13,50 @@ from core.models import TimeStampedModel
 
 
 def invite_code():
-    # 64 bits of unpredictable entropy; no user identifiers in the token.
+    # Legacy 16-hex codes (64 bits) of the first app versions; new invitations use short codes.
     return secrets.token_hex(8).upper()
 
 
+INVITE_HOURS = 24
+
+
 def invite_expires_at():
-    return timezone.now() + timedelta(days=7)
+    return timezone.now() + timedelta(hours=INVITE_HOURS)
 
 
 class CoachInvitation(TimeStampedModel):
+    """One-time invitation from a coach. A client sees the coach and confirms before connecting.
+
+    The short code (``ABCD-EFGH``; the link and the QR code carry the same code) is never stored
+    in plain text: ``code_hash`` (keyed HMAC) finds it, ``sealed_code`` (encrypted with a key from
+    SECRET_KEY) lets the coach show it again. See ``coaching.invitations``.
+    """
+
     coach = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='coach_invites')
-    code = models.CharField(max_length=16, unique=True, default=invite_code)
+    # Plain 16-hex code of invitations made before short codes; null for new ones.
+    code = models.CharField(max_length=16, unique=True, null=True, blank=True, default=None)
+    code_hash = models.CharField(max_length=64, unique=True, null=True, blank=True)
+    sealed_code = models.CharField(max_length=200, blank=True, default='', db_default='')
     expires_at = models.DateTimeField(default=invite_expires_at)
     redeemed_at = models.DateTimeField(null=True, blank=True)
     revoked_at = models.DateTimeField(null=True, blank=True)
+    # The collaboration this invitation started (who accepted it), for the coach's confirmation.
+    connection = models.ForeignKey(
+        'CoachConnection', null=True, blank=True, on_delete=models.SET_NULL, related_name='+',
+    )
     # Coach's own reminder of whom the code is for ("invited" clients); never shown to anyone else.
     label = models.CharField(max_length=60, blank=True)
 
     class Meta:
         ordering = ['-created_at']
         indexes = [models.Index(fields=['coach', 'expires_at'], name='coach_invite_exp_idx')]
+
+    def save(self, *args, **kwargs):
+        if self._state.adding and not self.code and not self.code_hash:
+            from .invitations import issue_code
+
+            self.plain_code = issue_code(self)
+        super().save(*args, **kwargs)
 
 
 class CoachConnection(TimeStampedModel):

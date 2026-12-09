@@ -1,12 +1,13 @@
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { Button, Card } from '../../components/ui'
 import { useAuth } from '../../lib/auth'
 import { useCoachDashboard } from './api'
 import { CoachHomePage } from './CoachHomePage'
 import { CoachPage } from './CoachPage'
+import { InviteAcceptPage } from './InviteAcceptPage'
 import { normalizeInviteCode, savePendingInvite } from './workspace'
 
 /** /trener: the coach space's overview for a coach, the Coach tab for everyone else. */
@@ -28,13 +29,11 @@ export function CoachOnly({ children }: { children: ReactNode }) {
   return <>{children}</>
 }
 
-/** An invite link (/povezi/CODE) opened while logged in. */
+/** An invite link (/povezi/CODE) opened while logged in: a client confirms, a coach is told why not. */
 export function InviteLinkPage() {
   const { t } = useTranslation()
-  const { code: raw } = useParams()
   const { me } = useAuth()
   const navigate = useNavigate()
-  const code = normalizeInviteCode(raw ?? '')
   if (me?.profile.is_coach) {
     return (
       <div className="p-4">
@@ -45,13 +44,31 @@ export function InviteLinkPage() {
       </div>
     )
   }
-  return <Navigate to={code ? `/trener?kod=${code}` : '/trener'} replace />
+  return <InviteAcceptPage />
 }
 
-/** An invite link opened before logging in: keep the code, then log in (or sign up). */
+/**
+ * An invite link opened before logging in: keep the code (it survives sign-up, email
+ * confirmation and onboarding), then sign up; whoever has an account switches to logging in.
+ */
 export function InviteLinkLoggedOut() {
   const { code } = useParams()
   const valid = normalizeInviteCode(code ?? '')
-  if (valid) savePendingInvite(valid)
-  return <Navigate to="/prijava" replace />
+  useEffect(() => {
+    if (valid) savePendingInvite(valid)
+  }, [valid])
+  return <Navigate to={valid ? '/registracija' : '/prijava'} replace />
+}
+
+/**
+ * Signed in but not through email confirmation or onboarding yet: an invite link opened now is
+ * kept and continues once the app is ready (usePendingInviteRedirect).
+ */
+export function RememberInviteLink() {
+  const { pathname } = useLocation()
+  const code = normalizeInviteCode(/^\/povezi\/([^/]+)/.exec(pathname)?.[1] ?? '')
+  useEffect(() => {
+    if (code) savePendingInvite(code)
+  }, [code])
+  return null
 }

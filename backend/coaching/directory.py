@@ -27,7 +27,10 @@ from notifications.push import notify
 
 from .models import CoachConnection, CoachProfile, CoachReview, ConnectionRequest
 from .location import distance_expression, map_area, nearby_params
-from .views import active_connections, client_only, coach_card, coach_only, connection_summary, display_name, photo_version
+from .views import (
+    SHARING_FIELDS, active_connections, client_only, coach_card, coach_only, connection_summary, display_name,
+    photo_version, start_collaboration,
+)
 
 MAX_LISTED = 200
 # The coach's waiting requests come a page at a time (all of them can be reached).
@@ -481,16 +484,10 @@ class RequestAcceptView(APIView):
                 item.save(update_fields=['status', 'responded_at', 'updated_at'])
                 return Response({'detail': _('This athlete already has a coach.'), 'request': request_summary(item)},
                                 status=status.HTTP_409_CONFLICT)
-            try:
-                with transaction.atomic():
-                    connection = CoachConnection.objects.create(
-                        coach=request.user, client=item.client,
-                        share_measurements=item.share_measurements, share_nutrition=item.share_nutrition,
-                        share_readiness=item.share_readiness, coach_sets_nutrition=item.coach_sets_nutrition,
-                    )
-            except IntegrityError:
-                # The one-active-collaboration constraint: another acceptance won the race.
-                raise ValidationError({'detail': _('This athlete already has a coach.')}) from None
+            # The one-active-collaboration constraint stops a concurrent acceptance or invitation.
+            connection = start_collaboration(request.user, item.client, {
+                field: getattr(item, field) for field in SHARING_FIELDS
+            }, taken=_('This athlete already has a coach.'))
             item.status = ConnectionRequest.Status.ACCEPTED
             item.responded_at = now
             item.connection = connection

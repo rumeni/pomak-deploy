@@ -8,6 +8,7 @@ import { z } from 'zod'
 import { Button, ChoiceCards, Field, FormError } from '../../components/ui'
 import { errorMessage } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
+import { PendingInviteBanner } from '../coach/PendingInviteBanner'
 import { AuthLayout } from './AuthLayout'
 import { PasswordField } from './PasswordField'
 
@@ -47,6 +48,7 @@ export function RegisterPage() {
 
   return (
     <AuthLayout title={t('auth.registerTitle')} compact>
+      <PendingInviteBanner />
       <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
         <Controller
           name="accountType"

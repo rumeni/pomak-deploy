@@ -2,15 +2,16 @@ from django.urls import path
 
 from progress import photos as progress_photos
 
-from . import directory, plan_views, review_views, views
+from . import directory, invitations, plan_views, review_views, views
 
 urlpatterns = [
     path('dashboard/', views.DashboardView.as_view(), name='coach-dashboard'),
     path('profile/', views.CoachProfileView.as_view(), name='coach-profile'),
-    path('invitations/', views.InvitationCreateView.as_view(), name='coach-invitations'),
-    path('invitations/preview/', views.InvitationPreviewView.as_view(), name='coach-invitation-preview'),
-    path('invitations/<uuid:pk>/', views.InvitationRevokeView.as_view(), name='coach-revoke-invitation'),
-    path('connect/', views.ConnectView.as_view(), name='coach-connect'),
+    path('invitations/', invitations.InvitationsView.as_view(), name='coach-invitations'),
+    path('invitations/preview/', invitations.InvitationPreviewView.as_view(), name='coach-invitation-preview'),
+    path('invitations/<uuid:pk>/', invitations.InvitationView.as_view(), name='coach-revoke-invitation'),
+    path('invitations/<uuid:pk>/renew/', invitations.InvitationRenewView.as_view(), name='coach-renew-invitation'),
+    path('connect/', invitations.ConnectView.as_view(), name='coach-connect'),
     path('directory/', directory.DirectoryView.as_view(), name='coach-directory'),
     path('directory/<uuid:coach_id>/', directory.DirectoryCoachView.as_view(), name='coach-directory-coach'),
     path('directory/<uuid:coach_id>/reviews/', directory.CoachReviewsView.as_view(), name='coach-directory-reviews'),

@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 
 import { Button, Card, FormError } from '../../components/ui'
 import { getFormatLocale } from '../../lib/format'
@@ -24,8 +24,13 @@ export function CoachClientsPage() {
   const dashboard = useCoachDashboard()
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>('active')
-  const [inviting, setInviting] = useState(false)
+  const [params, setParams] = useSearchParams()
+  // `?dodaj=1` (from the overview): open "Add a client" at once.
+  const [inviting, setInviting] = useState<false | { id: string | null }>(() => (params.get('dodaj') ? { id: null } : false))
   const data = dashboard.data?.role === 'coach' ? dashboard.data : null
+  useEffect(() => {
+    if (params.has('dodaj')) setParams({}, { replace: true })
+  }, [params, setParams])
 
   const list = (
     <div className="flex flex-col gap-3">
@@ -38,7 +43,9 @@ export function CoachClientsPage() {
           aria-label={t('coachSpace.clients.search')}
           className="app-input min-h-12 min-w-0 flex-1 rounded-2xl border border-line bg-card px-4 outline-none focus:border-brand"
         />
-        <Button onClick={() => setInviting(true)} disabled={!data}>{t('coachSpace.clients.invite')}</Button>
+        <Button onClick={() => setInviting({ id: null })} disabled={!data}>
+          <span className="inline-flex items-center gap-1.5"><span aria-hidden className="text-xl leading-none">+</span>{t('coachSpace.clients.invite')}</span>
+        </Button>
       </div>
       <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="tablist" aria-label={t('coachSpace.clients.statusFilter')}>
         {(['active', 'paused', 'invited', 'archived'] as const).map((value) => (
@@ -61,7 +68,7 @@ export function CoachClientsPage() {
           <Button variant="secondary" className="mt-3" onClick={() => void dashboard.refetch()}>{t('common.retry')}</Button>
         </Card>
       )}
-      {data && <ClientList data={data} filter={filter} query={query} selectedId={id} onInvite={() => setInviting(true)} />}
+      {data && <ClientList data={data} filter={filter} query={query} selectedId={id} onInvite={(inviteId) => setInviting({ id: inviteId ?? null })} />}
     </div>
   )
 
@@ -74,7 +81,7 @@ export function CoachClientsPage() {
         <div className={id ? 'max-[979px]:hidden min-[980px]:sticky min-[980px]:top-4' : ''}>{list}</div>
         {id && <ClientDetail key={id} clientId={id} />}
       </div>
-      {inviting && data && <InviteSheet invitations={data.invitations} onClose={() => setInviting(false)} />}
+      {inviting && data && <InviteSheet invitations={data.invitations} initialId={inviting.id} onClose={() => setInviting(false)} />}
     </>
   )
 }
@@ -92,17 +99,17 @@ function ClientList({ data, filter, query, selectedId, onInvite }: {
   filter: Filter
   query: string
   selectedId?: string
-  onInvite: () => void
+  onInvite: (inviteId?: string) => void
 }) {
   const { t } = useTranslation()
   if (filter === 'invited') {
     const rows = data.invitations.filter((i) => matchesSearch(i.label || '', query))
-    if (!rows.length) return <Empty text={t('coachSpace.clients.noInvited')} action={<Button variant="secondary" onClick={onInvite}>{t('coachSpace.clients.invite')}</Button>} />
+    if (!rows.length) return <Empty text={t('coachSpace.clients.noInvited')} action={<Button variant="secondary" onClick={() => onInvite()}>{t('coachSpace.clients.invite')}</Button>} />
     return (
       <ul className="flex flex-col gap-2">
         {rows.map((invite) => (
           <li key={invite.id}>
-            <button type="button" onClick={onInvite} className="app-card flex w-full items-center gap-3 !p-3 text-left">
+            <button type="button" onClick={() => onInvite(invite.id)} className="app-card flex w-full items-center gap-3 !p-3 text-left">
               <Avatar name={invite.label || '?'} muted />
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-semibold">{invite.label || t('coachSpace.invite.unnamed')}</span>
@@ -128,7 +135,7 @@ function ClientList({ data, filter, query, selectedId, onInvite }: {
     .filter((c) => matchesSearch(c.client.name, query))
   if (!rows.length) {
     return data.clients.length === 0 && filter === 'active'
-      ? <Empty text={t('coach.noClients')} action={<Button onClick={onInvite}>{t('coachSpace.clients.invite')}</Button>} />
+      ? <Empty text={t('coach.noClients')} action={<Button onClick={() => onInvite()}>{t('coachSpace.clients.invite')}</Button>} />
       : <Empty text={t(query ? 'coachSpace.clients.noMatch' : 'coachSpace.clients.nonePaused')} />
   }
   return (

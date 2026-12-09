@@ -1,9 +1,9 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 
 import coachPhoto from '../../assets/photos/coach.webp'
-import { Button, Card, Field, FormError, PageHeader } from '../../components/ui'
+import { Button, Card, FormError, PageHeader } from '../../components/ui'
 import { errorMessage } from '../../lib/api'
 import { getFormatLocale } from '../../lib/format'
 import { Avatar } from './Avatar'
@@ -13,12 +13,13 @@ import { CoachMessages } from './CoachMessages'
 import { MyBookingsCard } from '../schedule/MyBookingsCard'
 import { MyPlanCard } from './MyPlanCard'
 import {
-  useCoachDashboard, useConnectCoach, useDisconnectCoach, useInvitePreview, useUpdateCoachSharing,
+  useCoachDashboard, useDisconnectCoach, useUpdateCoachSharing,
   type CoachAssignment, type CoachCard, type CoachNote, type Connection, type Sharing,
 } from './api'
 import { normalizeInviteCode } from './workspace'
 import { useMyRequests } from './directoryApi'
 import { CoachPreviewList } from './FindCoach'
+import { QrScanner } from './QrScanner'
 import { SharingOptions } from './SharingOptions'
 
 function dateLabel(value: string) {
@@ -49,72 +50,103 @@ export function CoachPage() {
   )
 }
 
-/** Code (typed, or from an invite link) → who the coach is → what to share → accept. */
+/**
+ * No coach yet: connect with one met in person (scan their QR code, or type the code they sent)
+ * or find one. Both ways lead to /povezi/CODE, where the client sees the coach and confirms.
+ */
 function ConnectFlow() {
-  const { t } = useTranslation()
   const [params, setParams] = useSearchParams()
-  const fromLink = normalizeInviteCode(params.get('kod') ?? '')
-  const [code, setCode] = useState(fromLink ?? '')
-  const [checking, setChecking] = useState<string | null>(fromLink)
-  const preview = useInvitePreview(checking)
-  const connect = useConnectCoach()
-  const [sharing, setSharing] = useState<Sharing>({ share_measurements: false, share_nutrition: false, share_readiness: false, coach_sets_nutrition: false })
-  const [codeOpen, setCodeOpen] = useState(false)
+  const navigate = useNavigate()
+  // Links of older app versions: /trener?kod=CODE.
+  const legacy = normalizeInviteCode(params.get('kod') ?? '')
+  const asked = params.get('povezi')
+  const [scanning, setScanning] = useState(asked === 'skener')
+  const [typing, setTyping] = useState(asked === 'kod')
+  useEffect(() => {
+    if (params.has('povezi')) setParams({}, { replace: true })
+  }, [params, setParams])
 
-  const onCheck = (e: FormEvent) => {
-    e.preventDefault()
-    setChecking(normalizeInviteCode(code))
-  }
-  const cancel = () => {
-    setChecking(null)
-    if (params.has('kod')) setParams({}, { replace: true })
-  }
-
-  if (checking && preview.data) {
-    return (
-      <Card title={t('coachSpace.connect.whoTitle')}>
-        <CoachCardView coach={preview.data.coach} />
-        <div className="mt-4 flex flex-col gap-3">
-          <SharingOptions values={sharing} onChange={setSharing} />
-          <FormError message={connect.error ? errorMessage(connect.error) : null} />
-          <Button disabled={connect.isPending} onClick={() => connect.mutate({ code: checking, ...sharing }, {
-            onSuccess: () => { if (params.has('kod')) setParams({}, { replace: true }) },
-          })}>{t('coach.connect')}</Button>
-          <Button variant="ghost" onClick={cancel}>{t('coachSpace.connect.notNow')}</Button>
-        </div>
-      </Card>
-    )
-  }
+  if (legacy) return <Navigate to={`/povezi/${legacy}`} replace />
+  const open = (code: string) => navigate(`/povezi/${code}`)
   return (
     <>
+      <JoinCard typing={typing} onScan={() => setScanning(true)} onType={() => setTyping(true)} onCode={open} />
       <FindCoachCard />
-      <CodeEntry open={codeOpen || !!checking} onOpen={() => setCodeOpen(true)}>
-        <form className="flex flex-col gap-3" onSubmit={onCheck}>
-          <Field label={t('coach.inviteCode')} name="invite-code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={16} autoCapitalize="characters" autoComplete="off" placeholder="ABCD1234EF567890" required />
-          <FormError message={checking && preview.error ? errorMessage(preview.error) : null} />
-          <Button disabled={preview.isFetching || !normalizeInviteCode(code)}>{preview.isFetching ? t('common.loading') : t('coachSpace.connect.check')}</Button>
-          <p className="text-xs text-muted">{t('coachSpace.connect.checkHint')}</p>
-        </form>
-      </CodeEntry>
+      {scanning && (
+        <QrScanner
+          onCode={(code) => { setScanning(false); open(code) }}
+          onClose={() => setScanning(false)}
+          onTypeCode={() => { setScanning(false); setTyping(true) }}
+        />
+      )}
     </>
   )
 }
 
-/** The invite code: a small row until tapped (most athletes come through the directory). */
-function CodeEntry({ open, onOpen, children }: { open: boolean; onOpen: () => void; children: ReactNode }) {
+/** Shown as typed: ABCD-EFGH. A pasted link or an old 16-character code is left as it is. */
+function typedCode(value: string): string {
+  if (value.includes('/')) return value.trim()
+  const clean = value.toUpperCase().replace(/[^0-9A-Z]/g, '')
+  if (clean.length > 8) return clean.slice(0, 16)
+  return clean.length > 4 ? `${clean.slice(0, 4)}-${clean.slice(4)}` : clean
+}
+
+function JoinCard({ typing, onScan, onType, onCode }: {
+  typing: boolean
+  onScan: () => void
+  onType: () => void
+  onCode: (code: string) => void
+}) {
   const { t } = useTranslation()
-  if (!open) {
-    return (
-      <button type="button" onClick={onOpen} className="app-card flex min-h-14 w-full items-center justify-between gap-3 !p-4 text-left">
-        <span>
-          <span className="block font-semibold">{t('coachSpace.directory.haveCode')}</span>
-          <span className="block text-sm text-muted">{t('coachSpace.directory.haveCodeText')}</span>
-        </span>
-        <span className="text-muted" aria-hidden>›</span>
-      </button>
-    )
+  const [value, setValue] = useState('')
+  const code = normalizeInviteCode(value)
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    if (code) onCode(code)
   }
-  return <Card title={t('coachSpace.directory.haveCode')}>{children}</Card>
+  return (
+    <section className="app-card flex flex-col gap-3 !p-4" aria-labelledby="join-title">
+      <div>
+        <h2 id="join-title" className="text-lg font-bold">{t('coachSpace.join.title')}</h2>
+        <p className="text-sm text-muted">{t('coachSpace.join.text')}</p>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <Button onClick={onScan}><span className="inline-flex items-center gap-2"><QrIcon />{t('coachSpace.join.scan')}</span></Button>
+        <Button variant="secondary" onClick={onType} aria-expanded={typing}>{t('coachSpace.join.enterCode')}</Button>
+      </div>
+      {typing && (
+        <form className="flex flex-col gap-2" onSubmit={submit} noValidate>
+          <label htmlFor="invite-code" className="text-sm font-medium">{t('coachSpace.join.codeLabel')}</label>
+          <input
+            id="invite-code"
+            name="invite-code"
+            value={value}
+            onChange={(e) => setValue(typedCode(e.target.value))}
+            autoFocus
+            autoCapitalize="characters"
+            autoComplete="one-time-code"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint="go"
+            placeholder="ABCD-2345"
+            aria-describedby="invite-code-hint"
+            className="app-input min-h-14 w-full rounded-2xl border border-line bg-card px-4 text-center font-mono text-2xl tracking-[0.18em] outline-none focus:border-brand"
+          />
+          <p id="invite-code-hint" className="text-xs text-muted">{t('coachSpace.join.codeHint')}</p>
+          <Button disabled={!code}>{t('coachSpace.join.next')}</Button>
+        </form>
+      )}
+    </section>
+  )
+}
+
+function QrIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2" />
+      <rect x="7" y="7" width="4" height="4" rx="1" /><rect x="13" y="13" width="4" height="4" rx="1" /><path d="M13 7h4v2M7 15v2h2" />
+    </svg>
+  )
 }
 
 const BENEFITS = ['plan', 'feedback', 'sessions', 'privacy'] as const

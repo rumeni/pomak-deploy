@@ -1114,3 +1114,43 @@ msgstr "Možeš da oceniš samo trenera sa kojim radiš ili si radio."
 #, python-format
 msgid "You can rate the coach after %(days)d days of working together."
 msgstr "Trenera možeš da oceniš posle %(days)d dana saradnje."
+
+msgid "There is no invitation with this code. Check it, or ask your coach for a new one."
+msgstr "Ne postoji pozivnica sa ovim kodom. Proveri ga ili zatraži novi od trenera."
+
+msgid "This invitation has expired. Ask your coach for a new one."
+msgstr "Ova pozivnica je istekla. Zatraži novu od trenera."
+
+msgid "This invitation has already been used. Ask your coach for a new one."
+msgstr "Ova pozivnica je već iskorišćena. Zatraži novu od trenera."
+
+msgid "Your coach cancelled this invitation. Ask for a new one."
+msgstr "Trener je otkazao ovu pozivnicu. Zatraži novu."
+
+#, python-format
+msgid "Too many wrong codes. Try again in %(minutes)d min."
+msgstr "Previše pogrešnih kodova. Pokušaj ponovo za %(minutes)d min."
+
+msgid "Cancel an invitation before creating another one."
+msgstr "Otkaži neku pozivnicu pre nego što napraviš novu."
+
+msgid "Could not create an invitation. Try again."
+msgstr "Pozivnica nije napravljena. Pokušaj ponovo."
+
+msgid "A code has 8 letters and digits, e.g. ABCD-2345."
+msgstr "Kod ima 8 slova i cifara, npr. ABCD-2345."
+
+msgid "You cannot connect with yourself."
+msgstr "Ne možeš da se povežeš sam sa sobom."
+
+msgid "You already work with this coach."
+msgstr "Već radiš sa ovim trenerom."
+
+msgid "End the collaboration with your current coach before connecting with another one."
+msgstr "Završi saradnju sa sadašnjim trenerom pre povezivanja sa novim."
+
+msgid "You already have a coach."
+msgstr "Već imaš trenera."
+
+msgid "Accepted your invitation. You can work together now."
+msgstr "Prihvatio/la je tvoju pozivnicu. Sada možete da sarađujete."

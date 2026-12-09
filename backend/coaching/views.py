@@ -6,7 +6,6 @@ and the coach loses access to the client's data. Response fields of the first ve
 so older Android builds keep working.
 """
 
-import re
 from datetime import timedelta
 from uuid import UUID
 
@@ -196,10 +195,6 @@ def coach_card(user):
     }
 
 
-def invitation_summary(invite):
-    return {'id': str(invite.id), 'code': invite.code, 'expires_at': invite.expires_at, 'label': invite.label}
-
-
 def assignment_summary(item):
     return {
         'id': str(item.id), 'routine_id': str(item.routine_id), 'name': item.routine.name,
@@ -250,25 +245,6 @@ def task_summary(task, now):
 def readiness_summary(session):
     answers = readiness_answers(session)
     return {'score': readiness_score(answers), 'answers': answers} if answers else None
-
-
-class InviteSerializer(serializers.Serializer):
-    # No public email lookup; client must explicitly enter a code provided by a coach.
-    code = serializers.CharField(max_length=16, min_length=16)
-    share_measurements = serializers.BooleanField(default=False)
-    share_nutrition = serializers.BooleanField(default=False)
-    share_readiness = serializers.BooleanField(default=False)
-    coach_sets_nutrition = serializers.BooleanField(default=False)
-
-    def validate_code(self, value):
-        value = value.strip().upper()
-        if not re.fullmatch(r'[0-9A-F]{16}', value):
-            raise serializers.ValidationError('Invalid invitation code.')
-        return value
-
-
-class InvitationLabelSerializer(serializers.Serializer):
-    label = serializers.CharField(max_length=60, required=False, allow_blank=True, trim_whitespace=True)
 
 
 class SharingSerializer(serializers.Serializer):
@@ -437,6 +413,8 @@ def _today_counts(coach, now):
 
 class DashboardView(APIView):
     def get(self, request):
+        from .invitations import invitation_summary
+
         now = timezone.now()
         if request.user.profile.is_coach:
             invitations = CoachInvitation.objects.filter(
@@ -512,94 +490,22 @@ class CoachProfileView(APIView):
         return Response(profile_response(request.user, profile))
 
 
-class InvitationCreateView(APIView):
-    def post(self, request):
-        coach_only(request)
-        # Older apps send no body; a label ("for whom") is optional.
-        body = request.data if isinstance(request.data, dict) else {}
-        serializer = InvitationLabelSerializer(data=body)
-        serializer.is_valid(raise_exception=True)
-        # Count and insert under the SAME per-coach lock. Without this,
-        # simultaneous tabs may both pass the 5-invitation limit.
-        for _attempt in range(3):
-            try:
-                with transaction.atomic():
-                    User.objects.select_for_update().get(pk=request.user.pk)
-                    now = timezone.now()
-                    if CoachInvitation.objects.filter(
-                        coach=request.user, redeemed_at__isnull=True, revoked_at__isnull=True, expires_at__gt=now,
-                    ).count() >= MAX_ACTIVE_INVITES:
-                        raise ValidationError({'detail': 'Revoke an invitation before creating another one.'})
-                    invite = CoachInvitation.objects.create(
-                        coach=request.user, label=serializer.validated_data.get('label', ''),
-                    )
-                return Response(invitation_summary(invite), status=status.HTTP_201_CREATED)
-            except IntegrityError:
-                continue
-        raise ValidationError({'detail': 'Could not create an invitation. Try again.'})
+SHARING_FIELDS = ('share_measurements', 'share_nutrition', 'share_readiness', 'coach_sets_nutrition')
 
 
-class InvitationRevokeView(APIView):
-    def delete(self, request, pk):
-        coach_only(request)
-        changed = CoachInvitation.objects.filter(
-            id=pk, coach=request.user, redeemed_at__isnull=True, revoked_at__isnull=True,
-        ).update(revoked_at=timezone.now())
-        if not changed:
-            raise NotFound()
-        return Response(status=status.HTTP_204_NO_CONTENT)
+def start_collaboration(coach, client, sharing, *, taken):
+    """The one way a collaboration starts (an accepted directory request or invitation).
 
-
-class InvitationPreviewView(APIView):
-    """Who the code belongs to, shown to the client before accepting. Only for valid codes."""
-
-    def get(self, request):
-        serializer = InviteSerializer(data={'code': request.query_params.get('code', '')})
-        serializer.is_valid(raise_exception=True)
-        invite = CoachInvitation.objects.select_related('coach__profile').filter(
-            code=serializer.validated_data['code'], revoked_at__isnull=True, redeemed_at__isnull=True,
-            expires_at__gt=timezone.now(),
-        ).first()
-        if invite is None or not invite.coach.profile.is_coach:
-            raise ValidationError({'code': 'Invalid or expired invitation code.'})
-        return Response({'coach': coach_card(invite.coach), 'expires_at': invite.expires_at})
-
-
-class ConnectView(APIView):
-    def post(self, request):
-        client_only(request)
-        serializer = InviteSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        if active_connections().filter(client=request.user).exists():
-            raise ValidationError({'detail': 'Disconnect your current coach before connecting another one.'})
-        code = serializer.validated_data['code']
+    Consents are only what the client chose. Run inside a transaction; `taken` is the error when
+    the client got another coach meanwhile (the database allows one active coach per client).
+    """
+    try:
         with transaction.atomic():
-            invite = CoachInvitation.objects.select_for_update().filter(
-                code=code, revoked_at__isnull=True, redeemed_at__isnull=True, expires_at__gt=timezone.now(),
-            ).first()
-            if invite is None or not invite.coach.profile.is_coach:
-                raise ValidationError({'code': 'Invalid or expired invitation code.'})
-            # The partial unique constraint also enforces this against concurrent connections.
-            if active_connections().filter(client=request.user).exists():
-                raise ValidationError({'detail': 'You already have a coach.'})
-            try:
-                with transaction.atomic():
-                    connection = CoachConnection.objects.create(
-                        coach=invite.coach, client=request.user,
-                        share_measurements=serializer.validated_data['share_measurements'],
-                        share_nutrition=serializer.validated_data['share_nutrition'],
-                        share_readiness=serializer.validated_data['share_readiness'],
-                        coach_sets_nutrition=serializer.validated_data['coach_sets_nutrition'],
-                    )
-            except IntegrityError:
-                raise ValidationError({'detail': 'You already have a coach.'}) from None
-            invite.redeemed_at = timezone.now()
-            invite.save(update_fields=['redeemed_at', 'updated_at'])
-            # Connected with a code: a request waiting in the directory is no longer needed.
-            ConnectionRequest.objects.filter(client=request.user, status=ConnectionRequest.Status.PENDING).update(
-                status=ConnectionRequest.Status.CANCELLED, responded_at=timezone.now(), updated_at=timezone.now(),
+            return CoachConnection.objects.create(
+                coach=coach, client=client, **{field: bool(sharing.get(field, False)) for field in SHARING_FIELDS},
             )
-        return Response(connection_summary(connection), status=status.HTTP_201_CREATED)
+    except IntegrityError:
+        raise ValidationError({'detail': taken}) from None
 
 
 def end_connection(connection, ended_by):

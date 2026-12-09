@@ -23,33 +23,74 @@ export function lastSpace(ownerId: string): 'coach' | 'personal' {
   }
 }
 
-export const INVITE_CODE = /^[0-9A-F]{16}$/
+/** Crockford base32 (no I, L, O, U), as the server makes them: 8 symbols, shown as ABCD-EFGH. */
+const SHORT_CODE = /^[0-9A-HJKMNP-TV-Z]{8}$/
+/** Codes of the first app versions (16 hex characters) still work. */
+const LEGACY_CODE = /^[0-9A-F]{16}$/
 
+/**
+ * The invite code in whatever the client has: a typed code (any case, with or without the dash
+ * or spaces), a scanned QR code or a pasted link. I/L read as 1 and O as 0, like on the server.
+ */
 export function normalizeInviteCode(raw: string): string | null {
-  const code = raw.trim().toUpperCase()
-  return INVITE_CODE.test(code) ? code : null
+  if (typeof raw !== 'string' || raw.length > 300) return null
+  let text = raw.trim()
+  const link = /\/povezi\/([^/?#\s]+)/.exec(text)
+  if (link) {
+    try { text = decodeURIComponent(link[1]) } catch { return null }
+  }
+  const value = text.replace(/[\s-]/g, '').toUpperCase()
+  if (LEGACY_CODE.test(value)) return value
+  const read = value.replace(/O/g, '0').replace(/[IL]/g, '1')
+  return SHORT_CODE.test(read) ? read : null
 }
 
-/** The link a coach sends (WhatsApp, QR in the gym). It opens the web app's connect screen. */
+/** ABCD-EFGH: easier to read aloud and type. Old 16-character codes stay as they are. */
+export function formatInviteCode(code: string): string {
+  return code.length === 8 ? `${code.slice(0, 4)}-${code.slice(4)}` : code
+}
+
+/** The link a coach sends (and the QR code holds). It opens the app, or the web app. */
 export function inviteLink(origin: string, code: string): string {
   return `${origin.replace(/\/$/, '')}/povezi/${code}`
 }
 
-const PENDING_INVITE = 'pomak.pendingInvite'
-
-/** A code from an invite link opened before logging in; used once after login. */
-export function savePendingInvite(code: string): void {
-  try { sessionStorage.setItem(PENDING_INVITE, code) } catch { /* the code can still be typed */ }
+/** The code of an app link (https://…/povezi/CODE or pomak://povezi/CODE), or null. */
+export function inviteCodeFromUrl(url: string): string | null {
+  return /\/\/[^/]*\/povezi\/|^pomak:\/\/povezi\//.test(url) ? normalizeInviteCode(url.replace(/^pomak:\/\/povezi\//, '/povezi/')) : null
 }
 
-export function takePendingInvite(): string | null {
+const PENDING_INVITE = 'pomak.pendingInvite'
+/** As long as an invitation lives. */
+const PENDING_TTL_MS = 24 * 60 * 60 * 1000
+
+/**
+ * A code from an invite link opened before logging in. Kept in localStorage (not the tab), so it
+ * survives signing up, confirming the email in another tab and onboarding; used once.
+ */
+export function savePendingInvite(code: string, now = Date.now()): void {
+  try { localStorage.setItem(PENDING_INVITE, JSON.stringify({ code, at: now })) } catch { /* the code can still be typed */ }
+}
+
+export function peekPendingInvite(now = Date.now()): string | null {
   try {
-    const code = sessionStorage.getItem(PENDING_INVITE)
-    sessionStorage.removeItem(PENDING_INVITE)
-    return code ? normalizeInviteCode(code) : null
+    const raw = localStorage.getItem(PENDING_INVITE)
+    if (!raw) return null
+    const saved = JSON.parse(raw) as { code?: unknown; at?: unknown }
+    if (typeof saved.code !== 'string' || typeof saved.at !== 'number' || now - saved.at > PENDING_TTL_MS || now < saved.at - 60_000) {
+      localStorage.removeItem(PENDING_INVITE)
+      return null
+    }
+    return normalizeInviteCode(saved.code)
   } catch {
     return null
   }
+}
+
+export function takePendingInvite(now = Date.now()): string | null {
+  const code = peekPendingInvite(now)
+  try { localStorage.removeItem(PENDING_INVITE) } catch { /* nothing kept */ }
+  return code
 }
 
 /** Case- and diacritics-insensitive (č/ć/š/ž/đ), so "djordje" finds "Đorđe". */
