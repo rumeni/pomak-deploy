@@ -6,7 +6,7 @@ never connects anybody: the client sees the coach first and confirms (``ConnectV
 
 Security:
 - Codes are 8 symbols of Crockford base32 from ``secrets`` (40 bits). Guessing is stopped by
-  counting failed lookups per account, per IP and per day (``check_attempts``), shared by all
+  counting failed lookups per account, per IP and per day (``attempt_guard``), shared by all
   serverless instances through ``AuthThrottleBucket``; an invitation lives 24 hours and a coach
   has at most a few at once.
 - The plain code is never stored: ``code_hash`` is a keyed HMAC (SECRET_KEY) used for lookup,
@@ -20,6 +20,7 @@ import base64
 import hashlib
 import re
 import secrets
+from contextlib import contextmanager
 from datetime import timedelta
 
 from cryptography.fernet import Fernet, InvalidToken
@@ -129,9 +130,13 @@ UNAVAILABLE = {
 }
 
 
+class UnavailableCode(ValidationError):
+    """A failed code lookup, counted once by the attempt guard."""
+
+
 def unavailable(reason):
     # `code` first: the app shows the first message of an error.
-    return ValidationError({'code': UNAVAILABLE[reason], 'reason': reason})
+    return UnavailableCode({'code': UNAVAILABLE[reason], 'reason': reason})
 
 
 # --- Guessing protection --------------------------------------------------------------------
@@ -162,28 +167,36 @@ def _key(identity):
     return hashlib.sha256(identity.encode('utf-8')).hexdigest()
 
 
-def check_attempts(request):
-    """Refuse every lookup (even a right code) while too many recent ones failed."""
-    now = timezone.now()
-    for identity, window, until, limit in _buckets(request, now):
-        bucket = AuthThrottleBucket.objects.filter(key=_key(identity), window_start=window).first()
-        if bucket is not None and bucket.attempts >= limit:
-            raise TooManyCodes(max(1, int((until - now).total_seconds())))
+@contextmanager
+def attempt_guard(request):
+    """Serialize lookups sharing any quota, including requests on different API instances.
 
-
-def record_failure(request):
+    Lock counters in a stable order. Invalid lookups commit their failure count before the
+    error is returned; valid lookups do not consume the failed-attempt budget.
+    """
+    failure = None
     now = timezone.now()
-    for identity, window, _until, _limit in _buckets(request, now):
-        key = _key(identity)
-        with transaction.atomic():
-            try:
-                with transaction.atomic():
-                    bucket, _created = AuthThrottleBucket.objects.get_or_create(
-                        key=key, window_start=window, defaults={'attempts': 0},
-                    )
-            except IntegrityError:
-                bucket = AuthThrottleBucket.objects.get(key=key, window_start=window)
-            AuthThrottleBucket.objects.filter(pk=bucket.pk).update(attempts=F('attempts') + 1)
+    buckets = sorted((_key(identity), window, until, limit)
+                     for identity, window, until, limit in _buckets(request, now))
+    with transaction.atomic():
+        locked = []
+        for key, window, until, limit in buckets:
+            bucket, _created = AuthThrottleBucket.objects.get_or_create(
+                key=key, window_start=window, defaults={'attempts': 0},
+            )
+            bucket = AuthThrottleBucket.objects.select_for_update().get(pk=bucket.pk)
+            if bucket.attempts >= limit:
+                raise TooManyCodes(max(1, int((until - timezone.now()).total_seconds())))
+            locked.append(bucket.pk)
+        try:
+            # Roll back any work done by an unsuccessful lookup before recording its failure.
+            with transaction.atomic():
+                yield
+        except UnavailableCode as error:
+            AuthThrottleBucket.objects.filter(pk__in=locked).update(attempts=F('attempts') + 1)
+            failure = error
+    if failure is not None:
+        raise failure
 
 
 # --- Coach ------------------------------------------------------------------------------------
@@ -217,11 +230,19 @@ def create_invitation(coach, label, *, replacing=None):
     for _attempt in range(3):
         try:
             with transaction.atomic():
-                User.objects.select_for_update().get(pk=coach.pk)
+                # NO KEY UPDATE allows a concurrent collaboration to reference the coach
+                # without deadlocking against the invitation row we lock next.
+                User.objects.select_for_update(no_key=True).get(pk=coach.pk)
                 now = timezone.now()
                 if replacing is not None:
-                    CoachInvitation.objects.filter(pk=replacing.pk, revoked_at__isnull=True, redeemed_at__isnull=True) \
-                        .update(revoked_at=now, updated_at=now)
+                    previous = CoachInvitation.objects.select_for_update().filter(
+                        pk=replacing.pk, coach=coach, revoked_at__isnull=True, redeemed_at__isnull=True,
+                    ).first()
+                    if previous is None:
+                        raise NotFound()
+                    label = previous.label
+                    previous.revoked_at = now
+                    previous.save(update_fields=['revoked_at', 'updated_at'])
                 if pending_invitations(coach, now).count() >= MAX_ACTIVE_INVITES:
                     raise ValidationError({'detail': _('Cancel an invitation before creating another one.')})
                 return CoachInvitation.objects.create(coach=coach, label=label)
@@ -287,8 +308,6 @@ class InvitationRenewView(APIView):
 
     def post(self, request, pk):
         invite = own_invitation(request, pk)
-        if invite.redeemed_at is not None:
-            raise NotFound()
         fresh = create_invitation(request.user, invite.label, replacing=invite)
         return Response(invitation_summary(fresh, status_fields=True), status=status.HTTP_201_CREATED)
 
@@ -313,7 +332,6 @@ def client_code(request, data):
     client_only(request)
     serializer = CodeSerializer(data=data)
     serializer.is_valid(raise_exception=True)
-    check_attempts(request)
     return serializer.validated_data
 
 
@@ -328,19 +346,27 @@ class InvitationPreviewView(APIView):
 
     def get(self, request):
         data = client_code(request, {'code': request.query_params.get('code', '')})
+        with attempt_guard(request):
+            return self.preview(request, data)
+
+    def preview(self, request, data):
         invite = invitations_by_code(data['code']).select_related('coach__profile').first()
         now = timezone.now()
-        if invite is None or not invite.coach.profile.is_coach:
-            record_failure(request)
+        if invite is None or not invite.coach.is_active or not invite.coach.profile.is_coach:
             raise unavailable('invalid')
         current = active_connections().filter(client=request.user).select_related('coach__profile').first()
         already = current is not None and current.coach_id == invite.coach_id
         state = invitation_state(invite, now)
         if state != 'pending' and not already:
-            record_failure(request)
             raise unavailable(state)
+        card = coach_card(invite.coach)
+        if not already:
+            card.pop('address', None)
+        # A missing display name must never reveal the email local-part before acceptance.
+        if not invite.coach.profile.display_name.strip() or '@' in card['name']:
+            card['name'] = str(_('Coach'))
         return Response({
-            'coach': {**coach_card(invite.coach), 'rating': coach_rating(invite.coach)},
+            'coach': {**card, 'rating': coach_rating(invite.coach)},
             'expires_at': invite.expires_at,
             # Already working together: nothing to accept.
             'already_connected': already,
@@ -354,10 +380,16 @@ class ConnectView(APIView):
 
     def post(self, request):
         data = client_code(request, request.data if isinstance(request.data, dict) else {})
+        with attempt_guard(request):
+            return self.connect(request, data)
+
+    def connect(self, request, data):
         reason = None
         with transaction.atomic():
+            # Serialize both invitation and directory acceptance for this client.
+            User.objects.select_for_update(no_key=True).get(pk=request.user.pk)
             invite = invitations_by_code(data['code']).select_for_update().first()
-            if invite is None or not invite.coach.profile.is_coach:
+            if invite is None or not invite.coach.is_active or not invite.coach.profile.is_coach:
                 reason = 'invalid'
             else:
                 if invite.coach_id == request.user.pk:
@@ -387,7 +419,5 @@ class ConnectView(APIView):
                            body=_('Accepted your invitation. You can work together now.'),
                            url=f'/trener/klijenti/{request.user.pk}', tag=f'invite-{invite.id}')
         if reason is not None:
-            # Outside the transaction: the count stays even though the request fails.
-            record_failure(request)
             raise unavailable(reason)
         return Response(connection_summary(connection), status=status.HTTP_201_CREATED)

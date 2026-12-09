@@ -109,6 +109,19 @@ describe('QR scanner', () => {
     expect(host.querySelector('[role="alert"]')).toBeNull()
   })
 
+  it('stops a camera that resolves after the scanner has closed', async () => {
+    const { stream, track } = fakeStream()
+    let resolve!: (value: MediaStream) => void
+    camera.open.mockImplementationOnce(() => new Promise((r) => { resolve = r }))
+    mount()
+    await settle(2)
+    act(() => root.unmount())
+    root = createRoot(host)
+    await act(async () => resolve(stream))
+    expect(track.stop).toHaveBeenCalled()
+    expect(onCode).not.toHaveBeenCalled()
+  })
+
   it('a busy or missing camera is said as such', async () => {
     camera.open.mockRejectedValue(Object.assign(new Error('busy'), { name: 'NotReadableError' }))
     mount()

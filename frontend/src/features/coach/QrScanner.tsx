@@ -74,9 +74,11 @@ export function QrScanner({ onCode, onClose, onTypeCode }: {
         if (!element) return stop()
         element.srcObject = camera
         await element.play().catch(() => undefined)
+        if (!alive) return
         setTorchState(torchSupported(camera) ? 'off' : 'none')
         setState('scanning')
         const decode = await createQrDecoder()
+        if (!alive) return
         const tick = async () => {
           if (!alive || done.current) return
           let text: string | null = null
@@ -118,7 +120,8 @@ export function QrScanner({ onCode, onClose, onTypeCode }: {
 
   const toggleTorch = async () => {
     const next = torch !== 'on'
-    if (await setTorch(stream.current, next)) setTorchState(next ? 'on' : 'off')
+    const current = stream.current
+    if (await setTorch(current, next) && current && stream.current === current) setTorchState(next ? 'on' : 'off')
   }
 
   const problem = state === 'denied' || state === 'unavailable' || state === 'unsupported'

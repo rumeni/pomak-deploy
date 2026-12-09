@@ -21,10 +21,16 @@ const NO_SHARING: Sharing = { share_measurements: false, share_nutrition: false,
  * who invites → explicit confirmation → connected. Opening it never connects by itself.
  */
 export function InviteAcceptPage() {
-  const { t } = useTranslation()
-  const navigate = useNavigate()
   const { code: raw } = useParams()
   const code = normalizeInviteCode(raw ?? '')
+  // Router reuses this page for new deep links. Key the whole flow, including consents
+  // and mutation state, to the normalized invitation rather than the route component.
+  return <InviteAcceptance key={code ?? 'invalid'} code={code} />
+}
+
+function InviteAcceptance({ code }: { code: string | null }) {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
   const preview = useInvitePreview(code)
   const connect = useConnectCoach()
   const [sharing, setSharing] = useState<Sharing>(NO_SHARING)
@@ -39,7 +45,7 @@ export function InviteAcceptPage() {
   if (!code) {
     body = <ProblemCard problem="invalid" />
   } else if (connect.isSuccess) {
-    body = <Connected name={preview.data?.coach.name ?? connect.data.coach.name} />
+    body = <Connected name={connect.data.coach.name} />
   } else if (preview.isLoading) {
     body = <PreviewSkeleton />
   } else if (preview.isError) {

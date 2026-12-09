@@ -203,7 +203,9 @@ class DirectoryCoachView(APIView):
 
 def first_name(user):
     """Reviews name their author by first name only."""
-    return (display_name(user).split() or ['?'])[0]
+    # Never fall back to the account email (display_name() does so elsewhere).
+    name = (user.profile.display_name.strip().split() or [''])[0]
+    return '' if '@' in name else name
 
 
 def review_status(user, coach):
@@ -264,11 +266,28 @@ class ReviewSerializer(serializers.Serializer):
     text = serializers.CharField(max_length=500, allow_blank=True, required=False, default='', trim_whitespace=True)
 
 
+def private_review_page(coach_id, user):
+    """Only the author's own review for an unlisted coach; never expose other reviews."""
+    mine = CoachReview.objects.filter(coach_id=coach_id, author=user).select_related('author__profile').first()
+    return {
+        'average': None, 'count': 0, 'reviews': [],
+        'mine': review_summary(mine, user) if mine else None,
+        'can_review': False, 'review_available_from': None,
+        'review_after_days': CoachReview.REVIEW_AFTER_DAYS,
+    }
+
+
 class CoachReviewsView(APIView):
     """A listed coach's rating and reviews (newest first), this athlete's own and whether they may rate."""
 
     def get(self, request, coach_id):
-        return Response(reviews_page(listed_coach(coach_id), request.user))
+        coach = listed_coaches().select_related('profile').filter(pk=coach_id).first()
+        if coach is not None:
+            return Response(reviews_page(coach, request.user))
+        private = private_review_page(coach_id, request.user)
+        if private['mine'] is None:
+            raise NotFound()
+        return Response(private)
 
 
 class MyCoachReviewView(APIView):
@@ -295,8 +314,11 @@ class MyCoachReviewView(APIView):
         return Response(reviews_page(coach, request.user))
 
     def delete(self, request, coach_id):
-        coach = listed_coach(coach_id)
-        CoachReview.objects.filter(coach=coach, author=request.user).delete()
+        # Deleting your own review must not depend on the coach's directory visibility.
+        CoachReview.objects.filter(coach_id=coach_id, author=request.user).delete()
+        coach = listed_coaches().select_related('profile').filter(pk=coach_id).first()
+        if coach is None:
+            return Response(private_review_page(coach_id, request.user))
         return Response(reviews_page(coach, request.user))
 
 
@@ -475,6 +497,14 @@ class RequestAcceptView(APIView):
     def post(self, request, pk):
         coach_only(request)
         with transaction.atomic():
+            # Match the invitation flow's client-first lock order: otherwise an invite
+            # can hold a connection insert while this path holds the pending request.
+            client_id = ConnectionRequest.objects.filter(
+                pk=pk, coach=request.user, status=ConnectionRequest.Status.PENDING,
+            ).values_list('client_id', flat=True).first()
+            if client_id is None:
+                raise NotFound()
+            User.objects.select_for_update(no_key=True).get(pk=client_id)
             item = locked_request(request, pk, coach=request.user)
             now = timezone.now()
             if active_connections().filter(client=item.client).exists():

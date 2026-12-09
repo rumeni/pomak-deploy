@@ -10,6 +10,9 @@ const server = vi.hoisted(() => ({
   page: null as unknown as Record<string, unknown>,
   reviews: null as unknown as Record<string, unknown>,
   emptyDirectory: false,
+  failDirectory: false,
+  sameVenue: false,
+  unavailableProfile: false,
   posts: [] as { url: string; body: unknown }[],
   puts: [] as { url: string; body: unknown }[],
   deletes: [] as string[],
@@ -31,14 +34,18 @@ vi.mock('../../lib/api', () => ({
     get: vi.fn(async (url: string, options?: { params?: Record<string, unknown> }) => {
       server.gets.push({ url, params: options?.params })
       if (url === '/coach/directory/') {
+        if (server.failDirectory) throw new Error('Directory unavailable')
         const params = options?.params ?? {}
         const near = params.lat !== undefined ? { distance_km: 0.5 } : {}
         return { data: { cities: ['Novi Sad'], specialties: ['strength'], truncated: false, coaches: server.emptyDirectory ? [] : [
           { ...coach, location: { lat: 45.255, lon: 19.845 }, ...near },
-          { ...second, location: { lat: 45.2551, lon: 19.8451 }, ...near },
+          { ...second, location: server.sameVenue ? { lat: 45.255, lon: 19.845 } : { lat: 45.2551, lon: 19.8451 }, ...near },
         ] } }
       }
-      if (url === '/coach/directory/coach-1/') return { data: server.page }
+      if (url === '/coach/directory/coach-1/') {
+        if (server.unavailableProfile) throw new Error('Not found')
+        return { data: server.page }
+      }
       if (url === '/coach/directory/coach-1/reviews/') return { data: server.reviews }
       throw new Error(`unexpected GET ${url}`)
     }),
@@ -178,6 +185,9 @@ beforeEach(() => {
   server.page = { coach, request: null, blocked: null }
   server.reviews = { average: 4.8, count: 1, reviews: [{ id: 'rev-1', rating: 5, text: 'Odlična tehnika.', author: 'Jelena', created_at: '2026-11-01T10:00:00Z', updated_at: '2026-11-01T10:00:00Z', mine: false, verified: true, reply: 'Hvala!', replied_at: '2026-11-02T10:00:00Z' }], mine: null, can_review: false, review_available_from: null, review_after_days: 14 }
   server.emptyDirectory = false
+  server.failDirectory = false
+  server.sameVenue = false
+  server.unavailableProfile = false
   server.posts = []
   server.puts = []
   server.deletes = []
@@ -305,6 +315,49 @@ describe('the coach map: the visible area is the search', () => {
     expect(host.querySelector('section[aria-label="Ana Trener"]')).toBeNull()
   })
 
+  it('lets a user select each coach at exactly the same venue', async () => {
+    server.sameVenue = true
+    vi.mocked(currentPoint).mockRejectedValue(new Error('denied'))
+    await mount('/treneri?view=map')
+    await moveMap({ s: 45.2, w: 19.7, n: 45.3, e: 19.9 })
+    await act(async () => { byLabel('coachSpace.discovery.clusterChoose(2)')!.click() })
+    const members = host.querySelector('section[aria-label="coachSpace.discovery.clusterMembers"]')!
+    expect(members.textContent).toContain('Ana Trener')
+    expect(members.textContent).toContain('Bojan Snaga')
+    const choices = [...members.querySelectorAll('li button')] as HTMLButtonElement[]
+    await act(async () => { choices.find(b => b.textContent?.includes('Bojan Snaga'))!.click() })
+    expect(host.querySelector('section[aria-label="Bojan Snaga"]')).not.toBeNull()
+    expect(host.querySelector('a[href="/treneri/coach-2"]')).not.toBeNull()
+  })
+
+  it('offers selection when nearby pins still overlap at maximum zoom', async () => {
+    vi.mocked(currentPoint).mockRejectedValue(new Error('denied'))
+    await mount('/treneri?view=map')
+    await moveMap({ s: 45.2, w: 19.7, n: 45.3, e: 19.9 })
+    await act(async () => { byLabel('coachSpace.discovery.clusterLabel(2)')!.click() })
+    await moveMap({ s: 45.254, w: 19.844, n: 45.256, e: 19.846 })
+    await act(async () => { byLabel('coachSpace.discovery.clusterChoose(2)')!.click() })
+    expect(host.querySelector('section[aria-label="coachSpace.discovery.clusterMembers"]')).not.toBeNull()
+  })
+
+  it('shows an API failure on the map and retries the current visible area', async () => {
+    server.failDirectory = true
+    vi.mocked(currentPoint).mockRejectedValue(new Error('denied'))
+    await mount('/treneri?view=map')
+    await moveMap({ s: 45.2, w: 19.7, n: 45.3, e: 19.9 })
+    await vi.waitFor(async () => { await settle(); expect(button('common.retry')).toBeDefined() })
+    expect(host.textContent).toContain('Neuspelo.')
+    expect(host.textContent).not.toContain('coachSpace.discovery.emptyArea')
+    server.failDirectory = false
+    await act(async () => { button('common.retry')!.click() })
+    await vi.waitFor(async () => { await settle(); expect(host.textContent).toContain('coachSpace.discovery.inArea(2)') })
+    expect(button('common.retry')).toBeUndefined()
+    server.failDirectory = true
+    await moveMap({ s: 44.5, w: 19.0, n: 46.0, e: 21.0 })
+    await vi.waitFor(async () => { await settle(); expect(button('common.retry')).toBeDefined() })
+    expect(host.textContent).not.toContain('coachSpace.discovery.inArea(2)')
+  })
+
   it('without WebGL the list is shown with a short note', async () => {
     camera.fail = true
     vi.mocked(currentPoint).mockRejectedValue(new Error('unavailable'))
@@ -361,6 +414,25 @@ describe('reviews on the public profile', () => {
     expect(host.textContent).toContain('Hvala!')
     // Not eligible: no form.
     expect(button('coachSpace.reviews.save')).toBeUndefined()
+  })
+
+  it('shows an anonymous author without relying on an account name', async () => {
+    server.reviews = { ...server.reviews, reviews: [{ ...(server.reviews.reviews as Record<string, unknown>[])[0], author: '' }] }
+    await mount()
+    expect(host.textContent).toContain('coachSpace.reviews.anonymous')
+  })
+
+  it('lets the author delete their own review from an unavailable coach profile', async () => {
+    server.unavailableProfile = true
+    server.reviews = { ...server.reviews, reviews: [], average: null, count: 0, can_review: false, mine: { id: 'mine', rating: 4, text: 'My review', author: 'Marko', hidden: false } }
+    await mount()
+    expect(host.textContent).toContain('My review')
+    expect(button('coachSpace.reviews.edit')).toBeUndefined()
+    vi.stubGlobal('confirm', vi.fn(() => true))
+    await act(async () => { button('coachSpace.reviews.delete')!.click() })
+    await settle()
+    expect(server.deletes).toEqual(['/coach/directory/coach-1/review/'])
+    expect(host.textContent).not.toContain('My review')
   })
 
   it('before 14 days says from when the client can rate', async () => {

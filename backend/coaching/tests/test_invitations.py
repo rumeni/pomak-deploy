@@ -120,6 +120,13 @@ class CoachInvitationTests(InvitationTestCase):
         self.as_user(self.coach)
         self.assertEqual(self.client.post(f'/api/coach/invitations/{renewed.data["id"]}/renew/').status_code, 404)
 
+    def test_renewal_is_not_repeated_on_a_revoked_invitation(self):
+        old = self.invite()
+        url = f'/api/coach/invitations/{old["id"]}/renew/'
+        self.assertEqual(self.client.post(url).status_code, 201)
+        self.assertEqual(self.client.post(url).status_code, 404)
+        self.assertEqual(CoachInvitation.objects.filter(coach=self.coach, revoked_at__isnull=True).count(), 1)
+
     def test_renew_works_at_the_limit_and_the_limit_holds(self):
         made = [self.invite() for _ in range(5)]
         self.assertEqual(self.client.post('/api/coach/invitations/', {}, format='json').status_code, 400)
@@ -197,6 +204,7 @@ class AccessTests(InvitationTestCase):
         self.assertEqual(self.connect(self.ana, invite['code']).data['reason'], 'invalid')
 
     def test_preview_shows_the_coach_but_nothing_private(self):
+        CoachProfile.objects.create(user=self.coach, address='Private street 123')
         invite = self.invite(label='Ana iz teretane')
         preview = self.preview(self.ana, invite['code'])
         self.assertEqual(preview.status_code, 200, preview.data)
@@ -206,6 +214,19 @@ class AccessTests(InvitationTestCase):
         self.assertIsNone(preview.data['current_coach'])
         self.assertNotIn('coach@example.test', str(preview.data))
         self.assertNotIn('Ana iz teretane', str(preview.data))
+        self.assertNotIn('address', preview.data['coach'])
+
+    def test_preview_does_not_fall_back_to_email_and_inactive_coach_is_rejected(self):
+        self.coach.profile.display_name = ''
+        self.coach.profile.save(update_fields=['display_name'])
+        invite = self.invite()
+        preview = self.preview(self.ana, invite['code'])
+        self.assertEqual(preview.status_code, 200)
+        self.assertNotEqual(preview.data['coach']['name'], 'coach')
+        self.coach.is_active = False
+        self.coach.save(update_fields=['is_active'])
+        self.assertEqual(self.preview(self.ana, invite['code']).data['reason'], 'invalid')
+        self.assertEqual(self.connect(self.ana, invite['code']).data['reason'], 'invalid')
 
 
 class ConnectTests(InvitationTestCase):
@@ -442,6 +463,69 @@ class ConcurrentAcceptTests(TransactionTestCase):
             thread.join(timeout=15)
         self.assertFalse(problems, problems)
         return sorted(results, key=lambda r: r[0])
+
+    def parallel(self, calls):
+        barrier = threading.Barrier(len(calls))
+        results, problems = [], []
+
+        def run(user, method, url, body):
+            close_old_connections()
+            try:
+                api = APIClient()
+                api.force_authenticate(user=user)
+                barrier.wait(timeout=10)
+                response = getattr(api, method)(url, body, format='json')
+                results.append(response.status_code)
+            except Exception as error:
+                problems.append(error)
+            finally:
+                connections.close_all()
+
+        threads = [threading.Thread(target=run, args=call) for call in calls]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(timeout=20)
+        self.assertFalse(any(thread.is_alive() for thread in threads), 'Concurrent request did not finish')
+        self.assertFalse(problems, problems)
+        self.assertEqual(len(results), len(calls))
+        return sorted(results)
+
+    def test_concurrent_failures_cannot_overshoot_the_account_quota(self):
+        ana = make_user('quota-race@example.test')
+        calls = [(ana, 'post', '/api/coach/connect/', {'code': 'ZZZZ9999'})] * 6
+        with mock.patch.object(invitations, 'FAILURES_PER_ACCOUNT', 3):
+            self.assertEqual(self.parallel(calls), [400, 400, 400, 429, 429, 429])
+        self.assertEqual(set(AuthThrottleBucket.objects.values_list('attempts', flat=True)), {3})
+
+    def test_accept_and_renew_are_mutually_exclusive(self):
+        ana = make_user('renew-race@example.test')
+        results = self.parallel([
+            (ana, 'post', '/api/coach/connect/', {'code': self.code}),
+            (self.coach, 'post', f'/api/coach/invitations/{self.invite.pk}/renew/', {}),
+        ])
+        self.assertIn(results, [[201, 400], [201, 404]])
+        self.invite.refresh_from_db()
+        self.assertNotEqual(self.invite.redeemed_at is None, self.invite.revoked_at is None)
+        if self.invite.redeemed_at:
+            self.assertEqual(CoachConnection.objects.count(), 1)
+            self.assertEqual(CoachInvitation.objects.count(), 1)
+        else:
+            self.assertEqual(CoachConnection.objects.count(), 0)
+            self.assertEqual(CoachInvitation.objects.count(), 2)
+
+    def test_directory_and_invite_acceptance_do_not_deadlock(self):
+        ana = make_user('directory-race@example.test')
+        other = make_user('directory-other@example.test', coach=True)
+        waiting = ConnectionRequest.objects.create(coach=other, client=ana)
+        results = self.parallel([
+            (ana, 'post', '/api/coach/connect/', {'code': self.code}),
+            (other, 'post', f'/api/coach/requests/{waiting.pk}/accept/', {}),
+        ])
+        self.assertIn(results, [[200, 400], [201, 404]])
+        self.assertEqual(CoachConnection.objects.filter(client=ana, ended_at__isnull=True).count(), 1)
+        waiting.refresh_from_db()
+        self.assertNotEqual(waiting.status, ConnectionRequest.Status.PENDING)
 
     def test_two_clients_one_invitation(self):
         ana, bora = make_user('race-a@example.test'), make_user('race-b@example.test')

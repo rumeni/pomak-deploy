@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AxiosError, AxiosHeaders } from 'axios'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const server = vi.hoisted(() => ({
@@ -60,6 +60,11 @@ function Where() {
   return <p data-testid="where">{location.pathname + location.search}</p>
 }
 
+function LinkSwitch() {
+  const navigate = useNavigate()
+  return <button type="button" onClick={() => navigate('/povezi/EFGH6789')}>New invite</button>
+}
+
 function Redirector() {
   usePendingInviteRedirect(true)
   return <Where />
@@ -76,7 +81,7 @@ async function open(path: string) {
       <QueryClientProvider client={client}>
         <MemoryRouter initialEntries={[path]}>
           <Routes>
-            <Route path="/povezi/:code" element={<InviteLinkPage />} />
+            <Route path="/povezi/:code" element={<><InviteLinkPage /><LinkSwitch /></>} />
             <Route path="/odjavljen/:code" element={<InviteLinkLoggedOut />} />
             <Route path="/posle-prijave" element={<Redirector />} />
             <Route path="*" element={<Where />} />
@@ -193,6 +198,38 @@ describe('accepting an invitation', () => {
     await act(async () => button('coachSpace.join.confirm').click())
     await settle()
     expect(text()).toContain('coachSpace.join.problem_used')
+  })
+
+  it('clears an old error and sharing choices when a replacement link arrives', async () => {
+    server.connect = () => { throw failure(400, { code: 'x', reason: 'used' }) }
+    await open('/povezi/ABCD2345')
+    await act(async () => host.querySelector<HTMLInputElement>('details input[type="checkbox"]')!.click())
+    await act(async () => button('coachSpace.join.confirm').click())
+    await settle()
+    expect(text()).toContain('coachSpace.join.problem_used')
+    server.preview = () => preview({ coach: { ...coach, id: 'coach-2', name: 'New Coach' } })
+    server.connect = () => ({ id: 'new-conn', coach: { id: 'coach-2', name: 'New Coach' } })
+    await act(async () => button('New invite').click())
+    await settle()
+    expect(text()).not.toContain('coachSpace.join.problem_used')
+    expect(text()).toContain('New Coach')
+    expect(host.querySelector<HTMLInputElement>('details input[type="checkbox"]')!.checked).toBe(false)
+    await act(async () => button('coachSpace.join.confirm').click())
+    await settle()
+    expect(server.posts.at(-1)).toMatchObject({ code: 'EFGH6789', share_measurements: false })
+  })
+
+  it('never carries a success screen into an unaccepted deep link', async () => {
+    await open('/povezi/ABCD2345')
+    await act(async () => button('coachSpace.join.confirm').click())
+    await settle()
+    expect(text()).toContain('coachSpace.join.successTitle')
+    server.preview = () => preview({ coach: { ...coach, id: 'coach-2', name: 'New Coach' } })
+    await act(async () => button('New invite').click())
+    await settle()
+    expect(text()).not.toContain('coachSpace.join.successTitle')
+    expect(button('coachSpace.join.confirm')).toBeDefined()
+    expect(server.posts).toHaveLength(1)
   })
 
   it('a coach account cannot accept', async () => {

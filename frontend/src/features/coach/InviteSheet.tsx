@@ -35,7 +35,7 @@ export function InviteSheet({ invitations, initialId, onClose }: {
   const [currentId, setCurrentId] = useState<string | null>(() => initialId ?? pickShownInvitation(invitations)?.id ?? null)
   const started = useRef(false)
 
-  const makeNew = () => create.mutate('', { onSuccess: (invite) => setCurrentId(invite.id) })
+  const makeNew = (label = '') => create.mutate(label, { onSuccess: (invite) => setCurrentId(invite.id) })
   useEffect(() => {
     // Nothing to show yet: make one at once (a ref, not state, so StrictMode does not make two).
     if (currentId || started.current) return
@@ -48,11 +48,11 @@ export function InviteSheet({ invitations, initialId, onClose }: {
     <BottomSheet label={t('coachSpace.invite.title')} title={t('coachSpace.invite.title')} onClose={onClose}>
       {currentId ? (
         <InviteDetails key={currentId} id={currentId} fallback={invitations.find((i) => i.id === currentId) ?? create.data ?? null}
-          onReplace={setCurrentId} onAnother={makeNew} creating={create.isPending} onClose={onClose} />
+          onReplace={setCurrentId} onAnother={makeNew} creating={create.isPending} createError={create.error ? errorMessage(create.error) : null} onClose={onClose} />
       ) : create.isError ? (
         <div className="mt-4 flex flex-col gap-3">
           <FormError message={errorMessage(create.error)} />
-          <Button onClick={makeNew} disabled={create.isPending}>{t('common.retry')}</Button>
+          <Button onClick={() => makeNew()} disabled={create.isPending}>{t('common.retry')}</Button>
         </div>
       ) : (
         <div className="mt-4 flex flex-col items-center gap-3" role="status">
@@ -91,12 +91,13 @@ function useNow(everyMs: number) {
   return now
 }
 
-function InviteDetails({ id, fallback, onReplace, onAnother, creating, onClose }: {
+function InviteDetails({ id, fallback, onReplace, onAnother, creating, createError, onClose }: {
   id: string
   fallback: CoachInvitation | null
   onReplace: (id: string) => void
-  onAnother: () => void
+  onAnother: (label?: string) => void
   creating: boolean
+  createError: string | null
   onClose: () => void
 }) {
   const { t } = useTranslation()
@@ -108,12 +109,15 @@ function InviteDetails({ id, fallback, onReplace, onAnother, creating, onClose }
   const invite = live.data ?? fallback
   if (!invite) {
     return live.isError
-      ? <div className="mt-4 flex flex-col gap-3"><FormError message={errorMessage(live.error)} /><Button onClick={onAnother} disabled={creating}>{t('coachSpace.invite.newCode')}</Button></div>
+      ? <div className="mt-4 flex flex-col gap-3"><FormError message={errorMessage(live.error)} /><Button onClick={() => onAnother()} disabled={creating}>{t('coachSpace.invite.newCode')}</Button></div>
       : <div className="mx-auto mt-4 size-56 animate-pulse rounded-3xl bg-card" aria-hidden />
   }
   const left = inviteTimeLeft(invite.expires_at, now)
   const state = invite.status === 'used' || invite.status === 'revoked' ? invite.status : left ? 'pending' : 'expired'
-  const replace = () => renew.mutate(invite.id, { onSuccess: (fresh) => onReplace(fresh.id) })
+  const replace = () => {
+    if (state === 'revoked') onAnother(invite.label)
+    else renew.mutate(invite.id, { onSuccess: (fresh) => onReplace(fresh.id), onError: () => void live.refetch() })
+  }
 
   if (state === 'used') {
     return (
@@ -127,7 +131,7 @@ function InviteDetails({ id, fallback, onReplace, onAnother, creating, onClose }
           {invite.client && (
             <Button onClick={() => { onClose(); navigate(`/trener/klijenti/${invite.client!.id}`) }}>{t('coachSpace.invite.openClient')}</Button>
           )}
-          <Button variant="secondary" disabled={creating} onClick={onAnother}>{t('coachSpace.invite.inviteAnother')}</Button>
+          <Button variant="secondary" disabled={creating} onClick={() => onAnother()}>{t('coachSpace.invite.inviteAnother')}</Button>
         </div>
       </div>
     )
@@ -138,8 +142,8 @@ function InviteDetails({ id, fallback, onReplace, onAnother, creating, onClose }
       <div className="mt-4 flex flex-col items-center gap-3 text-center" role="status">
         <p className="text-xl font-bold">{t(`coachSpace.invite.${state === 'pending' ? 'hidden' : state}Title`)}</p>
         <p className="text-sm text-muted">{t(`coachSpace.invite.${state === 'pending' ? 'hidden' : state}Text`)}</p>
-        <FormError message={renew.error ? errorMessage(renew.error) : null} />
-        <Button className="w-full" disabled={renew.isPending} onClick={replace}>{t('coachSpace.invite.newCode')}</Button>
+        <FormError message={state === 'revoked' ? createError : renew.error ? errorMessage(renew.error) : null} />
+        <Button className="w-full" disabled={renew.isPending || creating} onClick={replace}>{t('coachSpace.invite.newCode')}</Button>
       </div>
     )
   }
@@ -162,8 +166,8 @@ function InviteDetails({ id, fallback, onReplace, onAnother, creating, onClose }
       <LabelField key={invite.id} invite={invite} />
       <FormError message={renew.error ? errorMessage(renew.error) : revoke.error ? errorMessage(revoke.error) : null} />
       <div className="flex w-full justify-between gap-2">
-        <Button variant="ghost" size="sm" disabled={renew.isPending} onClick={replace}>{t('coachSpace.invite.newCode')}</Button>
-        <Button variant="ghost" size="sm" className="!text-danger" disabled={revoke.isPending}
+        <Button variant="ghost" size="sm" disabled={renew.isPending || revoke.isPending} onClick={replace}>{t('coachSpace.invite.newCode')}</Button>
+        <Button variant="ghost" size="sm" className="!text-danger" disabled={revoke.isPending || renew.isPending}
           onClick={() => revoke.mutate(invite.id, { onSuccess: () => void live.refetch() })}>
           {t('coachSpace.invite.revoke')}
         </Button>

@@ -35,6 +35,14 @@ export function ReviewsSection({ coachId }: { coachId: string }) {
   )
 }
 
+/** A previously visited, now unavailable profile still permits removal of one's own review. */
+export function PrivateReviewSection({ coachId }: { coachId: string }) {
+  const { t } = useTranslation()
+  const page = useCoachReviews(coachId)
+  if (!page.data?.mine) return null
+  return <Card title={t('coachSpace.reviews.yourReview')}><OwnReview coachId={coachId} mine={page.data.mine} canReview={false} /></Card>
+}
+
 function VerifiedIcon() {
   return <svg aria-hidden className="size-4 shrink-0 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>
 }
@@ -45,7 +53,7 @@ function ReviewItem({ review }: { review: CoachReview }) {
     <li className="py-3">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <Stars value={review.rating} size={14} />
-        <span className="text-sm font-semibold">{review.author}</span>
+        <span className="text-sm font-semibold">{review.author || t('coachSpace.reviews.anonymous')}</span>
         <span className="text-xs text-muted">{day(review.updated_at)}</span>
       </div>
       {review.verified && <p className="mt-1 flex items-center gap-1 text-xs font-medium text-emerald-700"><VerifiedIcon />{t('coachSpace.reviews.verified')}</p>}
@@ -126,7 +134,7 @@ function ReceivedItem({ review }: { review: ReceivedReview }) {
   const [report, setReport] = useState<string | null>(null)
   return (
     <li className="py-3">
-      <div className="flex flex-wrap items-center gap-2"><Stars value={review.rating} size={14} /><span className="text-sm font-semibold">{review.author}</span><span className="text-xs text-muted">{day(review.updated_at)}</span></div>
+      <div className="flex flex-wrap items-center gap-2"><Stars value={review.rating} size={14} /><span className="text-sm font-semibold">{review.author || t('coachSpace.reviews.anonymous')}</span><span className="text-xs text-muted">{day(review.updated_at)}</span></div>
       {review.text && <p className="mt-1 whitespace-pre-wrap text-sm">{review.text}</p>}
       {review.hidden && <p className="mt-1 text-xs text-muted">{t('coachSpace.reviews.hiddenForCoach')}</p>}
       {review.reported_at && !review.hidden && <p className="mt-1 text-xs text-muted">{t('coachSpace.reviews.reported')}</p>}
