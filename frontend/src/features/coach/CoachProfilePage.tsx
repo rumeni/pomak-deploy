@@ -8,6 +8,7 @@ import { PictureError, shrinkPicture, useCoachPhoto } from './pictures'
 import { useCoachProfile, useSaveCoachProfile, type CoachCard, type CoachProfile, type CoachProfileInput, type Specialty, type WorkMode } from './api'
 import { CoachCardView } from './CoachCardView'
 import { CoachLocationMap } from './CoachLocationMap'
+import { ReceivedReviews } from './CoachReviews'
 import { currentPoint, publicPoint, SERBIA, type Point } from './geo'
 
 type Draft = {
@@ -190,6 +191,7 @@ function EditProfile({ profile }: { profile: CoachProfile }) {
           <PhotoControls hasPhoto={!!profile.photo} />
         </Card>
         <DirectorySettings profile={profile} />
+        <ReceivedReviews />
         <form className="flex flex-col gap-4" onSubmit={submit} noValidate>
           <Card><div className="flex flex-col gap-4"><ExperienceFields draft={draft} set={set} /></div></Card>
           <Card><div className="flex flex-col gap-4"><WhereFields draft={draft} set={set} /></div></Card>
