@@ -67,7 +67,7 @@ export function App() {
   useOutboxSync(me?.id)
   // Choose exactly one post-login destination, prioritizing a client's private invitation.
   const readyForRedirect = !!me && !loading && !unreachable && !!me.profile.onboarding_completed_at
-    && (!me.email_verification_required || me.email_verified)
+    && (!me.email_verification_required || !!me.email_verified)
     && !['/lozinka/reset', '/potvrda-emaila'].includes(location.pathname)
     && !canAccessAccountDeletion(location.pathname, !!me)
   usePendingCoachRedirect(readyForRedirect, !!me && !me.profile.is_coach)
