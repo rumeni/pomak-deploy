@@ -27,6 +27,7 @@ from notifications.push import notify
 
 from .models import CoachConnection, CoachProfile, CoachReview, ConnectionRequest
 from .location import distance_expression, map_area, nearby_params
+from .services import pricing_summary, public_services, service_summary, visible_services_prefetch
 from .views import (
     SHARING_FIELDS, active_connections, client_only, coach_card, coach_only, connection_summary, display_name,
     photo_version, start_collaboration,
@@ -91,6 +92,8 @@ def directory_card(user):
     if getattr(user, 'distance_km', None) is not None and card['location'] is not None:
         card['distance_km'] = round(user.distance_km, 2)
     card['rating'] = rating_of(user)
+    # The lowest visible price with its unit ("from 2,000 RSD / session"), or null without a price list.
+    card['pricing'] = pricing_summary(user)
     return card
 
 
@@ -122,6 +125,8 @@ class DirectoryView(APIView):
     def get(self, request):
         params = request.query_params
         coaches = with_ratings(listed_coaches().exclude(pk=request.user.pk).select_related('profile', 'coach_profile'))
+        # Each card's starting price: all coaches' visible services in one query, not one per coach.
+        coaches = coaches.prefetch_related(visible_services_prefetch())
         if city := params.get('city', '').strip():
             coaches = coaches.filter(coach_profile__city__iexact=city)
         mode = params.get('mode', '')
@@ -178,7 +183,9 @@ class DirectoryCoachView(APIView):
     """One listed coach's public card, with what this athlete can do about it."""
 
     def get(self, request, coach_id):
-        coach = with_ratings(listed_coaches().select_related('profile', 'coach_profile')).filter(pk=coach_id).first()
+        coach = with_ratings(listed_coaches().select_related('profile', 'coach_profile')).prefetch_related(
+            visible_services_prefetch(),
+        ).filter(pk=coach_id).first()
         if coach is None:
             raise NotFound()
         own = ConnectionRequest.objects.select_related('coach__profile', 'client__profile').filter(
@@ -187,6 +194,8 @@ class DirectoryCoachView(APIView):
         connection = active_connections().filter(client=request.user).first()
         return Response({
             'coach': directory_card(coach),
+            # The visible price list, in the coach's order (informative: no payment or booking).
+            'services': [service_summary(s) for s in public_services(coach)],
             # This athlete's latest request to this coach, if any.
             'request': request_summary(own) if own else None,
             # Why a request is not possible right now, or null.

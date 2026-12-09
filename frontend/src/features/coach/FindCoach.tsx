@@ -16,6 +16,8 @@ import {
   useCancelRequest, useDirectory, useDirectoryCoach, useSendRequest,
   type DirectoryCoach, type DirectoryFilters, type DirectorySort, type RequestBlock,
 } from './directoryApi'
+import { PriceList, PriceTag } from './PriceList'
+import { startingLabel } from './pricing'
 import { bboxParam, ratingLabel, referencePoint } from './discovery'
 import { currentPoint, SERBIA, type LocationFix } from './geo'
 import { coachPhotoPath } from './pictures'
@@ -64,7 +66,8 @@ export function FindCoachPage() {
   const directory = useDirectory(query, !showMap || !!settledView)
   const rows = directory.data?.coaches ?? []
   const pins: DiscoveryPin[] = rows.flatMap((c) => c.location
-    ? [{ id: c.id, name: c.name, photo: coachPhotoPath(c), location: c.location, rating: c.rating?.average ?? null }] : [])
+    ? [{ id: c.id, name: c.name, photo: coachPhotoPath(c), location: c.location, rating: c.rating?.average ?? null,
+        price: startingLabel(c.pricing, t, getFormatLocale()) }] : [])
   const chosen = selected ? rows.find((c) => c.id === selected) ?? null : null
 
   const locate = useCallback(async (fly: boolean) => {
@@ -215,6 +218,7 @@ function SelectedCoach({ coach, fromUser, onClose }: { coach: DirectoryCoach; fr
         <div className="min-w-0 flex-1">
           <p className="truncate text-base font-bold">{coach.name}</p>
           <RatingLine coach={coach} />
+          <PriceTag pricing={coach.pricing} compact />
           <p className="text-xs text-muted">{[distance, coach.years_experience != null ? t('coachSpace.card.years', { count: coach.years_experience }) : null, coach.gym_name].filter(Boolean).join(' · ')}</p>
         </div>
         <button type="button" aria-label={t('coachSpace.discovery.close')} onClick={onClose} className="grid size-11 shrink-0 place-items-center rounded-full bg-surface text-xl">×</button>
@@ -237,6 +241,7 @@ function CoachRow({ coach, fromUser = false }: { coach: DirectoryCoach; fromUser
         <span className="min-w-0 flex-1">
           <span className="block truncate text-lg font-bold">{coach.name}</span>
           <RatingLine coach={coach} />
+          <PriceTag pricing={coach.pricing} />
           <span className="block text-sm text-muted">
             {[
               coach.years_experience != null ? t('coachSpace.card.years', { count: coach.years_experience }) : null,
@@ -323,6 +328,7 @@ export function CoachPublicPage() {
           <CoachCardView coach={coach} />
           <p className="mt-3 text-xs text-muted">{t('coachSpace.directory.addressLater')}</p>
         </Card>
+        <PriceList services={page.data.services ?? []} />
         <ReviewsSection coachId={coach.id} />
 
         {waiting ? (

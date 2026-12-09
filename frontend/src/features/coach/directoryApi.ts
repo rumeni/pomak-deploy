@@ -1,4 +1,5 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { CoachService, PricingSummary } from './pricing'
 
 import { api } from '../../lib/api'
 import type { Point } from './geo'
@@ -11,6 +12,8 @@ export interface DirectoryCoach extends CoachCard {
   distance_km?: number
   /** Average stars of visible reviews (null without any) and how many; absent from older servers. */
   rating?: Rating
+  /** The lowest visible price with its unit; null without a price list, absent from older servers. */
+  pricing?: PricingSummary | null
 }
 
 export interface Rating { average: number | null; count: number }
@@ -92,6 +95,8 @@ export type RequestBlock = 'is_coach' | 'connected' | 'has_coach' | 'pending_els
 
 export interface DirectoryCoachPage {
   coach: DirectoryCoach
+  /** The visible price list in the coach's order (informative only); absent from older servers. */
+  services?: CoachService[]
   request: ConnectionRequest | null
   blocked: RequestBlock
 }
