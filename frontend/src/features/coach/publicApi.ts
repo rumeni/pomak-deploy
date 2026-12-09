@@ -27,6 +27,11 @@ export function usePublicCoach(id: string | undefined) {
     queryFn: async () => (await api.get<PublicCoachPage>(`/public/coaches/${id}/`)).data,
     enabled: !!id,
     retry: false,
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: 'always',
+    refetchInterval: 30_000,
   })
 }
 

@@ -135,6 +135,9 @@ describe('the comparison list', () => {
     expect(readCompared('a')).toEqual([])
     localStorage.setItem('pomak.compare.a', 'not json')
     expect(readCompared('a')).toEqual([])
+    localStorage.setItem('pomak.compare.a', JSON.stringify(['bad', ANA, ANA.toUpperCase(), BOJAN]))
+    expect(readCompared('a')).toEqual([ANA, BOJAN])
+    expect(toggleCompared('a', '../admin')).toBe(false)
   })
 
   it('the profile button adds and removes, and stops at three', async () => {

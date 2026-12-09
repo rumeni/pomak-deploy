@@ -29,8 +29,8 @@ export function PublicCoachPage() {
     navigate(path)
   }
 
-  if (valid && page.isLoading) return <LoadingScreen />
-  if (!valid || !page.data) {
+  if (valid && (page.isLoading || page.isFetching)) return <LoadingScreen />
+  if (!valid || !page.data || page.isError || page.fetchStatus === 'paused') {
     const gone = !valid || (page.error as { response?: { status?: number } } | null)?.response?.status === 404
     return (
       <div className="min-h-full">
@@ -39,6 +39,7 @@ export function PublicCoachPage() {
           <Card>
             <p className="text-base font-semibold">{gone ? t('coachSpace.publicProfile.goneTitle') : t('coachSpace.publicProfile.errorTitle')}</p>
             {gone ? <p className="mt-1 text-sm text-muted">{t('coachSpace.publicProfile.goneText')}</p> : <FormError message={errorMessage(page.error)} />}
+            {!gone && <Button variant="secondary" className="mt-3 w-full" onClick={() => void page.refetch()}>{t('common.retry')}</Button>}
             <Button className="mt-3 w-full" onClick={() => navigate('/prijava')}>{t('coachSpace.publicProfile.toApp')}</Button>
           </Card>
         </div>

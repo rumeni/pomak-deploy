@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
 
@@ -15,6 +15,7 @@ import { coachPhotoPath } from './pictures'
 import { comparableGroups, comparableKey, comparableText, priceText, startingText } from './pricing'
 import { useCompare, type CompareRow } from './publicApi'
 import { Stars } from './Stars'
+import { currentPoint, type Point } from './geo'
 
 /** Two or three coaches side by side: only what they wrote themselves, never a score of ours. */
 export function ComparePage() {
@@ -22,7 +23,17 @@ export function ComparePage() {
   const navigate = useNavigate()
   const userId = getCurrentUserId()
   const ids = useCompared(userId ?? undefined)
-  const compare = useCompare(ids)
+  const [near, setNear] = useState<Point | null>(null)
+  const [locating, setLocating] = useState(false)
+  const [locationError, setLocationError] = useState(false)
+  const compare = useCompare(ids, near)
+  const locate = async () => {
+    setLocating(true)
+    setLocationError(false)
+    try { const { lat, lon } = await currentPoint(undefined, true); setNear({ lat, lon }) }
+    catch { setLocationError(true) }
+    finally { setLocating(false) }
+  }
   const rows = compare.data?.coaches ?? []
 
   // A coach who left the directory leaves the comparison too (the server already skipped him).
@@ -35,6 +46,11 @@ export function ComparePage() {
     <div className="min-h-full pb-10">
       <ScreenHeader title={t('coachSpace.compare.title')} onBack={() => navigate(-1)} />
       <div className="mx-auto flex max-w-3xl flex-col gap-3 p-4">
+        {ids.length >= 2 && <div className="flex flex-wrap items-center gap-2">
+          <Button variant="secondary" size="sm" disabled={locating} onClick={() => void locate()}>{t(locating ? 'coachSpace.discovery.locating' : 'coachSpace.discovery.locate')}</Button>
+          {near && <Button variant="ghost" size="sm" onClick={() => { setNear(null); setLocationError(false) }}>{t('coachSpace.directory.clearNearby')}</Button>}
+          {locationError && <p role="alert" className="text-sm text-muted">{t('coachSpace.directory.locationError')}</p>}
+        </div>}
         {ids.length < 2 ? (
           <Card>
             <p className="text-base font-semibold">{t('coachSpace.compare.emptyTitle')}</p>
@@ -126,6 +142,7 @@ function CompareTable({ rows, onRemove }: { rows: CompareRow[]; onRemove: (id: s
       {line(t('coachSpace.compare.experience'), ({ coach }) => coach.years_experience != null ? t('coachSpace.card.years', { count: coach.years_experience }) : none)}
       {line(t('coachSpace.compare.workMode'), ({ coach }) => coach.work_mode ? t(`coachSpace.workMode.${coach.work_mode}`) : none)}
       {line(t('coachSpace.compare.place'), ({ coach }) => [coach.gym_name, coach.city].filter(Boolean).join(', ') || none)}
+      {rows.some(({ coach }) => coach.distance_km != null) && line(t('coachSpace.discovery.gpsLocation'), ({ coach }) => coach.distance_km != null ? t('coachSpace.discovery.distance', { km: coach.distance_km.toLocaleString(locale, { maximumFractionDigits: 1 }) }) : none)}
       {line(t('coachSpace.profile.specialties'), ({ coach }) => coach.specialties.length ? (
         <span className="flex flex-wrap gap-1">{coach.specialties.map((s) => (
           <span key={s} className="rounded-full bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand-dark">{t(`coachSpace.specialty.${s}`)}</span>
@@ -138,7 +155,7 @@ function CompareTable({ rows, onRemove }: { rows: CompareRow[]; onRemove: (id: s
 }
 
 /** "Add to comparison" on a coach's profile (at most three; per account on this device). */
-export function CompareToggle({ coachId }: { coachId: string }) {
+export function CompareToggle({ coachId, compact = false }: { coachId: string; compact?: boolean }) {
   const { t } = useTranslation()
   const userId = getCurrentUserId()
   const ids = useCompared(userId ?? undefined)
@@ -151,7 +168,7 @@ export function CompareToggle({ coachId }: { coachId: string }) {
         <Button variant="secondary" size="sm" className="flex-1" aria-pressed={picked} disabled={full} onClick={() => toggleCompared(userId, coachId)}>
           {picked ? `✓ ${t('coachSpace.compare.added')}` : t('coachSpace.compare.add')}
         </Button>
-        {ids.length >= 2 && (
+        {!compact && ids.length >= 2 && (
           <Link to="/treneri/uporedi" className="app-button flex min-h-10 flex-1 items-center justify-center rounded-xl border border-line bg-card px-3 text-sm font-semibold text-ink">
             {t('coachSpace.compare.open', { count: ids.length })}
           </Link>

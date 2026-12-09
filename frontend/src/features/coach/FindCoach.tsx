@@ -298,6 +298,7 @@ export function CoachRow({ coach, fromUser = false }: { coach: DirectoryCoach; f
         <span className="self-center text-muted" aria-hidden>›</span>
       </Link>
       <FavoriteButton coachId={coach.id} name={coach.name} favorite={!!coach.favorite} className="absolute right-1.5 top-1.5" />
+      <div className="px-2 pt-1"><CompareToggle coachId={coach.id} compact /></div>
     </li>
   )
 }
@@ -344,7 +345,7 @@ export function CoachPublicPage() {
   const back = () => navigate('/treneri')
 
   if (page.isLoading) return <LoadingScreen />
-  if (!page.data) {
+  if (!page.data || (page.error as { response?: { status?: number } } | null)?.response?.status === 404) {
     return (
       <>
         <ScreenHeader title={t('coachSpace.directory.title')} onBack={back} />
