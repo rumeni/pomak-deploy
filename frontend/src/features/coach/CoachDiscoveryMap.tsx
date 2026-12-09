@@ -46,6 +46,7 @@ export function CoachDiscoveryMap({ pins, user, selectedId, onSelect, onViewChan
   const userMarker = useRef<Marker | null>(null)
   const [placed, setPlaced] = useState<Placed[]>([])
   const [ready, setReady] = useState(false)
+  const [zoom, setZoom] = useState(initial.zoom)
   const [openCluster, setOpenCluster] = useState<string | null>(null)
   const latest = useRef({ pins, onSelect, onViewChange, onUnavailable, initial, dark })
   useLayoutEffect(() => { latest.current = { pins, onSelect, onViewChange, onUnavailable, initial, dark } })
@@ -98,6 +99,7 @@ export function CoachDiscoveryMap({ pins, user, selectedId, onSelect, onViewChan
       if (!instance) return
       const b = instance.getBounds()
       const c = instance.getCenter()
+      setZoom(instance.getZoom())
       latest.current.onViewChange({
         bounds: { south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast() },
         center: cameraPoint(c.lng, c.lat), zoom: instance.getZoom(),
@@ -192,7 +194,7 @@ export function CoachDiscoveryMap({ pins, user, selectedId, onSelect, onViewChan
         if (!group.length) return null
         if (group.length > 1) {
           const sameLocation = group.every((p) => p.location.lat === group[0].location.lat && p.location.lon === group[0].location.lon)
-          const canChoose = sameLocation || (map.current?.getZoom() ?? 0) >= 17
+          const canChoose = sameLocation || zoom >= 17
           return createPortal(
             <button type="button" aria-label={t(canChoose ? 'coachSpace.discovery.clusterChoose' : 'coachSpace.discovery.clusterLabel', { count: group.length })}
               onClick={(e) => {
