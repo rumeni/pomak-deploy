@@ -28,6 +28,8 @@ function markEverywhere(qc: QueryClient, coachId: string, favorite: boolean) {
     if ('coach' in old) return { ...old, coach: mark(old.coach) }
     return old
   })
+  qc.setQueriesData<{ coaches: { coach: DirectoryCoach }[] }>({ queryKey: ['coach-compare'] }, (old) =>
+    old ? { ...old, coaches: old.coaches.map((row) => ({ ...row, coach: mark(row.coach) })) } : old)
   qc.setQueriesData<Favorites>({ queryKey: FAVORITES }, (old) =>
     old && !favorite ? { ...old, coaches: old.coaches.filter((c) => c.id !== coachId) } : old)
 }
@@ -43,7 +45,7 @@ export function useToggleFavorite() {
       else await api.delete(`/coach/favorites/${coachId}/`)
     },
     onMutate: async ({ coachId, favorite }) => {
-      await Promise.all([qc.cancelQueries({ queryKey: ['coach-directory'] }), qc.cancelQueries({ queryKey: FAVORITES })])
+      await Promise.all([qc.cancelQueries({ queryKey: ['coach-directory'] }), qc.cancelQueries({ queryKey: FAVORITES }), qc.cancelQueries({ queryKey: ['coach-compare'] })])
       const removed: { key: QueryKey; row: FavoriteCoachCard; index: number }[] = []
       if (!favorite) {
         for (const [key, data] of qc.getQueriesData<Favorites>({ queryKey: FAVORITES })) {
@@ -69,6 +71,7 @@ export function useToggleFavorite() {
     onSettled: () => Promise.all([
       qc.invalidateQueries({ queryKey: FAVORITES }),
       qc.invalidateQueries({ queryKey: ['coach-directory'] }),
+      qc.invalidateQueries({ queryKey: ['coach-compare'] }),
     ]),
   })
 }

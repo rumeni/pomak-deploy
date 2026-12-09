@@ -152,6 +152,8 @@ REST_FRAMEWORK = {
 # the web/Android verification flows are tested. SMTP secrets stay in Vercel.
 ACCOUNT_EMAIL_ENABLED = config('ACCOUNT_EMAIL_ENABLED', default=False, cast=bool)
 ACCOUNT_EMAIL_BASE_URL = config('ACCOUNT_EMAIL_BASE_URL', default='')
+# The public web app, for links shared outside the app (a coach's public profile).
+PUBLIC_WEB_URL = config('PUBLIC_WEB_URL', default='https://pomak-web.vercel.app').rstrip('/')
 # Signed, durable queue: submit all syntactically valid reset addresses before any account lookup.
 ACCOUNT_EMAIL_WORKER_URL = config('ACCOUNT_EMAIL_WORKER_URL', default='')
 QSTASH_TOKEN = config('QSTASH_TOKEN', default='')

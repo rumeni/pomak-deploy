@@ -8,6 +8,7 @@ import { useCoachDashboard } from './api'
 import { CoachHomePage } from './CoachHomePage'
 import { CoachPage } from './CoachPage'
 import { InviteAcceptPage } from './InviteAcceptPage'
+import { isCoachId, savePendingCoach } from './publicProfile'
 import { normalizeInviteCode, savePendingInvite } from './workspace'
 
 /** /trener: the coach space's overview for a coach, the Coach tab for everyone else. */
@@ -70,5 +71,21 @@ export function RememberInviteLink() {
   useEffect(() => {
     if (code) savePendingInvite(code)
   }, [code])
+  return null
+}
+
+/** A shared short link (/t/<id>): in the app (and locally, without the web server) it is the profile. */
+export function ShortCoachLink() {
+  const { id } = useParams()
+  return <Navigate to={isCoachId(id) ? `/treneri/${id}` : '/treneri'} replace />
+}
+
+/** Signed in but not ready yet (email, onboarding): a shared profile opened now waits until then. */
+export function RememberCoachLink() {
+  const { pathname } = useLocation()
+  const id = /^\/(?:treneri|t)\/([^/]+)$/.exec(pathname)?.[1]
+  useEffect(() => {
+    if (isCoachId(id)) savePendingCoach(id)
+  }, [id])
   return null
 }

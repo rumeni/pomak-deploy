@@ -19,9 +19,11 @@ import { WeekPage } from '../features/progress/WeekPage'
 import { BookSessionPage } from '../features/schedule/BookSessionPage'
 import { CoachCalendarPage } from '../features/schedule/CoachCalendarPage'
 import { ScheduleSettingsPage } from '../features/schedule/ScheduleSettingsPage'
-import { CoachOnly, CoachRoot, InviteLinkLoggedOut, InviteLinkPage, RememberInviteLink } from '../features/coach/CoachRoutes'
+import { CoachOnly, CoachRoot, InviteLinkLoggedOut, InviteLinkPage, RememberCoachLink, RememberInviteLink, ShortCoachLink } from '../features/coach/CoachRoutes'
+import { ComparePage } from '../features/coach/ComparePage'
+import { usePendingCoachRedirect } from '../features/coach/pendingCoach'
+import { PublicCoachPage } from '../features/coach/PublicCoachPage'
 import { CoachPublicPage, FindCoachPage } from '../features/coach/FindCoach'
-import { usePendingInviteRedirect } from '../features/coach/pendingInvite'
 import { lastSpace } from '../features/coach/workspace'
 import { LoginPage } from '../features/auth/LoginPage'
 import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage, EmailVerificationPendingPage } from '../features/auth/AccountEmailPages'
@@ -63,8 +65,12 @@ export function App() {
   const location = useLocation()
   const { t } = useTranslation()
   useOutboxSync(me?.id)
-  // A client who opened an invite link before logging in continues to it once inside.
-  usePendingInviteRedirect(!!me && !me.profile.is_coach && !!me.profile.onboarding_completed_at)
+  // Choose exactly one post-login destination, prioritizing a client's private invitation.
+  const readyForRedirect = !!me && !loading && !unreachable && !!me.profile.onboarding_completed_at
+    && (!me.email_verification_required || !!me.email_verified)
+    && !['/lozinka/reset', '/potvrda-emaila'].includes(location.pathname)
+    && !canAccessAccountDeletion(location.pathname, !!me)
+  usePendingCoachRedirect(readyForRedirect, !!me && !me.profile.is_coach)
 
   if (loading) {
     return <div className="flex h-full items-center justify-center text-muted">{t('common.loading')}</div>
@@ -87,6 +93,9 @@ export function App() {
         <Route path="/registracija" element={<RegisterPage />} />
         <Route path="/lozinka/zaboravljena" element={<ForgotPasswordPage />} />
         <Route path="/povezi/:code" element={<InviteLinkLoggedOut />} />
+        {/* A coach's public profile from a shared link: readable without an account. */}
+        <Route path="/treneri/:id" element={<PublicCoachPage />} />
+        <Route path="/t/:id" element={<ShortCoachLink />} />
         <Route path="*" element={<Navigate to="/prijava" replace />} />
       </Routes>
     )
@@ -95,6 +104,7 @@ export function App() {
   if (me.email_verification_required && !me.email_verified) {
     return <>
       <RememberInviteLink />
+      <RememberCoachLink />
       <Routes>
         <Route path="*" element={<EmailVerificationPendingPage />} />
       </Routes>
@@ -102,7 +112,7 @@ export function App() {
   }
 
   if (!me.profile.onboarding_completed_at) {
-    return <><RememberInviteLink /><OnboardingPage /></>
+    return <><RememberInviteLink /><RememberCoachLink /><OnboardingPage /></>
   }
 
   return (
@@ -125,6 +135,8 @@ export function App() {
       <Route path="/trener/pocetak" element={me.profile.is_coach ? <CoachProfilePage onboarding /> : <Navigate to="/trener" replace />} />
       <Route path="/treneri" element={<FindCoachPage />} />
       <Route path="/treneri/omiljeni" element={<FavoritesPage />} />
+      <Route path="/treneri/uporedi" element={<ComparePage />} />
+      <Route path="/t/:id" element={<ShortCoachLink />} />
       <Route path="/treneri/:id" element={<CoachPublicPage />} />
       <Route path="/trener/programi/sablon/:id" element={<CoachOnly><TemplateEditorPage /></CoachOnly>} />
       <Route path="/trener/programi/dodela" element={<CoachOnly><AssignTemplatePage /></CoachOnly>} />

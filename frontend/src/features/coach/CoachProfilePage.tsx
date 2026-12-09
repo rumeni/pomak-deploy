@@ -11,6 +11,7 @@ import { CoachLocationMap } from './CoachLocationMap'
 import { ReceivedReviews } from './CoachReviews'
 import { useMyServices } from './servicesApi'
 import { AvailabilityEditor } from './AvailabilityBadge'
+import { ShareProfileSheet } from './ShareProfile'
 import { currentPoint, publicPoint, SERBIA, type Point } from './geo'
 
 type Draft = {
@@ -233,10 +234,23 @@ function DirectorySettings({ profile }: { profile: CoachProfile }) {
         {listed && (
           <AvailabilityEditor key={`${availability.status}|${availability.open_spots}|${availability.note}`} value={availability} saving={save.isPending} error={null} onSave={(patch) => save.mutate(patch)} />
         )}
+        {listed && profile.completed_at && profile.id && <ShareOwnProfile coachId={profile.id} name={profile.name} />}
         <p className="text-xs text-muted">{t('coachSpace.directory.privacy')}</p>
         <FormError message={save.error ? errorMessage(save.error) : null} />
       </div>
     </Card>
+  )
+}
+
+/** The coach's own public link, to send to people who are not in the app yet. */
+function ShareOwnProfile({ coachId, name }: { coachId: string; name: string }) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <Button variant="secondary" className="w-full" onClick={() => setOpen(true)}>{t('coachSpace.share.own')}</Button>
+      {open && <ShareProfileSheet coachId={coachId} name={name} own onClose={() => setOpen(false)} />}
+    </>
   )
 }
 

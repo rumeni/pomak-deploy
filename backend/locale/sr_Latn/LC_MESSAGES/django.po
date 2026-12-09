@@ -1262,3 +1262,16 @@ msgstr "Ne možeš da sačuvaš sebe."
 #, python-format
 msgid "At most %(count)d favorite coaches."
 msgstr "Najviše %(count)d omiljenih trenera."
+
+msgid "This profile is not public."
+msgstr "Ovaj profil nije javan."
+
+#, python-format
+msgid "%(name)s, coach on POMAK"
+msgstr "%(name)s, trener na POMAK-u"
+
+msgid "Coach profile on POMAK."
+msgstr "Profil trenera na POMAK-u."
+
+msgid "Compare two or three coaches."
+msgstr "Uporedi dva ili tri trenera."

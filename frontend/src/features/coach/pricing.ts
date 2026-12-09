@@ -77,9 +77,29 @@ export function priceText(service: Pick<CoachService, 'price_type' | 'price' | '
 export function startingText(pricing: PricingSummary | null | undefined, t: T, locale: string): string | null {
   if (!pricing) return null
   if (!pricing.starting) return pricing.on_request ? t('coachSpace.pricing.onRequest') : null
-  const s = pricing.starting
-  const amount = `${formatPrice(s.amount, s.currency, locale)} ${unitText(s.billing_period, t)}`
-  return s.from ? t('coachSpace.pricing.from', { price: amount }) : amount
+  return comparableText(pricing.starting, t, locale)
+}
+
+/** One comparable price: "2.500 RSD / trening" or "od 1.500 RSD / trening". */
+export function comparableText(price: ComparablePrice, t: T, locale: string): string {
+  const amount = `${formatPrice(price.amount, price.currency, locale)} ${unitText(price.billing_period, t)}`
+  return price.from ? t('coachSpace.pricing.from', { price: amount }) : amount
+}
+
+/** Which prices compare: the same kind of service, billing unit and currency (no conversion). */
+export function comparableKey(price: Pick<ComparablePrice, 'category' | 'billing_period' | 'currency'>): string {
+  return `${price.category}|${price.billing_period}|${price.currency}`
+}
+
+/** Every comparable group any of these coaches offers, in a fixed order (kind, unit, currency). */
+export function comparableGroups(lists: (ComparablePrice[] | undefined)[]): ComparablePrice[] {
+  const groups = new Map<string, ComparablePrice>()
+  for (const list of lists) for (const price of list ?? []) if (!groups.has(comparableKey(price))) groups.set(comparableKey(price), price)
+  const rank = (p: ComparablePrice) => [CATEGORIES.indexOf(p.category), BILLING_PERIODS.indexOf(p.billing_period), p.currency === 'RSD' ? 0 : 1]
+  return [...groups.values()].sort((a, b) => {
+    const [x, y] = [rank(a), rank(b)]
+    return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]
+  })
 }
 
 /** What the starting price is for ("Individualni trening"), or null when there is none. */
