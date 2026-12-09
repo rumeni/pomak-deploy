@@ -86,6 +86,7 @@ describe('the favorite heart', () => {
     // The server refused: the heart is back everywhere.
     const list = client.getQueryData<Directory>(['coach-directory', { q: '' }])!
     expect(list.coaches.find((c) => c.id === 'ana')!.favorite).toBe(true)
+    expect(client.getQueryData<{ coaches: DirectoryCoach[] }>(['coach-favorites', { q: '', sort: 'added' }])!.coaches.map((c) => c.id)).toEqual(['ana'])
   })
 })
 

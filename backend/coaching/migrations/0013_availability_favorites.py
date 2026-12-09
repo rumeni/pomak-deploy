@@ -51,6 +51,38 @@ class Migration(migrations.Migration):
         ),
         # Existing coaches who are full become "closed" before the two fields are tied together.
         migrations.RunPython(closed_when_not_accepting, migrations.RunPython.noop),
+        # Production migrations run while the old API is still live. A legacy flag-only
+        # write must remain valid until all old deployments have drained (including rollback).
+        migrations.RunSQL(
+            sql="""
+                CREATE FUNCTION coaching_sync_legacy_availability() RETURNS trigger
+                LANGUAGE plpgsql AS $
+                BEGIN
+                    IF TG_OP = 'INSERT' THEN
+                        IF NEW.availability = 'open' AND NOT NEW.accepting_clients THEN
+                            NEW.availability := 'closed';
+                        END IF;
+                    ELSIF NEW.availability = OLD.availability
+                          AND NEW.accepting_clients IS DISTINCT FROM OLD.accepting_clients THEN
+                        IF NOT NEW.accepting_clients THEN
+                            NEW.availability := 'closed';
+                            NEW.open_spots := NULL;
+                        ELSIF NEW.availability = 'closed' THEN
+                            NEW.availability := 'open';
+                        END IF;
+                    END IF;
+                    RETURN NEW;
+                END;
+                $;
+                CREATE TRIGGER coaching_sync_legacy_availability
+                BEFORE INSERT OR UPDATE ON coaching_coachprofile
+                FOR EACH ROW EXECUTE FUNCTION coaching_sync_legacy_availability();
+            """,
+            reverse_sql="""
+                DROP TRIGGER coaching_sync_legacy_availability ON coaching_coachprofile;
+                DROP FUNCTION coaching_sync_legacy_availability();
+            """,
+        ),
         migrations.AddConstraint(
             model_name='coachprofile',
             constraint=models.CheckConstraint(condition=models.Q(('availability__in', ['open', 'limited', 'waitlist', 'closed'])), name='coach_availability_valid'),

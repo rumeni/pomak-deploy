@@ -129,11 +129,19 @@ class PriceFilter:
         rows = CoachService.objects.filter(
             coach=OuterRef('pk'), visible=True, price__isnull=False, billing_period=self.unit, currency=self.currency,
         )
-        return rows.filter(category__in=self.categories) if self.categories else rows
+        if self.categories:
+            rows = rows.filter(category__in=self.categories)
+        if self.low is not None:
+            rows = rows.filter(price__gte=self.low)
+        if self.high is not None:
+            rows = rows.filter(price__lte=self.high)
+        return rows
 
     def matches(self, service):
         return (service.price is not None and service.billing_period == self.unit and service.currency == self.currency
-                and (not self.categories or service.category in self.categories))
+                and (not self.categories or service.category in self.categories)
+                and (self.low is None or service.price >= self.low)
+                and (self.high is None or service.price <= self.high))
 
 
 def matched_price(user, price_filter):
@@ -239,12 +247,7 @@ class DirectoryView(APIView):
             matching = price_filter.services()
             coaches = coaches.annotate(matched_amount=Subquery(matching.order_by('price').values('price')[:1]))
             if price_filter.low is not None or price_filter.high is not None:
-                in_range = matching
-                if price_filter.low is not None:
-                    in_range = in_range.filter(price__gte=price_filter.low)
-                if price_filter.high is not None:
-                    in_range = in_range.filter(price__lte=price_filter.high)
-                coaches = coaches.filter(Exists(in_range))
+                coaches = coaches.filter(Exists(matching))
         if truthy(params, 'free_consultation'):
             coaches = coaches.filter(Exists(visible_services.filter(free_consultation=True)))
         if truthy(params, 'accepting'):

@@ -61,6 +61,15 @@ class PriceFilterTests(FilterTestCase):
         plain = self.client.get('/api/coach/directory/').data['coaches'][0]
         self.assertNotIn('matched_price', plain)
 
+    def test_range_display_and_sort_use_the_same_eligible_service(self):
+        offer(self.ana, price='500')  # Below the requested minimum, not the displayed/sorted offer.
+        params = {'price_unit': 'per_session', 'price_min': '1000', 'price_max': '3000', 'sort': 'price_asc'}
+        cards = self.client.get('/api/coach/directory/', params).data['coaches']
+        self.assertEqual([(c['name'], c['matched_price']['amount']) for c in cards],
+                         [('Bojan', '1500.00'), ('Ana', '2500.00')])
+        params['sort'] = 'price_desc'
+        self.assertEqual(self.names(**params), ['Ana', 'Bojan'])
+
     def test_hidden_services_never_match(self):
         CoachService.objects.filter(coach=self.bojan, billing_period='per_session').update(visible=False)
         self.assertEqual(self.names(price_unit='per_session', price_max='2000'), ['Ceca'])
@@ -204,6 +213,16 @@ class AvailabilityTests(FilterTestCase):
             CoachProfile.objects.filter(user=self.ana).update(availability='closed', accepting_clients=True)
         with self.assertRaises(IntegrityError), transaction.atomic():
             CoachProfile.objects.filter(user=self.ana).update(availability='open', open_spots=3)
+
+    def test_legacy_database_writer_can_toggle_during_rollout(self):
+        self.save_profile(self.ana, availability='limited', open_spots=2)
+        # The old deployed API writes only the legacy flag while migrations are already applied.
+        CoachProfile.objects.filter(user=self.ana).update(accepting_clients=False)
+        profile = CoachProfile.objects.get(user=self.ana)
+        self.assertEqual((profile.availability, profile.open_spots), ('closed', None))
+        CoachProfile.objects.filter(user=self.ana).update(accepting_clients=True)
+        profile.refresh_from_db()
+        self.assertEqual(profile.availability, 'open')
 
     def test_requests_follow_availability(self):
         self.save_profile(self.ana, availability='waitlist')

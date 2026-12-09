@@ -57,7 +57,8 @@ existing scheduling keeps that role.
 
 - `accepting_clients` stays for older apps. A CHECK keeps it equal to
   `availability != 'closed'`.
-- A PATCH carrying only the old flag maps `false` to closed, and `true` to open, unless the
+- During migration-first deployment, a PostgreSQL trigger also maps legacy flag-only database writes before the CHECK runs; this preserves compatibility with the old API and rollback.
+- A PUT carrying only the old flag maps `false` to closed, and `true` to open, unless the
   coach is already limited or on a waiting list.
 - Public requests are refused only when the coach is `closed`. A waiting list still takes
   requests and tells the athlete it may take a while.
@@ -88,7 +89,7 @@ database before the 200-coach limit.
 | `free_consultation=1` | Some visible service offers it. |
 | `accepting=1` | Not closed. |
 | `favorites=1` | Only the athlete's favorites. |
-| `sort=price_asc` / `sort=price_desc` | By the lowest matching price. Coaches without one come last, never as "free". |
+| `sort=price_asc` / `sort=price_desc` | By the lowest matching price within the selected range. Coaches without one come last, never as "free". |
 
 With a price filter, each card carries `matched_price`, the price that was compared.
 

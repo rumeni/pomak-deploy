@@ -1,15 +1,19 @@
+import { useIsMutating } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 
-import { useToggleFavorite } from './favoritesApi'
+import { FAVORITE_MUTATION, useToggleFavorite } from './favoritesApi'
 
 /** The heart: saves the coach to the athlete's favorites, or removes him. Private to the athlete. */
 export function FavoriteButton({ coachId, name, favorite, className = '' }: { coachId: string; name: string; favorite: boolean; className?: string }) {
   const { t } = useTranslation()
   const toggle = useToggleFavorite()
+  const pending = useIsMutating({ mutationKey: FAVORITE_MUTATION, predicate: (mutation) => (mutation.state.variables as { coachId?: string } | undefined)?.coachId === coachId }) > 0
   return (
     <button
       type="button"
       aria-pressed={favorite}
+      disabled={pending}
+      aria-busy={pending}
       aria-label={t(favorite ? 'coachSpace.favorites.remove' : 'coachSpace.favorites.add', { name })}
       onClick={(e) => { e.preventDefault(); e.stopPropagation(); toggle.mutate({ coachId, favorite: !favorite }) }}
       className={`grid size-11 shrink-0 place-items-center rounded-full active:scale-95 ${favorite ? 'text-rose-500' : 'text-muted'} ${className}`}

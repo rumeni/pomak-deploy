@@ -72,9 +72,12 @@ class FavoriteView(APIView):
                 with transaction.atomic():
                     FavoriteCoach.objects.create(user=request.user, coach=coach)
             except IntegrityError:
-                pass  # saved meanwhile (the unique pair): the outcome is the same
+                if not mine.filter(coach=coach).exists():
+                    raise
         return Response({'favorite': True}, status=status.HTTP_201_CREATED)
 
     def delete(self, request, coach_id):
-        FavoriteCoach.objects.filter(user=request.user, coach_id=coach_id).delete()
+        with transaction.atomic():
+            User.objects.select_for_update(no_key=True).filter(pk=request.user.pk).first()
+            FavoriteCoach.objects.filter(user=request.user, coach_id=coach_id).delete()
         return Response(status=status.HTTP_204_NO_CONTENT)

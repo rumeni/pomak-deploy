@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query'
 
 import { api } from '../../lib/api'
 import type { Directory, DirectoryCoach, DirectoryCoachPage } from './directoryApi'
@@ -8,6 +8,7 @@ export interface FavoriteCoachCard extends DirectoryCoach { saved_at: string }
 export interface Favorites { coaches: FavoriteCoachCard[]; max: number }
 
 const FAVORITES = ['coach-favorites']
+export const FAVORITE_MUTATION = ['coach-favorite-toggle']
 
 /** The athlete's saved coaches that are still listed (the server drops the others). */
 export function useFavorites(q: string, sort: FavoriteSort) {
@@ -35,6 +36,7 @@ function markEverywhere(qc: QueryClient, coachId: string, favorite: boolean) {
 export function useToggleFavorite() {
   const qc = useQueryClient()
   return useMutation({
+    mutationKey: FAVORITE_MUTATION,
     networkMode: 'always',
     mutationFn: async ({ coachId, favorite }: { coachId: string; favorite: boolean }) => {
       if (favorite) await api.put(`/coach/favorites/${coachId}/`)
@@ -42,9 +44,28 @@ export function useToggleFavorite() {
     },
     onMutate: async ({ coachId, favorite }) => {
       await Promise.all([qc.cancelQueries({ queryKey: ['coach-directory'] }), qc.cancelQueries({ queryKey: FAVORITES })])
+      const removed: { key: QueryKey; row: FavoriteCoachCard; index: number }[] = []
+      if (!favorite) {
+        for (const [key, data] of qc.getQueriesData<Favorites>({ queryKey: FAVORITES })) {
+          const index = data?.coaches.findIndex((c) => c.id === coachId) ?? -1
+          if (data && index >= 0) removed.push({ key, row: data.coaches[index], index })
+        }
+      }
       markEverywhere(qc, coachId, favorite)
+      return { removed }
     },
-    onError: (_error, { coachId, favorite }) => markEverywhere(qc, coachId, !favorite),
+    onError: (_error, { coachId, favorite }, context) => {
+      markEverywhere(qc, coachId, !favorite)
+      // Restore only this coach, preserving concurrent changes to other favorites.
+      for (const { key, row, index } of context?.removed ?? []) {
+        qc.setQueryData<Favorites>(key, (old) => {
+          if (!old || old.coaches.some((c) => c.id === coachId)) return old
+          const coaches = [...old.coaches]
+          coaches.splice(index, 0, row)
+          return { ...old, coaches }
+        })
+      }
+    },
     onSettled: () => Promise.all([
       qc.invalidateQueries({ queryKey: FAVORITES }),
       qc.invalidateQueries({ queryKey: ['coach-directory'] }),
