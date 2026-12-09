@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "prebuild": "node scripts/vendor-ocr.mjs",
+    "prebuild": "node scripts/vendor-ocr.mjs && node scripts/assetlinks.mjs",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",

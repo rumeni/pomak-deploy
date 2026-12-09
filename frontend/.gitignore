@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Generated at build time from ANDROID_CERT_SHA256 (scripts/assetlinks.mjs)
+public/.well-known/assetlinks.json

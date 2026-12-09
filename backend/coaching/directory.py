@@ -27,7 +27,10 @@ from notifications.push import notify
 
 from .models import CoachConnection, CoachProfile, CoachReview, ConnectionRequest
 from .location import distance_expression, map_area, nearby_params
-from .views import active_connections, client_only, coach_card, coach_only, connection_summary, display_name, photo_version
+from .views import (
+    SHARING_FIELDS, active_connections, client_only, coach_card, coach_only, connection_summary, display_name,
+    photo_version, start_collaboration,
+)
 
 MAX_LISTED = 200
 # The coach's waiting requests come a page at a time (all of them can be reached).
@@ -494,6 +497,14 @@ class RequestAcceptView(APIView):
     def post(self, request, pk):
         coach_only(request)
         with transaction.atomic():
+            # Match the invitation flow's client-first lock order: otherwise an invite
+            # can hold a connection insert while this path holds the pending request.
+            client_id = ConnectionRequest.objects.filter(
+                pk=pk, coach=request.user, status=ConnectionRequest.Status.PENDING,
+            ).values_list('client_id', flat=True).first()
+            if client_id is None:
+                raise NotFound()
+            User.objects.select_for_update(no_key=True).get(pk=client_id)
             item = locked_request(request, pk, coach=request.user)
             now = timezone.now()
             if active_connections().filter(client=item.client).exists():
@@ -503,16 +514,10 @@ class RequestAcceptView(APIView):
                 item.save(update_fields=['status', 'responded_at', 'updated_at'])
                 return Response({'detail': _('This athlete already has a coach.'), 'request': request_summary(item)},
                                 status=status.HTTP_409_CONFLICT)
-            try:
-                with transaction.atomic():
-                    connection = CoachConnection.objects.create(
-                        coach=request.user, client=item.client,
-                        share_measurements=item.share_measurements, share_nutrition=item.share_nutrition,
-                        share_readiness=item.share_readiness, coach_sets_nutrition=item.coach_sets_nutrition,
-                    )
-            except IntegrityError:
-                # The one-active-collaboration constraint: another acceptance won the race.
-                raise ValidationError({'detail': _('This athlete already has a coach.')}) from None
+            # The one-active-collaboration constraint stops a concurrent acceptance or invitation.
+            connection = start_collaboration(request.user, item.client, {
+                field: getattr(item, field) for field in SHARING_FIELDS
+            }, taken=_('This athlete already has a coach.'))
             item.status = ConnectionRequest.Status.ACCEPTED
             item.responded_at = now
             item.connection = connection

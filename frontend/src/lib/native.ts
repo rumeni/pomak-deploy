@@ -2,6 +2,7 @@ import { App } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
 import { StatusBar, Style } from '@capacitor/status-bar'
 
+import { listenForAppLinks } from '../features/coach/appLinks'
 import { listenForNativePushTaps, startPushRecovery } from './push'
 import { subscribeTheme } from './theme'
 
@@ -32,6 +33,8 @@ export async function setupNative(): Promise<void> {
 
   // A tapped push notification opens its screen (only in builds with Firebase).
   await listenForNativePushTaps().catch(() => undefined)
+  // An invite link from Viber, WhatsApp, SMS… opens the connect screen in the app.
+  await listenForAppLinks().catch(() => undefined)
 
   // Sistemsko dugme "nazad" vraća na prethodni ekran, a sa početnog izlazi iz aplikacije.
   await App.addListener('backButton', ({ canGoBack }) => {

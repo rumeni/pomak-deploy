@@ -17,7 +17,7 @@ import { WeekPage } from '../features/progress/WeekPage'
 import { BookSessionPage } from '../features/schedule/BookSessionPage'
 import { CoachCalendarPage } from '../features/schedule/CoachCalendarPage'
 import { ScheduleSettingsPage } from '../features/schedule/ScheduleSettingsPage'
-import { CoachOnly, CoachRoot, InviteLinkLoggedOut, InviteLinkPage } from '../features/coach/CoachRoutes'
+import { CoachOnly, CoachRoot, InviteLinkLoggedOut, InviteLinkPage, RememberInviteLink } from '../features/coach/CoachRoutes'
 import { CoachPublicPage, FindCoachPage } from '../features/coach/FindCoach'
 import { usePendingInviteRedirect } from '../features/coach/pendingInvite'
 import { lastSpace } from '../features/coach/workspace'
@@ -91,13 +91,16 @@ export function App() {
   }
 
   if (me.email_verification_required && !me.email_verified) {
-    return <Routes>
-      <Route path="*" element={<EmailVerificationPendingPage />} />
-    </Routes>
+    return <>
+      <RememberInviteLink />
+      <Routes>
+        <Route path="*" element={<EmailVerificationPendingPage />} />
+      </Routes>
+    </>
   }
 
   if (!me.profile.onboarding_completed_at) {
-    return <OnboardingPage />
+    return <><RememberInviteLink /><OnboardingPage /></>
   }
 
   return (

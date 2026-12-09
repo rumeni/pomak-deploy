@@ -1,11 +1,12 @@
 /** Routes shared by the floating dock and optional horizontal page swipes. */
-export type Tab = { to: string; label: string; icon: string; end?: boolean }
+/** `also`: other routes that belong to the tab, such as the invitation page under the coach tab. */
+export type Tab = { to: string; label: string; icon: string; end?: boolean; also?: readonly string[] }
 
 const TODAY: Tab = { to: '/danas', label: 'tabs.today', icon: 'M3 12l9-8 9 8M5 10v10h14V10' }
 const TRAINING: Tab = { to: '/trening', label: 'tabs.training', icon: 'M4 9v6M8 7v10M16 7v10M20 9v6M8 12h8' }
 const NUTRITION: Tab = { to: '/ishrana', label: 'tabs.nutrition', icon: 'M7 3v8a2 2 0 002 2v8M11 3v8M7 7h4M16 3c-2 2-2 6 0 8v10' }
 const PROGRESS: Tab = { to: '/napredak', label: 'tabs.progress', icon: 'M4 18l6-6 4 4 6-8M16 8h4v4' }
-const COACH: Tab = { to: '/trener', label: 'tabs.coach', icon: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0' }
+const COACH: Tab = { to: '/trener', also: ['/povezi'], label: 'tabs.coach', icon: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0' }
 
 /** A client's tabs: the coach tab is where a collaboration lives (or starts). */
 export const CLIENT_TABS = [TODAY, TRAINING, NUTRITION, PROGRESS, COACH]
@@ -27,7 +28,8 @@ export function tabRoutes(pathname: string, isCoach: boolean): readonly Tab[] {
 }
 
 export function tabIndex(pathname: string, tabs: readonly Tab[]): number {
-  return tabs.findIndex((tab) => pathname === tab.to || (!tab.end && pathname.startsWith(tab.to + '/')))
+  const under = (route: string) => pathname === route || pathname.startsWith(route + '/')
+  return tabs.findIndex((tab) => pathname === tab.to || (!tab.end && under(tab.to)) || !!tab.also?.some(under))
 }
 
 /** Only switch main tab screens; do not swipe out of nested editors or details. */

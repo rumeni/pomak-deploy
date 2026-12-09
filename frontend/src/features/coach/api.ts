@@ -39,9 +39,25 @@ export interface Sharing {
 
 export interface CoachInvitation {
   id: string
+  /** 8 symbols (ABCDEFGH); '' if the server can no longer show it (then: a new code). */
   code: string
   expires_at: string
   label?: string
+  created_at?: string
+  /** Only from the invitation's own endpoints (create, detail, renew). */
+  status?: 'pending' | 'used' | 'expired' | 'revoked'
+  /** Who accepted it. */
+  client?: { id: string; name: string } | null
+}
+
+export type InviteUnavailableReason = 'invalid' | 'expired' | 'used' | 'revoked'
+
+/** Who invites the client, before they accept. */
+export interface InvitePreview {
+  coach: CoachCard & { rating?: { average: number | null; count: number } }
+  expires_at: string
+  already_connected?: boolean
+  current_coach?: { name: string } | null
 }
 
 export type Specialty = 'strength' | 'hypertrophy' | 'weight_loss' | 'general_fitness' | 'beginners' | 'mobility' | 'injury_recovery' | 'sport' | 'seniors' | 'women'
@@ -221,7 +237,10 @@ export function useCreateCoachInvite() {
   return useMutation({
     networkMode: 'always',
     mutationFn: async (label: string = '') => (await api.post<CoachInvitation>('/coach/invitations/', { label })).data,
-    onSuccess: () => qc.invalidateQueries({ queryKey: DASHBOARD }),
+    onSuccess: (invite) => {
+      qc.setQueryData(['coach-invitation', invite.id], invite)
+      return qc.invalidateQueries({ queryKey: DASHBOARD })
+    },
   })
 }
 
@@ -231,6 +250,50 @@ export function useRevokeCoachInvite() {
     networkMode: 'always',
     mutationFn: async (id: string) => api.delete(`/coach/invitations/${id}/`),
     onSuccess: () => qc.invalidateQueries({ queryKey: DASHBOARD }),
+  })
+}
+
+/** A new code instead of this invitation's (same label); the old one stops working. */
+export function useRenewCoachInvite() {
+  const qc = useQueryClient()
+  return useMutation({
+    networkMode: 'always',
+    mutationFn: async (id: string) => (await api.post<CoachInvitation>(`/coach/invitations/${id}/renew/`)).data,
+    onSuccess: (invite) => {
+      qc.setQueryData(['coach-invitation', invite.id], invite)
+      return qc.invalidateQueries({ queryKey: DASHBOARD })
+    },
+  })
+}
+
+export function useLabelCoachInvite(id: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    networkMode: 'always',
+    mutationFn: async (label: string) => (await api.patch<CoachInvitation>(`/coach/invitations/${id}/`, { label })).data,
+    onSuccess: (invite) => {
+      qc.setQueryData(['coach-invitation', invite.id], invite)
+      return qc.invalidateQueries({ queryKey: DASHBOARD })
+    },
+  })
+}
+
+/**
+ * One invitation's state while the coach shows it: polled, so the coach sees at once when the
+ * client accepted (and who). Stops polling when it is no longer waiting.
+ */
+export function useCoachInvitation(id: string | null) {
+  const qc = useQueryClient()
+  return useQuery({
+    queryKey: ['coach-invitation', id],
+    queryFn: async () => {
+      const invite = (await api.get<CoachInvitation>(`/coach/invitations/${id}/`)).data
+      if (invite.status === 'used') void qc.invalidateQueries({ queryKey: DASHBOARD })
+      return invite
+    },
+    enabled: !!id,
+    refetchInterval: (query) => (query.state.data?.status && query.state.data.status !== 'pending' ? false : 3000),
+    refetchIntervalInBackground: false,
   })
 }
 
@@ -336,7 +399,7 @@ export function useSaveCoachProfile() {
 export function useInvitePreview(code: string | null) {
   return useQuery({
     queryKey: ['coach-invite-preview', code],
-    queryFn: async () => (await api.get<{ coach: CoachCard; expires_at: string }>('/coach/invitations/preview/', { params: { code } })).data,
+    queryFn: async () => (await api.get<InvitePreview>('/coach/invitations/preview/', { params: { code } })).data,
     enabled: !!code,
     retry: false,
   })

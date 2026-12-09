@@ -500,3 +500,10 @@ a, button { -webkit-tap-highlight-color: transparent; }
 /* Map attribution remains visible and expandable, but does not dominate the map. */
 .coach-vector-map .maplibregl-ctrl-attrib { font-size: 10px; line-height: 16px; }
 .coach-vector-map .maplibregl-ctrl-attrib a { color: inherit; }
+
+/* QR scanner: a line moving through the frame (stills with reduced motion). */
+.qr-scan-line { animation: qr-scan 2.2s ease-in-out infinite alternate; box-shadow: 0 0 12px 2px var(--color-accent); }
+@keyframes qr-scan { from { transform: translateY(0); } to { transform: translateY(calc(min(72vw, 300px) - 2rem)); } }
+/* Connected: the check mark pops in once. */
+.join-success-mark { animation: join-pop .45s cubic-bezier(.2, .9, .3, 1.3) both; }
+@keyframes join-pop { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }

@@ -9,6 +9,11 @@ describe('main tab navigation', () => {
     expect(tabIndex('/trener/poruke/123', COACH_SPACE_TABS)).toBe(4)
   })
 
+  it('keeps the coach tab selected on an invitation page', () => {
+    expect(tabIndex('/povezi/ABCD2345', CLIENT_TABS)).toBe(4)
+    expect(tabIndex('/povezivanje', CLIENT_TABS)).toBe(-1)
+  })
+
   it('switches to adjacent main tabs on a decisive horizontal swipe', () => {
     expect(swipeDestination('/trening', CLIENT_TABS, -110, 13, 250, 160, 390)).toBe('/ishrana')
     expect(swipeDestination('/trening', CLIENT_TABS, 108, -10, 250, 160, 390)).toBe('/danas')

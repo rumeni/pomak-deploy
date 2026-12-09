@@ -37,6 +37,14 @@ export function CoachHomePage() {
           <Stat value={data?.bookings_today ?? null} label={t('coachSpace.stats.sessionsToday')} to="/trener/kalendar" />
         </div>
 
+        <Link to="/trener/klijenti?dodaj=1" className="app-card flex items-center gap-3 !p-4">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-2xl leading-none text-white" aria-hidden>+</span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">{t('coachSpace.invite.title')}</span>
+            <span className="block text-sm text-muted">{t('coachSpace.invite.homeHint')}</span>
+          </span>
+          <span className="text-muted" aria-hidden>›</span>
+        </Link>
         <ConnectionRequests />
         {!!data?.booking_requests && (
           <Link to="/trener/kalendar" className="app-card flex items-center justify-between gap-3 !p-4">
@@ -80,7 +88,7 @@ export function CoachHomePage() {
           <Card className="text-center">
             <p className="font-semibold">{t(`coachSpace.emptyTasks.${view}`)}</p>
             {view === 'open' && data && data.clients.length === 0 && (
-              <Link to="/trener/klijenti" className="mt-2 inline-block font-semibold text-brand-dark underline">{t('coachSpace.inviteFirstClient')}</Link>
+              <Link to="/trener/klijenti?dodaj=1" className="mt-2 inline-block font-semibold text-brand-dark underline">{t('coachSpace.inviteFirstClient')}</Link>
             )}
           </Card>
         )}

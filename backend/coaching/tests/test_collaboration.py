@@ -5,6 +5,7 @@ from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from accounts.models import User
+from coaching.invitations import invitations_by_code
 from coaching.models import CoachAssignment, CoachConnection, CoachInvitation, CoachMessage
 from nutrition.models import MealEntry
 from progress.models import Measurement
@@ -61,12 +62,12 @@ class CoachCollaborationTests(APITestCase):
         self.as_user(self.other_client)
         self.assertEqual(self.client.post('/api/coach/connect/', {'code': code}, format='json').status_code, 400)
         self.assertEqual(CoachConnection.objects.count(), 1)
-        self.assertIsNotNone(CoachInvitation.objects.get(code=code).redeemed_at)
+        self.assertIsNotNone(invitations_by_code(code).get().redeemed_at)
 
     def test_expiry_revocation_and_invite_limit(self):
         expired = CoachInvitation.objects.create(coach=self.coach, expires_at=timezone.now() - timedelta(seconds=2))
         self.as_user(self.client_user)
-        self.assertEqual(self.client.post('/api/coach/connect/', {'code': expired.code}, format='json').status_code, 400)
+        self.assertEqual(self.client.post('/api/coach/connect/', {'code': expired.plain_code}, format='json').status_code, 400)
         valid = self.invite()
         self.as_user(self.coach)
         self.assertEqual(self.client.delete(f'/api/coach/invitations/{valid["id"]}/').status_code, 204)

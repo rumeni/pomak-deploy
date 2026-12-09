@@ -204,7 +204,7 @@ class RequestTests(DirectoryTestCase):
     def test_connecting_with_a_code_meanwhile_voids_the_request(self):
         request_id = self.ask(self.ana).data['id']
         invite = CoachInvitation.objects.create(coach=self.bojan)
-        connected = self.client.post('/api/coach/connect/', {'code': invite.code}, format='json')
+        connected = self.client.post('/api/coach/connect/', {'code': invite.plain_code}, format='json')
         self.assertEqual(connected.status_code, 201, connected.data)
         self.assertEqual(ConnectionRequest.objects.get(pk=request_id).status, 'cancelled')
         self.as_user(self.ana)
