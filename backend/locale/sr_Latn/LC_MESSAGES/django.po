@@ -1154,3 +1154,70 @@ msgstr "Već imaš trenera."
 
 msgid "Accepted your invitation. You can work together now."
 msgstr "Prihvatio/la je tvoju pozivnicu. Sada možete da sarađujete."
+
+msgid "Individual training"
+msgstr "Individualni trening"
+
+msgid "Group training"
+msgstr "Grupni trening"
+
+msgid "Training package"
+msgstr "Paket treninga"
+
+msgid "Online coaching"
+msgstr "Online coaching"
+
+msgid "Training plan"
+msgstr "Plan treninga"
+
+msgid "Nutrition plan"
+msgstr "Plan ishrane"
+
+msgid "Combined package"
+msgstr "Kombinovani paket"
+
+msgid "Custom service"
+msgstr "Prilagođena usluga"
+
+msgid "Exact price"
+msgstr "Tačna cena"
+
+msgid "Starting price"
+msgstr "Početna cena"
+
+msgid "Price on request"
+msgstr "Cena na upit"
+
+msgid "Per session"
+msgstr "Po treningu"
+
+msgid "One-time"
+msgstr "Jednokratno"
+
+msgid "Weekly"
+msgstr "Nedeljno"
+
+msgid "Monthly"
+msgstr "Mesečno"
+
+msgid "Per package"
+msgstr "Po paketu"
+
+msgid "Enter the price, or choose \"price on request\"."
+msgstr "Unesi cenu ili izaberi „cena na upit”."
+
+msgid "Enter a price above zero."
+msgstr "Unesi cenu veću od nule."
+
+msgid "Enter how many sessions the package has."
+msgstr "Unesi koliko treninga ima paket."
+
+msgid "A package has at least two sessions."
+msgstr "Paket ima najmanje dva treninga."
+
+#, python-format
+msgid "At most %(count)d services in the price list."
+msgstr "Cenovnik može imati najviše %(count)d usluga."
+
+msgid "The list changed meanwhile. Reload it and try again."
+msgstr "Lista se u međuvremenu promenila. Osveži je i pokušaj ponovo."

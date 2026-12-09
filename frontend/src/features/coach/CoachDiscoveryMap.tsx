@@ -10,7 +10,8 @@ import { clusterPins, ratingLabel, type Bounds } from './discovery'
 import type { LocationFix, Point } from './geo'
 import { cameraPoint, singleNameField, vectorStyle } from './vectorMap'
 
-export type DiscoveryPin = { id: string; name: string; photo: string | null; location: Point; rating: number | null }
+/** `price`: the coach's starting price as shown ("od 2.000 RSD / trening"), or null. */
+export type DiscoveryPin = { id: string; name: string; photo: string | null; location: Point; rating: number | null; price?: string | null }
 export type MapView = { bounds: Bounds; center: Point; zoom: number }
 export type MapFocus = { point: Point; zoom: number; key: number }
 
@@ -232,6 +233,7 @@ export function CoachDiscoveryMap({ pins, user, selectedId, onSelect, onViewChan
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold">{pin.name}</span>
                     <span className="block text-xs text-muted">{pin.rating != null ? '★ ' + ratingLabel(pin.rating, locale) : t('coachSpace.reviews.none')}</span>
+                    {pin.price && <span className="block text-xs font-semibold text-ink">{pin.price}</span>}
                   </span>
                   <span aria-hidden>›</span>
                 </button>

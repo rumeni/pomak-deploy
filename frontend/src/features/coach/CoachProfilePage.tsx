@@ -9,6 +9,7 @@ import { useCoachProfile, useSaveCoachProfile, type CoachCard, type CoachProfile
 import { CoachCardView } from './CoachCardView'
 import { CoachLocationMap } from './CoachLocationMap'
 import { ReceivedReviews } from './CoachReviews'
+import { useMyServices } from './servicesApi'
 import { currentPoint, publicPoint, SERBIA, type Point } from './geo'
 
 type Draft = {
@@ -191,6 +192,7 @@ function EditProfile({ profile }: { profile: CoachProfile }) {
           <PhotoControls hasPhoto={!!profile.photo} />
         </Card>
         <DirectorySettings profile={profile} />
+        <PriceListLink />
         <ReceivedReviews />
         <form className="flex flex-col gap-4" onSubmit={submit} noValidate>
           <Card><div className="flex flex-col gap-4"><ExperienceFields draft={draft} set={set} /></div></Card>
@@ -382,5 +384,24 @@ function AboutFields({ draft, set }: FieldsProps) {
         <textarea id="bio" rows={4} maxLength={600} value={draft.bio} onChange={(e) => set({ bio: e.target.value })} className="w-full rounded-2xl border border-line bg-card p-3 outline-none focus:border-brand" />
       </div>
     </>
+  )
+}
+
+/** The way to the price list, with how many services are in it and how many athletes see. */
+function PriceListLink() {
+  const { t } = useTranslation()
+  const services = useMyServices()
+  const all = services.data ?? []
+  const shown = all.filter((s) => s.visible).length
+  return (
+    <Link to="/trener/cenovnik" className="app-card flex items-center justify-between gap-3 !p-4">
+      <span className="min-w-0">
+        <span className="block font-semibold">{t('coachSpace.pricing.manageTitle')}</span>
+        <span className="block text-sm text-muted">
+          {services.data ? (all.length ? t('coachSpace.pricing.summary', { count: all.length, shown }) : t('coachSpace.pricing.summaryEmpty')) : t('common.loading')}
+        </span>
+      </span>
+      <span className="text-muted" aria-hidden>›</span>
+    </Link>
   )
 }

@@ -7,6 +7,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { CoachClientsPage } from '../features/coach/CoachClientsPage'
 import { ArchivePage, CoachInboxPage } from '../features/coach/CoachInboxPage'
 import { CoachProfilePage } from '../features/coach/CoachProfilePage'
+import { CoachServicesPage, ServiceEditorPage } from '../features/coach/CoachServicesPage'
 import { CoachProgramsPage } from '../features/coach/CoachProgramsPage'
 import { AssignTemplatePage } from '../features/coach/AssignTemplatePage'
 import { PlanEditorPage } from '../features/coach/PlanEditorPage'
@@ -132,6 +133,9 @@ export function App() {
       <Route path="/trener/kalendar/podesavanja" element={<CoachOnly><ScheduleSettingsPage /></CoachOnly>} />
       <Route path="/trener/termin" element={me.profile.is_coach ? <Navigate to="/trener/kalendar" replace /> : <BookSessionPage />} />
       <Route path="/trener/profil" element={me.profile.is_coach ? <CoachProfilePage /> : <Navigate to="/trener" replace />} />
+      <Route path="/trener/cenovnik" element={<CoachOnly><CoachServicesPage /></CoachOnly>} />
+      <Route path="/trener/cenovnik/nova" element={<CoachOnly><ServiceEditorPage /></CoachOnly>} />
+      <Route path="/trener/cenovnik/:id" element={<CoachOnly><ServiceEditorPage /></CoachOnly>} />
       <Route path="/trening/aktivan" element={<ActiveWorkoutPage />} />
       <Route path="/trening/istorija/:id" element={<SessionDetailPage />} />
       <Route path="/trening/istorija/:id/izmena" element={<SessionEditPage />} />

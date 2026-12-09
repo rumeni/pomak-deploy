@@ -438,3 +438,69 @@ class CoachReview(TimeStampedModel):
             models.CheckConstraint(condition=models.Q(rating__gte=1, rating__lte=5), name='review_rating_1_to_5'),
             models.CheckConstraint(condition=~models.Q(coach=models.F('author')), name='review_not_self'),
         ]
+
+
+class CoachService(TimeStampedModel):
+    """One service in a coach's public price list (informative only: no payment, no booking).
+
+    A price is exact, a starting price ("from"), or on request (then no amount). Packages give the
+    number of sessions; a session-based service may give its length. Hidden services stay with the
+    coach only. Shown in the coach's own order (`position`).
+    """
+
+    MAX_PER_COACH = 30
+
+    class Category(models.TextChoices):
+        INDIVIDUAL = 'individual', _('Individual training')
+        GROUP = 'group', _('Group training')
+        PACKAGE = 'package', _('Training package')
+        ONLINE = 'online_coaching', _('Online coaching')
+        TRAINING_PLAN = 'training_plan', _('Training plan')
+        NUTRITION_PLAN = 'nutrition_plan', _('Nutrition plan')
+        COMBO = 'combo', _('Combined package')
+        CUSTOM = 'custom', _('Custom service')
+
+    class PriceType(models.TextChoices):
+        FIXED = 'fixed', _('Exact price')
+        FROM = 'from', _('Starting price')
+        ON_REQUEST = 'on_request', _('Price on request')
+
+    class Currency(models.TextChoices):
+        RSD = 'RSD', 'RSD'
+        EUR = 'EUR', 'EUR'
+
+    class Billing(models.TextChoices):
+        PER_SESSION = 'per_session', _('Per session')
+        ONE_TIME = 'one_time', _('One-time')
+        WEEKLY = 'weekly', _('Weekly')
+        MONTHLY = 'monthly', _('Monthly')
+        PER_PACKAGE = 'per_package', _('Per package')
+
+    coach = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='coach_services')
+    category = models.CharField(max_length=20, choices=Category.choices)
+    name = models.CharField(max_length=80)
+    description = models.CharField(max_length=600, blank=True)
+    price_type = models.CharField(max_length=12, choices=PriceType.choices, default=PriceType.FIXED)
+    price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    currency = models.CharField(max_length=3, choices=Currency.choices, default=Currency.RSD)
+    billing_period = models.CharField(max_length=12, choices=Billing.choices)
+    duration_minutes = models.PositiveSmallIntegerField(null=True, blank=True)
+    sessions_count = models.PositiveSmallIntegerField(null=True, blank=True)
+    free_consultation = models.BooleanField(default=False)
+    visible = models.BooleanField(default=True)
+    position = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ['position', 'created_at']
+        indexes = [models.Index(fields=['coach', 'visible', 'position'], name='coach_service_list_idx')]
+        constraints = [
+            # On request: never an amount. Exact / from: always a positive amount.
+            models.CheckConstraint(
+                condition=(models.Q(price_type='on_request', price__isnull=True)
+                           | (~models.Q(price_type='on_request') & models.Q(price__gt=0))),
+                name='coach_service_price_matches_type',
+            ),
+        ]
+
+    def __str__(self):
+        return self.name

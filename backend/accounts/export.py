@@ -15,7 +15,7 @@ from django.utils import timezone
 from nutrition.models import Food, MealEntry, NutritionDay, NutritionTarget, SavedMeal
 from scheduling.models import Booking, SessionPackage
 from coaching.models import (
-    CoachAssignment, CoachConnection, CoachMessage, CoachNote, CoachProfile, ConnectionRequest, ExerciseInstruction,
+    CoachAssignment, CoachConnection, CoachMessage, CoachNote, CoachProfile, CoachService, ConnectionRequest, ExerciseInstruction,
     CoachReview, MealPlanItem,
 )
 from progress.models import Goal, Measurement, ProgressPhoto, WeeklyCheckIn
@@ -62,6 +62,11 @@ def collect(user) -> dict:
                     Q(connection__coach=user) | Q(connection__client=user, visible_to_client=True),
                 ).select_related('connection__client__profile').order_by('created_at')
             ],
+            # The coach's own price list (hidden services too).
+            'coach_services': list(CoachService.objects.filter(coach=user).order_by('position', 'created_at').values(
+                'category', 'name', 'description', 'price_type', 'price', 'currency', 'billing_period',
+                'duration_minutes', 'sessions_count', 'free_consultation', 'visible',
+            )),
             'coach_profile': CoachProfile.objects.filter(user=user).values(
                 'years_experience', 'specialties', 'qualifications', 'bio', 'work_mode', 'gym_name', 'city', 'address',
                 'public_latitude', 'public_longitude',
