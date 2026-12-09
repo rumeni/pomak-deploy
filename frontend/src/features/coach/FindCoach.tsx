@@ -16,6 +16,11 @@ import {
   useCancelRequest, useDirectory, useDirectoryCoach, useSendRequest,
   type DirectoryCoach, type DirectoryFilters, type DirectorySort, type RequestBlock,
 } from './directoryApi'
+import { AvailabilityBadge } from './AvailabilityBadge'
+import { availabilityOf } from './availabilityModel'
+import { DirectoryFilterSheet } from './DirectoryFilterSheet'
+import { FavoriteButton } from './FavoriteButton'
+import { activeCount, advancedQuery, NO_ADVANCED, type AdvancedFilters } from './filterModel'
 import { PriceList, PriceTag } from './PriceList'
 import { startingLabel } from './pricing'
 import { bboxParam, ratingLabel, referencePoint } from './discovery'
@@ -41,6 +46,8 @@ export function FindCoachPage() {
   const view: 'list' | 'map' = params.get('view') === 'map' ? 'map' : 'list'
   const [filters, setFilters] = useState(NO_FILTERS)
   const set = (patch: Partial<DirectoryFilters>) => setFilters((f) => ({ ...f, ...patch }))
+  const [advanced, setAdvanced] = useState<AdvancedFilters>(() => (params.get('omiljeni') ? { ...NO_ADVANCED, favorites: '1' } : NO_ADVANCED))
+  const [sheetOpen, setSheetOpen] = useState(false)
   const [gps, setGps] = useState<LocationFix | null>(null)
   const [locating, setLocating] = useState(false)
   const locatingRef = useRef(false)
@@ -57,9 +64,11 @@ export function FindCoachPage() {
   const showMap = view === 'map' && !mapUnavailable
   const reference = referencePoint(gps, showMap ? settledView?.center ?? null : null)
   // "Nearest" waits for a location; meanwhile the recommended order is shown.
-  const sort = filters.sort === 'distance' && !reference ? 'recommended' : filters.sort
+  const baseSort = filters.sort === 'distance' && !reference ? 'recommended' : filters.sort
+  // A price order (chosen in the filters) needs a price unit; without one the chosen pill applies.
+  const sort = advanced.priceSort && advanced.price_unit ? advanced.priceSort : baseSort
   const query: DirectoryFilters = {
-    ...filters, q: search, sort,
+    ...filters, ...advancedQuery(advanced), q: search, sort,
     ...(reference ? { lat: reference.lat, lon: reference.lon } : {}),
     ...(showMap && settledView ? { bbox: bboxParam(settledView.bounds) } : {}),
   }
@@ -67,7 +76,7 @@ export function FindCoachPage() {
   const rows = directory.data?.coaches ?? []
   const pins: DiscoveryPin[] = rows.flatMap((c) => c.location
     ? [{ id: c.id, name: c.name, photo: coachPhotoPath(c), location: c.location, rating: c.rating?.average ?? null,
-        price: startingLabel(c.pricing, t, getFormatLocale()) }] : [])
+        price: startingLabel(shownPricing(c), t, getFormatLocale()) }] : [])
   const chosen = selected ? rows.find((c) => c.id === selected) ?? null : null
 
   const locate = useCallback(async (fly: boolean) => {
@@ -96,17 +105,23 @@ export function FindCoachPage() {
 
   const chooseSort = (next: DirectorySort) => {
     set({ sort: next })
+    setAdvanced((a) => ({ ...a, priceSort: '' }))
     if (next === 'distance' && !gps && !showMap) void locate(false)
   }
   const setView = (next: 'list' | 'map') => {
     setSelected(null)
     setParams(next === 'map' ? { view: 'map' } : {}, { replace: true })
   }
-  const filtered = !!(filters.mode || filters.specialty || filters.q)
+  const advancedOn = activeCount(advanced)
+  const filtered = !!(filters.mode || filters.specialty || filters.q || advancedOn)
+  const clearAll = () => { setFilters(NO_FILTERS); setAdvanced(NO_ADVANCED) }
 
   return (
     <div className="flex min-h-full flex-col pb-6">
-      <ScreenHeader title={t('coachSpace.directory.title')} onBack={() => navigate('/trener')} />
+      <ScreenHeader title={t('coachSpace.directory.title')} onBack={() => navigate('/trener')}
+        action={<Link to="/treneri/omiljeni" aria-label={t('coachSpace.favorites.title')} className="grid size-11 place-items-center rounded-full text-rose-500 active:bg-line">
+          <svg aria-hidden viewBox="0 0 24 24" className="size-6" fill="currentColor"><path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2Z" /></svg>
+        </Link>} />
       <div className="mx-auto flex w-full max-w-xl flex-col gap-2 px-3 py-2">
         <div className="flex items-center gap-2">
           <label className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-xl bg-card px-3 ring-1 ring-line">
@@ -122,9 +137,15 @@ export function FindCoachPage() {
           </div>
         </div>
         <div role="group" aria-label={t('coachSpace.discovery.sortLabel')} className="flex gap-1.5 overflow-x-auto pb-0.5">
+          <button type="button" onClick={() => setSheetOpen(true)} aria-haspopup="dialog"
+            className={`flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold ring-1 ${advancedOn || sort !== baseSort ? 'bg-ink text-white ring-ink' : 'bg-card text-ink ring-line'}`}>
+            <svg aria-hidden viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
+            {t('coachSpace.filters.button')}
+            {advancedOn > 0 && <span className="grid min-w-5 place-items-center rounded-full bg-accent px-1 text-xs text-black">{advancedOn}</span>}
+          </button>
           {SORTS.map((s) => (
-            <button key={s} type="button" aria-pressed={filters.sort === s} onClick={() => chooseSort(s)}
-              className={`min-h-10 shrink-0 rounded-full px-3.5 text-sm font-semibold ring-1 ${filters.sort === s ? 'bg-accent text-black ring-accent' : 'bg-card text-ink ring-line'}`}>
+            <button key={s} type="button" aria-pressed={sort === s} onClick={() => chooseSort(s)}
+              className={`min-h-10 shrink-0 rounded-full px-3.5 text-sm font-semibold ring-1 ${sort === s ? 'bg-accent text-black ring-accent' : 'bg-card text-ink ring-line'}`}>
               {t(`coachSpace.discovery.sort_${s}`)}
             </button>
           ))}
@@ -143,7 +164,11 @@ export function FindCoachPage() {
         {filters.sort === 'distance' && !reference && !locating && <p className="px-1 text-xs text-muted">{t('coachSpace.discovery.distanceNeedsLocation')}</p>}
         {locationError && <p role="alert" className="px-1 text-xs text-danger">{t(`coachSpace.discovery.location_${locationError}`)}</p>}
         {mapUnavailable && view === 'map' && <p role="status" className="px-1 text-xs text-muted">{t('coachSpace.discovery.mapUnavailable')}</p>}
+        {sort !== baseSort && advanced.price_unit && (
+          <p className="px-1 text-xs text-muted">{t(`coachSpace.filters.sortedBy_${sort}`, { unit: t(`coachSpace.pricing.unit_${advanced.price_unit}`), currency: advanced.currency })}</p>
+        )}
       </div>
+      {sheetOpen && <DirectoryFilterSheet value={advanced} onClose={() => setSheetOpen(false)} onApply={(next) => { setAdvanced(next); setSheetOpen(false) }} />}
 
       {showMap ? (
         <div className="relative mx-3 h-[calc(100dvh-15.5rem)] min-h-[360px] overflow-hidden rounded-2xl ring-1 ring-line">
@@ -178,7 +203,8 @@ export function FindCoachPage() {
           {directory.data?.coaches.length === 0 && (
             <Card className="text-center">
               <p className="font-semibold">{filtered ? t('coachSpace.directory.noMatch') : t('coachSpace.directory.empty')}</p>
-              {filtered && <Button variant="ghost" className="mt-2" onClick={() => setFilters(NO_FILTERS)}>{t('coachSpace.directory.clearFilters')}</Button>}
+              {advanced.favorites && !filters.q && advancedOn === 1 && <p className="mt-1 text-sm text-muted">{t('coachSpace.favorites.noneInDirectory')}</p>}
+              {filtered && <Button variant="ghost" className="mt-2" onClick={clearAll}>{t('coachSpace.directory.clearFilters')}</Button>}
             </Card>
           )}
           <ul className="flex flex-col gap-2">{rows.map((coach) => <CoachRow key={coach.id} coach={coach} fromUser={!!gps} />)}</ul>
@@ -218,30 +244,37 @@ function SelectedCoach({ coach, fromUser, onClose }: { coach: DirectoryCoach; fr
         <div className="min-w-0 flex-1">
           <p className="truncate text-base font-bold">{coach.name}</p>
           <RatingLine coach={coach} />
-          <PriceTag pricing={coach.pricing} compact />
+          <PriceTag pricing={shownPricing(coach)} compact />
           <p className="text-xs text-muted">{[distance, coach.years_experience != null ? t('coachSpace.card.years', { count: coach.years_experience }) : null, coach.gym_name].filter(Boolean).join(' · ')}</p>
         </div>
+        <FavoriteButton coachId={coach.id} name={coach.name} favorite={!!coach.favorite} />
         <button type="button" aria-label={t('coachSpace.discovery.close')} onClick={onClose} className="grid size-11 shrink-0 place-items-center rounded-full bg-surface text-xl">×</button>
       </div>
       {coach.specialties.length > 0 && <div className="mt-2 flex flex-wrap gap-1">{coach.specialties.slice(0, 3).map((s) => <span key={s} className="rounded-full bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand-dark">{t(`coachSpace.specialty.${s}`)}</span>)}</div>}
-      <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-muted"><span aria-hidden className={`size-2 rounded-full ${coach.accepting_clients ? 'bg-emerald-500' : 'bg-muted'}`} />{t(coach.accepting_clients ? 'coachSpace.directory.acceptingNew' : 'coachSpace.directory.notAccepting')}</p>
+      <AvailabilityBadge coach={coach} className="mt-2" />
       <Link to={`/treneri/${coach.id}`} className="app-button mt-2 flex min-h-11 items-center justify-center rounded-xl bg-accent px-3 text-sm font-bold text-black">{t('coachSpace.discovery.viewProfile')} ›</Link>
     </section>
   )
 }
 
-function CoachRow({ coach, fromUser = false }: { coach: DirectoryCoach; fromUser?: boolean }) {
+/** The card shows the price the filter compared when there is one, else the coach's starting price. */
+function shownPricing(coach: DirectoryCoach) {
+  if (!coach.matched_price) return coach.pricing
+  return { starting: coach.matched_price, on_request: false, free_consultation: !!coach.pricing?.free_consultation, services: coach.pricing?.services ?? 1 }
+}
+
+export function CoachRow({ coach, fromUser = false }: { coach: DirectoryCoach; fromUser?: boolean }) {
   const { t } = useTranslation()
   const place = [coach.gym_name, coach.city].filter(Boolean).join(', ')
   const distance = distanceText(coach, fromUser, t)
   return (
-    <li>
-      <Link to={`/treneri/${coach.id}`} className="app-card flex gap-3 !p-4 active:bg-brand-soft">
+    <li className="relative">
+      <Link to={`/treneri/${coach.id}`} className="app-card flex gap-3 !p-4 !pr-12 active:bg-brand-soft">
         <Avatar name={coach.name || '?'} size="lg" photo={coachPhotoPath(coach)} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-lg font-bold">{coach.name}</span>
           <RatingLine coach={coach} />
-          <PriceTag pricing={coach.pricing} />
+          <PriceTag pricing={shownPricing(coach)} />
           <span className="block text-sm text-muted">
             {[
               coach.years_experience != null ? t('coachSpace.card.years', { count: coach.years_experience }) : null,
@@ -257,10 +290,11 @@ function CoachRow({ coach, fromUser = false }: { coach: DirectoryCoach; fromUser
               ))}
             </span>
           )}
-          {!coach.accepting_clients && <span className="mt-2 block text-xs font-semibold text-muted">{t('coachSpace.directory.notAccepting')}</span>}
+          <AvailabilityBadge coach={coach} className="mt-2" />
         </span>
         <span className="self-center text-muted" aria-hidden>›</span>
       </Link>
+      <FavoriteButton coachId={coach.id} name={coach.name} favorite={!!coach.favorite} className="absolute right-1.5 top-1.5" />
     </li>
   )
 }
@@ -322,10 +356,11 @@ export function CoachPublicPage() {
 
   return (
     <div className="min-h-full pb-10">
-      <ScreenHeader title={coach.name} onBack={back} />
+      <ScreenHeader title={coach.name} onBack={back} action={<FavoriteButton coachId={coach.id} name={coach.name} favorite={!!coach.favorite} />} />
       <div className="mx-auto flex max-w-xl flex-col gap-3 p-4">
         <Card>
           <CoachCardView coach={coach} />
+          <AvailabilityBadge coach={coach} withNote className="mt-3" />
           <p className="mt-3 text-xs text-muted">{t('coachSpace.directory.addressLater')}</p>
         </Card>
         <PriceList services={page.data.services ?? []} />
@@ -347,6 +382,9 @@ export function CoachPublicPage() {
           </Card>
         ) : (
           <Card title={t('coachSpace.directory.askTitle')}>
+            {availabilityOf(coach).status === 'waitlist' && (
+              <p className="mb-3 rounded-xl bg-surface p-3 text-sm">{t('coachSpace.availability.waitlistRequest')}</p>
+            )}
             {request?.status === 'declined' && (
               <p className="mb-3 rounded-xl bg-surface p-3 text-sm">{t('coachSpace.directory.declinedBefore')}</p>
             )}

@@ -1,5 +1,6 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { CoachService, PricingSummary } from './pricing'
+import type { Availability } from './availabilityModel'
+import type { BillingPeriod, ComparablePrice, CoachService, Currency, PricingSummary, ServiceCategory } from './pricing'
 
 import { api } from '../../lib/api'
 import type { Point } from './geo'
@@ -12,14 +13,23 @@ export interface DirectoryCoach extends CoachCard {
   distance_km?: number
   /** Average stars of visible reviews (null without any) and how many; absent from older servers. */
   rating?: Rating
-  /** The lowest visible price with its unit; null without a price list, absent from older servers. */
+  /** The representative visible price with its unit; null without a price list, absent from older servers. */
   pricing?: PricingSummary | null
+  /** How open to new clients; older servers send only accepting_clients. */
+  availability?: Availability
+  /** Whether this athlete saved the coach (private to him). */
+  favorite?: boolean
+  /** With a price filter: the coach's lowest price that the filter compares. */
+  matched_price?: ComparablePrice | null
 }
 
 export interface Rating { average: number | null; count: number }
 
-/** recommended: taking clients, then best rated; distance: nearest first (needs lat/lon); rating: best rated. */
-export type DirectorySort = 'recommended' | 'distance' | 'rating'
+/**
+ * recommended: taking clients, then best rated; distance: nearest first (needs lat/lon); rating: best
+ * rated; price_asc / price_desc: by the price the price filter compares (needs price_unit).
+ */
+export type DirectorySort = 'recommended' | 'distance' | 'rating' | 'price_asc' | 'price_desc'
 
 export interface DirectoryFilters {
   city?: string
@@ -34,7 +44,19 @@ export interface DirectoryFilters {
   bbox?: string
   /** Older fixed radius; the new map uses bbox instead. */
   radius_km?: number
+  /** Kinds of service, comma separated: coaches offering at least one of them. */
+  service?: string
+  /** Prices compare only within one unit and one currency (no conversion). */
+  price_unit?: BillingPeriod | ''
+  currency?: Currency
+  price_min?: string
+  price_max?: string
+  free_consultation?: '1' | ''
+  accepting?: '1' | ''
+  favorites?: '1' | ''
 }
+
+export type { ServiceCategory }
 
 export interface Directory {
   coaches: DirectoryCoach[]

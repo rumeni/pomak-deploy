@@ -21,7 +21,7 @@ class DirectoryTestCase(APITestCase):
         CoachProfile.objects.create(
             user=user, years_experience=5, specialties=list(specialties), work_mode=mode, city=city,
             gym_name='Teretana Pomak', address='Bulevar 1', bio='Snaga.', completed_at=timezone.now(),
-            listed=listed, accepting_clients=accepting,
+            listed=listed, accepting_clients=accepting, availability='open' if accepting else 'closed',
         )
         return user
 

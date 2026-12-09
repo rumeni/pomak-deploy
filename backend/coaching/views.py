@@ -160,7 +160,20 @@ def access_facts(connection):
     }
 
 
+_UNSET = object()
+
+
+def with_photo_versions(users):
+    """Lists of coaches: each picture's version in the same query (photo_version reads it)."""
+    from django.db.models import OuterRef, Subquery
+
+    return users.annotate(photo_updated=Subquery(CoachPhoto.objects.filter(user=OuterRef('pk')).values('updated_at')[:1]))
+
+
 def photo_version(user):
+    cached = getattr(user, 'photo_updated', _UNSET)
+    if cached is not _UNSET:
+        return cached
     return CoachPhoto.objects.filter(user=user).values_list('updated_at', flat=True).first()
 
 
@@ -178,7 +191,11 @@ def notify_message(connection, sender, message):
 
 def coach_card(user):
     """What a client may see about a coach: never the email or anything private."""
-    profile = CoachProfile.objects.filter(user=user).first()
+    # The profile loaded with the user (select_related) when the caller did so: no query per coach.
+    try:
+        profile = user.coach_profile
+    except CoachProfile.DoesNotExist:
+        profile = None
     return {
         'id': str(user.id),
         'name': display_name(user),
@@ -314,21 +331,42 @@ class CoachProfileSerializer(serializers.ModelSerializer):
     )
     # The starting questions send complete=true; their answers are then required.
     complete = serializers.BooleanField(write_only=True, required=False, default=False)
+    open_spots = serializers.IntegerField(min_value=1, max_value=CoachProfile.MAX_OPEN_SPOTS, required=False, allow_null=True)
+    availability_note = serializers.CharField(max_length=140, required=False, allow_blank=True, trim_whitespace=True)
 
     class Meta:
         model = CoachProfile
         fields = [
             'years_experience', 'specialties', 'qualifications', 'bio', 'work_mode',
             'gym_name', 'city', 'address', 'public_latitude', 'public_longitude',
-            'listed', 'accepting_clients', 'completed_at', 'complete',
+            'listed', 'accepting_clients', 'availability', 'open_spots', 'availability_note', 'completed_at', 'complete',
         ]
         read_only_fields = ['completed_at']
 
     def validate_specialties(self, value):
         return list(dict.fromkeys(value))
 
+    def validate_availability_fields(self, attrs, current):
+        """Availability is the truth; accepting_clients follows it (older apps send only the flag)."""
+        if 'availability' in attrs:
+            attrs['accepting_clients'] = attrs['availability'] != CoachProfile.Availability.CLOSED
+        elif 'accepting_clients' in attrs:
+            was = current.get('availability') or CoachProfile.Availability.OPEN
+            if not attrs['accepting_clients']:
+                attrs['availability'] = CoachProfile.Availability.CLOSED
+            elif was == CoachProfile.Availability.CLOSED:
+                attrs['availability'] = CoachProfile.Availability.OPEN
+        availability = attrs.get('availability', current.get('availability') or CoachProfile.Availability.OPEN)
+        # Places left only make sense while "limited"; any other state clears them.
+        if availability != CoachProfile.Availability.LIMITED:
+            if attrs.get('open_spots') is not None:
+                raise serializers.ValidationError({'open_spots': _('Places left go with "a few places left".')})
+            if current.get('open_spots') is not None or 'open_spots' in attrs:
+                attrs['open_spots'] = None
+
     def validate(self, attrs):
         current = {f: getattr(self.instance, f) for f in self.Meta.fields if f != 'complete'} if self.instance else {}
+        self.validate_availability_fields(attrs, current)
         merged = {**current, **attrs}
         from .location import coordinates
 
@@ -370,6 +408,7 @@ def profile_response(user, profile):
     data = CoachProfileSerializer(profile).data if profile else {
         'years_experience': None, 'completed_at': None, 'specialties': [], 'qualifications': '', 'bio': '',
         'work_mode': '', 'gym_name': '', 'city': '', 'address': '', 'listed': False, 'accepting_clients': True,
+        'availability': CoachProfile.Availability.OPEN, 'open_spots': None, 'availability_note': '',
         'public_latitude': None, 'public_longitude': None,
     }
     return {**data, 'id': str(user.id), 'name': display_name(user), 'photo': photo_version(user),

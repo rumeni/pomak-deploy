@@ -120,3 +120,20 @@ class PriceListRaceTests(TransactionTestCase):
         self.assertEqual(self.race(other_coach_saves, post), 400)
         self.assertEqual(CoachService.objects.get(pk=shared_id).coach, other)
         self.assertEqual(CoachService.objects.filter(coach=self.coach).count(), 1)
+
+
+class FavoriteRaceTests(PriceListRaceTests):
+    def test_saving_the_same_coach_twice_at_once(self):
+        from coaching.models import FavoriteCoach
+        athlete = User.objects.create_user('race-athlete@example.test', 'a-strong-password')
+
+        def other_device_saves():
+            FavoriteCoach.objects.create(user=athlete, coach=self.coach)
+
+        from coaching.models import CoachProfile
+        CoachProfile.objects.create(user=self.coach, years_experience=3, specialties=['strength'], work_mode='online',
+                                    completed_at='2026-01-01T00:00:00Z', listed=True)
+        put = lambda: self.api(athlete).put(f'/api/coach/favorites/{self.coach.pk}/').status_code  # noqa: E731
+        # No server error and still one row: the second save sees the first one's outcome.
+        self.assertIn(self.race(other_device_saves, put), (200, 201))
+        self.assertEqual(FavoriteCoach.objects.filter(user=athlete, coach=self.coach).count(), 1)

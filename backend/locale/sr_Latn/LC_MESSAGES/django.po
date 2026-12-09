@@ -1221,3 +1221,44 @@ msgstr "Cenovnik može imati najviše %(count)d usluga."
 
 msgid "The list changed meanwhile. Reload it and try again."
 msgstr "Lista se u međuvremenu promenila. Osveži je i pokušaj ponovo."
+
+msgid "Taking new clients"
+msgstr "Prima nove klijente"
+
+msgid "A few places left"
+msgstr "Još nekoliko slobodnih mesta"
+
+msgid "Waiting list"
+msgstr "Lista čekanja"
+
+msgid "Not taking new clients"
+msgstr "Trenutno ne prima nove klijente"
+
+msgid "Places left go with \"a few places left\"."
+msgstr "Broj slobodnih mesta ide uz „još nekoliko slobodnih mesta”."
+
+#, python-format
+msgid "Enter a price between 0 and %(max)s."
+msgstr "Unesi cenu između 0 i %(max)s."
+
+msgid "Unknown kind of service."
+msgstr "Nepoznata vrsta usluge."
+
+msgid "Choose what the price is for (per session, monthly...)."
+msgstr "Izaberi za šta je cena (po treningu, mesečno...)."
+
+msgid "Unknown billing period."
+msgstr "Nepoznat period naplate."
+
+msgid "Unknown currency."
+msgstr "Nepoznata valuta."
+
+msgid "The highest price is below the lowest."
+msgstr "Najviša cena je manja od najniže."
+
+msgid "You cannot save yourself."
+msgstr "Ne možeš da sačuvaš sebe."
+
+#, python-format
+msgid "At most %(count)d favorite coaches."
+msgstr "Najviše %(count)d omiljenih trenera."
