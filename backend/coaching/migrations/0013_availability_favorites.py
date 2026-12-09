@@ -56,7 +56,7 @@ class Migration(migrations.Migration):
         migrations.RunSQL(
             sql="""
                 CREATE FUNCTION coaching_sync_legacy_availability() RETURNS trigger
-                LANGUAGE plpgsql AS $
+                LANGUAGE plpgsql AS $pomak_availability$
                 BEGIN
                     IF TG_OP = 'INSERT' THEN
                         IF NEW.availability = 'open' AND NOT NEW.accepting_clients THEN
@@ -73,7 +73,7 @@ class Migration(migrations.Migration):
                     END IF;
                     RETURN NEW;
                 END;
-                $;
+                $pomak_availability$;
                 CREATE TRIGGER coaching_sync_legacy_availability
                 BEFORE INSERT OR UPDATE ON coaching_coachprofile
                 FOR EACH ROW EXECUTE FUNCTION coaching_sync_legacy_availability();
