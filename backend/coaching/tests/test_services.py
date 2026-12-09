@@ -1,11 +1,12 @@
 import uuid
+from decimal import Decimal
 
-from django.db import connection
+from django.db import IntegrityError, connection, transaction
 from django.test.utils import CaptureQueriesContext
 
 from accounts.export import collect
 from accounts.models import User
-from coaching.models import CoachService
+from coaching.models import SERVICE_BILLING, SERVICE_CATEGORIES, SERVICE_CURRENCIES, CoachService
 from coaching.tests.test_directory import DirectoryTestCase
 
 
@@ -110,25 +111,57 @@ class PublicPriceTests(ServiceTestCase):
         self.assertEqual([s['name'] for s in page['services']], ['Prvi', 'Paket'])
         self.assertNotIn('visible', page['services'][0])
 
-    def test_card_starting_price_with_its_unit(self):
+    def test_card_starting_price_names_what_it_is_for(self):
         self.assertIsNone(self.card(self.ana)['pricing'])  # no price list yet
         self.as_user(self.ana)
         self.add(category='online_coaching', price='5000', billing_period='monthly', duration_minutes=None)
         self.add(price='2000', free_consultation=True)
         self.add(category='package', price='15000', billing_period='per_package', sessions_count=10)
         pricing = self.card(self.ana)['pricing']
-        self.assertEqual(pricing['starting'], {'amount': '2000.00', 'currency': 'RSD', 'billing_period': 'per_session', 'sessions_count': None, 'from': True})
+        # The coach's first priced service leads; the cheaper single session is not "the" price of
+        # a monthly plan, so it does not replace it.
+        self.assertEqual(pricing['starting'], {
+            'category': 'online_coaching', 'amount': '5000.00', 'currency': 'RSD', 'billing_period': 'monthly',
+            'sessions_count': None, 'from': False,
+        })
+        self.assertEqual([(p['category'], p['billing_period'], p['amount']) for p in pricing['prices']], [
+            ('individual', 'per_session', '2000.00'), ('package', 'per_package', '15000.00'), ('online_coaching', 'monthly', '5000.00'),
+        ])
         self.assertTrue(pricing['free_consultation'])
         self.assertEqual(pricing['services'], 3)
 
+    def test_only_comparable_prices_are_compared(self):
+        self.add(name='Individualni', price='2500')
+        self.add(name='Grupni', category='group', price='1200')  # same unit, other kind of service
+        self.add(name='Plan', category='nutrition_plan', price='900', billing_period='one_time', duration_minutes=None)
+        starting = self.card(self.ana)['pricing']['starting']
+        self.assertEqual((starting['category'], starting['amount'], starting['from']), ('individual', '2500.00', False))
+        # A second individual session at a lower price: the lowest of the two, as "from".
+        self.as_user(self.ana)
+        self.add(name='Kraći individualni', price='1800', duration_minutes=45)
+        starting = self.card(self.ana)['pricing']['starting']
+        self.assertEqual((starting['category'], starting['amount'], starting['from']), ('individual', '1800.00', True))
+
     def test_currencies_are_never_compared(self):
-        # 20 EUR is not "cheaper" than 1,500 RSD: RSD prices are compared among themselves first.
+        # 20 EUR is neither "cheaper" nor "dearer" than 1,500 RSD: each currency is its own group.
         self.add(price='20', currency='EUR')
         self.add(price='1500')
-        self.assertEqual(self.card(self.ana)['pricing']['starting']['currency'], 'RSD')
-        CoachService.objects.filter(coach=self.ana, currency='RSD').delete()
-        starting = self.card(self.ana)['pricing']['starting']
-        self.assertEqual((starting['amount'], starting['currency'], starting['from']), ('20.00', 'EUR', False))
+        pricing = self.card(self.ana)['pricing']
+        self.assertEqual((pricing['starting']['amount'], pricing['starting']['currency'], pricing['starting']['from']), ('20.00', 'EUR', False))
+        self.assertEqual([(p['currency'], p['amount']) for p in pricing['prices']], [('RSD', '1500.00'), ('EUR', '20.00')])
+
+    def test_the_coach_order_decides_what_leads(self):
+        plan = self.add(category='training_plan', price='4000', billing_period='one_time', duration_minutes=None).data['id']
+        session = self.add(price='2000').data['id']
+        self.assertEqual(self.card(self.ana)['pricing']['starting']['category'], 'training_plan')
+        self.as_user(self.ana)
+        self.client.put('/api/coach/services/order/', {'ids': [session, plan]}, format='json')
+        self.assertEqual(self.card(self.ana)['pricing']['starting']['category'], 'individual')
+        # An on-request service first does not lead: the first one with an amount does.
+        self.as_user(self.ana)
+        asked = self.add(price_type='on_request', price=None).data['id']
+        self.client.put('/api/coach/services/order/', {'ids': [asked, plan, session]}, format='json')
+        self.assertEqual(self.card(self.ana)['pricing']['starting']['category'], 'training_plan')
 
     def test_only_on_request_and_hidden_prices(self):
         self.add(price_type='on_request', price=None)
@@ -155,3 +188,42 @@ class PublicPriceTests(ServiceTestCase):
         self.assertTrue(all(c['pricing'] for c in data['coaches']))
         # The same coaches, now each with a price list: not a single query more (one prefetch).
         self.assertEqual(len(with_prices.captured_queries), len(without_prices.captured_queries))
+
+
+class DatabaseRulesTests(DirectoryTestCase):
+    """The rules hold in the database itself, not only in the API (admin, scripts, bugs)."""
+
+    def make(self, **extra):
+        fields = {'coach': self.ana, 'category': 'individual', 'name': 'T', 'price_type': 'fixed', 'price': Decimal('100'),
+                  'billing_period': 'per_session', **extra}
+        with transaction.atomic():
+            return CoachService.objects.create(**fields)
+
+    def test_valid_rows_are_accepted(self):
+        self.make()
+        self.make(price_type='on_request', price=None)
+        self.make(price_type='from', price=CoachService.MAX_PRICE, currency='EUR')
+        self.make(category='package', billing_period='per_package', sessions_count=2, duration_minutes=5)
+
+    def test_invalid_rows_are_refused(self):
+        bad = [
+            {'price': None},  # an exact price without an amount (a CHECK passes on NULL unless spelled out)
+            {'price_type': 'from', 'price': None},
+            {'price_type': 'on_request', 'price': Decimal('100')},
+            {'price': Decimal('0')}, {'price': Decimal('-1')}, {'price': CoachService.MAX_PRICE + 1},
+            {'price_type': 'free'}, {'category': 'massage'}, {'currency': 'USD'}, {'billing_period': 'daily'},
+            {'name': ''}, {'duration_minutes': 4}, {'duration_minutes': 601}, {'sessions_count': 0}, {'sessions_count': 501},
+            {'category': 'package', 'billing_period': 'per_package', 'sessions_count': None},
+            {'category': 'package', 'billing_period': 'per_package', 'sessions_count': 1},
+            {'category': 'package', 'sessions_count': None},
+            {'billing_period': 'per_package', 'sessions_count': None},
+        ]
+        for extra in bad:
+            with self.subTest(extra=extra), self.assertRaises(IntegrityError):
+                self.make(**extra)
+        self.assertFalse(CoachService.objects.exists())
+
+    def test_the_database_lists_match_the_choices(self):
+        self.assertEqual([c.value for c in CoachService.Category], SERVICE_CATEGORIES)
+        self.assertEqual([c.value for c in CoachService.Currency], SERVICE_CURRENCIES)
+        self.assertEqual([c.value for c in CoachService.Billing], SERVICE_BILLING)

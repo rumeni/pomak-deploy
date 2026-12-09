@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Card } from '../../components/ui'
 import { getFormatLocale } from '../../lib/format'
 import {
-  formatPrice, groupServices, perSessionText, startingText, unitText,
+  formatPrice, groupServices, perSessionText, startingCategory, startingText, unitText,
   type CoachService, type PricingSummary, type ServiceGroup,
 } from './pricing'
 
@@ -27,10 +27,14 @@ function GroupIcon({ group }: { group: ServiceGroup }) {
 export function PriceTag({ pricing, compact = false }: { pricing?: PricingSummary | null; compact?: boolean }) {
   const { t } = useTranslation()
   const text = startingText(pricing, t, getFormatLocale())
+  const category = startingCategory(pricing, t)
   if (!text) return null
   return (
     <span className={`flex flex-wrap items-center gap-x-2 gap-y-1 ${compact ? 'text-xs' : 'text-sm'}`}>
-      <span className="font-bold tabular-nums text-ink">{text}</span>
+      <span className="min-w-0">
+        {category && <span className="text-muted">{category} · </span>}
+        <span className="whitespace-nowrap font-bold tabular-nums text-ink">{text}</span>
+      </span>
       {pricing?.free_consultation && (
         <span className="rounded-full bg-accent/15 px-2 py-0.5 text-xs font-semibold text-ink">{t('coachSpace.pricing.freeConsultation')}</span>
       )}
@@ -75,7 +79,7 @@ export function ServiceRow({ service }: { service: CoachService }) {
     <li className="rounded-2xl border border-line bg-surface p-3">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="font-semibold">{service.name}</p>
+          <p className="font-semibold [overflow-wrap:anywhere]">{service.name}</p>
           {/* The kind only when the name does not already say it ("Online coaching / Online coaching"). */}
           {category.toLocaleLowerCase() !== service.name.trim().toLocaleLowerCase() && <p className="text-xs text-muted">{category}</p>}
         </div>
@@ -92,7 +96,7 @@ export function ServiceRow({ service }: { service: CoachService }) {
         </div>
       </div>
       {details.length > 0 && <p className="mt-1 text-sm text-muted">{details.join(' · ')}</p>}
-      {service.description && <p className="mt-2 whitespace-pre-wrap text-sm">{service.description}</p>}
+      {service.description && <p className="mt-2 whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">{service.description}</p>}
       {service.free_consultation && (
         <p className="mt-2 inline-flex rounded-full bg-accent/15 px-2.5 py-0.5 text-xs font-semibold">{t('coachSpace.pricing.freeConsultation')}</p>
       )}

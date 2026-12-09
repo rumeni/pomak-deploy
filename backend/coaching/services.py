@@ -1,13 +1,16 @@
 """The coach's public price list: services with informative prices.
 
 A coach adds, edits, hides, deletes and orders his services; athletes see the visible ones on the
-coach's public profile, and the lowest price (with its unit) on the coach's card in the directory
-and on the map. Nothing here takes payments, books sessions or charges anyone.
+coach's public profile, and a starting price on the coach's card in the directory and on the map.
+Nothing here takes payments, books sessions or charges anyone.
+
+Every change to one coach's list (add, edit, delete, reorder) first locks that coach's user row, in
+the same order, so the limit, the positions and each service's fields never interleave.
 """
 
 from decimal import Decimal
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Max, Prefetch
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers, status
@@ -18,12 +21,10 @@ from rest_framework.views import APIView
 from accounts.models import User
 from core.views import require_object_body
 
-from .models import CoachService
+from .models import SERVICE_BILLING, SERVICE_CATEGORIES, SERVICE_CURRENCIES, CoachService
 from .views import coach_only
 
-MAX_PRICE = Decimal('10000000')
-# Sensible defaults the app offers per category (the coach can change every one).
-SESSION_BASED = {CoachService.Category.INDIVIDUAL, CoachService.Category.GROUP}
+MAX_PRICE = CoachService.MAX_PRICE
 
 
 def service_summary(service, *, for_owner=False):
@@ -54,26 +55,48 @@ def public_services(user):
     return services
 
 
+def comparable_prices(services):
+    """The lowest price in each group of services whose amounts mean the same thing: the same
+    category, billing period and currency. A session is never compared with a monthly plan, nor
+    RSD with EUR (there is no conversion). Sorted by category, billing period, then currency, so
+    later price filters can use the list as it is."""
+    groups = {}
+    for service in services:
+        if service.price is not None:
+            groups.setdefault((service.category, service.billing_period, service.currency), []).append(service)
+    prices = []
+    for (category, billing, currency), items in groups.items():
+        best = min(items, key=lambda s: (s.price, s.position, s.created_at))
+        prices.append({
+            'category': category, 'billing_period': billing, 'currency': currency, 'amount': str(best.price),
+            'sessions_count': best.sessions_count,
+            # "From": a starting price, or the lowest of several comparable prices.
+            'from': best.price_type == CoachService.PriceType.FROM or len(items) > 1,
+        })
+    prices.sort(key=lambda p: (SERVICE_CATEGORIES.index(p['category']), SERVICE_BILLING.index(p['billing_period']),
+                               SERVICE_CURRENCIES.index(p['currency'])))
+    return prices
+
+
 def pricing_summary(user):
-    """What a coach's card shows: the lowest visible price with its unit, or "on request", plus
-    whether a free consultation is offered. Prices in RSD are compared among themselves (and EUR
-    only when there is no RSD price): amounts in different currencies are never compared."""
+    """What a coach's card shows, or None without a visible price list.
+
+    `starting` is the representative price: the group of the coach's first priced service in his
+    own order (the coach decides what leads), with the lowest amount in that group. It names its
+    category and billing unit, so "od 1.200 RSD / trening" always says what it is for. `prices`
+    holds every comparable group; `on_request` is true when no visible service shows an amount."""
     services = public_services(user)
     if not services:
         return None
-    priced = [s for s in services if s.price is not None]
+    prices = comparable_prices(services)
     starting = None
-    if priced:
-        same_currency = [s for s in priced if s.currency == CoachService.Currency.RSD] or priced
-        best = min(same_currency, key=lambda s: (s.price, s.position))
-        starting = {
-            'amount': str(best.price), 'currency': best.currency, 'billing_period': best.billing_period,
-            'sessions_count': best.sessions_count,
-            # "From": a starting price, or the lowest of several prices.
-            'from': best.price_type == CoachService.PriceType.FROM or len(priced) > 1,
-        }
+    lead = next((s for s in services if s.price is not None), None)
+    if lead is not None:
+        starting = next(p for p in prices if (p['category'], p['billing_period'], p['currency'])
+                        == (lead.category, lead.billing_period, lead.currency))
     return {
         'starting': starting,
+        'prices': prices,
         'on_request': starting is None,
         'free_consultation': any(s.free_consultation for s in services),
         'services': len(services),
@@ -112,12 +135,10 @@ class ServiceSerializer(serializers.Serializer):
         return attrs
 
 
-def own_service(request, pk):
-    coach_only(request)
-    service = CoachService.objects.filter(pk=pk, coach=request.user).first()
-    if service is None:
-        raise NotFound()
-    return service
+def lock_coach_list(user):
+    """Inside a transaction: hold this coach's price list until it ends. Every add, edit, delete
+    and reorder takes this lock first, so they run one after another for the same coach."""
+    User.objects.select_for_update().filter(pk=user.pk).first()
 
 
 def owner_list(user):
@@ -139,7 +160,7 @@ class CoachServicesView(APIView):
         service_id = serializers.UUIDField(required=False).run_validation(body['id']) if body.get('id') else None
         with transaction.atomic():
             # One change of this coach's list at a time: the limit and positions hold.
-            User.objects.select_for_update().filter(pk=request.user.pk).first()
+            lock_coach_list(request.user)
             if service_id is not None and (existing := CoachService.objects.filter(pk=service_id).first()) is not None:
                 if existing.coach_id != request.user.pk:
                     raise ValidationError({'id': _('This ID is already taken.')})
@@ -149,10 +170,18 @@ class CoachServicesView(APIView):
             if mine.count() >= CoachService.MAX_PER_COACH:
                 raise ValidationError({'detail': _('At most %(count)d services in the price list.') % {'count': CoachService.MAX_PER_COACH}})
             last = mine.aggregate(last=Max('position'))['last']
-            service = CoachService.objects.create(
-                coach=request.user, position=0 if last is None else last + 1, **serializer.validated_data,
-                **({'id': service_id} if service_id is not None else {}),
-            )
+            try:
+                with transaction.atomic():
+                    service = CoachService.objects.create(
+                        coach=request.user, position=0 if last is None else last + 1, **serializer.validated_data,
+                        **({'id': service_id} if service_id is not None else {}),
+                    )
+            except IntegrityError:
+                # Another coach saved a service with the same ID at the same moment (the locks are
+                # per coach): the ID is taken. Anything else is a real error.
+                if service_id is None or not CoachService.objects.filter(pk=service_id).exclude(coach=request.user).exists():
+                    raise
+                raise ValidationError({'id': _('This ID is already taken.')}) from None
         return Response(service_summary(service, for_owner=True), status=status.HTTP_201_CREATED)
 
 
@@ -160,16 +189,29 @@ class CoachServiceView(APIView):
     """PUT: replace a service's details (its place in the list stays). DELETE: remove it."""
 
     def put(self, request, pk):
-        service = own_service(request, pk)
+        coach_only(request)
         serializer = ServiceSerializer(data=require_object_body(request))
         serializer.is_valid(raise_exception=True)
-        for field, value in serializer.validated_data.items():
-            setattr(service, field, value)
-        service.save()
+        with transaction.atomic():
+            lock_coach_list(request.user)
+            # Read after the lock: a delete or reorder that ran first is already visible here.
+            service = CoachService.objects.filter(pk=pk, coach=request.user).first()
+            if service is None:
+                raise NotFound()
+            fields = list(serializer.validated_data)
+            for field in fields:
+                setattr(service, field, serializer.validated_data[field])
+            # Only the details: the place in the list belongs to reordering.
+            service.save(update_fields=[*fields, 'updated_at'])
         return Response(service_summary(service, for_owner=True))
 
     def delete(self, request, pk):
-        own_service(request, pk).delete()
+        coach_only(request)
+        with transaction.atomic():
+            lock_coach_list(request.user)
+            deleted, _rows = CoachService.objects.filter(pk=pk, coach=request.user).delete()
+        if not deleted:
+            raise NotFound()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -186,7 +228,7 @@ class CoachServiceOrderView(APIView):
         serializer.is_valid(raise_exception=True)
         ids = serializer.validated_data['ids']
         with transaction.atomic():
-            User.objects.select_for_update().filter(pk=request.user.pk).first()
+            lock_coach_list(request.user)
             services = {s.id: s for s in CoachService.objects.filter(coach=request.user)}
             if len(ids) != len(set(ids)) or set(ids) != set(services):
                 raise ValidationError({'ids': _('The list changed meanwhile. Reload it and try again.')})

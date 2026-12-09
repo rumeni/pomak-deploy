@@ -2,6 +2,7 @@
 
 import secrets
 from datetime import timedelta
+from decimal import Decimal
 
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
@@ -440,6 +441,14 @@ class CoachReview(TimeStampedModel):
         ]
 
 
+# The highest amount a price list accepts (a sanity bound, not a business rule).
+SERVICE_MAX_PRICE = Decimal('10000000')
+# Choice values, also spelled out for the database checks (a Meta cannot see the model's enums).
+SERVICE_CATEGORIES = ['individual', 'group', 'package', 'online_coaching', 'training_plan', 'nutrition_plan', 'combo', 'custom']
+SERVICE_CURRENCIES = ['RSD', 'EUR']
+SERVICE_BILLING = ['per_session', 'one_time', 'weekly', 'monthly', 'per_package']
+
+
 class CoachService(TimeStampedModel):
     """One service in a coach's public price list (informative only: no payment, no booking).
 
@@ -449,6 +458,7 @@ class CoachService(TimeStampedModel):
     """
 
     MAX_PER_COACH = 30
+    MAX_PRICE = SERVICE_MAX_PRICE
 
     class Category(models.TextChoices):
         INDIVIDUAL = 'individual', _('Individual training')
@@ -494,13 +504,37 @@ class CoachService(TimeStampedModel):
         ordering = ['position', 'created_at']
         indexes = [models.Index(fields=['coach', 'visible', 'position'], name='coach_service_list_idx')]
         constraints = [
-            # On request: never an amount. Exact / from: always a positive amount.
+            # On request: never an amount. Exact / from: always an amount, above zero and at most
+            # MAX_PRICE. `price__isnull=False` is spelled out: a CHECK passes when its expression is
+            # NULL (unknown), so `price > 0` alone would let a NULL price through.
             models.CheckConstraint(
                 condition=(models.Q(price_type='on_request', price__isnull=True)
-                           | (~models.Q(price_type='on_request') & models.Q(price__gt=0))),
+                           | models.Q(price_type__in=['fixed', 'from'], price__isnull=False, price__gt=0, price__lte=SERVICE_MAX_PRICE)),
                 name='coach_service_price_matches_type',
+            ),
+            models.CheckConstraint(condition=models.Q(category__in=SERVICE_CATEGORIES), name='coach_service_category_valid'),
+            models.CheckConstraint(condition=models.Q(currency__in=SERVICE_CURRENCIES), name='coach_service_currency_valid'),
+            models.CheckConstraint(condition=models.Q(billing_period__in=SERVICE_BILLING), name='coach_service_billing_valid'),
+            models.CheckConstraint(condition=~models.Q(name=''), name='coach_service_has_name'),
+            models.CheckConstraint(
+                condition=models.Q(duration_minutes__isnull=True) | models.Q(duration_minutes__gte=5, duration_minutes__lte=600),
+                name='coach_service_duration_range',
+            ),
+            models.CheckConstraint(
+                condition=models.Q(sessions_count__isnull=True) | models.Q(sessions_count__gte=1, sessions_count__lte=500),
+                name='coach_service_sessions_range',
+            ),
+            # A package has at least two sessions; anything paid per package says how many.
+            models.CheckConstraint(
+                condition=~models.Q(category='package') | models.Q(sessions_count__isnull=False, sessions_count__gte=2),
+                name='coach_service_package_sessions',
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(billing_period='per_package') | models.Q(sessions_count__isnull=False),
+                name='coach_service_per_package_sessions',
             ),
         ]
 
     def __str__(self):
         return self.name
+

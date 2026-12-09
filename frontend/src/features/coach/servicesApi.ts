@@ -52,7 +52,11 @@ export function useOrderServices() {
       if (before) qc.setQueryData(MY_SERVICES, ids.map((id) => before.find((s) => s.id === id)).filter(Boolean))
       return { before }
     },
-    onError: (_error, _ids, context) => { if (context?.before) qc.setQueryData(MY_SERVICES, context.before) },
+    // Refused (e.g. the list changed on another device): put the rows back, then load the real list.
+    onError: (_error, _ids, context) => {
+      if (context?.before) qc.setQueryData(MY_SERVICES, context.before)
+      return qc.invalidateQueries({ queryKey: MY_SERVICES })
+    },
     onSuccess: (list) => qc.setQueryData(MY_SERVICES, list),
     onSettled: () => qc.invalidateQueries({ queryKey: ['coach-directory'] }),
   })

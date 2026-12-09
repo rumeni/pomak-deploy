@@ -17,7 +17,7 @@ import {
   type DirectoryCoach, type DirectoryFilters, type DirectorySort, type RequestBlock,
 } from './directoryApi'
 import { PriceList, PriceTag } from './PriceList'
-import { startingText } from './pricing'
+import { startingLabel } from './pricing'
 import { bboxParam, ratingLabel, referencePoint } from './discovery'
 import { currentPoint, SERBIA, type LocationFix } from './geo'
 import { coachPhotoPath } from './pictures'
@@ -67,7 +67,7 @@ export function FindCoachPage() {
   const rows = directory.data?.coaches ?? []
   const pins: DiscoveryPin[] = rows.flatMap((c) => c.location
     ? [{ id: c.id, name: c.name, photo: coachPhotoPath(c), location: c.location, rating: c.rating?.average ?? null,
-        price: startingText(c.pricing, t, getFormatLocale()) }] : [])
+        price: startingLabel(c.pricing, t, getFormatLocale()) }] : [])
   const chosen = selected ? rows.find((c) => c.id === selected) ?? null : null
 
   const locate = useCallback(async (fly: boolean) => {

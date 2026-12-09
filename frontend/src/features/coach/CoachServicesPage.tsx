@@ -54,7 +54,7 @@ export function CoachServicesPage() {
             <li key={service.id} className={`app-card !p-4 ${service.visible ? '' : 'opacity-70'}`}>
               <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1">
-                  <p className="font-semibold">{service.name}</p>
+                  <p className="font-semibold [overflow-wrap:anywhere]">{service.name}</p>
                   {t(`coachSpace.pricing.category_${service.category}`).toLocaleLowerCase() !== service.name.trim().toLocaleLowerCase() && (
                     <p className="text-xs text-muted">{t(`coachSpace.pricing.category_${service.category}`)}</p>
                   )}

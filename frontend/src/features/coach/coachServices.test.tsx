@@ -7,19 +7,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { CoachService } from './pricing'
 
-const server = vi.hoisted(() => ({ services: [] as unknown[], posts: [] as { url: string; body: Record<string, unknown> }[] }))
+const server = vi.hoisted(() => ({ services: [] as unknown[], posts: [] as { url: string; body: Record<string, unknown> }[], gets: 0, refuseOrder: false }))
 
 vi.mock('../../lib/api', () => ({
   api: {
     get: vi.fn(async (url: string) => {
-      if (url === '/coach/services/') return { data: server.services }
+      if (url === '/coach/services/') { server.gets += 1; return { data: server.services } }
       throw new Error(`unexpected GET ${url}`)
     }),
     post: vi.fn(async (url: string, body: Record<string, unknown>) => {
       server.posts.push({ url, body })
       return { data: { ...body, position: 0 } }
     }),
-    put: vi.fn(),
+    put: vi.fn(async (url: string) => {
+      if (url === '/coach/services/order/' && server.refuseOrder) throw new Error('The list changed meanwhile.')
+      throw new Error(`unexpected PUT ${url}`)
+    }),
     delete: vi.fn(),
   },
   errorMessage: () => 'Neuspelo.',
@@ -29,7 +32,7 @@ vi.mock('react-i18next', () => ({
 }))
 vi.mock('../../lib/format', async (original) => ({ ...(await original<object>()), getFormatLocale: () => 'sr-Latn-RS' }))
 
-const { ServiceEditorPage } = await import('./CoachServicesPage')
+const { CoachServicesPage, ServiceEditorPage } = await import('./CoachServicesPage')
 const { PriceList } = await import('./PriceList')
 
 let root: Root
@@ -63,6 +66,8 @@ beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   server.services = []
   server.posts = []
+  server.gets = 0
+  server.refuseOrder = false
   host = document.createElement('div')
   document.body.appendChild(host)
 })
@@ -133,5 +138,26 @@ describe('the public price list', () => {
   it('without services shows nothing at all', async () => {
     await render(<PriceList services={[]} />)
     expect(host.textContent).toBe('')
+  })
+})
+
+describe('ordering the price list', () => {
+  const row = (id: string, name: string, position: number) => ({
+    id, category: 'individual', name, description: '', price_type: 'fixed', price: '2000.00', currency: 'RSD',
+    billing_period: 'per_session', duration_minutes: 60, sessions_count: null, free_consultation: false, visible: true, position,
+  })
+
+  it('a refused move puts the rows back and loads the list again', async () => {
+    server.services = [row('a', 'Prvi', 0), row('b', 'Drugi', 1)]
+    server.refuseOrder = true
+    await render(<CoachServicesPage />)
+    const names = () => [...host.querySelectorAll('li p.font-semibold:not(.tabular-nums)')].map((p) => p.textContent)
+    expect(names()).toEqual(['Prvi', 'Drugi'])
+    const loads = server.gets
+    await act(async () => { host.querySelector<HTMLButtonElement>('button[aria-label="coachSpace.pricing.moveDown(Prvi)"]')!.click() })
+    await settle()
+    expect(names()).toEqual(['Prvi', 'Drugi'])
+    expect(server.gets).toBeGreaterThan(loads)
+    expect(host.textContent).toContain('Neuspelo.')
   })
 })

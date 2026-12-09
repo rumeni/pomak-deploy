@@ -26,9 +26,24 @@ export interface CoachService {
   position?: number
 }
 
-/** What a coach's card shows: the lowest visible price and its unit, or "on request". */
+/** The lowest price among services that compare: same category, billing period and currency. */
+export interface ComparablePrice {
+  category: ServiceCategory
+  amount: string
+  currency: Currency
+  billing_period: BillingPeriod
+  sessions_count: number | null
+  from: boolean
+}
+
+/**
+ * What a coach's card shows. `starting`: the group of the coach's first priced service (he decides
+ * what leads), with its lowest amount; it names its category and unit. `prices`: every group, for
+ * filters. `on_request`: no visible service shows an amount.
+ */
 export interface PricingSummary {
-  starting: { amount: string; currency: Currency; billing_period: BillingPeriod; sessions_count: number | null; from: boolean } | null
+  starting: ComparablePrice | null
+  prices?: ComparablePrice[]
   on_request: boolean
   free_consultation: boolean
   services: number
@@ -58,7 +73,7 @@ export function priceText(service: Pick<CoachService, 'price_type' | 'price' | '
   return service.price_type === 'from' ? t('coachSpace.pricing.from', { price: amount }) : amount
 }
 
-/** For a card: "od 2.000 RSD / trening", or "Cena na upit"; null without a price list. */
+/** For a card: the price, "od 2.000 RSD / trening", or "Cena na upit"; null without a price list. */
 export function startingText(pricing: PricingSummary | null | undefined, t: T, locale: string): string | null {
   if (!pricing) return null
   if (!pricing.starting) return pricing.on_request ? t('coachSpace.pricing.onRequest') : null
@@ -67,12 +82,29 @@ export function startingText(pricing: PricingSummary | null | undefined, t: T, l
   return s.from ? t('coachSpace.pricing.from', { price: amount }) : amount
 }
 
-/** A package's price per session ("1.500 RSD po treningu"), when it has an exact amount. */
+/** What the starting price is for ("Individualni trening"), or null when there is none. */
+export function startingCategory(pricing: PricingSummary | null | undefined, t: T): string | null {
+  return pricing?.starting ? t(`coachSpace.pricing.category_${pricing.starting.category}`) : null
+}
+
+/** For a map pin's list: "Individualni trening · od 2.000 RSD / trening". */
+export function startingLabel(pricing: PricingSummary | null | undefined, t: T, locale: string): string | null {
+  const price = startingText(pricing, t, locale)
+  const category = startingCategory(pricing, t)
+  return price && category ? `${category} · ${price}` : price
+}
+
+/**
+ * A package's price per session: "1.500 RSD po treningu", or "od 1.500 RSD po treningu" when the
+ * package has a starting price. Dinars round to whole amounts, euros to cents; none on request.
+ */
 export function perSessionText(service: CoachService, t: T, locale: string): string | null {
-  if (service.price === null || !service.sessions_count || service.sessions_count < 2) return null
-  if (service.billing_period !== 'per_package') return null
-  const each = Math.round((Number(service.price) / service.sessions_count) * 100) / 100
-  return t('coachSpace.pricing.perSession', { price: formatPrice(each, service.currency, locale) })
+  if (service.price_type === 'on_request' || service.price === null) return null
+  if (!service.sessions_count || service.sessions_count < 2 || service.billing_period !== 'per_package') return null
+  const raw = Number(service.price) / service.sessions_count
+  const each = service.currency === 'RSD' ? Math.round(raw) : Math.round(raw * 100) / 100
+  const price = formatPrice(each, service.currency, locale)
+  return t(service.price_type === 'from' ? 'coachSpace.pricing.perSessionFrom' : 'coachSpace.pricing.perSession', { price })
 }
 
 export type ServiceGroup = 'sessions' | 'packages' | 'recurring' | 'one_time'

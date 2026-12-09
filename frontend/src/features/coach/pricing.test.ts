@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { categoryDefaults, formatPrice, groupServices, parsePriceInput, perSessionText, priceText, startingText, type CoachService } from './pricing'
+import { categoryDefaults, formatPrice, groupServices, parsePriceInput, perSessionText, priceText, startingLabel, startingText, type CoachService } from './pricing'
 
 const t = (key: string, o?: Record<string, unknown>) => (o ? `${key}(${Object.values(o).join(',')})` : key)
 const service = (extra: Partial<CoachService>): CoachService => ({
@@ -35,13 +35,26 @@ describe('the coach price list', () => {
   it('a card shows the starting price, "on request", or nothing without a price list', () => {
     expect(startingText(null, t, 'sr-Latn-RS')).toBeNull()
     expect(startingText({ starting: null, on_request: true, free_consultation: false, services: 1 }, t, 'sr-Latn-RS')).toBe('coachSpace.pricing.onRequest')
-    const card = startingText({ starting: { amount: '5000.00', currency: 'RSD', billing_period: 'monthly', sessions_count: null, from: true }, on_request: false, free_consultation: false, services: 2 }, t, 'sr-Latn-RS')
+    const card = startingText({ starting: { category: 'online_coaching', amount: '5000.00', currency: 'RSD', billing_period: 'monthly', sessions_count: null, from: true }, on_request: false, free_consultation: false, services: 2 }, t, 'sr-Latn-RS')
     expect(card).toMatch(/^coachSpace\.pricing\.from\(5\.000\sRSD coachSpace\.pricing\.unit_monthly\)$/)
   })
 
-  it('a package shows its price per session', () => {
-    const pack = service({ category: 'package', price: '15000.00', billing_period: 'per_package', sessions_count: 10 })
-    expect(perSessionText(pack, t, 'sr-Latn-RS')).toMatch(/1\.500\sRSD/)
+  it('the map list says what the starting price is for', () => {
+    const pricing = { starting: { category: 'individual' as const, amount: '2000.00', currency: 'RSD' as const, billing_period: 'per_session' as const, sessions_count: null, from: false }, on_request: false, free_consultation: false, services: 1 }
+    expect(startingLabel(pricing, t, 'sr-Latn-RS')).toMatch(/^coachSpace\.pricing\.category_individual · 2\.000\sRSD coachSpace\.pricing\.unit_per_session$/)
+    expect(startingLabel({ starting: null, on_request: true, free_consultation: false, services: 1 }, t, 'sr-Latn-RS')).toBe('coachSpace.pricing.onRequest')
+  })
+
+  it('a package shows its price per session, keeping "from" and sensible rounding', () => {
+    const pack = (extra: Partial<CoachService>) => service({ category: 'package', price: '15000.00', billing_period: 'per_package', sessions_count: 10, ...extra })
+    expect(perSessionText(pack({}), t, 'sr-Latn-RS')).toMatch(/^coachSpace\.pricing\.perSession\(1\.500\sRSD\)$/)
+    expect(perSessionText(pack({ price_type: 'from' }), t, 'sr-Latn-RS')).toMatch(/^coachSpace\.pricing\.perSessionFrom\(1\.500\sRSD\)$/)
+    expect(perSessionText(pack({ price_type: 'on_request', price: null }), t, 'sr-Latn-RS')).toBeNull()
+    // Dinars to whole amounts (15.000 / 7 = 2.142,86 → 2.143), euros to cents (100 / 3 → 33,33).
+    expect(perSessionText(pack({ sessions_count: 7 }), t, 'sr-Latn-RS')).toMatch(/\(2\.143\sRSD\)/)
+    expect(perSessionText(pack({ price: '100.00', currency: 'EUR', sessions_count: 3 }), t, 'sr-Latn-RS')).toMatch(/\(33,33\s€\)/)
+    expect(perSessionText(pack({ price: '100.00', currency: 'EUR', sessions_count: 3, price_type: 'from' }), t, 'sr-Latn-RS')).toMatch(/perSessionFrom\(33,33\s€\)/)
+    expect(perSessionText(pack({ price: '120.00', currency: 'EUR', sessions_count: 4 }), t, 'en-GB')).toMatch(/\(€30\)/)
     expect(perSessionText(service({}), t, 'sr-Latn-RS')).toBeNull()
   })
 
