@@ -314,4 +314,9 @@ SR = {
     'At most %(count)d foods in the meal plan.': 'Najviše %(count)d namirnica u planu ishrane.',
     'Choose foods from the shared food database.': 'Izaberi namirnice iz zajedničke baze.',
     'The client has not let you guide his nutrition.': 'Klijent ti nije dozvolio da vodiš njegovu ishranu.',
+    'Unknown sort order.': 'Nepoznat redosled.',
+    'Sorting by distance needs a location.': 'Za redosled po udaljenosti potrebna je lokacija.',
+    'Invalid map area.': 'Neispravna oblast mape.',
+    'You can rate only a coach you have worked with.': 'Možeš da oceniš samo trenera sa kojim radiš ili si radio.',
+    'You can rate the coach after %(days)d days of working together.': 'Trenera možeš da oceniš posle %(days)d dana saradnje.',
 }

@@ -16,7 +16,7 @@ from nutrition.models import Food, MealEntry, NutritionDay, NutritionTarget, Sav
 from scheduling.models import Booking, SessionPackage
 from coaching.models import (
     CoachAssignment, CoachConnection, CoachMessage, CoachNote, CoachProfile, ConnectionRequest, ExerciseInstruction,
-    MealPlanItem,
+    CoachReview, MealPlanItem,
 )
 from progress.models import Goal, Measurement, ProgressPhoto, WeeklyCheckIn
 from training.models import Exercise, Routine, ScheduleDay, SessionExercise, WorkoutSession
@@ -76,6 +76,12 @@ def collect(user) -> dict:
                 {'role': 'coach' if r.coach_id == user.pk else 'client', 'status': r.status, 'message': r.message,
                  'created_at': r.created_at, 'responded_at': r.responded_at}
                 for r in ConnectionRequest.objects.filter(Q(coach=user) | Q(client=user)).order_by('created_at')
+            ],
+            # Coach ratings written by this user, or received as a coach (author by first name, as shown).
+            'coach_reviews': [
+                {'role': 'coach' if r.coach_id == user.pk else 'author', 'rating': r.rating, 'text': r.text,
+                 'created_at': r.created_at, 'updated_at': r.updated_at}
+                for r in CoachReview.objects.filter(Q(coach=user) | Q(author=user)).order_by('created_at')
             ],
             'assigned_routines': list(CoachAssignment.objects.filter(connection__client=user).values('routine__name', 'created_at')),
             # Sessions booked with a coach (as client or as coach).

@@ -4,7 +4,7 @@ import secrets
 from datetime import timedelta
 
 from django.conf import settings
-from django.core.validators import MaxValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -381,3 +381,36 @@ class ConnectionRequest(TimeStampedModel):
             ),
         ]
         indexes = [models.Index(fields=['coach', 'status'], name='coach_request_inbox_idx')]
+
+
+class CoachReview(TimeStampedModel):
+    """An athlete's rating of a coach: 1-5 stars and an optional comment (a confirmed collaboration).
+
+    Only a client whose accepted collaboration with the coach has lasted at least
+    REVIEW_AFTER_DAYS may write one (active or former); one per athlete and coach, also after
+    reconnecting. The author can change or delete it; the coach never can. The coach may answer it
+    publicly once (and change the answer) and report it; an admin can hide a reported review, and a
+    hidden review is not shown or counted. Authors appear by first name only.
+    """
+
+    REVIEW_AFTER_DAYS = 14
+
+    coach = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='coach_reviews')
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='written_coach_reviews')
+    rating = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(5)])
+    text = models.CharField(max_length=500, blank=True)
+    # The coach's public answer.
+    reply = models.CharField(max_length=500, blank=True)
+    replied_at = models.DateTimeField(null=True, blank=True)
+    # The coach reported it as inappropriate; an admin decides (hidden_at hides it from everyone else).
+    reported_at = models.DateTimeField(null=True, blank=True)
+    report_reason = models.CharField(max_length=300, blank=True)
+    hidden_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-updated_at', '-id']
+        constraints = [
+            models.UniqueConstraint(fields=['coach', 'author'], name='one_review_per_coach_and_author'),
+            models.CheckConstraint(condition=models.Q(rating__gte=1, rating__lte=5), name='review_rating_1_to_5'),
+            models.CheckConstraint(condition=~models.Q(coach=models.F('author')), name='review_not_self'),
+        ]

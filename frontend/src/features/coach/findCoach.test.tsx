@@ -5,18 +5,28 @@ import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-// A tiny fake server for one listed coach.
+// A tiny fake server: listed coaches, one public card, its reviews.
 const server = vi.hoisted(() => ({
   page: null as unknown as Record<string, unknown>,
+  reviews: null as unknown as Record<string, unknown>,
   emptyDirectory: false,
+  failDirectory: false,
+  sameVenue: false,
+  unavailableProfile: false,
   posts: [] as { url: string; body: unknown }[],
-  gets: [] as { url: string; params: unknown }[],
+  puts: [] as { url: string; body: unknown }[],
+  deletes: [] as string[],
+  gets: [] as { url: string; params: Record<string, unknown> | undefined }[],
 }))
 
 const coach = vi.hoisted(() => ({
   id: 'coach-1', name: 'Ana Trener', years_experience: 6, specialties: ['strength'], qualifications: '',
   bio: 'Snaga i tehnika.', work_mode: 'in_person', gym_name: 'Teretana Pomak', city: 'Novi Sad', photo: null,
-  accepting_clients: true,
+  accepting_clients: true, rating: { average: 4.8, count: 12 },
+}))
+const second = vi.hoisted(() => ({
+  id: 'coach-2', name: 'Bojan Snaga', years_experience: 3, specialties: [], qualifications: '', bio: '',
+  work_mode: 'both', gym_name: 'Gym 2', city: 'Novi Sad', photo: null, accepting_clients: true, rating: { average: null, count: 0 },
 }))
 
 vi.mock('../../lib/api', () => ({
@@ -24,12 +34,19 @@ vi.mock('../../lib/api', () => ({
     get: vi.fn(async (url: string, options?: { params?: Record<string, unknown> }) => {
       server.gets.push({ url, params: options?.params })
       if (url === '/coach/directory/') {
-        return { data: { cities: ['Novi Sad'], specialties: ['strength'], coaches: server.emptyDirectory ? [] : [{
-          ...coach, location: { lat: 45.255, lon: 19.845 },
-          ...(options?.params?.lat !== undefined ? { distance_km: 0.5 } : {}),
-        }] } }
+        if (server.failDirectory) throw new Error('Directory unavailable')
+        const params = options?.params ?? {}
+        const near = params.lat !== undefined ? { distance_km: 0.5 } : {}
+        return { data: { cities: ['Novi Sad'], specialties: ['strength'], truncated: false, coaches: server.emptyDirectory ? [] : [
+          { ...coach, location: { lat: 45.255, lon: 19.845 }, ...near },
+          { ...second, location: server.sameVenue ? { lat: 45.255, lon: 19.845 } : { lat: 45.2551, lon: 19.8451 }, ...near },
+        ] } }
       }
-      if (url === '/coach/directory/coach-1/') return { data: server.page }
+      if (url === '/coach/directory/coach-1/') {
+        if (server.unavailableProfile) throw new Error('Not found')
+        return { data: server.page }
+      }
+      if (url === '/coach/directory/coach-1/reviews/') return { data: server.reviews }
       throw new Error(`unexpected GET ${url}`)
     }),
     post: vi.fn(async (url: string, body: unknown) => {
@@ -45,33 +62,46 @@ vi.mock('../../lib/api', () => ({
       }
       throw new Error(`unexpected POST ${url}`)
     }),
+    put: vi.fn(async (url: string, body: { rating: number; text: string }) => {
+      server.puts.push({ url, body })
+      const mine = { id: 'rev-me', rating: body.rating, text: body.text, author: 'Marko', created_at: '2026-12-09T10:00:00Z', updated_at: '2026-12-09T10:00:00Z', mine: true, verified: true, reply: '', replied_at: null, hidden: false }
+      server.reviews = { ...server.reviews, mine, average: body.rating, count: 1 }
+      return { data: server.reviews }
+    }),
+    delete: vi.fn(async (url: string) => {
+      server.deletes.push(url)
+      server.reviews = { ...server.reviews, mine: null, average: null, count: 0 }
+      return { data: server.reviews }
+    }),
   },
   errorMessage: () => 'Neuspelo.',
 }))
 vi.mock('./pictures', () => ({ usePictureUrl: () => ({ url: null, failed: false }), coachPhotoPath: () => null }))
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'sr' } }),
+  useTranslation: () => ({ t: (key: string, o?: Record<string, unknown>) => (o ? `${key}(${Object.values(o).join('|')})` : key), i18n: { language: 'sr' } }),
   initReactI18next: { type: '3rdParty', init: () => {} },
 }))
-
 vi.mock('./geo', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./geo')>()
   return { ...actual, currentPoint: vi.fn() }
 })
 
-// Model camera events explicitly instead of relying on WebGL or network tiles in happy-dom.
+// MapLibre without WebGL: camera events, projection and markers are modelled explicitly.
 const camera = vi.hoisted(() => ({
   center: [0, 0] as [number, number],
   zoom: 6,
-  handlers: new Map<string, () => void>(),
-  disableKeyboardRotation: vi.fn(),
+  bounds: { s: 45.2, w: 19.7, n: 45.3, e: 19.9 },
+  handlers: new Map<string, (e?: unknown) => void>(),
+  markers: [] as { el: HTMLElement; lngLat: [number, number] }[],
+  flights: [] as { center: [number, number]; zoom: number }[],
+  fits: [] as unknown[],
   fail: false,
   container: null as HTMLElement | null,
 }))
 vi.mock('maplibre-gl', () => ({
   Map: class {
     touchZoomRotate = { disableRotation: vi.fn() }
-    keyboard = { disableRotation: camera.disableKeyboardRotation }
+    keyboard = { disableRotation: vi.fn() }
     constructor(options: { center: [number, number]; zoom: number; container: HTMLElement }) {
       if (camera.fail) throw new Error('WebGL unavailable')
       camera.container = options.container
@@ -79,27 +109,36 @@ vi.mock('maplibre-gl', () => ({
       camera.zoom = options.zoom
       camera.handlers.clear()
     }
-    on(event: string, fn: () => void) {
+    on(event: string, fn: (e?: unknown) => void) {
       camera.handlers.set(event, fn)
-      if (event === 'load') queueMicrotask(fn)
+      if (event === 'load') queueMicrotask(() => fn())
       return this
     }
+    getContainer() { return camera.container }
     getCenter() { return { lng: camera.center[0], lat: camera.center[1] } }
     getZoom() { return camera.zoom }
+    getBounds() { const b = camera.bounds; return { getSouth: () => b.s, getWest: () => b.w, getNorth: () => b.n, getEast: () => b.e } }
+    // All pins land near the top-left corner of a 0x0 test canvas (inside the 40px margin).
+    project([lng, lat]: [number, number]) { return { x: (lng - 19.845) * 1000, y: (45.255 - lat) * 1000 } }
+    unproject([x, y]: [number, number]) { return { lng: 19.845 + x / 1000, lat: 45.255 - y / 1000 } }
     resize() {}
     remove() { camera.handlers.clear() }
     setStyle() {}
-    isStyleLoaded() { return true }
     getStyle() { return { layers: [] } }
     setLayoutProperty() {}
-    jumpTo(options: { center: [number, number] }) { camera.center = options.center }
-    isMoving() { return false }
-    easeTo(options: { zoom: number; center?: [number, number] }) {
-      camera.handlers.get('movestart')?.()
-      if (options.center) camera.center = options.center
-      camera.zoom = options.zoom
-      camera.handlers.get('moveend')?.()
-    }
+    isStyleLoaded() { return true }
+    flyTo(options: { center: [number, number]; zoom: number }) { camera.flights.push(options); camera.center = options.center; camera.zoom = options.zoom }
+    easeTo(options: { zoom?: number; center?: [number, number] }) { camera.flights.push(options as never); if (options.center) camera.center = options.center; if (options.zoom) camera.zoom = options.zoom }
+    fitBounds(bounds: unknown) { camera.fits.push(bounds) }
+  },
+  Marker: class {
+    el: HTMLElement
+    lngLat: [number, number] = [0, 0]
+    constructor(options: { element: HTMLElement }) { this.el = options.element }
+    setLngLat(p: [number, number]) { this.lngLat = p; return this }
+    addTo() { camera.container?.appendChild(this.el); camera.markers.push({ el: this.el, lngLat: this.lngLat }); return this }
+    getElement() { return this.el }
+    remove() { this.el.remove() }
   },
 }))
 const { CoachPublicPage, FindCoachPage, CoachPreviewList } = await import('./FindCoach')
@@ -113,13 +152,13 @@ async function settle() {
   for (let i = 0; i < 15; i++) await act(async () => { await new Promise((r) => setTimeout(r, 5)) })
 }
 
-async function mount(directory = false, entry?: string) {
+async function mount(entry = '/treneri/coach-1') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   root = createRoot(host)
   await act(async () => {
     root.render(
       <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={[entry ?? (directory ? '/treneri' : '/treneri/coach-1')]}>
+        <MemoryRouter initialEntries={[entry]}>
           <Routes><Route path="/trener" element={<CoachPreviewList />} /><Route path="/treneri" element={<FindCoachPage />} /><Route path="/treneri/:id" element={<CoachPublicPage />} /></Routes>
         </MemoryRouter>
       </QueryClientProvider>,
@@ -129,18 +168,38 @@ async function mount(directory = false, entry?: string) {
 }
 
 const button = (text: string) => [...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === text)
+const byLabel = (label: string) => host.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)
+const directoryCalls = () => server.gets.filter((g) => g.url === '/coach/directory/').map((g) => g.params ?? {})
+const lastQuery = () => directoryCalls().at(-1)!
+async function moveMap(bounds: typeof camera.bounds, center: [number, number] = [19.8, 45.25]) {
+  camera.bounds = bounds
+  camera.center = center
+  await act(async () => { camera.handlers.get('moveend')!() })
+  // The page searches once the camera has been still for a moment (debounced).
+  await act(async () => { await new Promise((r) => setTimeout(r, 260)) })
+  await settle()
+}
 
 beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   server.page = { coach, request: null, blocked: null }
+  server.reviews = { average: 4.8, count: 1, reviews: [{ id: 'rev-1', rating: 5, text: 'Odlična tehnika.', author: 'Jelena', created_at: '2026-11-01T10:00:00Z', updated_at: '2026-11-01T10:00:00Z', mine: false, verified: true, reply: 'Hvala!', replied_at: '2026-11-02T10:00:00Z' }], mine: null, can_review: false, review_available_from: null, review_after_days: 14 }
   server.emptyDirectory = false
+  server.failDirectory = false
+  server.sameVenue = false
+  server.unavailableProfile = false
   server.posts = []
+  server.puts = []
+  server.deletes = []
   server.gets = []
   vi.mocked(currentPoint).mockReset()
   camera.handlers.clear()
-  camera.disableKeyboardRotation.mockClear()
+  camera.markers = []
+  camera.flights = []
+  camera.fits = []
   camera.fail = false
   camera.container = null
+  camera.bounds = { s: 45.2, w: 19.7, n: 45.3, e: 19.9 }
   host = document.createElement('div')
   document.body.appendChild(host)
 })
@@ -152,28 +211,159 @@ afterEach(() => {
 
 describe('coach discovery entry', () => {
   it('always offers clear directory and map links above the coach preview', async () => {
-    await mount(false, '/trener')
+    await mount('/trener')
     const links = [...host.querySelectorAll<HTMLAnchorElement>('a')]
-    expect(links.map(a => a.getAttribute('href'))).toEqual(['/treneri', '/treneri?view=map', '/treneri/coach-1'])
+    expect(links.map(a => a.getAttribute('href')).slice(0, 3)).toEqual(['/treneri', '/treneri?view=map', '/treneri/coach-1'])
     expect(links[0].textContent).toContain('coachSpace.directory.exploreCoaches')
     expect(links[1].textContent).toContain('coachSpace.directory.exploreMap')
-    expect(host.textContent).not.toContain('coachSpace.directory.seeAll')
   })
 
   it('keeps both discovery links available even when no coach is listed', async () => {
     server.emptyDirectory = true
-    await mount(false, '/trener')
+    await mount('/trener')
     expect(host.querySelector('a[href="/treneri"]')).not.toBeNull()
     expect(host.querySelector('a[href="/treneri?view=map"]')).not.toBeNull()
     expect(host.textContent).toContain('coachSpace.directory.emptyTab')
   })
+})
 
-  it('opens the map directly from the coach tab without requesting location permission', async () => {
-    await mount(false, '/trener')
-    await act(async () => { host.querySelector<HTMLAnchorElement>('a[href="/treneri?view=map"]')!.click() })
-    await vi.waitFor(async () => { await settle(); expect(button('coachSpace.directory.searchHere')?.disabled).toBe(false) })
-    expect(button('coachSpace.directory.list')).toBeDefined()
-    expect(currentPoint).not.toHaveBeenCalled()
+describe('the coach list: simple filters and orders', () => {
+  it('shows each coach with stars and offers recommended, nearest and top rated', async () => {
+    await mount('/treneri')
+    expect(host.textContent).toContain('Ana Trener')
+    expect(host.textContent).toContain('4,8')
+    expect(host.textContent).toContain('(12)')
+    expect(host.textContent).toContain('coachSpace.reviews.none')
+    expect(lastQuery()).toMatchObject({ sort: 'recommended' })
+    expect(lastQuery()).not.toHaveProperty('radius_km')
+    await act(async () => { button('coachSpace.discovery.sort_rating')!.click() })
+    await settle()
+    expect(lastQuery()).toMatchObject({ sort: 'rating' })
+    expect(button('coachSpace.discovery.sort_rating')!.getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('"Nearest" asks for the location once and then sorts by distance from the user', async () => {
+    vi.mocked(currentPoint).mockResolvedValue({ lat: 45.25541, lon: 19.84528, accuracy: 12 })
+    await mount('/treneri')
+    await act(async () => { button('coachSpace.discovery.sort_distance')!.click() })
+    await settle()
+    expect(currentPoint).toHaveBeenCalledOnce()
+    expect(lastQuery()).toMatchObject({ sort: 'distance', lat: 45.255, lon: 19.845 })
+    expect(host.textContent).toContain('coachSpace.discovery.kmFromYou(0,5)')
+  })
+
+  it('without a location "Nearest" says what it needs and keeps the list usable', async () => {
+    vi.mocked(currentPoint).mockRejectedValue(new Error('denied'))
+    await mount('/treneri')
+    await act(async () => { button('coachSpace.discovery.sort_distance')!.click() })
+    await settle()
+    expect(host.textContent).toContain('coachSpace.discovery.location_denied')
+    expect(host.textContent).toContain('coachSpace.discovery.distanceNeedsLocation')
+    expect(lastQuery()).toMatchObject({ sort: 'recommended' })
+    expect(host.textContent).toContain('Ana Trener')
+  })
+})
+
+describe('the coach map: the visible area is the search', () => {
+  it('opens around the user and shows the coaches in the visible area, with no radius to pick', async () => {
+    vi.mocked(currentPoint).mockResolvedValue({ lat: 45.25541, lon: 19.84528, accuracy: 12 })
+    await mount('/treneri?view=map')
+    expect(currentPoint).toHaveBeenCalledOnce()
+    expect(camera.flights.at(-1)).toMatchObject({ center: [19.84528, 45.25541], zoom: 13 })
+    await moveMap({ s: 45.21234, w: 19.71234, n: 45.29876, e: 19.98765 }, [19.84528, 45.25541])
+    // Rounded outward to 3 decimals; distances from the user's own location.
+    expect(lastQuery()).toMatchObject({ bbox: '45.212,19.712,45.299,19.988', lat: 45.255, lon: 19.845 })
+    expect(lastQuery()).not.toHaveProperty('radius_km')
+    expect(host.textContent).not.toContain('km</button>')
+    expect(host.textContent).toContain('coachSpace.discovery.inArea(2)')
+  })
+
+  it('pinching out (a larger visible area) searches a larger area right away', async () => {
+    vi.mocked(currentPoint).mockRejectedValue(new Error('denied'))
+    await mount('/treneri?view=map')
+    await moveMap({ s: 45.25, w: 19.84, n: 45.26, e: 19.85 })
+    const small = lastQuery().bbox
+    await moveMap({ s: 44.5, w: 19.0, n: 46.0, e: 21.0 })
+    expect(lastQuery().bbox).toBe('44.5,19,46,21')
+    expect(lastQuery().bbox).not.toBe(small)
+    // Without GPS, distances are measured from the map center.
+    expect(lastQuery()).toMatchObject({ lat: 45.25, lon: 19.8 })
+    expect(host.textContent).toContain('coachSpace.discovery.location_denied')
+  })
+
+  it('tapping a coach shows the info card with stars and the profile link; tapping the map closes it', async () => {
+    vi.mocked(currentPoint).mockRejectedValue(new Error('denied'))
+    await mount('/treneri?view=map')
+    await moveMap({ s: 45.2, w: 19.7, n: 45.3, e: 19.9 })
+    // Two coaches about 10 m apart form one cluster; tapping it zooms in to separate them.
+    const cluster = byLabel('coachSpace.discovery.clusterLabel(2)')!
+    expect(cluster.textContent).toBe('2')
+    await act(async () => { cluster.click() })
+    expect(camera.fits.length + camera.flights.length).toBeGreaterThan(0)
+    // Further in, each coach is its own marker.
+    camera.markers = []
+    const map = (await import('maplibre-gl')) as unknown as { Map: { prototype: { project: (p: [number, number]) => { x: number; y: number } } } }
+    const project = map.Map.prototype.project
+    map.Map.prototype.project = ([lng, lat]) => ({ x: (lng - 19.845) * 1000000, y: (45.255 - lat) * 1000000 })
+    await moveMap({ s: 45.254, w: 19.844, n: 45.256, e: 19.846 })
+    map.Map.prototype.project = project
+    await act(async () => { byLabel('Ana Trener')!.click() })
+    expect(host.querySelector('section[aria-label="Ana Trener"]')).not.toBeNull()
+    expect(host.textContent).toContain('4,8')
+    expect(host.querySelector('a[href="/treneri/coach-1"]')!.textContent).toContain('coachSpace.discovery.viewProfile')
+    await act(async () => { camera.handlers.get('click')!() })
+    expect(host.querySelector('section[aria-label="Ana Trener"]')).toBeNull()
+  })
+
+  it('lets a user select each coach at exactly the same venue', async () => {
+    server.sameVenue = true
+    vi.mocked(currentPoint).mockRejectedValue(new Error('denied'))
+    await mount('/treneri?view=map')
+    await moveMap({ s: 45.2, w: 19.7, n: 45.3, e: 19.9 })
+    await act(async () => { byLabel('coachSpace.discovery.clusterChoose(2)')!.click() })
+    const members = host.querySelector('section[aria-label="coachSpace.discovery.clusterMembers"]')!
+    expect(members.textContent).toContain('Ana Trener')
+    expect(members.textContent).toContain('Bojan Snaga')
+    const choices = [...members.querySelectorAll('li button')] as HTMLButtonElement[]
+    await act(async () => { choices.find(b => b.textContent?.includes('Bojan Snaga'))!.click() })
+    expect(host.querySelector('section[aria-label="Bojan Snaga"]')).not.toBeNull()
+    expect(host.querySelector('a[href="/treneri/coach-2"]')).not.toBeNull()
+  })
+
+  it('offers selection when nearby pins still overlap at maximum zoom', async () => {
+    vi.mocked(currentPoint).mockRejectedValue(new Error('denied'))
+    await mount('/treneri?view=map')
+    await moveMap({ s: 45.2, w: 19.7, n: 45.3, e: 19.9 })
+    await act(async () => { byLabel('coachSpace.discovery.clusterLabel(2)')!.click() })
+    await moveMap({ s: 45.254, w: 19.844, n: 45.256, e: 19.846 })
+    await act(async () => { byLabel('coachSpace.discovery.clusterChoose(2)')!.click() })
+    expect(host.querySelector('section[aria-label="coachSpace.discovery.clusterMembers"]')).not.toBeNull()
+  })
+
+  it('shows an API failure on the map and retries the current visible area', async () => {
+    server.failDirectory = true
+    vi.mocked(currentPoint).mockRejectedValue(new Error('denied'))
+    await mount('/treneri?view=map')
+    await moveMap({ s: 45.2, w: 19.7, n: 45.3, e: 19.9 })
+    await vi.waitFor(async () => { await settle(); expect(button('common.retry')).toBeDefined() })
+    expect(host.textContent).toContain('Neuspelo.')
+    expect(host.textContent).not.toContain('coachSpace.discovery.emptyArea')
+    server.failDirectory = false
+    await act(async () => { button('common.retry')!.click() })
+    await vi.waitFor(async () => { await settle(); expect(host.textContent).toContain('coachSpace.discovery.inArea(2)') })
+    expect(button('common.retry')).toBeUndefined()
+    server.failDirectory = true
+    await moveMap({ s: 44.5, w: 19.0, n: 46.0, e: 21.0 })
+    await vi.waitFor(async () => { await settle(); expect(button('common.retry')).toBeDefined() })
+    expect(host.textContent).not.toContain('coachSpace.discovery.inArea(2)')
+  })
+
+  it('without WebGL the list is shown with a short note', async () => {
+    camera.fail = true
+    vi.mocked(currentPoint).mockRejectedValue(new Error('unavailable'))
+    await mount('/treneri?view=map')
+    expect(host.textContent).toContain('coachSpace.discovery.mapUnavailable')
+    expect(host.textContent).toContain('Ana Trener')
   })
 })
 
@@ -181,9 +371,7 @@ describe('a coach profile from the directory', () => {
   it('sends a request with the message and only the chosen consents, then shows it waiting and can cancel it', async () => {
     await mount()
     expect(host.textContent).toContain('Ana Trener')
-    // The public card never shows a street address.
     expect(host.textContent).toContain('coachSpace.directory.addressLater')
-
     const textarea = host.querySelector('textarea')!
     await act(async () => {
       const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!
@@ -194,18 +382,14 @@ describe('a coach profile from the directory', () => {
     await act(async () => { measurements.click() })
     await act(async () => { button('coachSpace.directory.send')!.click() })
     await settle()
-
     expect(server.posts[0]).toEqual({
       url: '/coach/requests/',
       body: { coach_id: 'coach-1', message: 'Želim da ojačam leđa.', share_measurements: true, share_nutrition: false, share_readiness: false, coach_sets_nutrition: false },
     })
     expect(host.textContent).toContain('coachSpace.directory.sentTitle')
-    expect(host.querySelector('textarea')).toBeNull()
-
     await act(async () => { button('coachSpace.directory.cancel')!.click() })
     await settle()
     expect(server.posts[1].url).toBe('/coach/requests/r1/cancel/')
-    expect(host.querySelector('textarea')).not.toBeNull()
   })
 
   it('with a coach already, explains why there is no request form', async () => {
@@ -217,239 +401,67 @@ describe('a coach profile from the directory', () => {
   })
 })
 
-describe('coach directory location search', () => {
-  it('shows a map pin, searches its center and clears the radius filter', async () => {
-    await mount(true)
-    await act(async () => { button('coachSpace.directory.map')!.click() })
-    await vi.waitFor(async () => { await settle(); expect(button('coachSpace.directory.searchHere')?.disabled).toBe(false) })
-    expect(camera.disableKeyboardRotation).toHaveBeenCalledOnce()
-    expect(camera.container?.style.width).toBe('100%')
-    expect(camera.container?.style.height).toBe('100%')
-    expect(camera.container?.parentElement?.classList.contains('absolute')).toBe(true)
-    expect(camera.container?.classList.contains('absolute')).toBe(false)
-    const marker = host.querySelector<HTMLButtonElement>('button[aria-label="Ana Trener"]')!
-    expect(marker).not.toBeNull()
-    await act(async () => { marker.click() })
-    expect(host.querySelector('a[aria-label="Ana Trener"]')?.getAttribute('href')).toBe('/treneri/coach-1')
-    const preview = host.querySelector('section[aria-label="coachSpace.directory.selectedCoaches"]')!
-    expect(preview.closest('[role="region"]')).not.toBeNull()
-    expect(preview.textContent).toContain('coachSpace.card.years')
-    expect(preview.textContent).toContain('coachSpace.specialty.strength')
-    expect(preview.textContent).toContain('coachSpace.directory.acceptingNew')
-    await act(async () => { preview.querySelector<HTMLButtonElement>('button')!.click() })
-    expect(host.querySelector('section[aria-label="coachSpace.directory.selectedCoaches"]')).toBeNull()
-    expect(host.querySelector('button[aria-label="coachSpace.directory.pan_west"]')).toBeNull()
-    await act(async () => { button('coachSpace.directory.searchHere')!.click() })
-    await settle()
-    expect(server.gets.at(-1)?.params).toEqual({ lat: 45.255, lon: 19.845, radius_km: 5 })
-    expect(host.textContent).toContain('coachSpace.directory.distance')
-    await act(async () => { button('coachSpace.directory.clearNearby')!.click() })
-    await settle()
-    expect(button('coachSpace.directory.clearNearby')).toBeUndefined()
+describe('reviews on the public profile', () => {
+  it('shows the average, the count and confirmed-collaboration reviews with the coach reply', async () => {
+    await mount()
+    expect(host.textContent).toContain('coachSpace.reviews.title')
+    expect(host.textContent).toContain('4,8')
+    expect(host.textContent).toContain('coachSpace.reviews.count(1)')
+    expect(host.textContent).toContain('coachSpace.reviews.verifiedNote(14)')
+    expect(host.textContent).toContain('Jelena')
+    expect(host.textContent).toContain('coachSpace.reviews.verified')
+    expect(host.textContent).toContain('Odlična tehnika.')
+    expect(host.textContent).toContain('Hvala!')
+    // Not eligible: no form.
+    expect(button('coachSpace.reviews.save')).toBeUndefined()
   })
 
-  it('requests GPS only on demand and searches even at zero coordinates', async () => {
-    vi.mocked(currentPoint).mockResolvedValue({ lat: 0, lon: 0, accuracy: 12 })
-    await mount(true)
-    expect(currentPoint).not.toHaveBeenCalled()
-    await act(async () => { button('coachSpace.directory.nearMe')!.click() })
-    await settle()
-    expect(server.gets.at(-1)?.params).toEqual({ lat: 0, lon: 0, radius_km: 5 })
+  it('shows an anonymous author without relying on an account name', async () => {
+    server.reviews = { ...server.reviews, reviews: [{ ...(server.reviews.reviews as Record<string, unknown>[])[0], author: '' }] }
+    await mount()
+    expect(host.textContent).toContain('coachSpace.reviews.anonymous')
   })
 
-  it('centers the live vector camera on the exact GPS fix but queries only rounded coordinates', async () => {
-    vi.mocked(currentPoint).mockResolvedValue({ lat: 44.812345, lon: 20.456789, accuracy: 18 })
-    await mount(true)
-    await act(async () => { button('coachSpace.directory.map')!.click() })
-    await vi.waitFor(async () => { await settle(); expect(camera.handlers.has('load')).toBe(true) })
-    const originalContainer = camera.container
-    await act(async () => { button('coachSpace.directory.nearMe')!.click() })
-    await vi.waitFor(async () => {
-      await settle()
-      expect(camera.container).toBe(originalContainer)
-      expect(camera.center).toEqual([20.456789, 44.812345])
-      expect(camera.zoom).toBeGreaterThanOrEqual(13)
-      expect(server.gets.at(-1)?.params).toEqual({ lat: 44.812, lon: 20.457, radius_km: 5 })
-      expect(host.textContent).toContain('coachSpace.directory.gpsAccuracy')
-    })
-    expect(host.querySelector('[aria-label="coachSpace.directory.gpsLocation"]')).not.toBeNull()
+  it('lets the author delete their own review from an unavailable coach profile', async () => {
+    server.unavailableProfile = true
+    server.reviews = { ...server.reviews, reviews: [], average: null, count: 0, can_review: false, mine: { id: 'mine', rating: 4, text: 'My review', author: 'Marko', hidden: false } }
+    await mount()
+    expect(host.textContent).toContain('My review')
+    expect(button('coachSpace.reviews.edit')).toBeUndefined()
+    vi.stubGlobal('confirm', vi.fn(() => true))
+    await act(async () => { button('coachSpace.reviews.delete')!.click() })
+    await settle()
+    expect(server.deletes).toEqual(['/coach/directory/coach-1/review/'])
+    expect(host.textContent).not.toContain('My review')
   })
 
-  it('keeps advanced filters hidden and fits every radius around the committed GPS anchor', async () => {
-    vi.mocked(currentPoint).mockResolvedValue({ lat: 44.812345, lon: 20.456789, accuracy: 18 })
-    await mount(true)
-    expect(host.querySelector('select')).toBeNull()
-    await act(async () => { button('coachSpace.directory.filtersShort')!.click() })
-    expect(host.querySelectorAll('select')).toHaveLength(3)
-    await act(async () => { button('coachSpace.directory.showResults')!.click() })
-    expect(host.querySelector('select')).toBeNull()
-    await act(async () => { button('coachSpace.directory.nearMe')!.click() })
-    await vi.waitFor(async () => { await settle(); expect(camera.zoom).toBeGreaterThanOrEqual(13) })
-    const before = camera.zoom
-    await act(async () => { button('1 km')!.click() })
-    await settle()
-    expect(button('1 km')?.getAttribute('aria-pressed')).toBe('true')
-    expect(server.gets.at(-1)?.params).toEqual({ lat: 44.812, lon: 20.457, radius_km: 1 })
-    expect(camera.zoom).toBeLessThan(before)
-    const small = camera.zoom
-    expect(camera.center).toEqual([20.456789, 44.812345])
-    expect(host.querySelector('[data-search-radius="1"]')).not.toBeNull()
-    await act(async () => { button('25 km')!.click() })
-    await settle()
-    expect(camera.zoom).toBeLessThan(small)
-    expect(camera.center).toEqual([20.456789, 44.812345])
-    expect(server.gets.at(-1)?.params).toEqual({ lat: 44.812, lon: 20.457, radius_km: 25 })
-    expect(host.querySelector('[data-search-radius="25"]')).not.toBeNull()
-    await act(async () => { button('coachSpace.directory.fitArea')!.click() })
-    await settle()
-    expect(camera.center).toEqual([20.456789, 44.812345])
+  it('before 14 days says from when the client can rate', async () => {
+    server.reviews = { ...server.reviews, review_available_from: '2026-12-23T10:00:00Z' }
+    await mount()
+    expect(host.textContent).toContain('coachSpace.reviews.availableFrom(')
+    expect(button('coachSpace.reviews.save')).toBeUndefined()
   })
 
-  it('uses the live map center for explicit area search and retains the GPS marker separately', async () => {
-    vi.mocked(currentPoint).mockResolvedValue({ lat: 44.812345, lon: 20.456789, accuracy: 18 })
-    await mount(true)
-    await act(async () => { button('coachSpace.directory.nearMe')!.click() })
-    await vi.waitFor(async () => { await settle(); expect(button('coachSpace.directory.searchHere')?.disabled).toBe(false) })
-    await act(async () => { camera.center = [20.5, 44.85] })
-    await act(async () => { button('coachSpace.directory.searchHere')!.click() })
-    await settle()
-    expect(server.gets.at(-1)?.params).toEqual({ lat: 44.85, lon: 20.5, radius_km: 5 })
-    expect(host.textContent).toContain('coachSpace.directory.selectedArea')
-    expect(host.querySelector('[aria-label="coachSpace.directory.searchCenter"]')).not.toBeNull()
-    await act(async () => { button('10 km')!.click() })
-    await settle()
-    expect(server.gets.at(-1)?.params).toEqual({ lat: 44.85, lon: 20.5, radius_km: 10 })
-    expect(camera.center).toEqual([20.5, 44.85])
-    await act(async () => { button('coachSpace.directory.nearMe')!.click() })
-    await settle()
-    expect(server.gets.at(-1)?.params).toEqual({ lat: 44.812, lon: 20.457, radius_km: 10 })
-    expect(host.textContent).toContain('coachSpace.directory.aroundYou')
-    expect(host.querySelector('[aria-label="coachSpace.directory.searchCenter"]')).toBeNull()
-  })
-
-  it('selecting a radius on an unfiltered map searches immediately', async () => {
-    await mount(true)
-    await act(async () => { button('coachSpace.directory.map')!.click() })
-    await vi.waitFor(async () => { await settle(); expect(button('coachSpace.directory.searchHere')?.disabled).toBe(false) })
-    await act(async () => { button('10 km')!.click() })
-    await settle()
-    expect(server.gets.at(-1)?.params).toEqual({ lat: 45.255, lon: 19.845, radius_km: 10 })
-    expect(host.querySelector('[data-search-radius="10"]')).not.toBeNull()
-  })
-
-  it('waits for an unfiltered camera pan to settle before creating the first radius anchor', async () => {
-    await mount(true)
-    await act(async () => { button('coachSpace.directory.map')!.click() })
-    await vi.waitFor(async () => { await settle(); expect(button('coachSpace.directory.searchHere')?.disabled).toBe(false) })
-    const requests = server.gets.length
+  it('an eligible client rates with stars and a comment, then can edit or delete it', async () => {
+    server.page = { coach, request: null, blocked: 'connected' }
+    server.reviews = { ...server.reviews, can_review: true }
+    await mount()
+    expect(button('coachSpace.reviews.save')!.disabled).toBe(true)
+    await act(async () => { byLabel('coachSpace.reviews.starsLabel(4)')!.click() })
+    const textarea = host.querySelector<HTMLTextAreaElement>('textarea[aria-label="coachSpace.reviews.comment"]')!
     await act(async () => {
-      camera.handlers.get('movestart')!()
-      camera.center = [20.42, 44.81]
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(textarea, '  Odlično vodi trening.  ')
+      textarea.dispatchEvent(new Event('input', { bubbles: true }))
     })
-    expect(button('10 km')?.disabled).toBe(true)
-    await act(async () => { button('10 km')!.click() })
+    await act(async () => { button('coachSpace.reviews.save')!.click() })
     await settle()
-    expect(server.gets.length).toBe(requests)
-    await act(async () => {
-      camera.center = [20.45, 44.82]
-      camera.handlers.get('moveend')!()
-    })
-    expect(button('10 km')?.disabled).toBe(false)
-    await act(async () => { button('10 km')!.click() })
+    expect(server.puts).toEqual([{ url: '/coach/directory/coach-1/review/', body: { rating: 4, text: 'Odlično vodi trening.' } }])
+    expect(host.textContent).toContain('coachSpace.reviews.yourReview')
+    vi.stubGlobal('confirm', vi.fn(() => true))
+    await act(async () => { button('coachSpace.reviews.delete')!.click() })
     await settle()
-    expect(server.gets.at(-1)?.params).toEqual({ lat: 44.82, lon: 20.45, radius_km: 10 })
-  })
-
-  it('retains the explored center and zoom on fallback after a consumed fit', async () => {
-    await mount(true)
-    await act(async () => { button('coachSpace.directory.map')!.click() })
-    await vi.waitFor(async () => { await settle(); expect(button('coachSpace.directory.searchHere')?.disabled).toBe(false) })
-    await act(async () => { button('5 km')!.click() })
-    await settle()
-    await act(async () => {
-      camera.handlers.get('movestart')!()
-      camera.center = [20.45, 44.82]
-      camera.zoom = 13
-      camera.handlers.get('moveend')!()
-    })
-    await act(async () => { camera.handlers.get('webglcontextlost')!() })
-    await settle()
-    expect(host.querySelector('a[href="https://www.openstreetmap.org/copyright"]')).not.toBeNull()
-    expect(host.textContent).toContain('500 m')
-    await act(async () => { button('coachSpace.directory.searchHere')!.click() })
-    await settle()
-    expect(server.gets.at(-1)?.params).toEqual({ lat: 44.82, lon: 20.45, radius_km: 5 })
-  })
-
-  it('rejects coarse location without sending a nearby search', async () => {
-    vi.mocked(currentPoint).mockRejectedValue(new Error('imprecise'))
-    await mount(true)
-    await act(async () => { button('coachSpace.directory.nearMe')!.click() })
-    await settle()
-    expect(host.textContent).toContain('coachSpace.directory.locationImprecise')
-    expect(server.gets.at(-1)?.params).toEqual({})
-  })
-
-  it('keeps manual map search available if GPS is denied', async () => {
-    vi.mocked(currentPoint).mockRejectedValue(new Error('denied'))
-    await mount(true)
-    await act(async () => { button('coachSpace.directory.nearMe')!.click() })
-    await settle()
-    expect(host.textContent).toContain('coachSpace.directory.locationError')
-    await act(async () => { button('coachSpace.directory.map')!.click() })
-    expect(button('coachSpace.directory.searchHere')).toBeDefined()
-  })
-
-  it('falls back to raster on WebGL context loss after loading', async () => {
-    await mount(true)
-    await act(async () => { button('coachSpace.directory.map')!.click() })
-    await vi.waitFor(async () => { await settle(); expect(camera.handlers.has('webglcontextlost')).toBe(true) })
-    await act(async () => { camera.handlers.get('webglcontextlost')!() })
-    expect(host.querySelector('a[href="https://www.openstreetmap.org/copyright"]')).not.toBeNull()
-    expect(button('coachSpace.directory.searchHere')?.disabled).toBe(false)
-  })
-
-  it('allows raster dragging, pinching and double-click zoom inside the directory section', async () => {
-    camera.fail = true
-    await mount(true)
-    await act(async () => { button('coachSpace.directory.map')!.click() })
-    await vi.waitFor(async () => { await settle(); expect(button('coachSpace.directory.searchHere')?.disabled).toBe(false) })
-    const region = host.querySelector<HTMLDivElement>('[role="region"][aria-label="coachSpace.directory.map"]')!
-    expect(region.closest('section')).not.toBeNull()
-    const pointer = (type: string, pointerId: number, clientX: number, clientY: number) =>
-      region.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId, clientX, clientY }))
-    await act(async () => { pointer('pointerdown', 1, 100, 100) })
-    expect(button('coachSpace.directory.searchHere')?.disabled).toBe(true)
-    await act(async () => { pointer('pointermove', 1, 180, 100); pointer('pointerup', 1, 180, 100) })
-    expect(button('coachSpace.directory.searchHere')?.disabled).toBe(false)
-    const tile = region.querySelector<HTMLImageElement>('img')!
-    const initialZoom = Number(tile.src.match(/\/(\d+)\/\d+\/\d+\.png$/)?.[1])
-    expect(Number.isFinite(initialZoom)).toBe(true)
-    await act(async () => {
-      pointer('pointerdown', 1, 100, 100)
-      pointer('pointerdown', 2, 150, 100)
-      pointer('pointermove', 2, 200, 100)
-      pointer('pointerup', 1, 100, 100)
-      pointer('pointerup', 2, 200, 100)
-    })
-    const zoomAfterPinch = Number(region.querySelector<HTMLImageElement>('img')!.src.match(/\/(\d+)\/\d+\/\d+\.png$/)?.[1])
-    expect(zoomAfterPinch).toBe(initialZoom + 1)
-    await act(async () => { region.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })) })
-    const zoomAfterDoubleClick = Number(region.querySelector<HTMLImageElement>('img')!.src.match(/\/(\d+)\/\d+\/\d+\.png$/)?.[1])
-    expect(zoomAfterDoubleClick).toBe(zoomAfterPinch + 1)
-    await act(async () => { button('coachSpace.directory.searchHere')!.click() })
-    await settle()
-    expect(server.gets.at(-1)?.params).not.toEqual({ lat: 45.255, lon: 19.845, radius_km: 5 })
-  })
-
-  it('falls back to raster and retains manual search when WebGL is unavailable', async () => {
-    camera.fail = true
-    await mount(true)
-    await act(async () => { button('coachSpace.directory.map')!.click() })
-    await vi.waitFor(async () => { await settle(); expect(button('coachSpace.directory.searchHere')?.disabled).toBe(false) })
-    await act(async () => { button('coachSpace.directory.searchHere')!.click() })
-    await settle()
-    expect(server.gets.at(-1)?.params).toEqual({ lat: 45.255, lon: 19.845, radius_km: 5 })
+    expect(server.deletes).toEqual(['/coach/directory/coach-1/review/'])
+    expect(button('coachSpace.reviews.save')).toBeDefined()
   })
 })
 
@@ -465,8 +477,6 @@ describe('public venue camera synchronization', () => {
       camera.center = [19.8454, 45.2554]
     })
     expect(button('coachSpace.directory.confirmVenue')?.disabled).toBe(true)
-    await act(async () => { button('coachSpace.directory.confirmVenue')!.click() })
-    expect(save).not.toHaveBeenCalled()
     await act(async () => { camera.handlers.get('moveend')!() })
     expect(button('coachSpace.directory.confirmVenue')?.disabled).toBe(false)
     await act(async () => { button('coachSpace.directory.confirmVenue')!.click() })

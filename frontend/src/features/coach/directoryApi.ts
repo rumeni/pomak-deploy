@@ -9,15 +9,27 @@ export interface DirectoryCoach extends CoachCard {
   accepting_clients: boolean
   location?: Point | null
   distance_km?: number
+  /** Average stars of visible reviews (null without any) and how many; absent from older servers. */
+  rating?: Rating
 }
 
+export interface Rating { average: number | null; count: number }
+
+/** recommended: taking clients, then best rated; distance: nearest first (needs lat/lon); rating: best rated. */
+export type DirectorySort = 'recommended' | 'distance' | 'rating'
+
 export interface DirectoryFilters {
-  city: string
+  city?: string
   mode: '' | Exclude<WorkMode, 'both'>
   specialty: '' | Specialty
   q: string
+  sort?: DirectorySort
+  /** Reference point for distances (GPS or the map center), rounded. */
   lat?: number
   lon?: number
+  /** The visible map area "south,west,north,east": only coaches pinned inside it. */
+  bbox?: string
+  /** Older fixed radius; the new map uses bbox instead. */
   radius_km?: number
 }
 
@@ -26,6 +38,41 @@ export interface Directory {
   /** Cities of listed coaches, for the filter. */
   cities: string[]
   specialties: Specialty[]
+  /** More coaches matched than were returned (zoom the map in or filter). */
+  truncated?: boolean
+}
+
+export interface CoachReview {
+  id: string
+  rating: number
+  text: string
+  /** First name only. */
+  author: string
+  created_at: string
+  updated_at: string
+  mine: boolean
+  /** Always true: only clients with a confirmed collaboration of 14+ days can rate. */
+  verified: boolean
+  reply: string
+  replied_at: string | null
+  /** Only on the author's own review: an admin hid it. */
+  hidden?: boolean
+}
+
+export interface CoachReviews extends Rating {
+  reviews: CoachReview[]
+  mine: CoachReview | null
+  can_review: boolean
+  /** While the collaboration is younger than review_after_days: when rating becomes possible. */
+  review_available_from: string | null
+  review_after_days: number
+}
+
+/** A review as the reviewed coach sees it. */
+export interface ReceivedReview extends Omit<CoachReview, 'mine' | 'verified' | 'hidden'> {
+  reported_at: string | null
+  report_reason: string
+  hidden: boolean
 }
 
 export type RequestStatus = 'pending' | 'accepted' | 'declined' | 'cancelled'
@@ -53,8 +100,9 @@ const DIRECTORY = ['coach-directory']
 const MY_REQUESTS = ['coach-my-requests']
 const COACH_REQUESTS = ['coach-requests']
 
-export function useDirectory(filters: DirectoryFilters) {
+export function useDirectory(filters: DirectoryFilters, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: [...DIRECTORY, filters],
     queryFn: async () => {
       const params = Object.fromEntries(Object.entries(filters).filter(([, v]) => v !== '' && v !== undefined))
@@ -143,5 +191,56 @@ export function useAnswerRequest() {
       qc.invalidateQueries({ queryKey: ['coach-tasks'] }),
       qc.invalidateQueries({ queryKey: ['coach-conversations'] }),
     ]),
+  })
+}
+
+const REVIEWS = ['coach-reviews']
+const RECEIVED = ['coach-received-reviews']
+
+export function useCoachReviews(coachId: string | undefined) {
+  return useQuery({
+    queryKey: [...REVIEWS, coachId],
+    queryFn: async () => (await api.get<CoachReviews>(`/coach/directory/${coachId}/reviews/`)).data,
+    enabled: !!coachId,
+    retry: false,
+  })
+}
+
+/** Save (or replace) the athlete's own review, or delete it with `null`. */
+export function useSaveReview(coachId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    networkMode: 'always',
+    mutationFn: async (body: { rating: number; text: string } | null) =>
+      (body ? await api.put<CoachReviews>(`/coach/directory/${coachId}/review/`, body)
+        : await api.delete<CoachReviews>(`/coach/directory/${coachId}/review/`)).data,
+    onSuccess: (data) => {
+      qc.setQueryData([...REVIEWS, coachId], data)
+      // The card's average and the directory order change too.
+      return qc.invalidateQueries({ queryKey: DIRECTORY })
+    },
+  })
+}
+
+export function useReceivedReviews(enabled = true) {
+  return useQuery({
+    queryKey: RECEIVED,
+    queryFn: async () => (await api.get<Rating & { reviews: ReceivedReview[] }>('/coach/reviews/')).data,
+    enabled,
+  })
+}
+
+/** The coach's public answer (null removes it) or report of a review. */
+export function useReviewAction() {
+  const qc = useQueryClient()
+  return useMutation({
+    networkMode: 'always',
+    mutationFn: async (action: { id: string; reply: string | null } | { id: string; report: string }) =>
+      ('report' in action
+        ? await api.post<ReceivedReview>(`/coach/reviews/${action.id}/report/`, { reason: action.report })
+        : action.reply === null
+          ? await api.delete<ReceivedReview>(`/coach/reviews/${action.id}/reply/`)
+          : await api.put<ReceivedReview>(`/coach/reviews/${action.id}/reply/`, { reply: action.reply })).data,
+    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: RECEIVED }), qc.invalidateQueries({ queryKey: REVIEWS })]),
   })
 }

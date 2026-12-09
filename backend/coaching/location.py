@@ -2,7 +2,7 @@
 
 import math
 
-from django.db.models import FloatField, Value
+from django.db.models import FloatField, Q, Value
 from django.db.models.functions import ACos, Cos, Greatest, Least, Radians, Sin
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
@@ -28,16 +28,49 @@ def coordinates(lat, lon):
 
 
 def nearby_params(params):
+    """The reference point for distances: (lat, lon, radius_km or None), or None without one.
+
+    The radius is optional: without it every coach gets a distance and nobody is filtered out
+    (the map searches its visible area instead). Older apps always send a radius from RADII_KM.
+    """
     if not any(key in params for key in ('lat', 'lon', 'radius_km')):
         return None
     try:
         point = coordinates(params.get('lat'), params.get('lon'))
-        radius = int(params.get('radius_km', '10'))
-        if point is None or radius not in RADII_KM:
+        radius = params.get('radius_km')
+        if radius is not None:
+            radius = int(radius)
+            if radius not in RADII_KM:
+                raise ValueError()
+        if point is None:
             raise ValueError()
     except (ValueError, TypeError, serializers.ValidationError):
         raise serializers.ValidationError({'location': _('Invalid location or radius.')}) from None
     return *point, radius
+
+
+def map_area(params):
+    """The visible map area `bbox=south,west,north,east`, as a filter on coach pins, or None.
+
+    West greater than east is an area across the antimeridian.
+    """
+    raw = params.get('bbox')
+    if raw is None:
+        return None
+    try:
+        south, west, north, east = (float(part) for part in raw.split(','))
+        if not all(math.isfinite(v) for v in (south, west, north, east)):
+            raise ValueError()
+        if not (-MAX_LATITUDE <= south < north <= MAX_LATITUDE and -180 <= west <= 180 and -180 <= east <= 180):
+            raise ValueError()
+    except (ValueError, TypeError):
+        raise serializers.ValidationError({'bbox': _('Invalid map area.')}) from None
+    lat = Q(coach_profile__public_latitude__gte=south, coach_profile__public_latitude__lte=north)
+    if west <= east:
+        lon = Q(coach_profile__public_longitude__gte=west, coach_profile__public_longitude__lte=east)
+    else:
+        lon = Q(coach_profile__public_longitude__gte=west) | Q(coach_profile__public_longitude__lte=east)
+    return lat & lon
 
 
 def distance_expression(lat, lon):
