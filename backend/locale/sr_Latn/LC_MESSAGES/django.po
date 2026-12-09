@@ -1098,3 +1098,19 @@ msgstr "Čeka"
 
 msgid "Accepted"
 msgstr "Prihvaćen"
+
+msgid "Unknown sort order."
+msgstr "Nepoznat redosled."
+
+msgid "Sorting by distance needs a location."
+msgstr "Za redosled po udaljenosti potrebna je lokacija."
+
+msgid "Invalid map area."
+msgstr "Neispravna oblast mape."
+
+msgid "You can rate only a coach you have worked with."
+msgstr "Možeš da oceniš samo trenera sa kojim radiš ili si radio."
+
+#, python-format
+msgid "You can rate the coach after %(days)d days of working together."
+msgstr "Trenera možeš da oceniš posle %(days)d dana saradnje."

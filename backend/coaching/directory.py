@@ -12,12 +12,12 @@ from datetime import timedelta
 
 from django.db import IntegrityError, transaction
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db.models import Q
+from django.db.models import Avg, Case, Count, F, FloatField, Q, Value, When
 from django.db.models.functions import Lower
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers, status
-from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -25,8 +25,8 @@ from accounts.models import User
 from core.views import require_object_body
 from notifications.push import notify
 
-from .models import CoachConnection, CoachProfile, ConnectionRequest
-from .location import distance_expression, nearby_params
+from .models import CoachConnection, CoachProfile, CoachReview, ConnectionRequest
+from .location import distance_expression, map_area, nearby_params
 from .views import active_connections, client_only, coach_card, coach_only, connection_summary, display_name, photo_version
 
 MAX_LISTED = 200
@@ -36,6 +36,14 @@ REQUESTS_PAGE = 30
 MAX_DAILY_REQUESTS = 5
 # A decided request stays on the athlete's screen this long (accepted / declined).
 RECENT_DAYS = 14
+# Directory orders: recommended (taking clients, then best rated), nearest, best rated.
+SORTS = ('recommended', 'distance', 'rating')
+# Reviews shown on a coach's public card, newest first.
+REVIEWS_SHOWN = 50
+IN_PERSON = [CoachProfile.WorkMode.IN_PERSON, CoachProfile.WorkMode.BOTH]
+# A coach shown on the map: works in person and chose a public venue pin.
+PINNED = Q(coach_profile__work_mode__in=IN_PERSON, coach_profile__public_latitude__isnull=False,
+           coach_profile__public_longitude__isnull=False)
 
 
 def listed_coaches():
@@ -44,6 +52,25 @@ def listed_coaches():
         is_active=True, profile__is_coach=True,
         coach_profile__listed=True, coach_profile__completed_at__isnull=False,
     )
+
+
+VISIBLE_REVIEW = Q(coach_reviews__hidden_at__isnull=True)
+
+
+def with_ratings(coaches):
+    """Average and count of the coach's visible reviews (an admin-hidden review never counts)."""
+    return coaches.annotate(rating_avg=Avg('coach_reviews__rating', filter=VISIBLE_REVIEW),
+                            rating_count=Count('coach_reviews', filter=VISIBLE_REVIEW, distinct=True))
+
+
+def rating_of(user):
+    """Average stars (one decimal) and how many reviews; the average is null without reviews."""
+    if hasattr(user, 'rating_avg'):
+        average, count = user.rating_avg, user.rating_count
+    else:
+        agg = CoachReview.objects.filter(coach=user, hidden_at__isnull=True).aggregate(average=Avg('rating'), count=Count('id'))
+        average, count = agg['average'], agg['count']
+    return {'average': round(average, 1) if average is not None else None, 'count': count}
 
 
 def directory_card(user):
@@ -58,8 +85,9 @@ def directory_card(user):
         card['location'] = {'lat': profile.public_latitude, 'lon': profile.public_longitude}
     else:
         card['location'] = None
-    if hasattr(user, 'distance_km'):
+    if getattr(user, 'distance_km', None) is not None and card['location'] is not None:
         card['distance_km'] = round(user.distance_km, 2)
+    card['rating'] = rating_of(user)
     return card
 
 
@@ -81,51 +109,73 @@ def pending_request(client):
 
 
 class DirectoryView(APIView):
-    """Listed coaches, those taking new clients first. Filters: city, mode, specialty, q (name)."""
+    """Listed coaches. Filters: city, mode, specialty, q (name), bbox (the visible map area).
+
+    `lat`/`lon` give each pinned coach a distance (and `radius_km`, sent by older apps, keeps only
+    those within it). `sort`: recommended (default: taking clients first, then best rated), distance
+    (nearest first, needs lat/lon; the default when a radius is sent) or rating (best rated first).
+    """
 
     def get(self, request):
         params = request.query_params
-        coaches = listed_coaches().exclude(pk=request.user.pk).select_related('profile', 'coach_profile')
+        coaches = with_ratings(listed_coaches().exclude(pk=request.user.pk).select_related('profile', 'coach_profile'))
         if city := params.get('city', '').strip():
             coaches = coaches.filter(coach_profile__city__iexact=city)
         mode = params.get('mode', '')
         if mode == 'online':
             coaches = coaches.filter(coach_profile__work_mode__in=[CoachProfile.WorkMode.ONLINE, CoachProfile.WorkMode.BOTH])
         elif mode == 'in_person':
-            coaches = coaches.filter(coach_profile__work_mode__in=[CoachProfile.WorkMode.IN_PERSON, CoachProfile.WorkMode.BOTH])
+            coaches = coaches.filter(coach_profile__work_mode__in=IN_PERSON)
         if (specialty := params.get('specialty', '')) in CoachProfile.SPECIALTIES:
             coaches = coaches.filter(coach_profile__specialties__contains=[specialty])
         if q := params.get('q', '').strip()[:60]:
             coaches = coaches.filter(profile__display_name__icontains=q)
+        sort = params.get('sort', '')
+        if sort and sort not in SORTS:
+            raise ValidationError({'sort': _('Unknown sort order.')})
+        if (area := map_area(params)) is not None:
+            coaches = coaches.filter(PINNED & area)
         nearby = nearby_params(params)
-        # Ordered in the database BEFORE the limit: past MAX_LISTED coaches, those taking clients
-        # still come first and none of them is cut off in favour of one who is not.
         if nearby:
             lat, lon, radius = nearby
-            coaches = coaches.filter(
-                coach_profile__work_mode__in=[CoachProfile.WorkMode.IN_PERSON, CoachProfile.WorkMode.BOTH],
-                coach_profile__public_latitude__isnull=False, coach_profile__public_longitude__isnull=False,
-            ).annotate(distance_km=distance_expression(lat, lon)).filter(distance_km__lte=radius)
-            ordered = coaches.order_by('distance_km', '-coach_profile__accepting_clients', Lower('profile__display_name'), 'pk')
-            rows = [directory_card(c) for c in ordered[:MAX_LISTED]]
-        else:
-            ordered = coaches.order_by('-coach_profile__accepting_clients', Lower('profile__display_name'), 'pk')
-            rows = sorted(
-                (directory_card(c) for c in ordered[:MAX_LISTED]),
-                key=lambda card: (not card['accepting_clients'], card['name'].casefold()),
-            )
+            coaches = coaches.annotate(distance_km=Case(
+                When(PINNED, then=distance_expression(lat, lon)), default=Value(None), output_field=FloatField(),
+            ))
+            if radius is not None:
+                coaches = coaches.filter(PINNED, distance_km__lte=radius)
+        if not sort:
+            sort = 'distance' if nearby and nearby[2] is not None else 'recommended'
+        if sort == 'distance' and not nearby:
+            raise ValidationError({'sort': _('Sorting by distance needs a location.')})
+        # Ordered in the database BEFORE the limit: past MAX_LISTED coaches, the first ones of the
+        # chosen order are never cut off in favour of others.
+        name = (Lower('profile__display_name'), 'pk')
+        rated = (F('rating_avg').desc(nulls_last=True), '-rating_count')
+        order = {
+            'distance': (F('distance_km').asc(nulls_last=True), '-coach_profile__accepting_clients', *rated, *name),
+            'rating': (*rated, '-coach_profile__accepting_clients', *name),
+            'recommended': ('-coach_profile__accepting_clients', *rated, *name),
+        }[sort]
+        page = list(coaches.order_by(*order)[:MAX_LISTED + 1])
+        rows = [directory_card(c) for c in page[:MAX_LISTED]]
+        if sort == 'recommended':
+            # Same order, with names compared the way people read them (case and accents).
+            rows.sort(key=lambda card: (not card['accepting_clients'], card['rating']['average'] is None,
+                                        -(card['rating']['average'] or 0), -card['rating']['count'], card['name'].casefold()))
         cities = sorted(
             {c.strip() for c in listed_coaches().exclude(pk=request.user.pk).values_list('coach_profile__city', flat=True) if c and c.strip()},
             key=str.casefold,
         )
-        return Response({'coaches': rows, 'cities': cities, 'specialties': list(CoachProfile.SPECIALTIES)})
+        return Response({'coaches': rows, 'cities': cities, 'specialties': list(CoachProfile.SPECIALTIES),
+                         # More coaches matched than are shown: zoom the map in or filter.
+                         'truncated': len(page) > MAX_LISTED, 'sorts': list(SORTS)})
 
 
 class DirectoryCoachView(APIView):
     """One listed coach's public card, with what this athlete can do about it."""
 
     def get(self, request, coach_id):
-        coach = listed_coaches().select_related('profile', 'coach_profile').filter(pk=coach_id).first()
+        coach = with_ratings(listed_coaches().select_related('profile', 'coach_profile')).filter(pk=coach_id).first()
         if coach is None:
             raise NotFound()
         own = ConnectionRequest.objects.select_related('coach__profile', 'client__profile').filter(
@@ -146,6 +196,172 @@ class DirectoryCoachView(APIView):
                 else None
             ),
         })
+
+
+def first_name(user):
+    """Reviews name their author by first name only."""
+    return (display_name(user).split() or ['?'])[0]
+
+
+def review_status(user, coach):
+    """(may rate now, date from which they may): a confirmed collaboration of at least
+    REVIEW_AFTER_DAYS, counted from when it was accepted. Active or ended; never the coach himself."""
+    if user.pk == coach.pk:
+        return False, None
+    need = timedelta(days=CoachReview.REVIEW_AFTER_DAYS)
+    soonest = None
+    for connection in CoachConnection.objects.filter(coach=coach, client=user).only('created_at', 'ended_at'):
+        if connection.ended_at is not None:
+            if connection.ended_at - connection.created_at >= need:
+                return True, None
+            continue
+        ready = connection.created_at + need
+        if ready <= timezone.now():
+            return True, None
+        soonest = ready if soonest is None or ready < soonest else soonest
+    return False, soonest
+
+
+def review_summary(review, user):
+    return {
+        'id': str(review.id), 'rating': review.rating, 'text': review.text, 'author': first_name(review.author),
+        'created_at': review.created_at, 'updated_at': review.updated_at, 'mine': review.author_id == user.pk,
+        # Every review comes from a confirmed collaboration of at least REVIEW_AFTER_DAYS.
+        'verified': True,
+        'reply': review.reply, 'replied_at': review.replied_at,
+        # Only the author learns that an admin hid their review.
+        **({'hidden': review.hidden_at is not None} if review.author_id == user.pk else {}),
+    }
+
+
+def reviews_page(coach, user):
+    rows = list(CoachReview.objects.filter(coach=coach, hidden_at__isnull=True).select_related('author__profile')[:REVIEWS_SHOWN])
+    mine = CoachReview.objects.filter(coach=coach, author=user).select_related('author__profile').first()
+    allowed, available_from = review_status(user, coach)
+    return {
+        **rating_of(coach),
+        'reviews': [review_summary(r, user) for r in rows],
+        'mine': review_summary(mine, user) if mine else None,
+        'can_review': allowed,
+        # While a collaboration is younger than REVIEW_AFTER_DAYS: when rating becomes possible.
+        'review_available_from': available_from,
+        'review_after_days': CoachReview.REVIEW_AFTER_DAYS,
+    }
+
+
+def listed_coach(coach_id):
+    coach = listed_coaches().select_related('profile').filter(pk=coach_id).first()
+    if coach is None:
+        raise NotFound()
+    return coach
+
+
+class ReviewSerializer(serializers.Serializer):
+    rating = serializers.IntegerField(min_value=1, max_value=5)
+    text = serializers.CharField(max_length=500, allow_blank=True, required=False, default='', trim_whitespace=True)
+
+
+class CoachReviewsView(APIView):
+    """A listed coach's rating and reviews (newest first), this athlete's own and whether they may rate."""
+
+    def get(self, request, coach_id):
+        return Response(reviews_page(listed_coach(coach_id), request.user))
+
+
+class MyCoachReviewView(APIView):
+    """The athlete's own review of a coach. PUT: rate (again: replaces it). DELETE: remove it.
+    Nobody else can change or delete it, the coach included."""
+
+    def put(self, request, coach_id):
+        coach = listed_coach(coach_id)
+        allowed, available_from = review_status(request.user, coach)
+        if not allowed:
+            if available_from is not None:
+                raise PermissionDenied(_('You can rate the coach after %(days)d days of working together.')
+                                       % {'days': CoachReview.REVIEW_AFTER_DAYS})
+            raise PermissionDenied(_('You can rate only a coach you have worked with.'))
+        serializer = ReviewSerializer(data=require_object_body(request))
+        serializer.is_valid(raise_exception=True)
+        values = {'rating': serializer.validated_data['rating'], 'text': serializer.validated_data['text']}
+        try:
+            with transaction.atomic():
+                CoachReview.objects.update_or_create(coach=coach, author=request.user, defaults=values)
+        except IntegrityError:
+            # Two saves at once: the other one created it, this one updates it.
+            CoachReview.objects.filter(coach=coach, author=request.user).update(**values, updated_at=timezone.now())
+        return Response(reviews_page(coach, request.user))
+
+    def delete(self, request, coach_id):
+        coach = listed_coach(coach_id)
+        CoachReview.objects.filter(coach=coach, author=request.user).delete()
+        return Response(reviews_page(coach, request.user))
+
+
+def received_review(review):
+    """A review as its coach sees it: with the answer, the report and whether an admin hid it."""
+    return {
+        'id': str(review.id), 'rating': review.rating, 'text': review.text, 'author': first_name(review.author),
+        'created_at': review.created_at, 'updated_at': review.updated_at,
+        'reply': review.reply, 'replied_at': review.replied_at,
+        'reported_at': review.reported_at, 'report_reason': review.report_reason, 'hidden': review.hidden_at is not None,
+    }
+
+
+def own_review(request, pk):
+    coach_only(request)
+    review = CoachReview.objects.select_related('author__profile').filter(pk=pk, coach=request.user).first()
+    if review is None:
+        raise NotFound()
+    return review
+
+
+class ReceivedReviewsView(APIView):
+    """The coach's reviews (hidden ones too, marked), newest first."""
+
+    def get(self, request):
+        coach_only(request)
+        rows = CoachReview.objects.filter(coach=request.user).select_related('author__profile')[:REVIEWS_SHOWN]
+        return Response({**rating_of(request.user), 'reviews': [received_review(r) for r in rows]})
+
+
+class ReplySerializer(serializers.Serializer):
+    reply = serializers.CharField(max_length=500, trim_whitespace=True)
+
+
+class ReviewReplyView(APIView):
+    """PUT: the coach's public answer to a review (again: replaces it). DELETE: removes the answer."""
+
+    def put(self, request, pk):
+        review = own_review(request, pk)
+        serializer = ReplySerializer(data=require_object_body(request))
+        serializer.is_valid(raise_exception=True)
+        CoachReview.objects.filter(pk=review.pk).update(reply=serializer.validated_data['reply'], replied_at=timezone.now())
+        review.refresh_from_db()
+        return Response(received_review(review))
+
+    def delete(self, request, pk):
+        review = own_review(request, pk)
+        CoachReview.objects.filter(pk=review.pk).update(reply='', replied_at=None)
+        review.refresh_from_db()
+        return Response(received_review(review))
+
+
+class ReportSerializer(serializers.Serializer):
+    reason = serializers.CharField(max_length=300, trim_whitespace=True)
+
+
+class ReviewReportView(APIView):
+    """The coach reports a review as inappropriate. It stays visible until an admin decides."""
+
+    def post(self, request, pk):
+        review = own_review(request, pk)
+        serializer = ReportSerializer(data=require_object_body(request))
+        serializer.is_valid(raise_exception=True)
+        CoachReview.objects.filter(pk=review.pk).update(
+            reported_at=review.reported_at or timezone.now(), report_reason=serializer.validated_data['reason'],
+        )
+        review.refresh_from_db()
+        return Response(received_review(review))
 
 
 class RequestCreateSerializer(serializers.Serializer):
