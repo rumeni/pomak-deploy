@@ -13,9 +13,13 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .models import CoachConnection, CoachService, ServiceAgreement
-from .services import service_summary
+from .services import lock_coach_list, service_summary
 
 PERIODIC = ('weekly', 'monthly')
+
+
+def can_renew(row):
+    return row.billing_period in PERIODIC and row.category != 'package' and row.sessions_count is None
 
 
 def boundary(start, billing, today):
@@ -42,7 +46,8 @@ def summary(row, today):
     return {
         'id': str(row.id), 'service_id': str(row.service_id) if row.service_id else None,
         'replaces': str(row.replaces_id) if row.replaces_id else None, 'name': row.name,
-        'billing_period': row.billing_period, 'currency': row.currency,
+        'category': row.category, 'billing_period': row.billing_period, 'currency': row.currency,
+        'can_renew': can_renew(row),
         'price': str(row.price) if row.price is not None else None, 'sessions_count': row.sessions_count,
         'status': status, 'renewal_offered': row.renewal_offered,
         'auto_renew': row.auto_renew and status == 'active', 'starts_on': row.starts_on,
@@ -53,7 +58,11 @@ def summary(row, today):
 def connection_for(user, pk, *, lock=False):
     qs = CoachConnection.objects.filter(Q(coach=user) | Q(client=user), ended_at__isnull=True)
     if lock:
-        qs = qs.select_for_update()
+        # Same lock as catalog mutations, before locking the connection. Recheck access after
+        # waiting; catalog deletion cannot race the snapshot or later agreement writes.
+        conn = get_object_or_404(qs, pk=pk)
+        lock_coach_list(conn.coach)
+        qs = qs.select_for_update(no_key=True)
     return get_object_or_404(qs, pk=pk)
 
 
@@ -95,7 +104,7 @@ class AgreementsView(APIView):
             raise ValidationError('Too many pending service requests.')
         row = ServiceAgreement.objects.create(
             connection=conn, service=service, replaces_id=replacement, name=service.name,
-            billing_period=service.billing_period, currency=service.currency, sessions_count=service.sessions_count,
+            category=service.category, billing_period=service.billing_period, currency=service.currency, sessions_count=service.sessions_count,
         )
         return Response(summary(row, timezone.localdate()), status=201)
 
@@ -114,13 +123,13 @@ class AgreementActionView(APIView):
         if action == 'offer' and current == 'requested' and not client:
             if 'price' not in data.validated_data:
                 raise ValidationError('An exact agreed price is required.')
-            if data.validated_data['auto_renew'] and row.billing_period not in PERIODIC:
-                raise ValidationError('Only weekly and monthly services may renew.')
+            if data.validated_data['auto_renew'] and not can_renew(row):
+                raise ValidationError('Only weekly and monthly services without session packages may renew.')
             row.price = data.validated_data['price']
             row.renewal_offered = data.validated_data['auto_renew']
             row.status = 'offered'
         elif action == 'accept' and current == 'offered' and client:
-            if data.validated_data['auto_renew'] and not row.renewal_offered:
+            if data.validated_data['auto_renew'] and (not row.renewal_offered or not can_renew(row)):
                 raise ValidationError('Renewal was not offered.')
             if row.replaces_id:
                 old = get_object_or_404(conn.service_agreements, pk=row.replaces_id)
