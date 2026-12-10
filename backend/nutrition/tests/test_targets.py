@@ -74,10 +74,10 @@ class MethodTests(SimpleTestCase):
         # Ages are illustrative inputs chosen to reproduce Kal's stated calorie budgets
         # with the existing MSJ implementation. The original examples omit age.
         cases = [
-            ('female', 26, 100, 80, 'moderate', 'beginner', 2200, 120, 100, 205),
-            ('female', 34, 63, 60, 'active', 'advanced', 2000, 113, 76, 216),
-            ('male', 33, 100, 80, 'moderate', 'beginner', 2400, 150, 80, 270),
-            ('male', 44, 63, 60, 'active', 'advanced', 2200, 126, 63, 282),
+            ('female', 32, 100, 80, 'moderate', 'beginner', 2200, 120, 100, 205),
+            ('female', 40, 63, 60, 'active', 'advanced', 2000, 113, 76, 216),
+            ('male', 39, 100, 80, 'moderate', 'beginner', 2400, 150, 80, 270),
+            ('male', 50, 63, 60, 'active', 'advanced', 2200, 126, 63, 282),
         ]
         for sex, age, weight, target, activity, experience, kcal, protein, fat, carbs in cases:
             with self.subTest(sex=sex, weight=weight):
@@ -113,6 +113,7 @@ class MethodTests(SimpleTestCase):
         over = targets.estimate(inputs(**base, target_weight_kg=80.0))
         self.assertEqual((at['explanation']['fat_g_per_kg'], over['explanation']['fat_g_per_kg']), (1.0, 0.8))
         self.assertEqual((at['protein_g'], over['protein_g']), (180, 180))
+        self.assertEqual((at['explanation']['daily_adjustment'], over['explanation']['daily_adjustment']), (-300, -500))
         for target in (None, 90.1, 91, 40):
             self.assertEqual(targets.estimate(inputs(**base, target_weight_kg=target))['reason'], 'target_weight')
 
@@ -306,12 +307,13 @@ class GoalApiTests(TargetApiBase):
 
 class RevisedKalApiTests(TargetApiBase):
     def test_v4_requires_target_weight_for_loss_and_preserves_older_method(self):
-        body = self.app_body(goal='fat_loss', training_experience='beginner', method_version='msj-v4')
+        body = self.app_body(goal='fat_loss', pace=0, training_experience='beginner', method_version='msj-v4')
         endpoint = '/api/nutrition/targets/estimate/'
         self.assertEqual(self.client.post(endpoint, body, format='json').status_code, 400)
-        old = {k: v for k, v in body.items() if k != 'method_version'}
+        old = {**{k: v for k, v in body.items() if k != 'method_version'}, 'pace': 0.5}
         self.assertEqual(self.client.post(endpoint, old, format='json').data['method'], 'msj-v3')
         body.update(target_weight_kg=65, valid_from=FUTURE)
+        self.assertEqual(self.client.post(endpoint, {**body, 'pace': 1}, format='json').status_code, 400)
         result = self.client.post(endpoint, body, format='json').data
         self.assertTrue(result['supported'], result)
         self.assertEqual((result['method'], result['protein_g'], result['fat_g']), ('msj-v4', 84, 70))
