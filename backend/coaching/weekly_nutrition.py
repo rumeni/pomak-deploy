@@ -18,8 +18,14 @@ from .review_views import MealPlanItemSerializer
 from .views import access_facts, coach_only, display_name
 
 
+class AlternativeSerializer(serializers.Serializer):
+    food_id = serializers.UUIDField()
+    grams = serializers.DecimalField(max_digits=7, decimal_places=1, min_value=1, max_value=5000)
+
+
 class WeeklyItemSerializer(MealPlanItemSerializer):
     weekday = serializers.IntegerField(min_value=0, max_value=6)
+    alternatives = AlternativeSerializer(many=True, max_length=3, required=False)
 
 
 class WeekWrite(serializers.Serializer):
@@ -27,6 +33,7 @@ class WeekWrite(serializers.Serializer):
 
     def validate_items(self, items):
         ids = {item['food_id'] for item in items}
+        ids.update(option['food_id'] for item in items for option in item.get('alternatives', []))
         if Food.objects.filter(pk__in=ids, owner__isnull=True, archived_at__isnull=True).count() != len(ids):
             raise serializers.ValidationError(_('Choose foods from the shared food database.'))
         counts = [0] * 7
@@ -35,7 +42,20 @@ class WeekWrite(serializers.Serializer):
             counts[item['weekday']] += 1
             if counts[item['weekday']] > 40:
                 raise serializers.ValidationError(_('At most 40 foods per day.'))
-            result.append({**item, 'food_id': str(item['food_id']), 'grams': str(item['grams'])})
+            alternatives = item.pop('alternatives', [])
+            seen = {item['food_id']}
+            for option in alternatives:
+                if option['food_id'] in seen:
+                    raise serializers.ValidationError(_('Choose different foods for alternatives.'))
+                seen.add(option['food_id'])
+            row = {**item, 'food_id': str(item['food_id']), 'grams': str(item['grams'])}
+            # Omit empty options to keep old stored prescriptions and exact retries compatible.
+            if alternatives:
+                row['alternatives'] = [
+                    {'food_id': str(option['food_id']), 'grams': str(option['grams'])}
+                    for option in alternatives
+                ]
+            result.append(row)
         return result
 
 
@@ -68,10 +88,13 @@ def week_start(day):
 
 def hydrate(items, request):
     ids = {item['food_id'] for item in items}
+    ids.update(option['food_id'] for item in items for option in item.get('alternatives', []))
     foods = {str(f.pk): f for f in Food.objects.filter(pk__in=ids, owner__isnull=True, archived_at__isnull=True).prefetch_related('portions')}
-    return [{**item, 'food': FoodSerializer(foods[item['food_id']], context={'request': request}).data
-             if item['food_id'] in foods else None, 'name': '', 'kcal': None,
-             'protein_g': None, 'carbs_g': None, 'fat_g': None, 'fiber_g': None} for item in items]
+    serialized = {pk: FoodSerializer(food, context={'request': request}).data for pk, food in foods.items()}
+    return [{**item, 'food': serialized.get(item['food_id']),
+             'alternatives': [{**option, 'food': serialized.get(option['food_id'])}
+                              for option in item.get('alternatives', [])],
+             'name': '', 'kcal': None, 'protein_g': None, 'carbs_g': None, 'fat_g': None, 'fiber_g': None} for item in items]
 
 
 def template_data(template, request):
