@@ -606,6 +606,7 @@ class ServiceAgreement(TimeStampedModel):
     service = models.ForeignKey(CoachService, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
     replaces = models.ForeignKey('self', null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
     name = models.CharField(max_length=80)
+    category = models.CharField(max_length=20, choices=CoachService.Category.choices)
     billing_period = models.CharField(max_length=12, choices=CoachService.Billing.choices)
     currency = models.CharField(max_length=3, choices=CoachService.Currency.choices)
     price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
@@ -621,6 +622,6 @@ class ServiceAgreement(TimeStampedModel):
         constraints = [
             models.CheckConstraint(condition=models.Q(status__in=['requested', 'offered', 'active', 'declined', 'ended']), name='service_agreement_status_valid'),
             models.CheckConstraint(condition=models.Q(price__isnull=True) | models.Q(price__gt=0, price__lte=SERVICE_MAX_PRICE), name='service_agreement_price_valid'),
-            models.CheckConstraint(condition=models.Q(auto_renew=False) | models.Q(renewal_offered=True, billing_period__in=['weekly', 'monthly'], status='active'), name='service_agreement_renewal_valid'),
+            models.CheckConstraint(condition=models.Q(auto_renew=False) | (models.Q(renewal_offered=True, billing_period__in=['weekly', 'monthly'], sessions_count__isnull=True, status='active') & ~models.Q(category='package')), name='service_agreement_renewal_valid'),
             models.CheckConstraint(condition=models.Q(ends_on__isnull=True) | models.Q(starts_on__isnull=False, ends_on__gte=models.F('starts_on')), name='service_agreement_dates_valid'),
         ]
