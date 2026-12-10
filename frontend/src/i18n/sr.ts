@@ -1299,6 +1299,8 @@ export const sr = {
       deleteTemplate: 'Obriši šablon',
       deleteConfirm: 'Obrisati šablon? Objavljeni planovi ostaju isti.',
       templateSaved: 'Šablon je sačuvan.',
+      staleDraft: 'Objavljen je noviji plan. Tvoj nacrt je sačuvan, ali ne može da prepiše noviji plan. Učitaj najnoviji plan za nastavak.',
+      reloadDraft: 'Učitaj najnoviji plan',
       publish: 'Objavi nedelju klijentu',
       published: 'Plan za ovu nedelju je objavljen.',
     },
