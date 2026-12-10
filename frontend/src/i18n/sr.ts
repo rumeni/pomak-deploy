@@ -401,7 +401,7 @@ export const sr = {
     experienceText_intermediate: "Više od 6 do 12 meseci kontinuiteta u treningu i ishrani",
     experienceText_advanced: "Više od 12 meseci kontinuiteta u treningu i ishrani",
     experienceContinuity: 'Računaj period doslednog treninga i ishrane, ne vreme od prvog odlaska u teretanu. Posle dužih pauza izaberi nivo koji odgovara trenutnoj formi.',
-    advancedActivityHint: 'Napredni nivo obično podrazumeva redovan trening (oko 4–5 puta nedeljno ili više). Proveri da li izabrana aktivnost odgovara tvojoj trenutnoj rutini; nemoj je povećavati samo zbog iskustva.',
+    advancedActivityHint: 'Napredni nivo obično podrazumeva redovan trening (oko 4–5 puta nedeljno ili više). Proveri da li izabrana aktivnost odgovara tvom trenutnom načinu života i treningu; nemoj je povećavati samo zbog iskustva.',
     experienceRequired: "Izaberi nivo utreniranosti.",
     title: 'Kalorijski cilj',
     loadFailed: 'Cilj nije učitan. Proveri internet vezu.',
