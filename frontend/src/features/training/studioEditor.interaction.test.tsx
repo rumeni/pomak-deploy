@@ -81,9 +81,9 @@ describe('Training Studio rest prescription', () => {
     act(() => root.render(<MemoryRouter key="imported" initialEntries={['/trening/rutine/r']}><Routes><Route path="/trening/rutine/:id" element={<RoutineEditorPage />} /></Routes></MemoryRouter>))
     const rest = [...host.querySelectorAll('select')].find(el => [...el.options].some(o => o.text === 'routine.restUnspecified'))!
     expect(rest.value).toBe('')
-    expect(rest.selectedOptions[0].text).toBe('routine.restUnspecified')
+    expect(rest.options[rest.selectedIndex].text).toBe('routine.restUnspecified')
     const change = (value: string) => act(() => {
-      rest.value = value
+      rest.selectedIndex = [...rest.options].findIndex(option => option.value === value)
       rest.dispatchEvent(new Event('change', { bubbles: true }))
     })
     const saveRest = () => {
@@ -92,7 +92,8 @@ describe('Training Studio rest prescription', () => {
     }
     expect(saveRest()).toBeNull()
     change('0')
-    expect(rest.selectedOptions[0].text).toBe('routine.noRest')
+    expect(rest.value).toBe('0')
+    expect(rest.options[rest.selectedIndex].text).toBe('routine.noRest')
     expect(saveRest()).toBe(0)
     change('120')
     expect(saveRest()).toBe(120)
