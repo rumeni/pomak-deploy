@@ -14,7 +14,7 @@ import { mondayOf, weekDates } from '../diary/weeklyPlan'
 import { FoodSearch } from './MealPlanPanel'
 import { newPlanItem } from './mealPlanDraft'
 import { useClientGuard } from './guard'
-import { weeklyDraft, weeklyInput, type CoachWeek, type NutritionTemplate, type WeeklyDraft } from './weeklyNutrition'
+import { templateAttempt, weeklyDraft, weeklyInput, type TemplateAttempt, type CoachWeek, type NutritionTemplate, type WeeklyDraft } from './weeklyNutrition'
 
 export function WeeklyNutritionPanel({ clientId }: { clientId: string }) {
   const { me } = useAuth()
@@ -57,7 +57,7 @@ function WeekEditor({ data, offline, week, path, queryKey, config }: { data: Coa
   const [items, setItems] = useState(() => weeklyDraft(data.items, t('coachSpace.weekNutrition.unavailable')))
   const [baseRevision, setBaseRevision] = useState(data.revision)
   const [publication, setPublication] = useState<{ id: string; signature: string } | null>(null)
-  const creation = useRef<string | null>(null)
+  const creation = useRef<TemplateAttempt | null>(null)
   const [weekday, setWeekday] = useState(0)
   const [adding, setAdding] = useState<MealKey | null>(null)
   const [templateId, setTemplateId] = useState('')
@@ -96,10 +96,10 @@ function WeekEditor({ data, offline, week, path, queryKey, config }: { data: Coa
   })
   const saveTemplate = (replace: boolean) => void run(async () => {
     const body = { name: name.trim(), items: weeklyInput(items) }
-    if (!replace && !creation.current) creation.current = uuid()
+    if (!replace) creation.current = templateAttempt(creation.current, body, uuid)
     const res = replace && templateId
       ? await api.put<NutritionTemplate>(`/coach/nutrition-templates/${templateId}/`, body, config)
-      : await api.post<NutritionTemplate>('/coach/nutrition-templates/', { ...body, id: creation.current }, config)
+      : await api.post<NutritionTemplate>('/coach/nutrition-templates/', { ...body, id: creation.current!.id }, config)
     if (!scopeIsCurrent(scope)) return
     if (!replace) creation.current = null
     setTemplateId(res.data.id); setNotice(t('coachSpace.weekNutrition.templateSaved'))
