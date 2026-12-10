@@ -81,3 +81,37 @@ class WeeklyNutritionTests(APITestCase):
         self.assertEqual(self.client.post(self.templates, body, format='json').status_code, 409)
         self.assertEqual(self.client.get(self.templates).data, [])
         self.assertEqual(NutritionTemplate.objects.count(), 1)
+
+    def test_alternatives_are_validated_and_returned_to_athlete(self):
+        other_food = Food.objects.get(slug='milk-2')
+        option = {'food_id': str(other_food.pk), 'grams': '200'}
+        invalid = [
+            {'food_id': str(self.food.pk), 'grams': '20'},
+            {**option, 'grams': '0'},
+            {**option, 'food_id': str(uuid.uuid4())},
+        ]
+        for bad in invalid:
+            self.assertEqual(self.assign([{**self.item, 'alternatives': [bad]}]).status_code, 400)
+        self.assertEqual(self.assign([{**self.item, 'alternatives': [option, option]}]).status_code, 400)
+        self.assertEqual(self.assign([{**self.item, 'alternatives': [option] * 4}]).status_code, 400)
+        own = Food.objects.create(owner=self.coach, source='custom', name='Private alternative', kcal=100)
+        self.assertEqual(self.assign([{**self.item, 'alternatives': [{**option, 'food_id': str(own.pk)}]}]).status_code, 400)
+        published = self.assign([{**self.item, 'alternatives': [option]}])
+        self.assertEqual(published.status_code, 200, published.data)
+        self.client.force_authenticate(self.athlete)
+        row = self.client.get(self.mine).data['items'][0]
+        self.assertEqual(row['food']['id'], str(self.food.pk))
+        self.assertEqual(row['alternatives'][0]['food']['id'], str(other_food.pk))
+        self.assertEqual(row['alternatives'][0]['grams'], '200.0')
+        other_food.archived_at = other_food.created_at
+        other_food.save()
+        self.assertIsNone(self.client.get(self.mine).data['items'][0]['alternatives'][0]['food'])
+        self.assertEqual(MealEntry.objects.count(), 0)
+
+    def test_empty_alternatives_keep_legacy_retry_compatible(self):
+        request_id = uuid.uuid4()
+        initial = self.assign([self.item], request_id=request_id)
+        self.assertEqual(initial.status_code, 200)
+        retry = self.assign([{**self.item, 'alternatives': []}], request_id=request_id)
+        self.assertEqual(retry.status_code, 200)
+        self.assertEqual(retry.data['revision'], initial.data['revision'])

@@ -60,6 +60,7 @@ function WeekEditor({ data, offline, week, path, queryKey, config }: { data: Coa
   const creation = useRef<TemplateAttempt | null>(null)
   const [weekday, setWeekday] = useState(0)
   const [adding, setAdding] = useState<MealKey | null>(null)
+  const [addingAlternative, setAddingAlternative] = useState<number | null>(null)
   const [templateId, setTemplateId] = useState('')
   const [name, setName] = useState('')
   const [pending, setPending] = useState(false)
@@ -111,6 +112,7 @@ function WeekEditor({ data, offline, week, path, queryKey, config }: { data: Coa
     setTemplateId(''); setName(''); await qc.invalidateQueries({ queryKey: key })
   })
   const change = (next: WeeklyDraft[]) => { setItems(next); setNotice(null) }
+  const changeOptions = (index: number, alternatives: WeeklyDraft['alternatives']) => change(items.map((item, i) => i === index ? { ...item, alternatives } : item))
   return <fieldset disabled={pending} className="flex min-w-0 flex-col gap-3">
     <p className="text-sm text-muted">{t('coachSpace.weekNutrition.hint')}</p>
     <label className="text-sm font-medium">{t('coachSpace.weekNutrition.template')}
@@ -125,31 +127,53 @@ function WeekEditor({ data, offline, week, path, queryKey, config }: { data: Coa
     {templates.isError && <FormError message={t('errors.loadFailed')} />}
     {templateId && <Button variant="secondary" onClick={() => {
       const selected = (templates.data ?? []).find(x => x.id === templateId)
-      if (selected && window.confirm(t('coachSpace.weekNutrition.loadConfirm'))) change(weeklyDraft(selected.items, t('coachSpace.weekNutrition.unavailable')))
+      if (selected && window.confirm(t('coachSpace.weekNutrition.loadConfirm'))) { setAddingAlternative(null); setAdding(null); change(weeklyDraft(selected.items, t('coachSpace.weekNutrition.unavailable'))) }
     }}>{t('coachSpace.weekNutrition.load')}</Button>}
     <div className="grid grid-cols-7 gap-1">
-      {weekDates(week).map((date, i) => <button type="button" key={date} aria-pressed={weekday === i} onClick={() => { setWeekday(i); setAdding(null) }}
+      {weekDates(week).map((date, i) => <button type="button" key={date} aria-pressed={weekday === i} onClick={() => { setWeekday(i); setAdding(null); setAddingAlternative(null) }}
         className={`flex min-h-12 flex-col items-center justify-center rounded-lg text-xs ${weekday === i ? 'bg-brand-soft font-semibold text-brand-dark' : 'bg-surface'}`}>
         <span>{new Intl.DateTimeFormat(i18n.language, { weekday: 'short' }).format(fromISODate(date))}</span><span>{fromISODate(date).getDate()}{items.some(x => x.weekday === i) ? ' •' : ''}</span>
       </button>)}
     </div>
     <button type="button" className="min-h-11 text-sm font-semibold text-brand-dark" disabled={weekday === 0} onClick={() => {
       if (items.some(x => x.weekday === weekday) && !window.confirm(t('coachSpace.weekNutrition.loadConfirm'))) return
+      setAddingAlternative(null)
       change([...items.filter(x => x.weekday !== weekday), ...items.filter(x => x.weekday === weekday - 1).map(x => ({ ...x, weekday }))])
     }}>{t('coachSpace.weekNutrition.copyPrevious')}</button>
     {MEALS.map(meal => {
       const rows = items.map((item, index) => ({ item, index })).filter(x => x.item.weekday === weekday && x.item.meal === meal)
       return <section key={meal} className="rounded-xl bg-surface p-3">
         <h3 className="font-semibold">{mealLabel(meal, labels, t)}</h3>
-        {rows.map(({ item, index }) => <div key={index} className="flex items-center gap-2 py-1">
+        {rows.map(({ item, index }) => <div key={index} className="border-b border-line py-2 last:border-0">
+          <div className="flex items-center gap-2">
           <span className="min-w-0 flex-1">{item.name}</span>
           <input aria-label={t('coachSpace.mealPlan.grams', { name: item.name })} inputMode="decimal" value={item.grams}
             onChange={e => change(items.map((x, i) => i === index ? { ...x, grams: e.target.value, portion_name: '' } : x))}
             className="min-h-11 w-20 rounded-lg border border-line bg-card px-2 text-right" /> g
-          <button type="button" aria-label={t('coachSpace.mealPlan.remove', { name: item.name })} onClick={() => change(items.filter((_, i) => i !== index))} className="size-11">✕</button>
+          <button type="button" aria-label={t('coachSpace.mealPlan.remove', { name: item.name })} onClick={() => { setAddingAlternative(null); change(items.filter((_, i) => i !== index)) }} className="size-11">✕</button>
+          </div>
+          {(item.alternatives ?? []).map((option, oi) => <div key={option.food_id} className="ml-3 flex items-center gap-2 text-sm">
+            <span className="min-w-0 flex-1">{t('coachSpace.weekNutrition.or')} {option.name}</span>
+            <input aria-label={t('coachSpace.mealPlan.grams', { name: option.name })} inputMode="decimal" value={option.grams}
+              onChange={e => changeOptions(index, item.alternatives?.map((x, j) => j === oi ? { ...x, grams: e.target.value } : x))}
+              className="min-h-11 w-20 rounded-lg border border-line bg-card px-2 text-right" /> g
+            <button type="button" aria-label={t('coachSpace.mealPlan.remove', { name: option.name })} className="size-11"
+              onClick={() => changeOptions(index, item.alternatives?.filter((_, j) => j !== oi))}>✕</button>
+          </div>)}
+          {addingAlternative === index ? <FoodSearch onPick={food => {
+            if (food.id === item.food_id || item.alternatives?.some(x => x.food_id === food.id)) {
+              setError(t('coachSpace.weekNutrition.duplicateAlternative')); return
+            }
+            if ((item.alternatives?.length ?? 0) >= 3) return
+            changeOptions(index, [...(item.alternatives ?? []), { food_id: food.id, name: food.name, grams: item.grams }])
+            setAddingAlternative(null); setError(null)
+          }} onCancel={() => setAddingAlternative(null)} /> : (item.alternatives?.length ?? 0) < 3 &&
+            <button type="button" className="ml-3 min-h-11 text-sm text-brand-dark" onClick={() => { setAdding(null); setAddingAlternative(index) }}>
+              {t('coachSpace.weekNutrition.addAlternative')}
+            </button>}
         </div>)}
         {adding === meal ? <FoodSearch onPick={food => { change([...items, { ...newPlanItem(meal, food), weekday }]); setAdding(null) }} onCancel={() => setAdding(null)} />
-          : <button type="button" className="min-h-11 font-semibold text-brand-dark" onClick={() => setAdding(meal)}>{t('coachSpace.mealPlan.addFood')}</button>}
+          : <button type="button" className="min-h-11 font-semibold text-brand-dark" onClick={() => { setAddingAlternative(null); setAdding(meal) }}>{t('coachSpace.mealPlan.addFood')}</button>}
       </section>
     })}
     <label className="text-sm font-medium">{t('coachSpace.weekNutrition.templateName')}
@@ -164,6 +188,7 @@ function WeekEditor({ data, offline, week, path, queryKey, config }: { data: Coa
       <p>{t('coachSpace.weekNutrition.staleDraft')}</p>
       <Button variant="secondary" disabled={offline} onClick={() => {
         if (!window.confirm(t('coachSpace.weekNutrition.loadConfirm'))) return
+        setAddingAlternative(null); setAdding(null)
         setItems(weeklyDraft(data.items, t('coachSpace.weekNutrition.unavailable')))
         setBaseRevision(data.revision); setPublication(null); setError(null); setNotice(null)
       }}>{t('coachSpace.weekNutrition.reloadDraft')}</Button>
