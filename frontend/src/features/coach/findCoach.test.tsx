@@ -405,6 +405,29 @@ describe('a coach profile from the directory', () => {
     expect(button('coachSpace.profileTabs.start')).toBeUndefined()
   })
 
+  it('updates the fixed price when another service is selected and includes the selection in the request', async () => {
+    const service = { category: 'individual', description: '', currency: 'RSD', billing_period: 'session', duration_minutes: 60, sessions_count: null, free_consultation: false, price_type: 'fixed' }
+    server.page = { ...server.page, services: [
+      { ...service, id: 's1', name: 'Individual session', price: '2000.00' },
+      { ...service, id: 's2', name: 'Small group', price: '1100.00', price_type: 'from' },
+    ] }
+    await mount()
+    await act(async () => { button('coachSpace.profileTabs.prices')!.click() })
+    const choices = () => Array.from(host.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')).filter(b => b.textContent?.includes('coachSpace.profileTabs.selectService') || b.textContent?.includes('coachSpace.profileTabs.selectedService'))
+    await act(async () => { choices()[0].click() })
+    expect(host.querySelector('[data-testid="profile-price-summary"]')?.textContent).toContain('Individual session')
+    await act(async () => { choices()[1].click() })
+    expect(choices()[1].getAttribute('aria-pressed')).toBe('true')
+    expect(choices()[0].getAttribute('aria-pressed')).toBe('false')
+    expect(host.querySelector('[data-testid="profile-price-summary"]')?.textContent).toContain('Small group')
+    expect(host.querySelector('[data-testid="profile-price-summary"]')?.textContent).toContain('coachSpace.pricing.from')
+    await act(async () => { button('coachSpace.profileTabs.start')!.click() })
+    expect(host.querySelector('[role="dialog"]')?.textContent).toContain('Small group')
+    await act(async () => { button('coachSpace.directory.send')!.click() })
+    await settle()
+    expect(server.posts[0].body).toMatchObject({ message: 'coachSpace.profileTabs.interestedIn(Small group)' })
+  })
+
   it('switches profile sections while keeping the request action available', async () => {
     await mount()
     expect(button('coachSpace.profileTabs.overview')?.getAttribute('aria-pressed')).toBe('true')
