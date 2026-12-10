@@ -12,6 +12,7 @@ import { coachPhotoPath } from './pictures'
 import { CoachMessages } from './CoachMessages'
 import { MyBookingsCard } from '../schedule/MyBookingsCard'
 import { MyPlanCard } from './MyPlanCard'
+import { ServiceAgreements } from './ServiceAgreements'
 import {
   useCoachDashboard, useDisconnectCoach, useUpdateCoachSharing,
   type CoachAssignment, type CoachCard, type CoachNote, type Connection, type Sharing,
@@ -268,6 +269,7 @@ function Collaboration({ connection, coach, notes, assignments, archived, unread
         <>
           <MyPlanCard />
           <MyBookingsCard />
+          <ServiceAgreements key={connection.id} connectionId={connection.id} />
           {notes.length > 0 && <NotesFromCoach notes={notes} />}
           <AssignedWorkouts assignments={assignments} />
         </>
