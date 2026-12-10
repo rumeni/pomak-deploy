@@ -243,7 +243,15 @@ class SavedMealViewSet(
 
     def get_queryset(self):
         items = SavedMealItem.objects.select_related('food').prefetch_related('food__portions')
-        return SavedMeal.objects.filter(owner=self.request.user).prefetch_related(Prefetch('items', queryset=items))
+        meals = SavedMeal.objects.filter(owner=self.request.user)
+        if getattr(self, 'action', None) == 'destroy':
+            # Match the planner's parent lock before Django collects cascades.
+            return meals.select_for_update()
+        return meals.prefetch_related(Prefetch('items', queryset=items))
+
+    @transaction.atomic
+    def destroy(self, request, *args, **kwargs):
+        return super().destroy(request, *args, **kwargs)
 
     def perform_create(self, serializer):
         serializer.save(owner=self.request.user)

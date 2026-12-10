@@ -12,7 +12,7 @@ from django.core.serializers.json import DjangoJSONEncoder
 from django.db.models import Prefetch, Q
 from django.utils import timezone
 
-from nutrition.models import Food, MealEntry, NutritionDay, NutritionTarget, SavedMeal
+from nutrition.models import Food, MealEntry, NutritionDay, NutritionTarget, SavedMeal, PlannedMeal
 from scheduling.models import Booking, SessionPackage
 from coaching.models import (
     CoachAssignment, CoachConnection, CoachMessage, CoachNote, CoachProfile, CoachService, ConnectionRequest, FavoriteCoach, ExerciseInstruction,
@@ -186,6 +186,9 @@ def collect(user) -> dict:
                 {'name': f.name, 'barcode': f.barcode, 'verified': f.verified_at is not None, 'per_100g': {v: getattr(f, v) for v in VALUE_FIELDS}}
                 for f in Food.objects.filter(created_by=user, owner__isnull=True)
             ],
+            'planned_meals': list(PlannedMeal.objects.filter(owner=user, saved_meal__owner=user).values(
+                'date', 'meal', 'saved_meal__name', 'saved_meal_id',
+            )),
             'saved_meals': [
                 {'name': m.name, 'items': list(m.items.values('food__name', 'grams', 'portion_name', 'name', *VALUE_FIELDS))}
                 for m in SavedMeal.objects.filter(owner=user)

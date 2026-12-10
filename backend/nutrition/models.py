@@ -212,6 +212,19 @@ class SavedMealItem(TimeStampedModel):
         ordering = ['position']
 
 
+class PlannedMeal(TimeStampedModel):
+    """Personal calendar slot pointing to an existing saved meal, not a diary entry."""
+
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='planned_meals')
+    date = models.DateField()
+    meal = models.CharField(max_length=20, choices=Meal.choices)
+    saved_meal = models.ForeignKey(SavedMeal, on_delete=models.CASCADE, related_name='planned_slots')
+
+    class Meta:
+        ordering = ['date', 'meal']
+        constraints = [models.UniqueConstraint(fields=['owner', 'date', 'meal'], name='one_planned_meal_per_slot')]
+
+
 class NutritionTarget(TimeStampedModel):
     """Dnevni kalorijski cilj koji važi od `valid_from` do sledećeg cilja.
 
