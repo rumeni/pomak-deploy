@@ -128,6 +128,18 @@ def round_half_up(value: float, step: int = 1) -> int:
     return math.floor((value / step) + 0.5) * step
 
 
+def kal_bmi_deficit_cap(bmi: float, age: int) -> int:
+    """BMI is only a ceiling, never a reason to increase the planned deficit.
+
+    Use conservative adult limits; do not use adult BMI categories for ages 18–19.
+    """
+    if age < 20 or bmi < 25:
+        return 300
+    if bmi < 30:
+        return 500
+    return 750
+
+
 def estimate(i: Inputs) -> dict:
     """Cilj i objašnjenje svakog koraka, ili razlog zašto nema automatske preporuke."""
     if not MIN_AGE <= i.age <= MAX_AGE:
@@ -142,12 +154,16 @@ def estimate(i: Inputs) -> dict:
     daily_adjustment = rule['sign'] * weekly_kg * KCAL_PER_KG / 7
     revised = not legacy and i.method_version == REVISED_KAL_METHOD
     large_loss = False
+    bmi_cap = None
     if revised and goal == 'fat_loss':
         if (i.target_weight_kg is None or not 20 <= i.target_weight_kg < i.weight_kg
                 or i.target_weight_kg / (i.height_cm / 100) ** 2 < 18.5):
             return {'supported': False, 'reason': 'target_weight'}
         large_loss = round(i.weight_kg - i.target_weight_kg, 2) > 10
-        daily_adjustment = -500 if large_loss else -300
+        # Same precision as the existing BMI screening helper; not the displayed rounded BMI.
+        bmi = round(i.weight_kg / (i.height_cm / 100) ** 2, 6)
+        bmi_cap = kal_bmi_deficit_cap(bmi, i.age)
+        daily_adjustment = -min(500 if large_loss else 300, bmi_cap)
         weekly_kg = abs(daily_adjustment) * 7 / KCAL_PER_KG
     kcal = round_half_up(tdee + daily_adjustment, 10)
 
@@ -186,6 +202,7 @@ def estimate(i: Inputs) -> dict:
                 'protein_weight_adjusted': False, 'fat_g_per_kg': fat_rate,
                 'fat_weight_kg': i.weight_kg, 'fat_share': fat * 9 / kcal,
                 'fat_large_loss': large_loss,
+                **({'bmi_deficit_cap': bmi_cap} if bmi_cap is not None else {}),
             },
         }
 
