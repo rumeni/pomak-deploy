@@ -83,12 +83,11 @@ export function AddEntryPage() {
           className="min-h-12 w-full rounded-xl border border-line bg-card px-4 text-base outline-none focus:border-brand"
         />
         {!search && (
-          <Link
-            to={newFoodLink('')}
-            className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand-soft font-semibold text-brand-dark"
-          >
-            {t('diary.newFood')}
-          </Link>
+          <div className="grid grid-cols-2 gap-2">
+            <Link to={`${newFoodLink('')}&skeniraj=1`} className="flex min-h-12 items-center justify-center rounded-xl bg-brand-soft px-2 text-center text-sm font-semibold text-brand-dark">{t('diary.scanPackage')}</Link>
+            <Link to={newFoodLink('')} className="flex min-h-12 items-center justify-center rounded-xl bg-card px-2 text-center text-sm font-semibold ring-1 ring-line">{t('diary.newFood')}</Link>
+            <Link to={`/ishrana/rucni?datum=${date}&obrok=${meal}`} replace className="col-span-2 flex min-h-11 items-center justify-center rounded-xl bg-card px-2 text-sm font-medium ring-1 ring-line">{t('diary.quickCalories')}</Link>
+          </div>
         )}
 
         {!search && !!savedMeals.data?.length && (
@@ -162,15 +161,15 @@ export function AddEntryPage() {
           </Link>
         )}
 
-        {/* Known calories without a food (e.g. a restaurant meal): kept, but no longer the main path. */}
-        <Link
+        {/* Keep manual entry reachable when searching, too. */}
+        {search && <Link
           to={`/ishrana/rucni?datum=${date}&obrok=${meal}`}
           replace
           className="mt-2 flex min-h-11 flex-col items-center justify-center rounded-xl px-4 py-2 text-center text-sm text-muted ring-1 ring-line active:bg-line"
         >
           <span className="font-semibold text-ink">{t('diary.quickCalories')}</span>
           <span>{t('diary.quickCaloriesHint')}</span>
-        </Link>
+        </Link>}
       </div>
     </div>
   )

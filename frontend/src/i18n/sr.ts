@@ -166,6 +166,8 @@ export const sr = {
     weightSaved: 'Težina je upisana.',
   },
   nutrition: {
+    amountDecrease: "Smanji količinu",
+    amountIncrease: "Povećaj količinu",
     title: 'Ishrana',
     foodsTitle: 'Namirnice',
     searchPlaceholder: 'Pretraži (npr. piletina, jaje, banana)',

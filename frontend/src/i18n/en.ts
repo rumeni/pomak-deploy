@@ -163,6 +163,8 @@ export const en = {
     weightSaved: 'Weight saved.',
   },
   nutrition: {
+    amountDecrease: "Decrease quantity",
+    amountIncrease: "Increase quantity",
     title: 'Nutrition',
     foodsTitle: 'Foods',
     searchPlaceholder: 'Search (e.g. chicken, egg, banana)',

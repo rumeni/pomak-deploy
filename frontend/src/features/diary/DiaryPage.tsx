@@ -108,6 +108,7 @@ function TotalsCard({ totals: tot, target, past }: { totals: DayTotals; target: 
     [t('nutrition.fat'), tot.fat, target?.fat_g ?? null],
   ]
   const anyUnknown = macros.some(([, m]) => m.unknown > 0)
+  const progress = target && target.kcal > 0 ? Math.min(100, Math.max(0, tot.kcal / target.kcal * 100)) : 0
   return (
     <Card>
       <div className="flex items-start justify-between gap-3">
@@ -123,7 +124,7 @@ function TotalsCard({ totals: tot, target, past }: { totals: DayTotals; target: 
         {target && <span className="text-xl font-semibold text-muted"> / {formatDecimal(target.kcal)}</span>}{' '}
         <span className="text-base font-medium text-muted">{t('nutrition.kcal')}</span>
       </p>
-      {target && <RemainingLine totals={tot} target={target} />}
+      {target && <><div className="mt-2 h-2 overflow-hidden rounded-full bg-surface ring-1 ring-line" role="progressbar" aria-label={t('diary.dayTotals')} aria-valuenow={Math.round(progress)} aria-valuemin={0} aria-valuemax={100}><div className="h-full rounded-full bg-brand" style={{ width: `${progress}%` }} /></div><RemainingLine totals={tot} target={target} /></>}
       <dl className="mt-2 grid grid-cols-3 gap-2">
         {macros.map(([label, m, goal]) => (
           <div key={label}>
@@ -132,6 +133,7 @@ function TotalsCard({ totals: tot, target, past }: { totals: DayTotals; target: 
               {formatDecimal(m.value)}
               {goal !== null && <span className="font-normal text-muted"> / {formatDecimal(goal)}</span>} g
             </dd>
+            {goal !== null && goal > 0 && m.unknown === 0 && <dd className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface ring-1 ring-line"><div className="h-full rounded-full bg-brand" style={{ width: `${Math.min(100, Math.max(0, m.value / goal * 100))}%` }} /></dd>}
             {m.unknown > 0 && <dd className="text-xs text-muted">{t('diary.unknownMacro', { count: m.unknown })}</dd>}
           </div>
         ))}
@@ -158,6 +160,7 @@ function MealCard({
   const { me } = useAuth()
   const createSaved = useCreateSavedMeal()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [expanded, setExpanded] = useState(true)
   const [saveError, setSaveError] = useState<string | null>(null)
   const copying = useRef(false)
   const [copyPending, setCopyPending] = useState(false)
@@ -223,7 +226,11 @@ function MealCard({
   return (
     <section className="rounded-2xl bg-card shadow-sm ring-1 ring-line/60">
       <div className="flex items-center justify-between gap-2 pl-4 pr-1 pt-1">
-        <h2 className="flex-1 font-semibold text-brand-dark">{label}</h2>
+        <h2 className="flex-1">
+          <button type="button" aria-expanded={expanded} onClick={() => setExpanded(v => !v)} className="flex min-h-11 w-full items-center gap-2 text-left font-semibold text-brand-dark">
+            <span>{label}</span><span aria-hidden className="text-muted">{expanded ? '⌃' : '⌄'}</span>
+          </button>
+        </h2>
         <span className="text-sm tabular-nums text-muted">
           {kcal} {t('nutrition.kcal')}
         </span>
@@ -253,7 +260,7 @@ function MealCard({
         <FormError message={saveError ?? (createSaved.error ? errorMessage(createSaved.error) : null)} />
       </div>
       <CoachPlanRow date={date} meal={meal} onNotice={onNotice} />
-      <ul className="px-4">
+      <ul className="px-4" hidden={!expanded}>
         {entries.length === 0 && <li className="py-2 text-sm text-muted">{t('diary.emptyMeal')}</li>}
         {entries.map((entry) => (
           <EntryRow key={entry.id} entry={entry} pending={day.pendingIds.has(entry.id)} error={day.errors.get(entry.id)} />
