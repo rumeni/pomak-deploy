@@ -857,6 +857,14 @@ export const sr = {
       copyFailed: 'Link nije kopiran. Označi ga i kopiraj ručno.',
       instagramHint: 'Link je kopiran. Nalepi ga u Instagram poruku ili priču.',
     },
+    profileTabs: {
+      label: 'Delovi profila trenera',
+      overview: 'Pregled',
+      prices: 'Usluge i cene',
+      reviews: 'Recenzije',
+      start: 'Započni saradnju',
+      noPrices: 'Cene nisu navedene',
+    },
     publicProfile: {
       askTitle: 'Želiš da treniraš sa trenerom {{name}}?',
       askText: 'Napravi nalog ili se prijavi da pošalješ zahtev. Posle prijave vraćaš se na ovaj profil.',
