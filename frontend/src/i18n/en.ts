@@ -1263,6 +1263,8 @@ export const en = {
       deleteTemplate: 'Delete template',
       deleteConfirm: 'Delete this template? Published plans stay unchanged.',
       templateSaved: 'Template saved.',
+      staleDraft: 'A newer plan was published. Your draft is kept, but cannot overwrite it. Load the latest plan to continue.',
+      reloadDraft: 'Load latest plan',
       publish: 'Publish week to client',
       published: 'A plan is published for this week.',
     },
