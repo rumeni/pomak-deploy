@@ -406,6 +406,28 @@ class MealPlanItem(TimeStampedModel):
         ordering = ['position']
 
 
+class NutritionTemplate(TimeStampedModel):
+    """Coach-owned reusable week; rows contain validated shared food IDs and amounts."""
+
+    coach = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='nutrition_templates')
+    name = models.CharField(max_length=100)
+    items = models.JSONField(default=list)
+
+    class Meta:
+        ordering = ['name', 'pk']
+
+
+class WeeklyNutritionAssignment(TimeStampedModel):
+    """Independent copy of a week's prescriptions, scoped to one collaboration."""
+
+    connection = models.ForeignKey(CoachConnection, on_delete=models.CASCADE, related_name='weekly_nutrition_assignments')
+    week_start = models.DateField()
+    items = models.JSONField(default=list)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['connection', 'week_start'], name='one_coach_nutrition_week')]
+
+
 class ConnectionRequest(TimeStampedModel):
     """An athlete asks a coach from the directory to work together; the coach accepts or declines.
 
