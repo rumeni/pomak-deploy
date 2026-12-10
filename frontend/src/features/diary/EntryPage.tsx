@@ -95,7 +95,7 @@ function EntryForm({ date, meal: initialMeal, food, entry }: { date: string; mea
     : null
   const shown = draft?.preview
 
-  const back = () => navigate(`/ishrana?datum=${date}`, { replace: true })
+  const back = (message: string) => navigate(`/ishrana?datum=${date}`, { replace: true, state: { diaryFeedback: { ownerId: me?.id, date, message, kind: 'queued' } } })
 
   const onSave = async () => {
     if (busy.current) return
@@ -105,7 +105,7 @@ function EntryForm({ date, meal: initialMeal, food, entry }: { date: string; mea
     setError(null)
     try {
       await saveEntry(me.id, entry?.id ?? newId, draft, entry?.date)
-      back()
+      back(t(entry ? 'feedback.entryUpdated' : 'feedback.entryAdded'))
     } catch (cause) {
       setError(errorMessage(cause))
     } finally {
@@ -121,7 +121,7 @@ function EntryForm({ date, meal: initialMeal, food, entry }: { date: string; mea
     setError(null)
     try {
       await deleteEntry(me.id, entry.date, entry.id)
-      back()
+      back(t('feedback.entryDeleted'))
     } catch (cause) {
       setError(errorMessage(cause))
     } finally {

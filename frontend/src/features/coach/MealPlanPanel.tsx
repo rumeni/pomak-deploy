@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { ActionFeedback } from '../../components/ActionFeedback'
 import { Button, Card, FormError } from '../../components/ui'
 import { errorMessage } from '../../lib/api'
 import { formatDecimal } from '../../lib/format'
@@ -28,12 +29,14 @@ export function MealPlanPanel({ clientId }: { clientId: string }) {
   const [draft, setDraft] = useState<{ from: string | null; items: DraftItem[] } | null>(null)
   const [adding, setAdding] = useState<MealKey | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [dirty, setDirty] = useState(false)
   if (data && (!draft || draft.from !== data.updated_at) && !save.isPending) {
     setDraft({ from: data.updated_at, items: fromServer(data) })
+    setDirty(false)
   }
   const items = draft?.items ?? []
   const labels = mealSettings(null)
-  const update = (next: DraftItem[]) => setDraft((d) => ({ from: d?.from ?? null, items: next }))
+  const update = (next: DraftItem[]) => { setDirty(true); setDraft((d) => ({ from: d?.from ?? null, items: next })) }
 
   const submit = () => {
     setError(null)
@@ -41,7 +44,7 @@ export function MealPlanPanel({ clientId }: { clientId: string }) {
     save.mutate({
       connection_id: data!.access.connection_id,
       items: items.map(({ meal, food_id, grams, portion_name }) => ({ meal, food_id, grams: grams.replace(',', '.'), portion_name })),
-    })
+    }, { onSuccess: () => setDirty(false) })
   }
 
   return (
@@ -96,7 +99,7 @@ export function MealPlanPanel({ clientId }: { clientId: string }) {
           })}
           <FormError message={error ?? (isCollaborationChanged(save.error) ? t('coachSpace.collaborationChanged') : save.error ? errorMessage(save.error) : null)} />
           <Button onClick={submit} disabled={save.isPending}>{save.isPending ? t('common.saving') : t('coachSpace.mealPlan.save')}</Button>
-          {save.isSuccess && <p role="status" className="text-sm text-brand-dark">{t('coachSpace.mealPlan.saved')}</p>}
+          {save.isSuccess && !dirty && <ActionFeedback message={t('coachSpace.mealPlan.saved')} detail={t('feedback.planPublished')} />}
         </div>
       )}
     </Card>

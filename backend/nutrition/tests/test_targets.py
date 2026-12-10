@@ -54,6 +54,16 @@ class MethodTests(SimpleTestCase):
         self.assertEqual(female['explanation']['fat_share_target'], 0.30)
         self.assertEqual(targets.estimate(inputs(goal='lose', training_experience='advanced'))['method'], 'msj-v1')
 
+    def test_kal_method_finds_feasible_fat_below_preference(self):
+        result = targets.estimate(inputs(sex='female', birth_date=datetime.date(2010, 1, 1),
+                                         height_cm=180.0, weight_kg=77.0, activity='sedentary',
+                                         goal='fat_loss', pace=0.25, training_experience='advanced'))
+        self.assertTrue(result['supported'], result)
+        self.assertEqual((result['kcal'], result['protein_g']), (1750, 154))
+        self.assertGreater(result['carbs_g'], result['protein_g'])
+        self.assertGreaterEqual(result['fat_g'], 54)
+        self.assertLessEqual(result['fat_g'], 57)
+
     def test_kal_method_refuses_infeasible_macro_split(self):
         result = targets.estimate(inputs(weight_kg=105.0, height_cm=165.0, activity='sedentary',
                                          goal='fat_loss', pace=0.5, training_experience='advanced'))

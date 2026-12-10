@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 
 import nutritionPhoto from '../../assets/photos/nutrition.webp'
+import { ActionFeedback } from '../../components/ActionFeedback'
+import { useDiaryFeedback } from './feedback'
 import { Button, Card, FormError, PageHeader } from '../../components/ui'
 import { useAuth } from '../../lib/auth'
 import { errorMessage } from '../../lib/api'
@@ -27,9 +29,9 @@ export function DiaryPage() {
   const date = params.get('datum') ?? today
   const { day, offline } = useDiaryDay(me?.id, date)
   const settings = mealSettings(me?.profile.meals)
-  const [notice, setNotice] = useState<string | null>(null)
+  const { notice, publish, dismiss } = useDiaryFeedback(me?.id, date)
 
-  const go = (n: number) => setParams({ datum: addDays(date, n) }, { replace: true })
+  const go = (n: number) => { dismiss(); setParams({ datum: addDays(date, n) }, { replace: true }) }
 
   return (
     <>
@@ -42,11 +44,7 @@ export function DiaryPage() {
         </div>
 
         {offline && <p className="rounded-xl bg-accent/15 px-4 py-2 text-sm">{t('diary.offline')}</p>}
-        {notice && (
-          <p role="status" className="rounded-xl bg-brand-soft px-4 py-2 text-sm text-brand-dark">
-            {notice}
-          </p>
-        )}
+        {notice && <ActionFeedback message={notice.message} kind={notice.kind} detail={notice.kind === 'queued' ? t('feedback.queuedDetail') : undefined} floating onDismiss={dismiss} />}
 
         {day && (
           <>
@@ -57,7 +55,7 @@ export function DiaryPage() {
                   <p key={id} className="mt-1 text-muted">{message}</p>
                 ))}
                 <button type="button" className="mt-2 underline" onClick={() => {
-                  void discardRejectedDayOps(me.id, date).catch((cause) => setNotice(errorMessage(cause)))
+                  void discardRejectedDayOps(me.id, date).catch((cause) => publish(errorMessage(cause), 'error'))
                 }}>
                   {t('diary.dismissRejected')}
                 </button>
@@ -68,9 +66,9 @@ export function DiaryPage() {
               <TargetSuggestions date={date} totals={totals(day.entries)} target={day.target} settings={settings} />
             )}
             {visibleMeals(settings, day.entries).map((m) => (
-              <MealCard key={m.key} date={date} meal={m.key} label={mealLabel(m.key, settings, t)} day={day} onNotice={setNotice} />
+              <MealCard key={m.key} date={date} meal={m.key} label={mealLabel(m.key, settings, t)} day={day} onNotice={publish} />
             ))}
-            <StatusCard date={date} day={day} ownerId={me?.id} />
+            <StatusCard key={date} date={date} day={day} ownerId={me?.id} onNotice={publish} />
           </>
         )}
 
@@ -154,7 +152,7 @@ function MealCard({
   meal: MealKey
   label: string
   day: DisplayDay
-  onNotice: (message: string) => void
+  onNotice: (message: string, kind?: 'queued' | 'success' | 'info' | 'error') => void
 }) {
   const { t } = useTranslation()
   const { me } = useAuth()
@@ -178,7 +176,7 @@ function MealCard({
     setSaveError(null)
     try {
       const source = (await loadDayEntries(me.id, addDays(date, -1))).filter((e) => e.meal === meal)
-      if (!source.length) return onNotice(t('diary.copyNothing'))
+      if (!source.length) return onNotice(t('diary.copyNothing'), 'info')
       const now = new Date()
       await saveDrafts(me.id, source.map((e) => copyEntry(e, uuid(), date, meal, now)))
       onNotice(t('diary.copied', { count: source.length }))
@@ -213,7 +211,7 @@ function MealCard({
     createSaved.mutate(body, {
       onSuccess: () => {
         pendingSavedMealId.current = null
-        onNotice(t('diary.savedMealCreated', { name }))
+        onNotice(t('diary.savedMealCreated', { name }), 'success')
       },
       onError: (error) => {
         // A divergent retry cannot overwrite an existing saved meal.
@@ -299,7 +297,7 @@ function EntryRow({ entry, pending, error }: { entry: DiaryEntry; pending: boole
   )
 }
 
-function StatusCard({ date, day, ownerId }: { date: string; day: DisplayDay; ownerId: string | undefined }) {
+function StatusCard({ date, day, ownerId, onNotice }: { date: string; day: DisplayDay; ownerId: string | undefined; onNotice: (message: string) => void }) {
   const { t } = useTranslation()
   // Dan bez unosa i bez oznake se jasno razlikuje od dana "u toku".
   const status: DayStatus | 'none' = day.status ?? (day.entries.length ? 'in_progress' : 'none')
@@ -307,7 +305,7 @@ function StatusCard({ date, day, ownerId }: { date: string; day: DisplayDay; own
   const set = (s: DayStatus) => {
     if (!ownerId) return
     setError(null)
-    void setDayStatus(ownerId, date, s).catch((cause) => setError(errorMessage(cause)))
+    void setDayStatus(ownerId, date, s).then(() => onNotice(t('feedback.dayUpdated'))).catch((cause) => setError(errorMessage(cause)))
   }
 
   return (

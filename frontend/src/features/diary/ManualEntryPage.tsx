@@ -64,7 +64,7 @@ function ManualForm({ date, meal: initialMeal, entry }: { date: string; meal: Me
     ['fiber_g', `${t('nutrition.fiber')} (g)`],
   ]
 
-  const back = () => navigate(`/ishrana?datum=${date}`, { replace: true })
+  const back = (message: string) => navigate(`/ishrana?datum=${date}`, { replace: true, state: { diaryFeedback: { ownerId: me?.id, date, message, kind: 'queued' } } })
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -89,7 +89,7 @@ function ManualForm({ date, meal: initialMeal, entry }: { date: string; meal: Me
     setError(null)
     try {
       await saveEntry(me.id, entry?.id ?? newId, draft, entry?.date)
-      back()
+      back(t(entry ? 'feedback.entryUpdated' : 'feedback.entryAdded'))
     } catch (cause) {
       setError(errorMessage(cause))
     } finally {
@@ -105,7 +105,7 @@ function ManualForm({ date, meal: initialMeal, entry }: { date: string; meal: Me
     setError(null)
     try {
       await deleteEntry(me.id, entry.date, entry.id)
-      back()
+      back(t('feedback.entryDeleted'))
     } catch (cause) {
       setError(errorMessage(cause))
     } finally {

@@ -165,6 +165,17 @@ export const sr = {
     saveWeight: 'Upiši',
     weightSaved: 'Težina je upisana.',
   },
+  feedback: {
+    dismiss: "Zatvori obaveštenje",
+    queuedDetail: "Sačuvano na uređaju. Izmene se automatski sinhronizuju.",
+    entryAdded: "Hrana je dodata",
+    entryUpdated: "Unos je izmenjen",
+    entryDeleted: "Unos je uklonjen",
+    mealAdded: "Obrok je dodat",
+    dayUpdated: "Status dana je ažuriran",
+    planPublished: "Ažurirani plan je dostupan tvom klijentu.",
+    emptySavedMeal: "Sačuvani obrok nema dostupnih namirnica.",
+  },
   nutrition: {
     amountDecrease: "Smanji količinu",
     amountIncrease: "Povećaj količinu",

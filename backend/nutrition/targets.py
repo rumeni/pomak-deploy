@@ -149,7 +149,8 @@ def estimate(i: Inputs) -> dict:
         # sex-specific percentage within his range, using the same adjusted reference
         # weight as protein. This precedence requires explicit expert sign-off.
         lower = math.ceil(MIN_FAT_G_PER_KG * weight_for_protein)
-        upper = math.floor(MAX_FAT_G_PER_KG * weight_for_protein)
+        # Rounded carbs must be at least protein + 1: raw carbs >= protein + 0.5.
+        upper = min(math.floor(MAX_FAT_G_PER_KG * weight_for_protein), (kcal - 8 * protein - 2) // 9)
         if lower > upper:
             return {'supported': False, 'reason': 'macros'}
         fat = min(upper, max(lower, fat))

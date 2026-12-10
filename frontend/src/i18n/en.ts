@@ -162,6 +162,17 @@ export const en = {
     saveWeight: 'Save',
     weightSaved: 'Weight saved.',
   },
+  feedback: {
+    dismiss: "Dismiss notification",
+    queuedDetail: "Saved on this device. Pending changes sync automatically.",
+    entryAdded: "Food added",
+    entryUpdated: "Entry updated",
+    entryDeleted: "Entry removed",
+    mealAdded: "Meal added",
+    dayUpdated: "Day status updated",
+    planPublished: "The updated plan is available to your client.",
+    emptySavedMeal: "This saved meal has no available items.",
+  },
   nutrition: {
     amountDecrease: "Decrease quantity",
     amountIncrease: "Increase quantity",

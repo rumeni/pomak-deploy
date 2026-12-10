@@ -53,10 +53,11 @@ export function AddEntryPage() {
     try {
       const now = new Date()
       const drafts = saved.items.flatMap((item) => entryFromSavedItem(item, uuid(), date, meal, now) ?? [])
+      if (!drafts.length) { setAddMealError(t('feedback.emptySavedMeal')); return }
       await saveDrafts(me.id, drafts)
       // The diary is already durable; a failed recent-food cache must not invite a second import.
       await Promise.allSettled(saved.items.filter((item) => item.food).map((item) => rememberFood(me.id, item.food!)))
-      navigate(`/ishrana?datum=${date}`, { replace: true })
+      navigate(`/ishrana?datum=${date}`, { replace: true, state: { diaryFeedback: { ownerId: me.id, date, message: t('feedback.mealAdded'), kind: 'queued' } } })
     } catch (error) {
       setAddMealError(errorMessage(error))
     } finally {
