@@ -249,6 +249,7 @@ function AppTargetForm({ profile, weight, onManual }: { profile: Profile; weight
         value={experience}
         onChange={changed(setExperience)}
       />
+      <p className="-mt-3 text-xs text-muted">{t('target.experienceContinuity')}</p>
       <ChoiceCards
         name="activity"
         legend={t('target.activityLegend')}
