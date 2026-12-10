@@ -1,19 +1,19 @@
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 
 import { FormError, ScreenHeader } from '../../components/ui'
 import { useAuth } from '../../lib/auth'
-import { errorMessage } from '../../lib/api'
-import { toISODate } from '../../lib/format'
+import { api, errorMessage } from '../../lib/api'
+import { formatDecimal, toISODate } from '../../lib/format'
 import { uuid } from '../../lib/uuid'
 import { useDebounced } from '../../lib/useDebounced'
 import { useFoods, type Food } from '../nutrition/api'
 import { MacroLine } from '../nutrition/MacroLine'
 import { useDeleteSavedMeal, useSavedMeals, type SavedMeal } from './api'
 import { mealLabel, mealSettings } from './meals'
-import { entryFromSavedItem } from './model'
-import { rememberFood, saveDrafts, useRecentFoods } from './store'
+import { entryFromFood, entryFromSavedItem, recentGrams, sameRecentPortion } from './model'
+import { rememberFood, saveDrafts, saveEntry, useRecentFoods } from './store'
 import { MEALS, type MealKey } from './types'
 
 /** Izbor namirnice za obrok: nedavne (rade i bez interneta), pretraga baze ili ručni unos. */
@@ -33,12 +33,19 @@ export function AddEntryPage() {
   const addingMealRef = useRef(false)
   const [addingMeal, setAddingMeal] = useState(false)
   const [addMealError, setAddMealError] = useState<string | null>(null)
+  const scopeRef = useRef<object | null>(null)
+  useLayoutEffect(() => {
+    const scope = {}
+    scopeRef.current = scope
+    return () => { scopeRef.current = null }
+  }, [me?.id, date, meal])
   const label = mealLabel(meal, mealSettings(me?.profile.meals), t)
   // A food added from here goes straight into this meal afterwards.
   const newFoodLink = (name: string) =>
     `/ishrana/namirnice/nova?${new URLSearchParams({ ...(name.trim() ? { naziv: name.trim() } : {}), datum: date, obrok: meal })}`
 
   const choose = async (food: Food) => {
+    if (addingMealRef.current) return
     if (me) await rememberFood(me.id, food)
     navigate(`/ishrana/stavka?namirnica=${food.id}&datum=${date}&obrok=${meal}`, { replace: true })
   }
@@ -60,6 +67,36 @@ export function AddEntryPage() {
       navigate(`/ishrana?datum=${date}`, { replace: true, state: { diaryFeedback: { ownerId: me.id, date, message: t('feedback.mealAdded'), kind: 'queued' } } })
     } catch (error) {
       setAddMealError(errorMessage(error))
+    } finally {
+      addingMealRef.current = false
+      setAddingMeal(false)
+    }
+  }
+
+  // Never commit a one-tap repeat from an unverified offline or stale row.
+  // The ordinary food editor remains available for offline/manual entry.
+  const repeatPortion = async (food: Food) => {
+    const grams = recentGrams(food)
+    const scope = scopeRef.current
+    if (!me || grams === null || !scope || addingMealRef.current) return
+    addingMealRef.current = true
+    setAddingMeal(true)
+    setAddMealError(null)
+    try {
+      const fresh = (await api.get<Food[]>('/nutrition/recent-foods/', { timeout: 5000 })).data
+        .find((item) => item.id === food.id)
+      if (scopeRef.current !== scope) return
+      if (!sameRecentPortion(food, fresh)) {
+        setAddMealError(t('diary.repeatChanged'))
+        return
+      }
+      const id = uuid()
+      const draft = entryFromFood(id, date, meal, fresh, grams, '', new Date())
+      await saveEntry(me.id, id, draft)
+      if (scopeRef.current !== scope) return
+      navigate(`/ishrana?datum=${date}`, { replace: true, state: { diaryFeedback: { ownerId: me.id, date, message: t('feedback.entryAdded'), kind: 'queued' } } })
+    } catch {
+      if (scopeRef.current === scope) setAddMealError(t('diary.repeatUnavailable'))
     } finally {
       addingMealRef.current = false
       setAddingMeal(false)
@@ -139,8 +176,8 @@ export function AddEntryPage() {
         {!!list?.length && (
           <ul className="flex flex-col rounded-2xl bg-card shadow-sm ring-1 ring-line/60">
             {list.map((food) => (
-              <li key={food.id} className="border-b border-line last:border-0">
-                <button type="button" onClick={() => void choose(food)} className="flex min-h-16 w-full flex-col justify-center px-4 py-2 text-left active:bg-brand-soft">
+              <li key={food.id} className="flex items-center border-b border-line last:border-0">
+                <button type="button" disabled={addingMeal} onClick={() => void choose(food)} className="flex min-h-16 min-w-0 flex-1 flex-col justify-center px-4 py-2 text-left active:bg-brand-soft">
                   <span className="font-medium">
                     {food.name}
                     {food.source === 'community' && !food.verified && (
@@ -152,6 +189,13 @@ export function AddEntryPage() {
                     {t('nutrition.per100')}
                   </span>
                 </button>
+                {!search && recentGrams(food) !== null && (
+                  <button type="button" disabled={addingMeal} onClick={() => void repeatPortion(food)}
+                    aria-label={t('diary.repeatPortionAria', { name: food.name, grams: formatDecimal(recentGrams(food)!) })}
+                    className="mr-2 min-h-11 shrink-0 rounded-xl bg-brand-soft px-3 py-2 text-sm font-semibold text-brand-dark disabled:opacity-50">
+                    + {formatDecimal(recentGrams(food)!)} g
+                  </button>
+                )}
               </li>
             ))}
           </ul>
