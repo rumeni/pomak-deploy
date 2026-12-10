@@ -2,6 +2,7 @@ from datetime import date
 
 from django.utils import timezone
 
+from accounts.export import collect
 from coaching.agreements import boundary
 from coaching.models import CoachConnection, CoachService
 from coaching.tests.test_directory import DirectoryTestCase
@@ -86,6 +87,31 @@ class AgreementTests(DirectoryTestCase):
         pk = self.ask_service(self.group)
         self.as_user(self.ana)
         self.assertEqual(self.act_on(pk, 'offer', price='1100', auto_renew=True).status_code, 400)
+
+    def test_monthly_package_snapshot_never_renews(self):
+        self.group.category = 'package'
+        self.group.billing_period = 'monthly'
+        self.group.sessions_count = 8
+        self.group.save()
+        pk = self.ask_service(self.group)
+        self.group.delete()
+        self.as_user(self.ana)
+        self.assertEqual(self.act_on(pk, 'offer', price='8000', auto_renew=True).status_code, 400)
+        offer = self.act_on(pk, 'offer', price='8000')
+        self.assertEqual(offer.status_code, 200)
+        self.assertEqual(offer.data['category'], 'package')
+        self.assertEqual(offer.data['sessions_count'], 8)
+        self.assertFalse(offer.data['can_renew'])
+        self.as_user(self.athlete)
+        self.assertEqual(self.act_on(pk, 'accept', auto_renew=True).status_code, 400)
+        self.assertEqual(self.act_on(pk, 'accept').status_code, 200)
+
+    def test_export_resolves_connection(self):
+        pk, _ = self.agree()
+        data = collect(self.ana)['coaching']
+        row = next(a for a in data['service_agreements'] if str(a['id']) == pk)
+        conn = next(c for c in data['connections'] if c['id'] == row['connection_id'])
+        self.assertEqual(conn['client'], 'Marko')
 
     def test_monthly_anchor_survives_short_month(self):
         start = date(2027, 1, 31)
