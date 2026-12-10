@@ -274,3 +274,15 @@ export function savedItemFromEntry(entry: DiaryEntry): Record<string, string | n
   if (isFromFood(entry) && entry.food_id) return { food_id: entry.food_id, grams: entry.grams, portion_name: entry.portion_name }
   return { name: entry.name, ...totalsOf(entry) }
 }
+
+/** A repeat is allowed only when the freshly fetched row matches the advertised amount and values. */
+export function recentGrams(food: Food): number | null {
+  const grams = Number(food.recent_grams)
+  return validDiaryGrams(grams) ? grams : null
+}
+
+export function sameRecentPortion(shown: Food, fresh: Food | undefined): fresh is Food {
+  return !!fresh && recentGrams(shown) !== null && recentGrams(shown) === recentGrams(fresh)
+    && shown.id === fresh.id && shown.name === fresh.name && shown.verified === fresh.verified
+    && VALUE_FIELDS.every((field) => shown[field] === fresh[field])
+}
