@@ -217,16 +217,19 @@ class RecentFoodsView(APIView):
     LIMIT = 20
 
     def get(self, request):
-        seen, ids = set(), []
-        recent = MealEntry.objects.filter(owner=request.user, food__isnull=False, food__archived_at__isnull=True)
-        for food_id in recent.order_by('-created_at').values_list('food_id', flat=True)[:200]:
-            if food_id not in seen:
-                seen.add(food_id)
-                ids.append(food_id)
-            if len(ids) == self.LIMIT:
+        portions = {}
+        visible = Food.visible_to(request.user).filter(archived_at__isnull=True)
+        recent = MealEntry.objects.filter(owner=request.user, food__in=visible)
+        for food_id, grams in recent.order_by('-created_at', '-pk').values_list('food_id', 'grams')[:200]:
+            if food_id not in portions:
+                portions[food_id] = str(grams) if grams is not None else None
+            if len(portions) == self.LIMIT:
                 break
-        foods = {f.id: f for f in Food.objects.filter(pk__in=ids).prefetch_related('portions')}
-        return Response(FoodSerializer([foods[i] for i in ids if i in foods], many=True).data)
+        foods = {f.id: f for f in visible.filter(pk__in=portions).prefetch_related('portions')}
+        return Response([
+            {**FoodSerializer(foods[i], context={'request': request}).data, 'recent_grams': portions[i]}
+            for i in portions if i in foods
+        ])
 
 
 class SavedMealViewSet(
