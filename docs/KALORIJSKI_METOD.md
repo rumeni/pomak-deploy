@@ -111,7 +111,7 @@ Takav korisnik može da unese **svoj cilj** ili (kasnije) da ga vodi trener.
 
 ## msj-v4 — expert clarification, 10 December 2026
 
-The original MSJ energy calculation, PALs, pace choices, age/special-condition gates and calorie floors are unchanged. New web/native clients explicitly request msj-v4; omitted method version retains v1/v2/v3 behavior for older clients. Persisted targets are not recalculated or migrated.
+The original MSJ maintenance energy calculation, PALs, muscle-gain pace choices, age/special-condition gates and calorie floors are unchanged. The later 10 December chat clarification replaces percentage-based fat-loss pace for v4 with a fixed recommended deficit: 300 kcal/day up to and including 10 kg intended loss and 500 kcal/day above 10 kg. The expert allows up to 600 for the latter; automatic recommendations use 500. V4 fat-loss requests use pace=0 and report the derived approximate weekly change; older methods retain their existing pace choices. New web/native clients explicitly request msj-v4; omitted method version retains v1/v2/v3 behavior for older clients. Persisted targets are not recalculated or migrated.
 
 | Experience | Male protein / fat (g/kg) | Female protein / fat (g/kg) |
 |---|---|---|
