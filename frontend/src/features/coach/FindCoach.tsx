@@ -25,7 +25,7 @@ import { DirectoryFilterSheet } from './DirectoryFilterSheet'
 import { FavoriteButton } from './FavoriteButton'
 import { activeCount, advancedQuery, NO_ADVANCED, type AdvancedFilters } from './filterModel'
 import { PriceList, PriceTag } from './PriceList'
-import { startingLabel } from './pricing'
+import { priceText, startingLabel } from './pricing'
 import { bboxParam, ratingLabel, referencePoint } from './discovery'
 import { currentPoint, SERBIA, type LocationFix } from './geo'
 import { coachPhotoPath } from './pictures'
@@ -351,6 +351,7 @@ function CoachPublicProfile({ id }: { id: string | undefined }) {
   const [sharing, setSharing] = useState<Sharing>(NO_SHARING)
   const [tab, setTab] = useState<(typeof PROFILE_TABS)[number]>('overview')
   const [asking, setAsking] = useState(false)
+  const [selectedServiceId, setSelectedServiceId] = useState<string>()
   const closeRequest = useCallback(() => { if (!send.isPending) setAsking(false) }, [send.isPending])
   const back = () => navigate('/treneri')
 
@@ -365,6 +366,12 @@ function CoachPublicProfile({ id }: { id: string | undefined }) {
     )
   }
   const { coach, request, blocked } = page.data
+  const services = page.data.services ?? []
+  const selectedService = services.find(service => service.id === selectedServiceId)
+  const selectedPrice = selectedService ? priceText(selectedService, t, getFormatLocale()) : null
+  // This is an expression of interest, not a booking or a price commitment.
+  const serviceNote = selectedService ? t('coachSpace.profileTabs.interestedIn', { name: selectedService.name }) : ''
+  const messageLimit = Math.max(0, 500 - (serviceNote ? serviceNote.length + 1 : 0))
   const waiting = request?.status === 'pending' ? request : null
   const dateOf = (iso: string) => new Date(iso).toLocaleDateString(getFormatLocale(), { day: 'numeric', month: 'long' })
 
@@ -425,7 +432,7 @@ function CoachPublicProfile({ id }: { id: string | undefined }) {
           </Card>
         </div>
         <div hidden={tab !== 'prices'}>
-          {(page.data.services ?? []).length > 0 ? <PriceList services={page.data.services ?? []} /> : (
+          {services.length > 0 ? <PriceList services={services} selectedId={selectedService?.id} onSelect={!waiting && !blocked ? setSelectedServiceId : undefined} /> : (
             <Card title={t('coachSpace.pricing.title')}><p className="text-sm text-muted">{t('coachSpace.profileTabs.noPrices')}</p></Card>
           )}
         </div>
@@ -436,8 +443,11 @@ function CoachPublicProfile({ id }: { id: string | undefined }) {
         <>
           <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 backdrop-blur" style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}>
             <div className="mx-auto flex max-w-xl flex-wrap items-center gap-3 px-4 py-3">
-              <div className="min-w-0 flex-1">
-                {coach.pricing ? <PriceTag pricing={coach.pricing} compact /> : <p className="text-xs text-muted">{t('coachSpace.profileTabs.noPrices')}</p>}
+              <div className="min-w-0 flex-1" aria-live="polite" data-testid="profile-price-summary">
+                {selectedService ? <>
+                  <p className="text-xs text-muted [overflow-wrap:anywhere]">{selectedService.name}</p>
+                  <p className="font-bold tabular-nums [overflow-wrap:anywhere]">{selectedPrice}</p>
+                </> : coach.pricing ? <PriceTag pricing={coach.pricing} compact /> : <p className="text-xs text-muted">{t('coachSpace.profileTabs.noPrices')}</p>}
               </div>
               <Button type="button" className="flex-1" disabled={send.isPending} onClick={() => { send.reset(); setAsking(true) }}>{t('coachSpace.profileTabs.start')}</Button>
             </div>
@@ -450,17 +460,24 @@ function CoachPublicProfile({ id }: { id: string | undefined }) {
             {request?.status === 'declined' && (
               <p className="mb-3 rounded-xl bg-surface p-3 text-sm">{t('coachSpace.directory.declinedBefore')}</p>
             )}
+            {selectedService && <div className="mb-3 rounded-xl border border-line bg-card p-3">
+              <p className="text-xs text-muted">{t('coachSpace.profileTabs.selectedService')}</p>
+              <p className="font-semibold [overflow-wrap:anywhere]">{selectedService.name}</p>
+              <p className="text-sm">{selectedPrice}</p>
+              <p className="mt-1 text-xs text-muted">{t('coachSpace.profileTabs.interestHint')}</p>
+            </div>}
             <form className="flex flex-col gap-3" onSubmit={(e) => {
               e.preventDefault()
-              if (send.isPending) return
-              send.mutate({ coach_id: coach.id, message: message.trim(), ...sharing }, { onSuccess: () => { setAsking(false); setMessage(''); setSharing(NO_SHARING); void page.refetch() } })
+              if (send.isPending || message.trim().length > messageLimit) return
+              const requestMessage = [serviceNote, message.trim()].filter(Boolean).join('\n')
+              send.mutate({ coach_id: coach.id, message: requestMessage, ...sharing }, { onSuccess: () => { setAsking(false); setMessage(''); setSharing(NO_SHARING); setSelectedServiceId(undefined); void page.refetch() } })
             }}>
               <label className="flex flex-col gap-1.5">
                 <span className="text-sm font-medium">{t('coachSpace.directory.message')}</span>
                 <textarea
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
-                  maxLength={500}
+                  maxLength={messageLimit}
                   rows={4}
                   placeholder={t('coachSpace.directory.messagePlaceholder')}
                   className="app-input w-full rounded-2xl border border-line bg-card px-4 py-3 text-base outline-none focus:border-brand"
@@ -468,7 +485,7 @@ function CoachPublicProfile({ id }: { id: string | undefined }) {
               </label>
               <SharingOptions values={sharing} onChange={setSharing} />
               <FormError message={send.error ? errorMessage(send.error) : null} />
-              <Button disabled={send.isPending}>{send.isPending ? t('common.saving') : t('coachSpace.directory.send')}</Button>
+              <Button disabled={send.isPending || message.trim().length > messageLimit}>{send.isPending ? t('common.saving') : t('coachSpace.directory.send')}</Button>
               <p className="text-xs text-muted">{t('coachSpace.directory.sendHint')}</p>
             </form>
             </div>
