@@ -1,0 +1,142 @@
+"""Weekly coaching prescriptions. Legacy daily plan endpoints remain unchanged."""
+import datetime
+
+from django.db import transaction
+from django.utils.translation import gettext_lazy as _
+from rest_framework import serializers, status
+from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from accounts.models import User
+from nutrition.models import Food
+from nutrition.serializers import FoodSerializer
+from nutrition.views import parse_day
+from .models import CoachConnection, NutritionTemplate, WeeklyNutritionAssignment
+from .plan_views import active_connection_for
+from .review_views import MealPlanItemSerializer
+from .views import access_facts, coach_only, display_name
+
+
+class WeeklyItemSerializer(MealPlanItemSerializer):
+    weekday = serializers.IntegerField(min_value=0, max_value=6)
+
+
+class WeekWrite(serializers.Serializer):
+    items = WeeklyItemSerializer(many=True, max_length=280)
+
+    def validate_items(self, items):
+        ids = {item['food_id'] for item in items}
+        if Food.objects.filter(pk__in=ids, owner__isnull=True, archived_at__isnull=True).count() != len(ids):
+            raise serializers.ValidationError(_('Choose foods from the shared food database.'))
+        counts = [0] * 7
+        result = []
+        for item in items:
+            counts[item['weekday']] += 1
+            if counts[item['weekday']] > 40:
+                raise serializers.ValidationError(_('At most 40 foods per day.'))
+            result.append({**item, 'food_id': str(item['food_id']), 'grams': str(item['grams'])})
+        return result
+
+
+class TemplateWrite(WeekWrite):
+    name = serializers.CharField(max_length=100)
+
+
+class AssignmentWrite(WeekWrite):
+    connection_id = serializers.UUIDField()
+
+
+def week_start(day):
+    date = parse_day(day)
+    if date.weekday() != 0 or date > datetime.date.max - datetime.timedelta(days=6):
+        raise ValidationError({'date': _('Select a Monday.')})
+    return date
+
+
+def hydrate(items, request):
+    ids = {item['food_id'] for item in items}
+    foods = {str(f.pk): f for f in Food.objects.filter(pk__in=ids, owner__isnull=True, archived_at__isnull=True).prefetch_related('portions')}
+    return [{**item, 'food': FoodSerializer(foods[item['food_id']], context={'request': request}).data
+             if item['food_id'] in foods else None, 'name': '', 'kcal': None,
+             'protein_g': None, 'carbs_g': None, 'fat_g': None, 'fiber_g': None} for item in items]
+
+
+def template_data(template, request):
+    return {'id': str(template.pk), 'name': template.name, 'items': hydrate(template.items, request)}
+
+
+class NutritionTemplatesView(APIView):
+    def get(self, request):
+        coach_only(request)
+        return Response([template_data(t, request) for t in NutritionTemplate.objects.filter(coach=request.user)])
+
+    @transaction.atomic
+    def post(self, request):
+        coach_only(request)
+        User.objects.select_for_update().get(pk=request.user.pk)
+        serializer = TemplateWrite(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        if NutritionTemplate.objects.filter(coach=request.user).count() >= 50:
+            raise ValidationError({'detail': _('At most 50 templates.')})
+        template = NutritionTemplate.objects.create(coach=request.user, **serializer.validated_data)
+        return Response(template_data(template, request), status=status.HTTP_201_CREATED)
+
+
+class NutritionTemplateView(APIView):
+    @transaction.atomic
+    def put(self, request, pk):
+        coach_only(request)
+        template = NutritionTemplate.objects.select_for_update().filter(coach=request.user, pk=pk).first()
+        if template is None:
+            raise NotFound()
+        serializer = TemplateWrite(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        template.name = serializer.validated_data['name']
+        template.items = serializer.validated_data['items']
+        template.save(update_fields=['name', 'items', 'updated_at'])
+        return Response(template_data(template, request))
+
+    def delete(self, request, pk):
+        coach_only(request)
+        NutritionTemplate.objects.filter(coach=request.user, pk=pk).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+def assignment_data(connection, start, request):
+    allowed = connection.coach_sets_nutrition
+    assignment = WeeklyNutritionAssignment.objects.filter(connection=connection, week_start=start).first() if allowed else None
+    return {'allowed': allowed, 'assigned': assignment is not None,
+            'updated_at': assignment.updated_at if assignment else None,
+            'items': hydrate(assignment.items, request) if assignment else [],
+            'access': access_facts(connection)}
+
+
+class ClientWeeklyNutritionView(APIView):
+    def get(self, request, client_id, day):
+        return Response(assignment_data(active_connection_for(request, client_id), week_start(day), request))
+
+    @transaction.atomic
+    def put(self, request, client_id, day):
+        start = week_start(day)
+        serializer = AssignmentWrite(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        connection = active_connection_for(request, client_id, lock=True, expected=data['connection_id'])
+        if not connection.coach_sets_nutrition:
+            raise ValidationError({'detail': _('The client has not let you guide his nutrition.')})
+        WeeklyNutritionAssignment.objects.update_or_create(connection=connection, week_start=start, defaults={'items': data['items']})
+        return Response(assignment_data(connection, start, request))
+
+
+class MyWeeklyNutritionView(APIView):
+    def get(self, request, day):
+        start = week_start(day)
+        connection = CoachConnection.objects.filter(client=request.user, ended_at__isnull=True, coach_sets_nutrition=True).select_related('coach__profile').first()
+        if connection is None:
+            return Response(None)
+        assignment = WeeklyNutritionAssignment.objects.filter(connection=connection, week_start=start).first()
+        if assignment is None:
+            return Response(None)
+        return Response({'coach_name': display_name(connection.coach), 'connection_id': str(connection.pk),
+                         'updated_at': assignment.updated_at, 'items': hydrate(assignment.items, request)})
