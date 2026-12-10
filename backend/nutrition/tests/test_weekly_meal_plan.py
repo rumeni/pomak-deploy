@@ -41,8 +41,9 @@ class WeeklyMealPlanTests(APITestCase):
         self.assertEqual(self.client.delete(self.slot()).status_code, 204)
         self.assertEqual(self.client.delete(self.slot()).status_code, 204)
         self.put(replacement)
-        replacement.delete()
+        self.assertEqual(self.client.delete(f'/api/nutrition/saved-meals/{replacement.pk}/').status_code, 204)
         self.assertEqual(self.week().data, [])
+        self.assertEqual(self.put(replacement).status_code, 400)
 
     def test_other_accounts_cannot_read_write_or_remove_slots(self):
         self.assertEqual(self.put(self.foreign).status_code, 400)
