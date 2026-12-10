@@ -8,9 +8,13 @@ B, I, A = 'beginner', 'intermediate', 'advanced'
 
 
 def ex(slug, sets, low=None, high=None, *, failure=False):
+    notes = {'sr': 'Do tehničkog otkaza', 'en': 'To technical failure'} if failure else {
+        'triceps-pushdown': {'sr': 'Ravna šipka na sajli', 'en': 'Straight bar attachment'},
+        'cable-curl': {'sr': 'Šipka na sajli', 'en': 'Bar attachment'},
+    }.get(slug, {})
     return {'slug': slug, 'sets': sets, 'reps_min': low, 'reps_max': high,
             'rpe': None, 'rest_seconds': None,
-            **({'notes': {'sr': 'Do tehničkog otkaza', 'en': 'To technical failure'}} if failure else {})}
+            **({'notes': notes} if notes else {})}
 
 
 PROGRAMS = [
@@ -22,7 +26,7 @@ PROGRAMS = [
             {'name': {'sr': "Celo telo A", 'en': "Full body A"}, 'exercises': [
                 ex("bench-press", 3, 8, 10),
                 ex("dumbbell-fly", 2, 10, 12),
-                ex("seated-dumbbell-shoulder-press", 3, 8, 12),
+                ex("dumbbell-shoulder-press", 3, 8, 12),
                 ex("rope-pushdown", 4, 10, 14),
                 ex("lat-pulldown", 3, 8, 10),
                 ex("machine-row", 3, 10, 12),
