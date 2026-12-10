@@ -5,7 +5,7 @@ export type WeeklyItem = MealPlanItem & { weekday: number; food_id: string }
 export type WeeklyInput = MealPlanItemInput & { weekday: number }
 export type WeeklyDraft = WeeklyInput & { name: string }
 export type NutritionTemplate = { id: string; name: string; items: WeeklyItem[] }
-export type CoachWeek = { allowed: boolean; assigned: boolean; updated_at: string | null; items: WeeklyItem[]; access: ServerAccess }
+export type CoachWeek = { allowed: boolean; assigned: boolean; updated_at: string | null; revision: string | null; items: WeeklyItem[]; access: ServerAccess }
 export type AthleteWeek = { coach_name: string; connection_id: string; updated_at: string; items: WeeklyItem[] }
 
 export function weeklyDraft(items: WeeklyItem[], unavailable: string): WeeklyDraft[] {
