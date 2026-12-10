@@ -16,7 +16,7 @@ from nutrition.models import Food, MealEntry, NutritionDay, NutritionTarget, Sav
 from scheduling.models import Booking, SessionPackage
 from coaching.models import (
     CoachAssignment, CoachConnection, CoachMessage, CoachNote, CoachProfile, CoachService, ConnectionRequest, FavoriteCoach, ExerciseInstruction,
-    CoachReview, MealPlanItem, ServiceAgreement,
+    CoachReview, MealPlanItem, ServiceAgreement, NutritionTemplate, WeeklyNutritionAssignment,
 )
 from progress.models import Goal, Measurement, ProgressPhoto, WeeklyCheckIn
 from training.models import Exercise, Routine, ScheduleDay, SessionExercise, WorkoutSession
@@ -114,6 +114,10 @@ def collect(user) -> dict:
                 'exercise__name', 'text', 'created_at', 'updated_at',
             )),
             # The coach's daily meal plan (T7), for the client or by the coach.
+            'nutrition_templates': list(NutritionTemplate.objects.filter(coach=user).values('id', 'name', 'items', 'updated_at')),
+            'weekly_nutrition_assignments': list(WeeklyNutritionAssignment.objects.filter(connection__in=connections).values(
+                'connection_id', 'week_start', 'items', 'updated_at',
+            )),
             'meal_plan_items': list(MealPlanItem.objects.filter(connection__in=connections).order_by('connection_id', 'position').values(
                 'meal', 'food__name', 'grams', 'portion_name', 'created_at',
             )),
