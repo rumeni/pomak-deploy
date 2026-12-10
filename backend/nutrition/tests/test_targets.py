@@ -38,6 +38,28 @@ class MethodTests(SimpleTestCase):
         self.assertEqual((r['explanation']['protein_g_per_kg'], r['explanation']['protein_weight_kg']), (2.0, 68.8))
         self.assertTrue(r['explanation']['protein_weight_adjusted'])
 
+    def test_kal_method_uses_experience_and_sex_and_preserves_legacy(self):
+        base = dict(sex='male', height_cm=180.0, weight_kg=80.0, activity='moderate', goal='maintenance', pace=0)
+        for experience, protein in [('beginner', 120), ('intermediate', 144), ('advanced', 160)]:
+            result = targets.estimate(inputs(**base, training_experience=experience))
+            self.assertTrue(result['supported'], result)
+            self.assertEqual(result['method'], 'msj-v3')
+            self.assertEqual(result['protein_g'], protein)
+            self.assertEqual(result['inputs']['training_experience'], experience)
+            self.assertGreater(result['carbs_g'], protein)
+            self.assertGreaterEqual(result['fat_g'], 56)
+            self.assertLessEqual(result['fat_g'], 88)
+        female = targets.estimate(inputs(goal='maintenance', pace=0, training_experience='beginner'))
+        self.assertTrue(female['supported'], female)
+        self.assertEqual(female['explanation']['fat_share_target'], 0.30)
+        self.assertEqual(targets.estimate(inputs(goal='lose', training_experience='advanced'))['method'], 'msj-v1')
+
+    def test_kal_method_refuses_infeasible_macro_split(self):
+        result = targets.estimate(inputs(weight_kg=105.0, height_cm=165.0, activity='sedentary',
+                                         goal='fat_loss', pace=0.5, training_experience='advanced'))
+        self.assertFalse(result['supported'])
+        self.assertIn(result['reason'], ('macros', 'below_floor'))
+
     def test_each_goal(self):
         base = dict(sex='male', birth_date=datetime.date(2000, 1, 1), height_cm=180.0, weight_kg=80.0, activity='sedentary')
         # BMR = 800 + 1125 − 150 + 5 = 1780; ×1,2 = 2136 → 2140. 80 kg < 81 kg (BMI 25): stvarna težina.

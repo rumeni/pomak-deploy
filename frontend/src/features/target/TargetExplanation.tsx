@@ -58,6 +58,7 @@ export function TargetExplanation({
           </li>
         ))}
       </ol>
+      {inputs.training_experience && <p className="text-muted">{t('target.experienceLegend')}: {t(`target.experience_${inputs.training_experience}`)}</p>}
       <p className="text-muted">
         {t('target.macrosLine', {
           protein: protein === null ? '?' : n(protein),

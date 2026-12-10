@@ -645,6 +645,7 @@ class EstimateSerializer(serializers.Serializer):
     pace = serializers.FloatField(default=0)
     # Trudnoća, dojenje, poremećaj ishrane ili bolest zbog koje ishranu vodi lekar.
     special_conditions = serializers.BooleanField()
+    training_experience = serializers.ChoiceField(choices=list(targets.EXPERIENCE_PROTEIN), required=False)
 
     def validate(self, attrs):
         # Legacy values stay as sent (they keep the earlier method); the pace rule is the same.
@@ -673,6 +674,7 @@ class EstimateSerializer(serializers.Serializer):
             sex=profile.sex, birth_date=profile.birth_date, height_cm=float(profile.height_cm),
             weight_kg=float(weight.value), weight_date=weight.measured_on,
             activity=data['activity'], goal=data['goal'], pace=data['pace'], valid_from=valid_from,
+            training_experience=data.get('training_experience', ''),
         ))
 
 

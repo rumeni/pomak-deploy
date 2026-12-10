@@ -24,6 +24,7 @@ import {
   type Estimate,
   type Goal,
   type TargetWrite,
+  type TrainingExperience,
   type WeightMeasurement,
 } from './api'
 import { GoalGuidance } from './GoalGuidance'
@@ -98,6 +99,7 @@ function AppTargetForm({ profile, weight, onManual }: { profile: Profile; weight
   const [birthDate, setBirthDate] = useState(profile.birth_date ?? '')
   const [height, setHeight] = useState(profile.height_cm ? formatDecimal(Number(profile.height_cm)) : '')
   const [weightText, setWeightText] = useState(weight ? formatDecimal(Number(weight.value)) : '')
+  const [experience, setExperience] = useState<TrainingExperience | ''>(profile.training_experience ?? '')
   const [activity, setActivity] = useState<Activity | ''>('')
   const [goal, setGoal] = useState<Goal | ''>('')
   const [pace, setPace] = useState('')
@@ -142,6 +144,7 @@ function AppTargetForm({ profile, weight, onManual }: { profile: Profile; weight
       const heightCm = parseDecimal(height)
       if (!sex || !birthDate || heightCm === null || weightKg === null) throw new InputError('target.errors.bodyData')
       if (!activity) throw new InputError('target.errors.activity')
+      if (!experience) throw new InputError('target.experienceRequired')
       if (!goal || (hasPace(goal) && !pace)) throw new InputError('target.errors.goal')
       if (!special) throw new InputError('target.errors.special')
 
@@ -184,7 +187,7 @@ function AppTargetForm({ profile, weight, onManual }: { profile: Profile; weight
         await queryClient.invalidateQueries({ queryKey: ['measurements'] })
       }
       const estimate = await estimateTarget(
-        { activity, goal, pace: hasPace(goal) ? Number(pace) : 0, special_conditions: special === 'yes' }, validFrom, config,
+        { activity, goal, pace: hasPace(goal) ? Number(pace) : 0, special_conditions: special === 'yes', training_experience: experience }, validFrom, config,
       )
       if (version === calculationVersion.current) settle(version, estimate)
     } catch (e) {
@@ -195,13 +198,13 @@ function AppTargetForm({ profile, weight, onManual }: { profile: Profile; weight
   }
 
   const accept = async () => {
-    if (pending || save.isPending || !activity || !goal || !result?.supported) return
+    if (pending || save.isPending || !activity || !goal || !experience || !result?.supported) return
     const version = calculationVersion.current
     if (proposal.generation !== version) return
     // Only the current form's proposal can be accepted. The server still computes the target.
     const expected = { method: result.method, kcal: result.kcal, protein_g: result.protein_g, carbs_g: result.carbs_g, fat_g: result.fat_g }
     try {
-      await save.mutateAsync({ validFrom, body: { mode: 'app', activity, goal, pace: hasPace(goal) ? Number(pace) : 0, special_conditions: special === 'yes', expected } })
+      await save.mutateAsync({ validFrom, body: { mode: 'app', activity, goal, pace: hasPace(goal) ? Number(pace) : 0, special_conditions: special === 'yes', training_experience: experience, expected } })
       if (version === calculationVersion.current) navigate('/ishrana/cilj', { replace: true })
     } catch (e) {
       if (version !== calculationVersion.current) return
@@ -234,6 +237,13 @@ function AppTargetForm({ profile, weight, onManual }: { profile: Profile; weight
         {weight && <p className="-mt-2 text-sm text-muted">{t('target.lastWeight', { date: formatShortDate(weight.measured_on) })}</p>}
       </section>
 
+      <ChoiceCards
+        name="experience"
+        legend={t('target.experienceLegend')}
+        options={(['beginner', 'intermediate', 'advanced'] as const).map(value => ({ value, title: t(`target.experience_${value}`), text: t(`target.experienceText_${value}`) }))}
+        value={experience}
+        onChange={changed(setExperience)}
+      />
       <ChoiceCards
         name="activity"
         legend={t('target.activityLegend')}
