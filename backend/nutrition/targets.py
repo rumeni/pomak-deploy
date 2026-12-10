@@ -150,9 +150,10 @@ def estimate(i: Inputs) -> dict:
     if revised:
         if i.training_experience not in KAL_PROTEIN[i.sex]:
             return {'supported': False, 'reason': 'experience'}
-        if goal == 'fat_loss' and (i.target_weight_kg is None or not 0 < i.target_weight_kg < i.weight_kg):
+        if goal == 'fat_loss' and (i.target_weight_kg is None or not 20 <= i.target_weight_kg < i.weight_kg
+                                   or i.target_weight_kg / (i.height_cm / 100) ** 2 < 18.5):
             return {'supported': False, 'reason': 'target_weight'}
-        large_loss = goal == 'fat_loss' and i.weight_kg - i.target_weight_kg > 10
+        large_loss = goal == 'fat_loss' and round(i.weight_kg - i.target_weight_kg, 2) > 10
         # For v4 use actual weight, not the v2/v3 adjusted reference.
         # An intended loss over 10 kg takes precedence over the experience fat tier.
         protein_rate = KAL_PROTEIN[i.sex][i.training_experience]
