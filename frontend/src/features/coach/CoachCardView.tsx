@@ -5,13 +5,13 @@ import { Avatar } from './Avatar'
 import { coachPhotoPath } from './pictures'
 
 /** Who the coach is: shown to a client before connecting and on the Coach tab afterwards. */
-export function CoachCardView({ coach, photoPath }: { coach: CoachCard; photoPath?: string | null }) {
+export function CoachCardView({ coach, photoPath, hideIdentity = false }: { coach: CoachCard; photoPath?: string | null; hideIdentity?: boolean }) {
   const { t } = useTranslation()
   const place = [coach.gym_name, coach.city].filter(Boolean).join(', ')
   const mapsQuery = [coach.gym_name, coach.address, coach.city].filter(Boolean).join(', ')
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-3">
+      {!hideIdentity && <div className="flex items-center gap-3">
         <Avatar name={coach.name || '?'} size="lg" photo={photoPath !== undefined ? photoPath : coachPhotoPath(coach)} />
         <div className="min-w-0">
           <p className="truncate text-lg font-bold">{coach.name}</p>
@@ -22,7 +22,7 @@ export function CoachCardView({ coach, photoPath }: { coach: CoachCard; photoPat
             ].filter(Boolean).join(' · ')}
           </p>
         </div>
-      </div>
+      </div>}
       {coach.specialties.length > 0 && (
         <ul className="flex flex-wrap gap-1.5" aria-label={t('coachSpace.profile.specialties')}>
           {coach.specialties.map((s) => <li key={s} className="rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand-dark">{t(`coachSpace.specialty.${s}`)}</li>)}

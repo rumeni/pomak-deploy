@@ -372,6 +372,9 @@ describe('a coach profile from the directory', () => {
     await mount()
     expect(host.textContent).toContain('Ana Trener')
     expect(host.textContent).toContain('coachSpace.directory.addressLater')
+    expect(host.querySelector('textarea')).toBeNull()
+    await act(async () => { button('coachSpace.profileTabs.start')!.click() })
+    expect(host.querySelector('[role="dialog"]')).not.toBeNull()
     const textarea = host.querySelector('textarea')!
     await act(async () => {
       const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!
@@ -386,6 +389,7 @@ describe('a coach profile from the directory', () => {
       url: '/coach/requests/',
       body: { coach_id: 'coach-1', message: 'Želim da ojačam leđa.', share_measurements: true, share_nutrition: false, share_readiness: false, coach_sets_nutrition: false },
     })
+    expect(host.querySelector('[role="dialog"]')).toBeNull()
     expect(host.textContent).toContain('coachSpace.directory.sentTitle')
     await act(async () => { button('coachSpace.directory.cancel')!.click() })
     await settle()
@@ -398,6 +402,43 @@ describe('a coach profile from the directory', () => {
     expect(host.textContent).toContain('coachSpace.directory.blocked_has_coach')
     expect(host.querySelector('textarea')).toBeNull()
     expect(button('coachSpace.directory.send')).toBeUndefined()
+    expect(button('coachSpace.profileTabs.start')).toBeUndefined()
+  })
+
+  it('updates the fixed price when another service is selected and includes the selection in the request', async () => {
+    const service = { category: 'individual', description: '', currency: 'RSD', billing_period: 'per_session', duration_minutes: 60, sessions_count: null, free_consultation: false, price_type: 'fixed' }
+    server.page = { ...server.page, services: [
+      { ...service, id: 's1', name: 'Individual session', price: '2000.00' },
+      { ...service, id: 's2', category: 'group', name: 'Small group', price: '1100.00', price_type: 'from' },
+    ] }
+    await mount()
+    await act(async () => { button('coachSpace.profileTabs.prices')!.click() })
+    const choices = () => Array.from(host.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')).filter(b => b.textContent?.includes('coachSpace.profileTabs.selectService') || b.textContent?.includes('coachSpace.profileTabs.selectedService'))
+    await act(async () => { choices()[0].click() })
+    expect(host.querySelector('[data-testid="profile-price-summary"]')?.textContent).toContain('Individual session')
+    await act(async () => { choices()[1].click() })
+    expect(choices()[1].getAttribute('aria-pressed')).toBe('true')
+    expect(choices()[0].getAttribute('aria-pressed')).toBe('false')
+    expect(host.querySelector('[data-testid="profile-price-summary"]')?.textContent).toContain('Small group')
+    expect(host.querySelector('[data-testid="profile-price-summary"]')?.textContent).toContain('coachSpace.pricing.from')
+    await act(async () => { button('coachSpace.profileTabs.start')!.click() })
+    expect(host.querySelector('[role="dialog"]')?.textContent).toContain('Small group')
+    await act(async () => { button('coachSpace.directory.send')!.click() })
+    await settle()
+    expect(server.posts[0].body).toMatchObject({ message: 'coachSpace.profileTabs.interestedIn(Small group)' })
+  })
+
+  it('switches profile sections while keeping the request action available', async () => {
+    await mount()
+    expect(button('coachSpace.profileTabs.overview')?.getAttribute('aria-pressed')).toBe('true')
+    await act(async () => { button('coachSpace.profileTabs.prices')!.click() })
+    expect(button('coachSpace.profileTabs.prices')?.getAttribute('aria-pressed')).toBe('true')
+    expect(host.textContent).toContain('coachSpace.profileTabs.noPrices')
+    expect(button('coachSpace.profileTabs.start')).toBeDefined()
+    await act(async () => { button('coachSpace.profileTabs.reviews')!.click() })
+    expect(button('coachSpace.profileTabs.reviews')?.getAttribute('aria-pressed')).toBe('true')
+    expect(host.querySelector('textarea')).toBeNull()
+    expect(button('coachSpace.profileTabs.start')).toBeDefined()
   })
 })
 
@@ -446,6 +487,7 @@ describe('reviews on the public profile', () => {
     server.page = { coach, request: null, blocked: 'connected' }
     server.reviews = { ...server.reviews, can_review: true }
     await mount()
+    await act(async () => { button('coachSpace.profileTabs.reviews')!.click() })
     expect(button('coachSpace.reviews.save')!.disabled).toBe(true)
     await act(async () => { byLabel('coachSpace.reviews.starsLabel(4)')!.click() })
     const textarea = host.querySelector<HTMLTextAreaElement>('textarea[aria-label="coachSpace.reviews.comment"]')!
