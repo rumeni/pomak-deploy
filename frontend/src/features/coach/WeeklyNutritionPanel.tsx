@@ -48,7 +48,7 @@ function WeeklyNutritionWeeks({ ownerId, clientId }: { ownerId: string; clientId
   </div>
 }
 
-function WeekEditor({ data, week, path, queryKey, config }: { data: CoachWeek; week: string; path: string; queryKey: string[]; config: ScopedRequestConfig }) {
+function WeekEditor({ data, week, path, queryKey, config }: { data: CoachWeek; week: string; path: string; queryKey: readonly unknown[]; config: ScopedRequestConfig }) {
   const { t, i18n } = useTranslation()
   const qc = useQueryClient()
   const scope = config.__pomakScope!
