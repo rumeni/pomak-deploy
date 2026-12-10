@@ -846,6 +846,12 @@ export const en = {
       noPrices: 'Prices not provided',
     },
     agreements: {
+      replacesLabel: "Replaces existing service",
+      started: "Started on",
+      replacementUnavailable: "The previous service is no longer active or available. Withdraw this request and start again.",
+      replacementHint: "When the new offer is accepted, this existing service ends immediately and its automatic renewal stops. Your collaboration continues.",
+      additionalHint: "Additional service — existing services stay active.",
+      acceptReplacement: "Accept and replace service",
       title: "My services",
       hint: "Agreements only. No payment or booking is made here. Session packages are tracked separately in bookings.",
       empty: "No services agreed yet.",
