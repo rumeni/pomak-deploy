@@ -652,7 +652,8 @@ class EstimateSerializer(serializers.Serializer):
     def validate(self, attrs):
         # Legacy values stay as sent (they keep the earlier method); the pace rule is the same.
         # Recomposition and maintenance have no pace: only 0 is accepted.
-        if attrs['pace'] not in targets.PACES[targets.normalize_goal(attrs['goal'])]:
+        fixed_loss = attrs.get('method_version') == targets.REVISED_KAL_METHOD and attrs['goal'] == 'fat_loss'
+        if attrs['pace'] not in ((0.0,) if fixed_loss else targets.PACES[targets.normalize_goal(attrs['goal'])]):
             raise serializers.ValidationError({'pace': _('Choose one of the offered paces.')})
         if attrs.get('method_version') == targets.REVISED_KAL_METHOD:
             if attrs['goal'] in targets.LEGACY_GOALS or not attrs.get('training_experience'):
