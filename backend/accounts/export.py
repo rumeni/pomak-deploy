@@ -16,7 +16,7 @@ from nutrition.models import Food, MealEntry, NutritionDay, NutritionTarget, Sav
 from scheduling.models import Booking, SessionPackage
 from coaching.models import (
     CoachAssignment, CoachConnection, CoachMessage, CoachNote, CoachProfile, CoachService, ConnectionRequest, FavoriteCoach, ExerciseInstruction,
-    CoachReview, MealPlanItem,
+    CoachReview, MealPlanItem, ServiceAgreement,
 )
 from progress.models import Goal, Measurement, ProgressPhoto, WeeklyCheckIn
 from training.models import Exercise, Routine, ScheduleDay, SessionExercise, WorkoutSession
@@ -62,6 +62,10 @@ def collect(user) -> dict:
                     Q(connection__coach=user) | Q(connection__client=user, visible_to_client=True),
                 ).select_related('connection__client__profile').order_by('created_at')
             ],
+            'service_agreements': list(ServiceAgreement.objects.filter(
+                Q(connection__coach=user) | Q(connection__client=user),
+            ).values('id', 'connection_id', 'service_id', 'replaces_id', 'name', 'billing_period', 'currency',
+                     'price', 'sessions_count', 'status', 'renewal_offered', 'auto_renew', 'starts_on', 'ends_on', 'created_at', 'updated_at')),
             # The coach's own price list (hidden services too).
             'coach_services': list(CoachService.objects.filter(coach=user).order_by('position', 'created_at').values(
                 'category', 'name', 'description', 'price_type', 'price', 'currency', 'billing_period',
