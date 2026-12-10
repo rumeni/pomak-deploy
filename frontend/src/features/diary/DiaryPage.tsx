@@ -13,6 +13,7 @@ import { uuid } from '../../lib/uuid'
 import { fmtValue } from '../nutrition/macroFormat'
 import { useCreateSavedMeal } from './api'
 import { CoachPlanRow } from './CoachPlanRow'
+import { WeeklyCoachNutrition } from './WeeklyCoachNutrition'
 import { WeeklyMealPlan } from './WeeklyMealPlan'
 import { mealLabel, mealSettings, visibleMeals } from './meals'
 import { MAX_SAVED_MEAL_ITEMS, MAX_SAVED_MEAL_NAME_LENGTH, savedMealConflict, savedMealDraftIssue, withRetryMealId } from './savedMealValidation'
@@ -66,6 +67,7 @@ export function DiaryPage() {
             {date === today && day.target && (
               <TargetSuggestions date={date} totals={totals(day.entries)} target={day.target} settings={settings} />
             )}
+            {me && !me.profile.is_coach && <WeeklyCoachNutrition key={`coach:${me.id}:${date}`} ownerId={me.id} date={date} settings={settings} />}
             {me && <WeeklyMealPlan key={`${me.id}:${date}`} ownerId={me.id} date={date} settings={settings} />}
             {visibleMeals(settings, day.entries).map((m) => (
               <MealCard key={m.key} date={date} meal={m.key} label={mealLabel(m.key, settings, t)} day={day} onNotice={publish} />
