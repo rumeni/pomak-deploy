@@ -832,6 +832,14 @@ export const en = {
       copyFailed: 'The link was not copied. Select it and copy it yourself.',
       instagramHint: 'Link copied. Paste it into an Instagram message or story.',
     },
+    profileTabs: {
+      label: 'Coach profile sections',
+      overview: 'Overview',
+      prices: 'Services & prices',
+      reviews: 'Reviews',
+      start: 'Start working together',
+      noPrices: 'Prices not provided',
+    },
     publicProfile: {
       askTitle: 'Want to train with {{name}}?',
       askText: 'Create an account or log in to send a request. After logging in you come back to this profile.',
