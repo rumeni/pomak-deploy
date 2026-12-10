@@ -7,11 +7,11 @@ See docs/KAL_PROGRAM_ALIGNMENT.md for exercise mappings and open questions.
 B, I, A = 'beginner', 'intermediate', 'advanced'
 
 
-def ex(slug, sets, low=None, high=None, *, failure=False):
+def ex(slug, sets, low=None, high=None, *, failure=False, generic_attachment=False):
     notes = {'sr': 'Do tehničkog otkaza', 'en': 'To technical failure'} if failure else {
         'triceps-pushdown': {'sr': 'Ravna šipka na sajli', 'en': 'Straight bar attachment'},
         'cable-curl': {'sr': 'Šipka na sajli', 'en': 'Bar attachment'},
-    }.get(slug, {})
+    }.get(slug, {}) if not generic_attachment else {}
     return {'slug': slug, 'sets': sets, 'reps_min': low, 'reps_max': high,
             'rpe': None, 'rest_seconds': None,
             **({'notes': notes} if notes else {})}
@@ -231,7 +231,7 @@ PROGRAMS = [
                 ex("lateral-raise", 4, 12, 15),
                 ex("leg-press", 3, 8, 12),
                 ex("cable-crossover", 2, 12, 15),
-                ex("triceps-pushdown", 3, 10, 12),
+                ex("triceps-pushdown", 3, 10, 12, generic_attachment=True),
                 ex("overhead-cable-extension", 2, 10, 12),
             ]},
             {'name': {'sr': "Pull", 'en': "Pull"}, 'exercises': [
