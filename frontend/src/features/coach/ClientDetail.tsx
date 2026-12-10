@@ -20,6 +20,7 @@ import { formatCoachSet } from './formatCoach'
 import { InstructionsPanel } from './Instructions'
 import { PlanPanel } from './PlanPanel'
 import { PackagesPanel } from '../schedule/PackagesPanel'
+import { ServiceAgreements } from './ServiceAgreements'
 import { ClientStats, ClientTargetPanel, WorkoutLinks } from './ClientTabs'
 import { MealPlanPanel } from './MealPlanPanel'
 import { coachRoutineAvailability } from './routineEligibility'
@@ -130,7 +131,7 @@ export function ClientDetail({ clientId }: { clientId: string }) {
         ))}
       </div>
 
-      {tab === 'overview' && <><OverviewTab data={data} /><PackagesPanel clientId={clientId} /></>}
+      {tab === 'overview' && <><OverviewTab data={data} /><PackagesPanel clientId={clientId} /><ServiceAgreements key={connection.id} connectionId={connection.id} coach /></>}
       {tab === 'plan' && <><PlanPanel clientId={clientId} /><InstructionsPanel clientId={clientId} /><PlanTab clientId={clientId} data={data} /></>}
       {tab === 'progress' && <ProgressTab clientId={clientId} data={data} />}
       {tab === 'nutrition' && (
