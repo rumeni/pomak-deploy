@@ -858,6 +858,7 @@ export const sr = {
       instagramHint: 'Link je kopiran. Nalepi ga u Instagram poruku ili priču.',
     },
     profileTabs: {
+      openReviews: 'Otvori recenzije',
       label: 'Delovi profila trenera',
       overview: 'Pregled',
       prices: 'Usluge i cene',
