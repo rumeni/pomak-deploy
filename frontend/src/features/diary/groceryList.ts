@@ -53,3 +53,8 @@ export function groceryChoiceScope(week: AthleteWeek): string {
 export function groceryCheckKey(row: GroceryRow): string {
   return JSON.stringify([row.id, row.grams])
 }
+
+/** Successful cached data remains usable during background refresh; errors and initial loads are hidden. */
+export function groceryReady(...queries: { isSuccess: boolean; isError: boolean }[]): boolean {
+  return queries.every(query => query.isSuccess && !query.isError)
+}
