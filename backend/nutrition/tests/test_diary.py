@@ -200,3 +200,22 @@ class DiaryTests(APITestCase):
         self.put(uuid.uuid4(), food_id=str(self.egg.id), grams='50')
         names = [f['name'] for f in self.client.get('/api/nutrition/recent-foods/').data]
         self.assertEqual(names, ['Jaje (sirovo)', 'Banana'])
+
+    def test_recent_portions_are_latest_owned_and_current(self):
+        food = Food.objects.create(owner=self.user, source='custom', name='Pita', kcal=250)
+        self.assertEqual(self.put(uuid.uuid4(), food_id=str(food.id), grams='100').status_code, 201)
+        self.assertEqual(self.put(uuid.uuid4(), food_id=str(food.id), grams='175.5').status_code, 201)
+        food.kcal = Decimal('300')
+        food.save(update_fields=['kcal'])
+        self.put(uuid.uuid4(), food_id=str(self.egg.id), grams='50')
+        other = User.objects.create_user('other@example.com', 'strong-password-123')
+        self.client.force_authenticate(other)
+        self.put(uuid.uuid4(), food_id=str(self.egg.id), grams='200')
+        self.client.force_authenticate(self.user)
+        rows = {f['id']: f for f in self.client.get('/api/nutrition/recent-foods/').data}
+        self.assertEqual(rows[str(food.id)]['recent_grams'], '175.5')
+        self.assertEqual(Decimal(rows[str(food.id)]['kcal']), Decimal('300'))
+        self.assertEqual(rows[str(self.egg.id)]['recent_grams'], '50.0')
+        self.client.delete(f'/api/nutrition/foods/{food.id}/')
+        rows = self.client.get('/api/nutrition/recent-foods/').data
+        self.assertNotIn(str(food.id), [f['id'] for f in rows])
