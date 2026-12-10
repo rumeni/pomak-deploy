@@ -1,0 +1,146 @@
+import { useRef, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
+import { Button, Card, FormError } from '../../components/ui'
+import { api, errorMessage, scopeIsCurrent, type ScopedRequestConfig } from '../../lib/api'
+import { useAuth } from '../../lib/auth'
+import { addDays, formatLongDate, fromISODate, toISODate } from '../../lib/format'
+import { tokens } from '../../lib/tokens'
+import { mealLabel, mealSettings } from '../diary/meals'
+import { MEALS, type MealKey } from '../diary/types'
+import { mondayOf, weekDates } from '../diary/weeklyPlan'
+import { FoodSearch } from './MealPlanPanel'
+import { newPlanItem } from './mealPlanDraft'
+import { useClientGuard } from './guard'
+import { weeklyDraft, weeklyInput, type CoachWeek, type NutritionTemplate, type WeeklyDraft } from './weeklyNutrition'
+
+export function WeeklyNutritionPanel({ clientId }: { clientId: string }) {
+  const { me } = useAuth()
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  return <Card>
+    <button type="button" aria-expanded={open} className="min-h-11 w-full text-left font-semibold" onClick={() => setOpen(v => !v)}>{t('coachSpace.weekNutrition.title')} {open ? '⌃' : '⌄'}</button>
+    {open && me && <WeeklyNutritionWeeks key={me.id + ':' + clientId} ownerId={me.id} clientId={clientId} />}
+  </Card>
+}
+
+function WeeklyNutritionWeeks({ ownerId, clientId }: { ownerId: string; clientId: string }) {
+  const { t, i18n } = useTranslation()
+  const [week, setWeek] = useState(() => mondayOf(toISODate(new Date())))
+  const scope = { ownerId, session: tokens.session() }
+  const config: ScopedRequestConfig = { __pomakScope: scope }
+  const key = ['coach-client-nutrition-week', clientId, ownerId, scope.session.id, week, i18n.language]
+  const path = `/coach/clients/${clientId}/nutrition-weeks/${week}/`
+  const plan = useQuery({ queryKey: key, queryFn: async () => (await api.get<CoachWeek>(path, config)).data, retry: false, refetchInterval: 30_000 })
+  const guard = useClientGuard(clientId, plan, { key, redact: d => ({ ...d, items: [], allowed: false }) })
+  const data = guard.state === 'ok' && !plan.isError ? plan.data : undefined
+  const navigateWeek = (offset: number) => setWeek(v => addDays(v, offset))
+  return <div className="flex flex-col gap-3">
+    <div className="flex items-center justify-between gap-2">
+      <button type="button" className="min-h-11 px-2" aria-label={t('diary.weekPlanPrev')} onClick={() => navigateWeek(-7)}>←</button>
+      <span className="text-sm font-semibold">{formatLongDate(fromISODate(week))}</span>
+      <button type="button" className="min-h-11 px-2" aria-label={t('diary.weekPlanNext')} onClick={() => navigateWeek(7)}>→</button>
+    </div>
+    {plan.isLoading && <p>{t('common.loading')}</p>}
+    {plan.isError && <FormError message={t('errors.loadFailed')} />}
+    {data && !data.allowed && <p>{t('coachSpace.mealPlan.notAllowed')}</p>}
+    {data?.allowed && <WeekEditor key={data.access.connection_id + ':' + week + ':' + (data.updated_at ?? '')} data={data} week={week} path={path} queryKey={key} config={config} />}
+  </div>
+}
+
+function WeekEditor({ data, week, path, queryKey, config }: { data: CoachWeek; week: string; path: string; queryKey: string[]; config: ScopedRequestConfig }) {
+  const { t, i18n } = useTranslation()
+  const qc = useQueryClient()
+  const scope = config.__pomakScope!
+  const [items, setItems] = useState(() => weeklyDraft(data.items, t('coachSpace.weekNutrition.unavailable')))
+  const [weekday, setWeekday] = useState(0)
+  const [adding, setAdding] = useState<MealKey | null>(null)
+  const [templateId, setTemplateId] = useState('')
+  const [name, setName] = useState('')
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const busy = useRef(false)
+  const key = ['coach-nutrition-templates', scope.ownerId, scope.session.id, i18n.language]
+  const templates = useQuery({ queryKey: key, queryFn: async () => (await api.get<NutritionTemplate[]>('/coach/nutrition-templates/', config)).data, retry: false })
+  const labels = mealSettings(null)
+  const run = async (action: () => Promise<void>) => {
+    if (busy.current || !scopeIsCurrent(scope)) return
+    busy.current = true; setPending(true); setError(null); setNotice(null)
+    try { await action() } catch (cause) { if (scopeIsCurrent(scope)) setError(errorMessage(cause)) }
+    finally { busy.current = false; setPending(false) }
+  }
+  const publish = () => void run(async () => {
+    const res = await api.put<CoachWeek>(path, { connection_id: data.access.connection_id, items: weeklyInput(items) }, config)
+    if (scopeIsCurrent(scope)) qc.setQueryData(queryKey, res.data)
+  })
+  const saveTemplate = (replace: boolean) => void run(async () => {
+    const body = { name: name.trim(), items: weeklyInput(items) }
+    const res = replace && templateId
+      ? await api.put<NutritionTemplate>(`/coach/nutrition-templates/${templateId}/`, body, config)
+      : await api.post<NutritionTemplate>('/coach/nutrition-templates/', body, config)
+    if (!scopeIsCurrent(scope)) return
+    setTemplateId(res.data.id); setNotice(t('coachSpace.weekNutrition.templateSaved'))
+    await qc.invalidateQueries({ queryKey: key })
+  })
+  const removeTemplate = () => void run(async () => {
+    await api.delete(`/coach/nutrition-templates/${templateId}/`, config)
+    if (!scopeIsCurrent(scope)) return
+    setTemplateId(''); setName(''); await qc.invalidateQueries({ queryKey: key })
+  })
+  const change = (next: WeeklyDraft[]) => { setItems(next); setNotice(null) }
+  return <fieldset disabled={pending} className="flex min-w-0 flex-col gap-3">
+    <p className="text-sm text-muted">{t('coachSpace.weekNutrition.hint')}</p>
+    <label className="text-sm font-medium">{t('coachSpace.weekNutrition.template')}
+      <select className="mt-1 min-h-11 w-full rounded-lg border border-line bg-card px-2" value={templateId} onChange={e => {
+        const selected = (templates.data ?? []).find(x => x.id === e.target.value)
+        setTemplateId(e.target.value); setName(selected?.name ?? '')
+      }}>
+        <option value="">—</option>
+        {(templates.data ?? []).map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
+      </select>
+    </label>
+    {templates.isError && <FormError message={t('errors.loadFailed')} />}
+    {templateId && <Button variant="secondary" onClick={() => {
+      const selected = (templates.data ?? []).find(x => x.id === templateId)
+      if (selected && window.confirm(t('coachSpace.weekNutrition.loadConfirm'))) change(weeklyDraft(selected.items, t('coachSpace.weekNutrition.unavailable')))
+    }}>{t('coachSpace.weekNutrition.load')}</Button>}
+    <div className="grid grid-cols-7 gap-1">
+      {weekDates(week).map((date, i) => <button type="button" key={date} aria-pressed={weekday === i} onClick={() => { setWeekday(i); setAdding(null) }}
+        className={`flex min-h-12 flex-col items-center justify-center rounded-lg text-xs ${weekday === i ? 'bg-brand-soft font-semibold text-brand-dark' : 'bg-surface'}`}>
+        <span>{new Intl.DateTimeFormat(i18n.language, { weekday: 'short' }).format(fromISODate(date))}</span><span>{fromISODate(date).getDate()}{items.some(x => x.weekday === i) ? ' •' : ''}</span>
+      </button>)}
+    </div>
+    <button type="button" className="min-h-11 text-sm font-semibold text-brand-dark" disabled={weekday === 0} onClick={() => {
+      if (items.some(x => x.weekday === weekday) && !window.confirm(t('coachSpace.weekNutrition.loadConfirm'))) return
+      change([...items.filter(x => x.weekday !== weekday), ...items.filter(x => x.weekday === weekday - 1).map(x => ({ ...x, weekday }))])
+    }}>{t('coachSpace.weekNutrition.copyPrevious')}</button>
+    {MEALS.map(meal => {
+      const rows = items.map((item, index) => ({ item, index })).filter(x => x.item.weekday === weekday && x.item.meal === meal)
+      return <section key={meal} className="rounded-xl bg-surface p-3">
+        <h3 className="font-semibold">{mealLabel(meal, labels, t)}</h3>
+        {rows.map(({ item, index }) => <div key={index} className="flex items-center gap-2 py-1">
+          <span className="min-w-0 flex-1">{item.name}</span>
+          <input aria-label={t('coachSpace.mealPlan.grams', { name: item.name })} inputMode="decimal" value={item.grams}
+            onChange={e => change(items.map((x, i) => i === index ? { ...x, grams: e.target.value, portion_name: '' } : x))}
+            className="min-h-11 w-20 rounded-lg border border-line bg-card px-2 text-right" /> g
+          <button type="button" aria-label={t('coachSpace.mealPlan.remove', { name: item.name })} onClick={() => change(items.filter((_, i) => i !== index))} className="size-11">✕</button>
+        </div>)}
+        {adding === meal ? <FoodSearch onPick={food => { change([...items, { ...newPlanItem(meal, food), weekday }]); setAdding(null) }} onCancel={() => setAdding(null)} />
+          : <button type="button" className="min-h-11 font-semibold text-brand-dark" onClick={() => setAdding(meal)}>{t('coachSpace.mealPlan.addFood')}</button>}
+      </section>
+    })}
+    <label className="text-sm font-medium">{t('coachSpace.weekNutrition.templateName')}
+      <input value={name} maxLength={100} onChange={e => setName(e.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-line bg-card px-2" />
+    </label>
+    <Button variant="secondary" disabled={!name.trim()} onClick={() => saveTemplate(false)}>{t('coachSpace.weekNutrition.saveTemplate')}</Button>
+    {templateId && <>
+      <Button variant="secondary" disabled={!name.trim()} onClick={() => { if (window.confirm(t('coachSpace.weekNutrition.replaceConfirm'))) saveTemplate(true) }}>{t('coachSpace.weekNutrition.replaceTemplate')}</Button>
+      <Button variant="ghost" onClick={() => { if (window.confirm(t('coachSpace.weekNutrition.deleteConfirm'))) removeTemplate() }}>{t('coachSpace.weekNutrition.deleteTemplate')}</Button>
+    </>}
+    <Button onClick={publish}>{t('coachSpace.weekNutrition.publish')}</Button>
+    {data.assigned && <p className="text-sm text-muted">{t('coachSpace.weekNutrition.published')}</p>}
+    {notice && <p role="status">{notice}</p>}
+    <FormError message={error} />
+  </fieldset>
+}
