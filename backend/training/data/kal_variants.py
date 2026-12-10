@@ -2,12 +2,6 @@
 
 VARIANTS = [
     {
-        'slug': "seated-dumbbell-shoulder-press", 'name': "Potisak bučicama za ramena sedeći", 'name_en': "Seated Dumbbell Shoulder Press", 'aliases': "potisak bučicama sedeći, seated shoulder press",
-        'equipment': "dumbbell", 'measurement': 'weight_reps', 'muscle': "shoulders", 'load_mode': "per_side", 'unilateral': False,
-        'sr': ["Sedi na klupu sa osloncem za leđa i drži bučice uz ramena.","Potisni bučice iznad glave bez zamaha.","Kontrolisano ih spusti do ramena.","Savet: ne izvijaj donji deo leđa."],
-        'en': ["Sit on a supported bench with dumbbells at shoulder height.","Press overhead without momentum.","Lower under control to shoulder height.","Tip: avoid arching your lower back."],
-    },
-    {
         'slug': "high-cable-fly", 'name': "Razvlačenje na sajli odozgo nadole", 'name_en': "High-to-Low Cable Fly", 'aliases': "kros odozgo, high to low cable fly",
         'equipment': "cable", 'measurement': 'weight_reps', 'muscle': "chest", 'load_mode': "total", 'unilateral': False,
         'sr': ["Postavi obe sajle iznad ramena i stani između njih.","Sa blago savijenim laktovima spoji ručke ispred donjeg dela grudi.","Polako vrati ruke u početni položaj.","Savet: zadrži isti ugao u laktovima."],
