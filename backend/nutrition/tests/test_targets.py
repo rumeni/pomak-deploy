@@ -117,6 +117,30 @@ class MethodTests(SimpleTestCase):
         for target in (None, 90.1, 91, 40):
             self.assertEqual(targets.estimate(inputs(**base, target_weight_kg=target))['reason'], 'target_weight')
 
+    def test_bmi_deficit_caps_at_exact_boundaries(self):
+        for bmi, age, cap in [
+            (24.999, 40, 300), (25, 40, 500), (29.999, 40, 500),
+            (30, 40, 750), (40, 40, 750), (35, 19, 300),
+        ]:
+            with self.subTest(bmi=bmi, age=age):
+                self.assertEqual(targets.kal_bmi_deficit_cap(bmi, age), cap)
+
+    def test_bmi_cap_never_increases_requested_loss_deficit(self):
+        base = dict(sex='male', height_cm=180, activity='very_active',
+                    goal='fat_loss', pace=0, training_experience='beginner', method_version='msj-v4')
+        cases = [
+            (80, 69, 300, 300),
+            (90, 79, 500, 500),
+            (100, 89, 750, 500),
+            (100, 95, 750, 300),
+        ]
+        for weight, target, cap, deficit in cases:
+            with self.subTest(weight=weight, target=target):
+                r = targets.estimate(inputs(**base, weight_kg=weight, target_weight_kg=target))
+                self.assertTrue(r['supported'], r)
+                self.assertEqual(r['explanation']['bmi_deficit_cap'], cap)
+                self.assertEqual(r['explanation']['daily_adjustment'], -deficit)
+
     def test_revised_refuses_infeasible_split_without_reducing_macros(self):
         r = targets.estimate(inputs(sex='female', height_cm=170, weight_kg=100,
                                      target_weight_kg=90, activity='sedentary', goal='fat_loss',
