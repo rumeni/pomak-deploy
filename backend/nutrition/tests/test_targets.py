@@ -70,6 +70,58 @@ class MethodTests(SimpleTestCase):
         self.assertFalse(result['supported'])
         self.assertIn(result['reason'], ('macros', 'below_floor'))
 
+    def test_revised_kal_examples_at_existing_msj_calorie_targets(self):
+        # Ages are illustrative inputs chosen to reproduce Kal's stated calorie budgets
+        # with the existing MSJ implementation. The original examples omit age.
+        cases = [
+            ('female', 26, 100, 80, 'moderate', 'beginner', 2200, 120, 100, 205),
+            ('female', 34, 63, 60, 'active', 'advanced', 2000, 113, 76, 216),
+            ('male', 33, 100, 80, 'moderate', 'beginner', 2400, 150, 80, 270),
+            ('male', 44, 63, 60, 'active', 'advanced', 2200, 126, 63, 282),
+        ]
+        for sex, age, weight, target, activity, experience, kcal, protein, fat, carbs in cases:
+            with self.subTest(sex=sex, weight=weight):
+                r = targets.estimate(inputs(
+                    sex=sex, birth_date=datetime.date(2030 - age, 1, 1), height_cm=170,
+                    weight_kg=weight, target_weight_kg=target, activity=activity,
+                    goal='fat_loss', pace=0.5, training_experience=experience,
+                    method_version='msj-v4',
+                ))
+                self.assertTrue(r['supported'], r)
+                self.assertEqual((r['kcal'], r['protein_g'], r['fat_g'], r['carbs_g']), (kcal, protein, fat, carbs))
+                self.assertEqual(r['method'], 'msj-v4')
+                self.assertFalse(r['explanation']['protein_weight_adjusted'])
+                self.assertLessEqual(abs(4 * protein + 9 * fat + 4 * carbs - kcal), 2)
+
+    def test_revised_kal_all_six_tiers_use_current_weight(self):
+        for sex, tiers in [
+            ('male', [('beginner', 120, 64), ('intermediate', 144, 72), ('advanced', 160, 80)]),
+            ('female', [('beginner', 96, 80), ('intermediate', 120, 88), ('advanced', 144, 96)]),
+        ]:
+            for experience, protein, fat in tiers:
+                r = targets.estimate(inputs(sex=sex, height_cm=160, weight_kg=80,
+                                             goal='maintenance', pace=0, activity='very_active',
+                                             training_experience=experience, method_version='msj-v4'))
+                self.assertTrue(r['supported'], r)
+                self.assertEqual((r['protein_g'], r['fat_g']), (protein, fat))
+                self.assertEqual(r['explanation']['protein_weight_kg'], 80)
+
+    def test_revised_large_loss_threshold_and_invalid_targets(self):
+        base = dict(sex='male', height_cm=180, weight_kg=90.1, activity='very_active',
+                    goal='fat_loss', pace=0.25, training_experience='advanced', method_version='msj-v4')
+        at = targets.estimate(inputs(**base, target_weight_kg=80.1))
+        over = targets.estimate(inputs(**base, target_weight_kg=80.0))
+        self.assertEqual((at['explanation']['fat_g_per_kg'], over['explanation']['fat_g_per_kg']), (1.0, 0.8))
+        self.assertEqual((at['protein_g'], over['protein_g']), (180, 180))
+        for target in (None, 90.1, 91, 40):
+            self.assertEqual(targets.estimate(inputs(**base, target_weight_kg=target))['reason'], 'target_weight')
+
+    def test_revised_refuses_infeasible_split_without_reducing_macros(self):
+        r = targets.estimate(inputs(sex='female', height_cm=170, weight_kg=100,
+                                     target_weight_kg=90, activity='sedentary', goal='fat_loss',
+                                     pace=0.5, training_experience='advanced', method_version='msj-v4'))
+        self.assertEqual(r, {'supported': False, 'reason': 'macros'})
+
     def test_each_goal(self):
         base = dict(sex='male', birth_date=datetime.date(2000, 1, 1), height_cm=180.0, weight_kg=80.0, activity='sedentary')
         # BMR = 800 + 1125 − 150 + 5 = 1780; ×1,2 = 2136 → 2140. 80 kg < 81 kg (BMI 25): stvarna težina.
@@ -250,3 +302,22 @@ class GoalApiTests(TargetApiBase):
         self.assertEqual((stale.status_code, stale.data['code']), (409, 'estimate_changed'))
         self.assertEqual(stale.data['estimate']['reason'], 'missing')
         self.assertFalse(NutritionTarget.objects.exists())
+
+
+class RevisedKalApiTests(TargetApiBase):
+    def test_v4_requires_target_weight_for_loss_and_preserves_older_method(self):
+        body = self.app_body(goal='fat_loss', training_experience='beginner', method_version='msj-v4')
+        endpoint = '/api/nutrition/targets/estimate/'
+        self.assertEqual(self.client.post(endpoint, body, format='json').status_code, 400)
+        old = {k: v for k, v in body.items() if k != 'method_version'}
+        self.assertEqual(self.client.post(endpoint, old, format='json').data['method'], 'msj-v3')
+        body.update(target_weight_kg=65, valid_from=FUTURE)
+        result = self.client.post(endpoint, body, format='json').data
+        self.assertTrue(result['supported'], result)
+        self.assertEqual((result['method'], result['protein_g'], result['fat_g']), ('msj-v4', 84, 70))
+        expected = {f: result[f] for f in ('method', 'kcal', 'protein_g', 'carbs_g', 'fat_g')}
+        self.assertFalse(NutritionTarget.objects.exists())
+        response = self.client.put(f'/api/nutrition/targets/{FUTURE}/', {**body, 'expected': expected}, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        saved = NutritionTarget.objects.get()
+        self.assertEqual((saved.method, saved.inputs['target_weight_kg'], saved.protein_g), ('msj-v4', 65, 84))
