@@ -858,6 +858,10 @@ export const sr = {
       instagramHint: 'Link je kopiran. Nalepi ga u Instagram poruku ili priču.',
     },
     profileTabs: {
+      selectService: 'Izaberi uslugu',
+      selectedService: 'Izabrana usluga',
+      interestedIn: 'Zainteresovan/a za: {{name}}',
+      interestHint: 'Izabrana usluga biće navedena u zahtevu. Termin se ne rezerviše i ništa se ne plaća.',
       openReviews: 'Otvori recenzije',
       label: 'Delovi profila trenera',
       overview: 'Pregled',
