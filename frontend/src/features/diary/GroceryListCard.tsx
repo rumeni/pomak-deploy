@@ -7,7 +7,7 @@ import { addDays, formatDecimal, formatLongDate, fromISODate } from '../../lib/f
 import { tokens } from '../../lib/tokens'
 import type { AthleteWeek } from '../coach/weeklyNutrition'
 import type { SavedMeal } from './api'
-import { coachGroceries, groceryCheckKey, groceryChoiceScope, personalGroceries } from './groceryList'
+import { coachGroceries, groceryCheckKey, groceryChoiceScope, groceryReady, personalGroceries } from './groceryList'
 import { mealLabel, mealSettings } from './meals'
 import { mondayOf, type PlannedMeal } from './weeklyPlan'
 
@@ -50,8 +50,7 @@ function GroceryWeek({ ownerId, date, isCoach, open }: { ownerId: string; date: 
   })
   if (!scopeIsCurrent(scope)) return null
   const isPersonal = source === 'personal'
-  const ready = isPersonal ? slots.isSuccess && meals.isSuccess && !slots.isFetching && !meals.isFetching
-    : coach.isSuccess && !coach.isFetching
+  const ready = isPersonal ? groceryReady(slots, meals) : groceryReady(coach)
   const failed = isPersonal ? slots.isError || meals.isError : coach.isError
   const assigned = !isPersonal && ready ? coach.data : null
   const choiceScope = assigned ? groceryChoiceScope(assigned) : ''
