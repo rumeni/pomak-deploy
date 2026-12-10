@@ -94,6 +94,9 @@ export function AddEntryPage() {
       const draft = entryFromFood(id, date, meal, fresh, grams, '', new Date())
       await saveEntry(me.id, id, draft)
       if (scopeRef.current !== scope) return
+      // The diary write is durable. A cache failure must not offer a duplicate retry.
+      await Promise.allSettled([rememberFood(me.id, fresh)])
+      if (scopeRef.current !== scope) return
       navigate(`/ishrana?datum=${date}`, { replace: true, state: { diaryFeedback: { ownerId: me.id, date, message: t('feedback.entryAdded'), kind: 'queued' } } })
     } catch {
       if (scopeRef.current === scope) setAddMealError(t('diary.repeatUnavailable'))
