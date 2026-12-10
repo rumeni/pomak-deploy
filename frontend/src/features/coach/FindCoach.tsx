@@ -386,12 +386,11 @@ function CoachPublicProfile({ id }: { id: string | undefined }) {
                 coach.years_experience != null ? t('coachSpace.card.years', { count: coach.years_experience }) : null,
                 coach.work_mode ? t(`coachSpace.workMode.${coach.work_mode}`) : null,
               ].filter(Boolean).join(' · ')}</p>
-              <button type="button" className="mt-1 rounded-lg text-left focus-visible:outline focus-visible:outline-brand" onClick={() => setTab('reviews')} aria-label={t('coachSpace.profileTabs.reviews')}><RatingLine coach={coach} /></button>
+              <button type="button" className="mt-1 rounded-lg text-left focus-visible:outline focus-visible:outline-brand" onClick={() => setTab('reviews')} aria-label={t('coachSpace.profileTabs.openReviews')}><RatingLine coach={coach} /></button>
             </div>
           </div>
           <AvailabilityBadge coach={coach} withNote className="mt-3" />
           <div className="mt-3"><CompareToggle coachId={coach.id} /></div>
-          <CompareLink />
         </Card>
         <div role="group" aria-label={t('coachSpace.profileTabs.label')} className="grid grid-cols-3 gap-1 rounded-2xl border border-line bg-card p-1">
           {PROFILE_TABS.map(value => (
@@ -409,7 +408,7 @@ function CoachPublicProfile({ id }: { id: string | undefined }) {
             {waiting.message && <p className="mt-2 whitespace-pre-wrap rounded-xl bg-surface p-3 text-sm">{waiting.message}</p>}
             <FormError message={cancel.error ? errorMessage(cancel.error) : null} />
             <Button variant="ghost" className="mt-2 text-danger" disabled={cancel.isPending}
-              onClick={() => cancel.mutate(waiting.id, { onSuccess: () => void page.refetch() })}>
+              onClick={() => cancel.mutate(waiting.id, { onSuccess: () => { send.reset(); void page.refetch() } })}>
               {t('coachSpace.directory.cancel')}
             </Button>
           </Card>
@@ -440,7 +439,7 @@ function CoachPublicProfile({ id }: { id: string | undefined }) {
               <div className="min-w-0 flex-1">
                 {coach.pricing ? <PriceTag pricing={coach.pricing} compact /> : <p className="text-xs text-muted">{t('coachSpace.profileTabs.noPrices')}</p>}
               </div>
-              <Button type="button" className="flex-1" onClick={() => setAsking(true)}>{t('coachSpace.profileTabs.start')}</Button>
+              <Button type="button" className="flex-1" disabled={send.isPending} onClick={() => { send.reset(); setAsking(true) }}>{t('coachSpace.profileTabs.start')}</Button>
             </div>
           </div>
           {asking && <BottomSheet label={t('coachSpace.directory.askTitle')} title={t('coachSpace.directory.askTitle')} kicker={coach.name} onClose={closeRequest}>
@@ -453,6 +452,7 @@ function CoachPublicProfile({ id }: { id: string | undefined }) {
             )}
             <form className="flex flex-col gap-3" onSubmit={(e) => {
               e.preventDefault()
+              if (send.isPending) return
               send.mutate({ coach_id: coach.id, message: message.trim(), ...sharing }, { onSuccess: () => { setAsking(false); setMessage(''); setSharing(NO_SHARING); void page.refetch() } })
             }}>
               <label className="flex flex-col gap-1.5">
