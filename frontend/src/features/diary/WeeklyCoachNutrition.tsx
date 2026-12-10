@@ -6,7 +6,7 @@ import { api, errorMessage, scopeIsCurrent, type ScopedRequestConfig } from '../
 import { formatDecimal, fromISODate } from '../../lib/format'
 import { tokens } from '../../lib/tokens'
 import { uuid } from '../../lib/uuid'
-import type { AthleteWeek, WeeklyItem } from '../coach/weeklyNutrition'
+import { selectedWeeklyItem, type AthleteWeek, type WeeklyItem } from '../coach/weeklyNutrition'
 import { mealLabel } from './meals'
 import { planDrafts } from './mealPlan'
 import { rememberFood, saveDrafts } from './store'
@@ -33,9 +33,12 @@ export function WeeklyCoachNutrition({ ownerId, date, settings }: { ownerId: str
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const busy = useRef(false)
+  const [choices, setChoices] = useState<Record<string, string>>({})
   const data = query.isError ? null : query.data
   if (!data || !scopeIsCurrent(scope)) return null
   const today = data.items.filter(item => item.weekday === weekday)
+  const choiceKey = (meal: MealKey, index: number) => JSON.stringify([data.connection_id, data.updated_at, meal, index])
+  const selection = (items: WeeklyItem[], meal: MealKey) => items.map((item, index) => selectedWeeklyItem(item, choices[choiceKey(meal, index)]))
   const log = async (meal: MealKey) => {
     if (busy.current || !scopeIsCurrent(scope)) return
     busy.current = true; setPending(true); setError(null); setNotice(null)
@@ -48,15 +51,18 @@ export function WeeklyCoachNutrition({ ownerId, date, settings }: { ownerId: str
       }
       const items = itemsFor(fresh.items, weekday, meal)
       const shown = itemsFor(data.items, weekday, meal)
-      if (!items.length || items.some(item => !item.food) || JSON.stringify(items) !== JSON.stringify(shown)) {
+      if (!items.length || JSON.stringify(items) !== JSON.stringify(shown)) {
         await query.refetch()
         setError(t('diary.weekPlanChanged'))
         return
       }
-      const drafts = planDrafts(items, date, meal, new Date(), uuid)
+      const selected = selection(items, meal)
+      if (selected.some(item => !item)) { setError(t('diary.weekPlanChanged')); return }
+      const resolved = selected.filter((item): item is WeeklyItem => item !== null)
+      const drafts = planDrafts(resolved, date, meal, new Date(), uuid)
       if (drafts.length !== items.length || !scopeIsCurrent(scope)) return
       await saveDrafts(ownerId, drafts)
-      await Promise.allSettled(items.flatMap(item => item.food ? [rememberFood(ownerId, item.food)] : []))
+      await Promise.allSettled(resolved.flatMap(item => item.food ? [rememberFood(ownerId, item.food)] : []))
       if (scopeIsCurrent(scope)) setNotice(t('diary.weekPlanLogged'))
     } catch (cause) { if (scopeIsCurrent(scope)) setError(errorMessage(cause)) }
     finally { busy.current = false; setPending(false) }
@@ -67,8 +73,19 @@ export function WeeklyCoachNutrition({ ownerId, date, settings }: { ownerId: str
       const items = itemsFor(today, weekday, m.key)
       return <section key={m.key} className="rounded-xl bg-surface p-3">
         <h3 className="font-semibold">{mealLabel(m.key, settings, t)}</h3>
-        <p className="text-sm">{items.map(item => `${item.food?.name ?? t('coachSpace.weekNutrition.unavailable')} ${formatDecimal(Number(item.grams))} g`).join(' · ')}</p>
-        <button type="button" disabled={pending || items.some(item => !item.food)} onClick={() => void log(m.key)}
+        {items.map((item, index) => {
+          const key = choiceKey(m.key, index)
+          const options = [{ food_id: item.food_id, food: item.food, grams: item.grams }, ...(item.alternatives ?? [])]
+          const label = (option: typeof options[number]) => `${option.food?.name ?? t('coachSpace.weekNutrition.unavailable')} ${formatDecimal(Number(option.grams))} g${option.food ? ` · ${formatDecimal(Number(option.food.kcal) * Number(option.grams) / 100)} kcal` : ''}`
+          return options.length > 1 ? <label key={key} className="mt-2 block text-sm">
+            {t('diary.chooseAlternative', { name: item.food?.name ?? t('coachSpace.weekNutrition.unavailable') })}
+            <select disabled={pending} className="mt-1 min-h-11 w-full rounded-lg border border-line bg-card px-2"
+              value={choices[key] ?? item.food_id} onChange={e => { setChoices(old => ({ ...old, [key]: e.target.value })); setNotice(null); setError(null) }}>
+              {options.map(option => <option key={option.food_id} value={option.food_id} disabled={!option.food}>{label(option)}</option>)}
+            </select>
+          </label> : <p key={key} className="text-sm">{label(options[0])}</p>
+        })}
+        <button type="button" disabled={pending || selection(items, m.key).some(item => !item)} onClick={() => void log(m.key)}
           className="mt-2 min-h-11 w-full rounded-xl bg-brand-soft font-semibold text-brand-dark disabled:opacity-50">{t('diary.logFromPlan')}</button>
       </section>
     })}
