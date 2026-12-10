@@ -1,3 +1,5 @@
+import uuid
+
 from rest_framework.test import APITestCase
 
 from accounts.models import User
@@ -19,11 +21,14 @@ class WeeklyNutritionTests(APITestCase):
         self.mine = '/api/coach/nutrition-weeks/2026-12-07/'
         self.client.force_authenticate(self.coach)
 
-    def assign(self, items):
-        return self.client.put(self.url, {'connection_id': str(self.connection.pk), 'items': items}, format='json')
+    def assign(self, items, expected=None, request_id=None):
+        return self.client.put(self.url, {
+            'connection_id': str(self.connection.pk), 'items': items,
+            'expected_revision': expected, 'request_id': str(request_id or uuid.uuid4()),
+        }, format='json')
 
     def test_independent_week_and_template(self):
-        res = self.client.post(self.templates, {'name': 'Week A', 'items': [self.item]}, format='json')
+        res = self.client.post(self.templates, {'id': str(uuid.uuid4()), 'name': 'Week A', 'items': [self.item]}, format='json')
         self.assertEqual(res.status_code, 201, res.data)
         self.assertEqual(self.assign([self.item, {**self.item, 'weekday': 6, 'grams': '90'}]).status_code, 200)
         url = self.templates + res.data['id'] + '/'
@@ -48,3 +53,31 @@ class WeeklyNutritionTests(APITestCase):
         self.assertIsNone(self.client.get(self.mine).data)
         self.assertEqual(self.client.get(self.templates).status_code, 403)
         self.assertEqual(NutritionTemplate.objects.count(), 0)
+
+    def test_stale_publication_and_retry_cannot_overwrite_newer_week(self):
+        request_id = uuid.uuid4()
+        first = self.assign([self.item], request_id=request_id)
+        self.assertEqual(first.status_code, 200, first.data)
+        self.assertEqual(first.data['revision'], str(request_id))
+        retry = self.assign([self.item], request_id=request_id)
+        self.assertEqual(retry.status_code, 200, retry.data)
+        self.assertEqual(retry.data['updated_at'], first.data['updated_at'])
+        self.assertEqual(self.assign([{**self.item, 'grams': '70'}], request_id=request_id).status_code, 409)
+        newer = self.assign([{**self.item, 'grams': '90'}], expected=first.data['revision'])
+        self.assertEqual(newer.status_code, 200, newer.data)
+        self.assertEqual(self.assign([self.item], request_id=request_id).status_code, 409)
+        self.assertEqual(self.assign([self.item], expected=first.data['revision']).status_code, 409)
+        self.assertEqual(self.client.get(self.url).data['items'][0]['grams'], '90.0')
+
+    def test_template_create_retry_is_idempotent_and_owner_scoped(self):
+        body = {'id': str(uuid.uuid4()), 'name': 'Week A', 'items': [self.item]}
+        self.assertEqual(self.client.post(self.templates, body, format='json').status_code, 201)
+        self.assertEqual(self.client.post(self.templates, body, format='json').status_code, 200)
+        self.assertEqual(self.client.post(self.templates, {**body, 'name': 'Changed'}, format='json').status_code, 409)
+        other = User.objects.create_user('weekly-other@example.test', 'strong-password-123')
+        other.profile.is_coach = True
+        other.profile.save()
+        self.client.force_authenticate(other)
+        self.assertEqual(self.client.post(self.templates, body, format='json').status_code, 409)
+        self.assertEqual(self.client.get(self.templates).data, [])
+        self.assertEqual(NutritionTemplate.objects.count(), 1)
