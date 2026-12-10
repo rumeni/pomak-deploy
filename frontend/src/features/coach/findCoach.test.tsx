@@ -372,6 +372,9 @@ describe('a coach profile from the directory', () => {
     await mount()
     expect(host.textContent).toContain('Ana Trener')
     expect(host.textContent).toContain('coachSpace.directory.addressLater')
+    expect(host.querySelector('textarea')).toBeNull()
+    await act(async () => { button('coachSpace.profileTabs.start')!.click() })
+    expect(host.querySelector('[role="dialog"]')).not.toBeNull()
     const textarea = host.querySelector('textarea')!
     await act(async () => {
       const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!
@@ -386,6 +389,7 @@ describe('a coach profile from the directory', () => {
       url: '/coach/requests/',
       body: { coach_id: 'coach-1', message: 'Želim da ojačam leđa.', share_measurements: true, share_nutrition: false, share_readiness: false, coach_sets_nutrition: false },
     })
+    expect(host.querySelector('[role="dialog"]')).toBeNull()
     expect(host.textContent).toContain('coachSpace.directory.sentTitle')
     await act(async () => { button('coachSpace.directory.cancel')!.click() })
     await settle()
@@ -398,6 +402,20 @@ describe('a coach profile from the directory', () => {
     expect(host.textContent).toContain('coachSpace.directory.blocked_has_coach')
     expect(host.querySelector('textarea')).toBeNull()
     expect(button('coachSpace.directory.send')).toBeUndefined()
+    expect(button('coachSpace.profileTabs.start')).toBeUndefined()
+  })
+
+  it('switches profile sections while keeping the request action available', async () => {
+    await mount()
+    expect(button('coachSpace.profileTabs.overview')?.getAttribute('aria-pressed')).toBe('true')
+    await act(async () => { button('coachSpace.profileTabs.prices')!.click() })
+    expect(button('coachSpace.profileTabs.prices')?.getAttribute('aria-pressed')).toBe('true')
+    expect(host.textContent).toContain('coachSpace.profileTabs.noPrices')
+    expect(button('coachSpace.profileTabs.start')).toBeDefined()
+    await act(async () => { button('coachSpace.profileTabs.reviews')!.click() })
+    expect(button('coachSpace.profileTabs.reviews')?.getAttribute('aria-pressed')).toBe('true')
+    expect(host.querySelector('textarea')).toBeNull()
+    expect(button('coachSpace.profileTabs.start')).toBeDefined()
   })
 })
 
@@ -446,6 +464,7 @@ describe('reviews on the public profile', () => {
     server.page = { coach, request: null, blocked: 'connected' }
     server.reviews = { ...server.reviews, can_review: true }
     await mount()
+    await act(async () => { button('coachSpace.profileTabs.reviews')!.click() })
     expect(button('coachSpace.reviews.save')!.disabled).toBe(true)
     await act(async () => { byLabel('coachSpace.reviews.starsLabel(4)')!.click() })
     const textarea = host.querySelector<HTMLTextAreaElement>('textarea[aria-label="coachSpace.reviews.comment"]')!
