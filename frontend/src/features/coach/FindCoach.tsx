@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
 import { Button, Card, FormError, LoadingScreen, ScreenHeader, selectClass } from '../../components/ui'
+import { BottomSheet } from '../../components/BottomSheet'
 import { errorMessage } from '../../lib/api'
 import { getFormatLocale } from '../../lib/format'
 import { useDebounced } from '../../lib/useDebounced'
@@ -334,14 +335,23 @@ const NO_SHARING: Sharing = { share_measurements: false, share_nutrition: false,
 
 /** A listed coach's public profile, and the request to work together. */
 export function CoachPublicPage() {
-  const { t } = useTranslation()
   const { id } = useParams()
+  return <CoachPublicProfile key={id} id={id} />
+}
+
+const PROFILE_TABS = ['overview', 'prices', 'reviews'] as const
+
+function CoachPublicProfile({ id }: { id: string | undefined }) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const page = useDirectoryCoach(id)
   const send = useSendRequest()
   const cancel = useCancelRequest()
   const [message, setMessage] = useState('')
   const [sharing, setSharing] = useState<Sharing>(NO_SHARING)
+  const [tab, setTab] = useState<(typeof PROFILE_TABS)[number]>('overview')
+  const [asking, setAsking] = useState(false)
+  const closeRequest = useCallback(() => { if (!send.isPending) setAsking(false) }, [send.isPending])
   const back = () => navigate('/treneri')
 
   if (page.isLoading) return <LoadingScreen />
@@ -359,7 +369,7 @@ export function CoachPublicPage() {
   const dateOf = (iso: string) => new Date(iso).toLocaleDateString(getFormatLocale(), { day: 'numeric', month: 'long' })
 
   return (
-    <div className="min-h-full pb-10">
+    <div className="min-h-full pb-32">
       <ScreenHeader title={coach.name} onBack={back} action={
         <span className="flex items-center">
           <ShareProfileButton coachId={coach.id} name={coach.name} />
@@ -368,13 +378,30 @@ export function CoachPublicPage() {
       } />
       <div className="mx-auto flex max-w-xl flex-col gap-3 p-4">
         <Card>
-          <CoachCardView coach={coach} />
+          <div className="flex items-center gap-3">
+            <Avatar name={coach.name} size="lg" photo={coachPhotoPath(coach)} />
+            <div className="min-w-0 flex-1">
+              <p className="font-bold text-lg [overflow-wrap:anywhere]">{coach.name}</p>
+              <p className="text-sm text-muted">{[
+                coach.years_experience != null ? t('coachSpace.card.years', { count: coach.years_experience }) : null,
+                coach.work_mode ? t(`coachSpace.workMode.${coach.work_mode}`) : null,
+              ].filter(Boolean).join(' · ')}</p>
+              <button type="button" className="mt-1 rounded-lg text-left focus-visible:outline focus-visible:outline-brand" onClick={() => setTab('reviews')} aria-label={t('coachSpace.profileTabs.reviews')}><RatingLine coach={coach} /></button>
+            </div>
+          </div>
           <AvailabilityBadge coach={coach} withNote className="mt-3" />
-          <p className="mt-3 text-xs text-muted">{t('coachSpace.directory.addressLater')}</p>
           <div className="mt-3"><CompareToggle coachId={coach.id} /></div>
+          <CompareLink />
         </Card>
-        <PriceList services={page.data.services ?? []} />
-        <ReviewsSection coachId={coach.id} />
+        <div role="group" aria-label={t('coachSpace.profileTabs.label')} className="grid grid-cols-3 gap-1 rounded-2xl border border-line bg-card p-1">
+          {PROFILE_TABS.map(value => (
+            <button key={value} type="button" aria-pressed={tab === value}
+              onClick={() => setTab(value)}
+              className={`min-h-11 rounded-xl px-1.5 py-2 text-xs font-semibold sm:text-sm ${tab === value ? 'bg-brand-soft text-brand-dark' : 'text-muted'}`}>
+              {t(`coachSpace.profileTabs.${value}`)}
+            </button>
+          ))}
+        </div>
 
         {waiting ? (
           <Card title={t('coachSpace.directory.sentTitle')}>
@@ -390,8 +417,34 @@ export function CoachPublicPage() {
           <Card><p className="text-sm">{blockedText(blocked, t)}</p>
             {blocked === 'connected' && <Link to="/trener" className="mt-2 inline-block font-semibold text-brand-dark underline">{t('coachSpace.directory.toMyCoach')}</Link>}
           </Card>
-        ) : (
-          <Card title={t('coachSpace.directory.askTitle')}>
+        ) : null}
+        <div hidden={tab !== 'overview'}>
+          <Card>
+            <CoachCardView coach={coach} hideIdentity />
+            <p className="mt-3 text-xs text-muted">{t('coachSpace.directory.addressLater')}</p>
+            {coach.pricing && <button type="button" onClick={() => setTab('prices')} className="mt-3 w-full rounded-xl border border-line p-3 text-left"><PriceTag pricing={coach.pricing} /></button>}
+          </Card>
+        </div>
+        <div hidden={tab !== 'prices'}>
+          {(page.data.services ?? []).length > 0 ? <PriceList services={page.data.services ?? []} /> : (
+            <Card title={t('coachSpace.pricing.title')}><p className="text-sm text-muted">{t('coachSpace.profileTabs.noPrices')}</p></Card>
+          )}
+        </div>
+        <div hidden={tab !== 'reviews'}><ReviewsSection coachId={coach.id} /></div>
+      </div>
+
+      {!waiting && !blocked && (
+        <>
+          <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 backdrop-blur" style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}>
+            <div className="mx-auto flex max-w-xl flex-wrap items-center gap-3 px-4 py-3">
+              <div className="min-w-0 flex-1">
+                {coach.pricing ? <PriceTag pricing={coach.pricing} compact /> : <p className="text-xs text-muted">{t('coachSpace.profileTabs.noPrices')}</p>}
+              </div>
+              <Button type="button" className="flex-1" onClick={() => setAsking(true)}>{t('coachSpace.profileTabs.start')}</Button>
+            </div>
+          </div>
+          {asking && <BottomSheet label={t('coachSpace.directory.askTitle')} title={t('coachSpace.directory.askTitle')} kicker={coach.name} onClose={closeRequest}>
+            <div className="mt-3">
             {availabilityOf(coach).status === 'waitlist' && (
               <p className="mb-3 rounded-xl bg-surface p-3 text-sm">{t('coachSpace.availability.waitlistRequest')}</p>
             )}
@@ -400,7 +453,7 @@ export function CoachPublicPage() {
             )}
             <form className="flex flex-col gap-3" onSubmit={(e) => {
               e.preventDefault()
-              send.mutate({ coach_id: coach.id, message: message.trim(), ...sharing }, { onSuccess: () => void page.refetch() })
+              send.mutate({ coach_id: coach.id, message: message.trim(), ...sharing }, { onSuccess: () => { setAsking(false); setMessage(''); setSharing(NO_SHARING); void page.refetch() } })
             }}>
               <label className="flex flex-col gap-1.5">
                 <span className="text-sm font-medium">{t('coachSpace.directory.message')}</span>
@@ -418,9 +471,10 @@ export function CoachPublicPage() {
               <Button disabled={send.isPending}>{send.isPending ? t('common.saving') : t('coachSpace.directory.send')}</Button>
               <p className="text-xs text-muted">{t('coachSpace.directory.sendHint')}</p>
             </form>
-          </Card>
-        )}
-      </div>
+            </div>
+          </BottomSheet>}
+        </>
+      )}
     </div>
   )
 }
