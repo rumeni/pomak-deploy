@@ -14,16 +14,17 @@ import { mondayOf, type PlannedMeal } from './weeklyPlan'
 export function GroceryListCard({ ownerId, date, isCoach }: { ownerId: string; date: string; isCoach: boolean }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
+  const [visited, setVisited] = useState(false)
   const scope = { ownerId, session: tokens.session() }
   return <Card>
-    <button type="button" aria-expanded={open} onClick={() => setOpen(v => !v)} className="flex min-h-11 w-full items-center justify-between font-semibold">
+    <button type="button" aria-expanded={open} onClick={() => { setVisited(true); setOpen(v => !v) }} className="flex min-h-11 w-full items-center justify-between font-semibold">
       {t('diary.groceryTitle')} <span aria-hidden>{open ? '⌃' : '⌄'}</span>
     </button>
-    {open && scopeIsCurrent(scope) && <GroceryWeek key={JSON.stringify([ownerId, scope.session.id])} ownerId={ownerId} date={date} isCoach={isCoach} />}
+    {visited && scopeIsCurrent(scope) && <div hidden={!open}><GroceryWeek key={JSON.stringify([ownerId, scope.session.id])} ownerId={ownerId} date={date} isCoach={isCoach} open={open} /></div>}
   </Card>
 }
 
-function GroceryWeek({ ownerId, date, isCoach }: { ownerId: string; date: string; isCoach: boolean }) {
+function GroceryWeek({ ownerId, date, isCoach, open }: { ownerId: string; date: string; isCoach: boolean; open: boolean }) {
   const { t, i18n } = useTranslation()
   const [week, setWeek] = useState(() => mondayOf(date))
   const [source, setSource] = useState<'personal' | 'coach'>('personal')
@@ -35,17 +36,17 @@ function GroceryWeek({ ownerId, date, isCoach }: { ownerId: string; date: string
   const slots = useQuery({
     queryKey: ['personal-meal-plan', ownerId, scope.session.id, week],
     queryFn: async () => (await api.get<PlannedMeal[]>(`/nutrition/meal-plan/weeks/${week}/`, config)).data,
-    enabled: source === 'personal', retry: false, refetchOnMount: 'always',
+    enabled: open && source === 'personal', retry: false, refetchOnMount: 'always',
   })
   const meals = useQuery({
     queryKey: ['personal-plan-saved-meals', ownerId, scope.session.id, i18n.language],
     queryFn: async () => (await api.get<SavedMeal[]>('/nutrition/saved-meals/', config)).data,
-    enabled: source === 'personal', retry: false, refetchOnMount: 'always',
+    enabled: open && source === 'personal', retry: false, refetchOnMount: 'always',
   })
   const coach = useQuery({
     queryKey: ['my-weekly-nutrition', ownerId, scope.session.id, week, i18n.language],
     queryFn: async () => (await api.get<AthleteWeek | null>(`/coach/nutrition-weeks/${week}/`, config)).data,
-    enabled: !isCoach && source === 'coach', retry: false, refetchOnMount: 'always', refetchInterval: 30_000,
+    enabled: open && !isCoach && source === 'coach', retry: false, refetchOnMount: 'always', refetchInterval: open ? 30_000 : false,
   })
   if (!scopeIsCurrent(scope)) return null
   const isPersonal = source === 'personal'
