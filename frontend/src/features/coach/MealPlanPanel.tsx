@@ -12,6 +12,7 @@ import { useFoods, type Food } from '../nutrition/api'
 import { isCollaborationChanged } from './access'
 import { useClientGuard } from './guard'
 import { useClientMealPlan, useSaveMealPlan } from './mealPlanApi'
+import { WeeklyNutritionPanel } from './WeeklyNutritionPanel'
 import { fromServer, newPlanItem, type DraftItem } from './mealPlanDraft'
 
 const PLAN_MEALS: MealKey[] = ['breakfast', 'lunch', 'dinner', 'snack']
@@ -49,6 +50,8 @@ export function MealPlanPanel({ clientId }: { clientId: string }) {
   }
 
   return (
+    <>
+    <WeeklyNutritionPanel clientId={clientId} />
     <Card title={t('coachSpace.mealPlan.title')}>
       {(plan.isLoading || guard.state === 'stale') && <p className="text-muted">{t('common.loading')}</p>}
       {plan.isError && !data && <FormError message={t('errors.loadFailed')} />}
@@ -104,11 +107,12 @@ export function MealPlanPanel({ clientId }: { clientId: string }) {
         </fieldset>
       )}
     </Card>
+    </>
   )
 }
 
 /** Search in the shared database only: the client cannot see the coach's own foods. */
-function FoodSearch({ onPick, onCancel }: { onPick: (food: Food) => void; onCancel: () => void }) {
+export function FoodSearch({ onPick, onCancel }: { onPick: (food: Food) => void; onCancel: () => void }) {
   const { t } = useTranslation()
   const [q, setQ] = useState('')
   const search = useDebounced(q)
