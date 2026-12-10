@@ -833,6 +833,7 @@ export const en = {
       instagramHint: 'Link copied. Paste it into an Instagram message or story.',
     },
     profileTabs: {
+      openReviews: 'Open reviews',
       label: 'Coach profile sections',
       overview: 'Overview',
       prices: 'Services & prices',
