@@ -47,7 +47,7 @@ def collect(user) -> dict:
         'exported_at': timezone.now(),
         'coaching': {
             'connections': [
-                {'coach': c.coach.profile.display_name or c.coach.email.split('@')[0], 'client': c.client.profile.display_name or c.client.email.split('@')[0],
+                {'id': c.id, 'coach': c.coach.profile.display_name or c.coach.email.split('@')[0], 'client': c.client.profile.display_name or c.client.email.split('@')[0],
                  'share_measurements': c.share_measurements, 'share_nutrition': c.share_nutrition,
                  'share_readiness': c.share_readiness, 'coach_sets_nutrition': c.coach_sets_nutrition,
                  'connected_at': c.created_at,
@@ -64,7 +64,7 @@ def collect(user) -> dict:
             ],
             'service_agreements': list(ServiceAgreement.objects.filter(
                 Q(connection__coach=user) | Q(connection__client=user),
-            ).values('id', 'connection_id', 'service_id', 'replaces_id', 'name', 'billing_period', 'currency',
+            ).values('id', 'connection_id', 'service_id', 'replaces_id', 'name', 'category', 'billing_period', 'currency',
                      'price', 'sessions_count', 'status', 'renewal_offered', 'auto_renew', 'starts_on', 'ends_on', 'created_at', 'updated_at')),
             # The coach's own price list (hidden services too).
             'coach_services': list(CoachService.objects.filter(coach=user).order_by('position', 'created_at').values(
