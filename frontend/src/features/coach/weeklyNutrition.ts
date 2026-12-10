@@ -16,3 +16,11 @@ export function weeklyDraft(items: WeeklyItem[], unavailable: string): WeeklyDra
 export function weeklyInput(items: WeeklyDraft[]): WeeklyInput[] {
   return items.map(({ weekday, meal, food_id, grams, portion_name }) => ({ weekday, meal, food_id, grams: grams.replace(',', '.'), portion_name }))
 }
+
+export type TemplateAttempt = { id: string; signature: string }
+
+/** Retry the same create with the same ID; a changed draft is a new operation. */
+export function templateAttempt(previous: TemplateAttempt | null, body: { name: string; items: WeeklyInput[] }, newId: () => string): TemplateAttempt {
+  const signature = JSON.stringify(body)
+  return previous?.signature === signature ? previous : { id: newId(), signature }
+}
