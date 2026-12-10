@@ -2,9 +2,11 @@ from django.urls import path
 
 from progress import photos as progress_photos
 
-from . import directory, favorites, invitations, public, plan_views, review_views, services, views
+from . import agreements, directory, favorites, invitations, public, plan_views, review_views, services, views
 
 urlpatterns = [
+    path('connections/<uuid:connection_id>/services/', agreements.AgreementsView.as_view(), name='service-agreements'),
+    path('connections/<uuid:connection_id>/services/<uuid:agreement_id>/', agreements.AgreementActionView.as_view(), name='service-agreement-action'),
     path('dashboard/', views.DashboardView.as_view(), name='coach-dashboard'),
     path('profile/', views.CoachProfileView.as_view(), name='coach-profile'),
     path('invitations/', invitations.InvitationsView.as_view(), name='coach-invitations'),
