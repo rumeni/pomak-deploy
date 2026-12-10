@@ -42,6 +42,7 @@ export function WeeklyMealPlan({ ownerId, date, settings }: { ownerId: string; d
     staleTime: 0,
   })
   const slots = week.data ?? []
+  const savedMeals = meals.data ?? []
   const move = (day: string) => { setSelected(day); setNotice(null); setError(null) }
 
   const act = async (work: () => Promise<void>) => {
@@ -114,7 +115,7 @@ export function WeeklyMealPlan({ ownerId, date, settings }: { ownerId: string; d
         {(week.isLoading || meals.isLoading) && <p className="text-sm text-muted">{t('common.loading')}</p>}
         {(week.isError || meals.isError) && <FormError message={t('errors.loadFailed')} />}
         {week.isSuccess && meals.isSuccess && <>
-          {!meals.data.length && <p className="text-sm text-muted">{t('diary.weekPlanEmpty')}</p>}
+          {!savedMeals.length && <p className="text-sm text-muted">{t('diary.weekPlanEmpty')}</p>}
           {settings.filter(m => m.enabled || !!plannedMealFor(slots, selected, m.key)).map(m => {
             const slot = plannedMealFor(slots, selected, m.key)
             return <section key={m.key} className="flex flex-col gap-2 rounded-xl bg-surface p-3">
@@ -122,11 +123,11 @@ export function WeeklyMealPlan({ ownerId, date, settings }: { ownerId: string; d
                 {mealLabel(m.key, settings, t)}
                 <select value={slot?.saved_meal_id ?? ''} onChange={e => change(m.key, e.target.value)} className="min-h-11 w-full rounded-lg border border-line bg-card px-2">
                   <option value="">{t('diary.weekPlanNone')}</option>
-                  {slot && !meals.data.some(item => item.id === slot.saved_meal_id) && <option value={slot.saved_meal_id} disabled>{t('diary.weekPlanChanged')}</option>}
-                  {meals.data.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+                  {slot && !savedMeals.some(item => item.id === slot.saved_meal_id) && <option value={slot.saved_meal_id} disabled>{t('diary.weekPlanChanged')}</option>}
+                  {savedMeals.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
                 </select>
               </label>
-              {slot && meals.data.some(item => item.id === slot.saved_meal_id) && <button type="button" onClick={() => log(m.key, slot.saved_meal_id)}
+              {slot && savedMeals.some(item => item.id === slot.saved_meal_id) && <button type="button" onClick={() => log(m.key, slot.saved_meal_id)}
                 className="min-h-11 rounded-lg bg-brand-soft px-3 text-sm font-semibold text-brand-dark">{t('diary.logFromPlan')}</button>}
             </section>
           })}
