@@ -6,17 +6,18 @@ export type DiaryFeedback = { ownerId: string; date: string; message: string; ki
 export function useDiaryFeedback(ownerId: string | undefined, date: string) {
   const location = useLocation()
   const navigate = useNavigate()
-  const [notice, setNotice] = useState<DiaryFeedback | null>(null)
-  const dismiss = useCallback(() => setNotice(null), [])
+  const incoming = (location.state as { diaryFeedback?: DiaryFeedback } | null)?.diaryFeedback
+  const matching = incoming?.ownerId === ownerId && incoming?.date === date ? incoming ?? null : null
+  const [state, setState] = useState(() => ({ key: location.key, notice: matching }))
+  if (incoming && state.key !== location.key) setState({ key: location.key, notice: matching })
+  const dismiss = useCallback(() => setState(current => ({ ...current, notice: null })), [])
   useEffect(() => {
-    const incoming = (location.state as { diaryFeedback?: DiaryFeedback } | null)?.diaryFeedback
     if (!incoming) return
-    if (incoming.ownerId === ownerId && incoming.date === date) setNotice(incoming)
     // Consume once: browser back or refresh cannot replay success.
     navigate(location.pathname + location.search + location.hash, { replace: true, state: null })
-  }, [location, navigate, ownerId, date])
+  }, [incoming, location.pathname, location.search, location.hash, navigate])
   const publish = (message: string, kind: DiaryFeedback['kind'] = 'queued') => {
-    setNotice(message && ownerId ? { ownerId, date, message, kind } : null)
+    setState(current => ({ ...current, notice: message && ownerId ? { ownerId, date, message, kind } : null }))
   }
-  return { notice: notice?.ownerId === ownerId && notice?.date === date ? notice : null, publish, dismiss }
+  return { notice: state.notice?.ownerId === ownerId && state.notice?.date === date ? state.notice : null, publish, dismiss }
 }
