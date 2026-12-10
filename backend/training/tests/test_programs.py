@@ -2,7 +2,7 @@ from rest_framework.test import APITestCase
 
 from accounts.models import User
 from training import programs
-from training.models import Exercise
+from training.models import Exercise, Routine
 
 
 class ProgramsTests(APITestCase):
@@ -83,7 +83,7 @@ class ProgramsTests(APITestCase):
         self.assertIsNone(dips['sets'][0]['reps_max'])
 
     def test_missing_exercise_does_not_expose_partial_program(self):
-        Exercise.objects.filter(slug='high-cable-fly').update(archived_at=self.user.created_at)
+        Exercise.objects.filter(slug='high-cable-fly').update(archived_at=self.user.date_joined)
         data = self.get()
         self.assertNotIn('kal-202612-full-body-male', {p['key'] for p in data})
         self.assertNotIn('kal-202612-upper-lower-male', {p['key'] for p in data})
@@ -95,3 +95,22 @@ class ProgramsTests(APITestCase):
             e = Exercise.objects.get(slug=variant['slug'], owner__isnull=True)
             self.assertEqual(e.unilateral, variant['unilateral'])
             self.assertTrue(e.name_en and e.instructions and e.instructions_en)
+
+    def test_all_revised_routines_can_be_imported_without_touching_legacy_workouts(self):
+        existing = Routine.objects.create(owner=self.user, name='Existing', program_key='full-body-beginner')
+        for p in self.get():
+            for r in p['routines']:
+                payload = {
+                    'name': r['name'], 'notes': p['name'], 'program_key': p['key'],
+                    'exercises': [
+                        {**{key: value for key, value in item.items() if key != 'exercise'},
+                         'exercise_id': item['exercise']['id']}
+                        for item in r['exercises']
+                    ],
+                }
+                response = self.client.post('/api/training/routines/?create_only=1', payload, format='json')
+                self.assertEqual(response.status_code, 201, response.data)
+        existing.refresh_from_db()
+        self.assertEqual(existing.name, 'Existing')
+        self.assertEqual(existing.program_key, 'full-body-beginner')
+        self.assertEqual(Routine.objects.filter(owner=self.user).count(), 21)
