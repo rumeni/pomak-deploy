@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 
 import i18n from '../../i18n'
 import { api } from '../../lib/api'
@@ -9,6 +9,13 @@ export interface SavedMeal {
   id: string
   name: string
   items: SavedMealItem[]
+}
+
+async function refreshSavedMeals(queryClient: QueryClient) {
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: ['saved-meals'] }),
+    queryClient.invalidateQueries({ queryKey: ['personal-plan-saved-meals'] }),
+  ])
 }
 
 export function useSavedMeals() {
@@ -24,12 +31,12 @@ export function useCreateSavedMeal() {
   return useMutation({
     mutationFn: async (body: { id: string; name: string; items: Record<string, string | null>[] }) =>
       (await api.post<SavedMeal>('/nutrition/saved-meals/', body)).data,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['saved-meals'] }),
+    onSuccess: () => refreshSavedMeals(queryClient),
     onError: (error) => {
       if (savedMealConflict(error)) {
         // The first request may have committed even when its response was lost.
         // Show the server's existing saved meal on the next visit to the list.
-        void queryClient.invalidateQueries({ queryKey: ['saved-meals'] })
+        void refreshSavedMeals(queryClient)
       }
     },
   })
@@ -39,6 +46,11 @@ export function useDeleteSavedMeal() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (id: string) => api.delete(`/nutrition/saved-meals/${id}/`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['saved-meals'] }),
+    onSuccess: async () => {
+      await Promise.all([
+        refreshSavedMeals(queryClient),
+        queryClient.invalidateQueries({ queryKey: ['personal-meal-plan'] }),
+      ])
+    },
   })
 }
