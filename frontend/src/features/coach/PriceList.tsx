@@ -43,7 +43,11 @@ export function PriceTag({ pricing, compact = false }: { pricing?: PricingSummar
 }
 
 /** A coach's public price list, grouped so sessions, packages and monthly services read differently. */
-export function PriceList({ services }: { services: CoachService[] }) {
+export function PriceList({ services, selectedId, onSelect }: {
+  services: CoachService[]
+  selectedId?: string
+  onSelect?: (id: string) => void
+}) {
   const { t } = useTranslation()
   if (!services.length) return null
   return (
@@ -55,7 +59,7 @@ export function PriceList({ services }: { services: CoachService[] }) {
               <GroupIcon group={group} />{t(`coachSpace.pricing.group_${group}`)}
             </h3>
             <ul className="flex flex-col gap-2">
-              {items.map((service) => <ServiceRow key={service.id} service={service} />)}
+              {items.map((service) => <ServiceRow key={service.id} service={service} selected={selectedId === service.id} onSelect={onSelect ? () => onSelect(service.id) : undefined} />)}
             </ul>
           </section>
         ))}
@@ -65,7 +69,11 @@ export function PriceList({ services }: { services: CoachService[] }) {
   )
 }
 
-export function ServiceRow({ service }: { service: CoachService }) {
+export function ServiceRow({ service, selected = false, onSelect }: {
+  service: CoachService
+  selected?: boolean
+  onSelect?: () => void
+}) {
   const { t } = useTranslation()
   const locale = getFormatLocale()
   const priced = service.price_type !== 'on_request' && service.price !== null
@@ -75,8 +83,8 @@ export function ServiceRow({ service }: { service: CoachService }) {
     service.duration_minutes ? t('coachSpace.pricing.minutes', { count: service.duration_minutes }) : null,
     perSessionText(service, t, locale),
   ].filter(Boolean)
-  return (
-    <li className="rounded-2xl border border-line bg-surface p-3">
+  const content = (
+    <>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="font-semibold [overflow-wrap:anywhere]">{service.name}</p>
@@ -100,6 +108,20 @@ export function ServiceRow({ service }: { service: CoachService }) {
       {service.free_consultation && (
         <p className="mt-2 inline-flex rounded-full bg-accent/15 px-2.5 py-0.5 text-xs font-semibold">{t('coachSpace.pricing.freeConsultation')}</p>
       )}
+    </>
+  )
+  return (
+    <li className={`rounded-2xl border bg-surface ${selected && onSelect ? 'border-brand ring-1 ring-brand' : 'border-line'}`}>
+      {onSelect ? (
+        <button type="button" aria-pressed={selected} onClick={onSelect}
+          className="block w-full rounded-2xl p-3 text-left focus-visible:outline focus-visible:outline-brand">
+          <span className="mb-2 flex items-center gap-2 text-xs font-semibold">
+            <span aria-hidden className={`flex size-5 items-center justify-center rounded-full border ${selected ? 'border-brand bg-brand text-white' : 'border-line text-muted'}`}>{selected ? '✓' : ''}</span>
+            {t(selected ? 'coachSpace.profileTabs.selectedService' : 'coachSpace.profileTabs.selectService')}
+          </span>
+          {content}
+        </button>
+      ) : <div className="p-3">{content}</div>}
     </li>
   )
 }
