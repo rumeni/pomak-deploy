@@ -833,6 +833,10 @@ export const en = {
       instagramHint: 'Link copied. Paste it into an Instagram message or story.',
     },
     profileTabs: {
+      selectService: 'Select service',
+      selectedService: 'Selected service',
+      interestedIn: 'Interested in: {{name}}',
+      interestHint: 'Your chosen service will be included in your request. No booking or payment is made.',
       openReviews: 'Open reviews',
       label: 'Coach profile sections',
       overview: 'Overview',
