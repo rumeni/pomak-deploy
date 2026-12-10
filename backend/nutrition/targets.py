@@ -18,6 +18,11 @@ import math
 from dataclasses import dataclass
 
 METHOD = 'msj-v2'
+KAL_METHOD = 'msj-v3'
+EXPERIENCE_PROTEIN = {'beginner': 1.5, 'intermediate': 1.8, 'advanced': 2.0}
+EXPERIENCE_FAT_SHARE = {'male': 0.25, 'female': 0.30}
+MIN_FAT_G_PER_KG = 0.7
+MAX_FAT_G_PER_KG = 1.1
 # Older apps send lose / maintain / gain and show what the server estimated for them: those
 # requests keep the earlier method, so what such an app shows is exactly what it saves.
 LEGACY_METHOD = 'msj-v1'
@@ -99,6 +104,7 @@ class Inputs:
     goal: str
     pace: float
     valid_from: datetime.date
+    training_experience: str = ''
 
     @property
     def age(self) -> int:
@@ -131,14 +137,31 @@ def estimate(i: Inputs) -> dict:
 
     # msj-v1 (older apps): 1.6 g per kg of actual weight for every goal.
     weight_for_protein = i.weight_kg if legacy else protein_weight(i.weight_kg, i.height_cm)
-    protein_per_kg = LEGACY_PROTEIN_G_PER_KG if legacy else rule['protein_g_per_kg']
+    individualized = not legacy and i.training_experience in EXPERIENCE_PROTEIN
+    protein_per_kg = LEGACY_PROTEIN_G_PER_KG if legacy else (
+        EXPERIENCE_PROTEIN[i.training_experience] if individualized else rule['protein_g_per_kg']
+    )
     protein = round_half_up(protein_per_kg * weight_for_protein)
-    fat = round_half_up(kcal * FAT_SHARE / 9)
+    fat_share_target = EXPERIENCE_FAT_SHARE[i.sex] if individualized else FAT_SHARE
+    fat = round_half_up(kcal * fat_share_target / 9)
+    if individualized:
+        # Draft interpretation of Kal's percentage and gram/kg guidance: prefer the
+        # sex-specific percentage within his range, using the same adjusted reference
+        # weight as protein. This precedence requires explicit expert sign-off.
+        lower = math.ceil(MIN_FAT_G_PER_KG * weight_for_protein)
+        # Rounded carbs must be at least protein + 1: raw carbs >= protein + 0.5.
+        upper = min(math.floor(MAX_FAT_G_PER_KG * weight_for_protein), (kcal - 8 * protein - 2) // 9)
+        if lower > upper:
+            return {'supported': False, 'reason': 'macros'}
+        fat = min(upper, max(lower, fat))
     raw_carbs = (kcal - protein * 4 - fat * 9) / 4
     # A rounded zero must not conceal a negative macro balance.
     if raw_carbs < 0:
         return {'supported': False, 'reason': 'macros'}
     carbs = round_half_up(raw_carbs)
+    if individualized and carbs <= protein:
+        # Do not silently violate the requested carbohydrate/protein rule or alter kcal.
+        return {'supported': False, 'reason': 'macros'}
 
     return {
         'supported': True,
@@ -146,7 +169,7 @@ def estimate(i: Inputs) -> dict:
         'protein_g': protein,
         'carbs_g': carbs,
         'fat_g': fat,
-        'method': LEGACY_METHOD if legacy else METHOD,
+        'method': LEGACY_METHOD if legacy else KAL_METHOD if individualized else METHOD,
         'inputs': {
             'sex': i.sex,
             'age': i.age,
@@ -156,6 +179,7 @@ def estimate(i: Inputs) -> dict:
             'activity': i.activity,
             'goal': i.goal if legacy else goal,
             'pace': i.pace if rule['sign'] else 0.0,
+            **({'training_experience': i.training_experience} if individualized else {}),
         },
         'explanation': {
             'bmr': round_half_up(bmr),
@@ -168,6 +192,7 @@ def estimate(i: Inputs) -> dict:
             # The weight the protein is based on, and whether it was adjusted (high body mass).
             'protein_weight_kg': round(weight_for_protein, 1),
             'protein_weight_adjusted': weight_for_protein < i.weight_kg,
-            'fat_share': FAT_SHARE,
+            'fat_share': fat * 9 / kcal if individualized else FAT_SHARE,
+            **({'fat_share_target': fat_share_target, 'fat_weight_kg': round(weight_for_protein, 1)} if individualized else {}),
         },
     }

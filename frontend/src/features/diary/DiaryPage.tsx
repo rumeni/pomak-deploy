@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 
 import nutritionPhoto from '../../assets/photos/nutrition.webp'
+import { ActionFeedback } from '../../components/ActionFeedback'
+import { useDiaryFeedback } from './feedback'
 import { Button, Card, FormError, PageHeader } from '../../components/ui'
 import { useAuth } from '../../lib/auth'
 import { errorMessage } from '../../lib/api'
@@ -27,9 +29,9 @@ export function DiaryPage() {
   const date = params.get('datum') ?? today
   const { day, offline } = useDiaryDay(me?.id, date)
   const settings = mealSettings(me?.profile.meals)
-  const [notice, setNotice] = useState<string | null>(null)
+  const { notice, publish, dismiss } = useDiaryFeedback(me?.id, date)
 
-  const go = (n: number) => setParams({ datum: addDays(date, n) }, { replace: true })
+  const go = (n: number) => { dismiss(); setParams({ datum: addDays(date, n) }, { replace: true }) }
 
   return (
     <>
@@ -42,11 +44,7 @@ export function DiaryPage() {
         </div>
 
         {offline && <p className="rounded-xl bg-accent/15 px-4 py-2 text-sm">{t('diary.offline')}</p>}
-        {notice && (
-          <p role="status" className="rounded-xl bg-brand-soft px-4 py-2 text-sm text-brand-dark">
-            {notice}
-          </p>
-        )}
+        {notice && <ActionFeedback message={notice.message} kind={notice.kind} detail={notice.kind === 'queued' ? t('feedback.queuedDetail') : undefined} floating onDismiss={dismiss} />}
 
         {day && (
           <>
@@ -57,7 +55,7 @@ export function DiaryPage() {
                   <p key={id} className="mt-1 text-muted">{message}</p>
                 ))}
                 <button type="button" className="mt-2 underline" onClick={() => {
-                  void discardRejectedDayOps(me.id, date).catch((cause) => setNotice(errorMessage(cause)))
+                  void discardRejectedDayOps(me.id, date).catch((cause) => publish(errorMessage(cause), 'error'))
                 }}>
                   {t('diary.dismissRejected')}
                 </button>
@@ -68,9 +66,9 @@ export function DiaryPage() {
               <TargetSuggestions date={date} totals={totals(day.entries)} target={day.target} settings={settings} />
             )}
             {visibleMeals(settings, day.entries).map((m) => (
-              <MealCard key={m.key} date={date} meal={m.key} label={mealLabel(m.key, settings, t)} day={day} onNotice={setNotice} />
+              <MealCard key={m.key} date={date} meal={m.key} label={mealLabel(m.key, settings, t)} day={day} onNotice={publish} />
             ))}
-            <StatusCard date={date} day={day} ownerId={me?.id} />
+            <StatusCard key={date} date={date} day={day} ownerId={me?.id} onNotice={publish} />
           </>
         )}
 
@@ -108,6 +106,7 @@ function TotalsCard({ totals: tot, target, past }: { totals: DayTotals; target: 
     [t('nutrition.fat'), tot.fat, target?.fat_g ?? null],
   ]
   const anyUnknown = macros.some(([, m]) => m.unknown > 0)
+  const progress = target && target.kcal > 0 ? Math.min(100, Math.max(0, tot.kcal / target.kcal * 100)) : 0
   return (
     <Card>
       <div className="flex items-start justify-between gap-3">
@@ -123,7 +122,7 @@ function TotalsCard({ totals: tot, target, past }: { totals: DayTotals; target: 
         {target && <span className="text-xl font-semibold text-muted"> / {formatDecimal(target.kcal)}</span>}{' '}
         <span className="text-base font-medium text-muted">{t('nutrition.kcal')}</span>
       </p>
-      {target && <RemainingLine totals={tot} target={target} />}
+      {target && <><div className="mt-2 h-2 overflow-hidden rounded-full bg-surface ring-1 ring-line" role="progressbar" aria-label={t('diary.dayTotals')} aria-valuenow={Math.round(progress)} aria-valuemin={0} aria-valuemax={100}><div className="h-full rounded-full bg-brand" style={{ width: `${progress}%` }} /></div><RemainingLine totals={tot} target={target} /></>}
       <dl className="mt-2 grid grid-cols-3 gap-2">
         {macros.map(([label, m, goal]) => (
           <div key={label}>
@@ -132,6 +131,7 @@ function TotalsCard({ totals: tot, target, past }: { totals: DayTotals; target: 
               {formatDecimal(m.value)}
               {goal !== null && <span className="font-normal text-muted"> / {formatDecimal(goal)}</span>} g
             </dd>
+            {goal !== null && goal > 0 && m.unknown === 0 && <dd className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface ring-1 ring-line"><div className="h-full rounded-full bg-brand" style={{ width: `${Math.min(100, Math.max(0, m.value / goal * 100))}%` }} /></dd>}
             {m.unknown > 0 && <dd className="text-xs text-muted">{t('diary.unknownMacro', { count: m.unknown })}</dd>}
           </div>
         ))}
@@ -152,12 +152,13 @@ function MealCard({
   meal: MealKey
   label: string
   day: DisplayDay
-  onNotice: (message: string) => void
+  onNotice: (message: string, kind?: 'queued' | 'success' | 'info' | 'error') => void
 }) {
   const { t } = useTranslation()
   const { me } = useAuth()
   const createSaved = useCreateSavedMeal()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [expanded, setExpanded] = useState(true)
   const [saveError, setSaveError] = useState<string | null>(null)
   const copying = useRef(false)
   const [copyPending, setCopyPending] = useState(false)
@@ -175,7 +176,7 @@ function MealCard({
     setSaveError(null)
     try {
       const source = (await loadDayEntries(me.id, addDays(date, -1))).filter((e) => e.meal === meal)
-      if (!source.length) return onNotice(t('diary.copyNothing'))
+      if (!source.length) return onNotice(t('diary.copyNothing'), 'info')
       const now = new Date()
       await saveDrafts(me.id, source.map((e) => copyEntry(e, uuid(), date, meal, now)))
       onNotice(t('diary.copied', { count: source.length }))
@@ -210,7 +211,7 @@ function MealCard({
     createSaved.mutate(body, {
       onSuccess: () => {
         pendingSavedMealId.current = null
-        onNotice(t('diary.savedMealCreated', { name }))
+        onNotice(t('diary.savedMealCreated', { name }), 'success')
       },
       onError: (error) => {
         // A divergent retry cannot overwrite an existing saved meal.
@@ -223,7 +224,11 @@ function MealCard({
   return (
     <section className="rounded-2xl bg-card shadow-sm ring-1 ring-line/60">
       <div className="flex items-center justify-between gap-2 pl-4 pr-1 pt-1">
-        <h2 className="flex-1 font-semibold text-brand-dark">{label}</h2>
+        <h2 className="flex-1">
+          <button type="button" aria-expanded={expanded} onClick={() => setExpanded(v => !v)} className="flex min-h-11 w-full items-center gap-2 text-left font-semibold text-brand-dark">
+            <span>{label}</span><span aria-hidden className="text-muted">{expanded ? '⌃' : '⌄'}</span>
+          </button>
+        </h2>
         <span className="text-sm tabular-nums text-muted">
           {kcal} {t('nutrition.kcal')}
         </span>
@@ -253,7 +258,7 @@ function MealCard({
         <FormError message={saveError ?? (createSaved.error ? errorMessage(createSaved.error) : null)} />
       </div>
       <CoachPlanRow date={date} meal={meal} onNotice={onNotice} />
-      <ul className="px-4">
+      <ul className="px-4" hidden={!expanded}>
         {entries.length === 0 && <li className="py-2 text-sm text-muted">{t('diary.emptyMeal')}</li>}
         {entries.map((entry) => (
           <EntryRow key={entry.id} entry={entry} pending={day.pendingIds.has(entry.id)} error={day.errors.get(entry.id)} />
@@ -292,7 +297,7 @@ function EntryRow({ entry, pending, error }: { entry: DiaryEntry; pending: boole
   )
 }
 
-function StatusCard({ date, day, ownerId }: { date: string; day: DisplayDay; ownerId: string | undefined }) {
+function StatusCard({ date, day, ownerId, onNotice }: { date: string; day: DisplayDay; ownerId: string | undefined; onNotice: (message: string) => void }) {
   const { t } = useTranslation()
   // Dan bez unosa i bez oznake se jasno razlikuje od dana "u toku".
   const status: DayStatus | 'none' = day.status ?? (day.entries.length ? 'in_progress' : 'none')
@@ -300,7 +305,7 @@ function StatusCard({ date, day, ownerId }: { date: string; day: DisplayDay; own
   const set = (s: DayStatus) => {
     if (!ownerId) return
     setError(null)
-    void setDayStatus(ownerId, date, s).catch((cause) => setError(errorMessage(cause)))
+    void setDayStatus(ownerId, date, s).then(() => onNotice(t('feedback.dayUpdated'))).catch((cause) => setError(errorMessage(cause)))
   }
 
   return (

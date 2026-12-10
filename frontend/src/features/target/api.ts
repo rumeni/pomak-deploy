@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { api, type ScopedRequestConfig } from '../../lib/api'
 
+export type TrainingExperience = 'beginner' | 'intermediate' | 'advanced'
 export type Activity = 'sedentary' | 'light' | 'moderate' | 'active' | 'very_active'
 /** The four nutrition goals (method msj-v2). */
 export type Goal = 'fat_loss' | 'muscle_gain' | 'recomposition' | 'maintenance'
@@ -38,6 +39,8 @@ export interface Explanation {
   /** msj-v2: the weight protein is based on, adjusted above the reference weight (BMI 25). */
   protein_weight_kg?: number
   protein_weight_adjusted?: boolean
+  fat_share_target?: number
+  fat_weight_kg?: number
 }
 
 export interface TargetInputs {
@@ -49,6 +52,7 @@ export interface TargetInputs {
   activity: Activity
   goal: Goal | LegacyGoal
   pace: number
+  training_experience?: TrainingExperience
 }
 
 /** Kalorijski cilj koji važi od `valid_from` do sledećeg. Makroi su null kad ih korisnik nije postavio. */
@@ -76,6 +80,7 @@ export interface EstimateChoices {
   goal: Goal
   pace: number
   special_conditions: boolean
+  training_experience?: TrainingExperience
 }
 
 export type TargetWrite =

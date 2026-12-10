@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { ActionFeedback } from '../../components/ActionFeedback'
 import { Button, Card, FormError } from '../../components/ui'
 import { errorMessage } from '../../lib/api'
 import { formatDecimal } from '../../lib/format'
@@ -28,20 +29,23 @@ export function MealPlanPanel({ clientId }: { clientId: string }) {
   const [draft, setDraft] = useState<{ from: string | null; items: DraftItem[] } | null>(null)
   const [adding, setAdding] = useState<MealKey | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [dirty, setDirty] = useState(false)
   if (data && (!draft || draft.from !== data.updated_at) && !save.isPending) {
     setDraft({ from: data.updated_at, items: fromServer(data) })
+    setDirty(false)
   }
   const items = draft?.items ?? []
   const labels = mealSettings(null)
-  const update = (next: DraftItem[]) => setDraft((d) => ({ from: d?.from ?? null, items: next }))
+  const update = (next: DraftItem[]) => { setDirty(true); setDraft((d) => ({ from: d?.from ?? null, items: next })) }
 
   const submit = () => {
+    if (save.isPending) return
     setError(null)
     if (items.some((item) => !(Number(item.grams.replace(',', '.')) > 0))) return setError(t('coachSpace.mealPlan.invalidAmount'))
     save.mutate({
       connection_id: data!.access.connection_id,
       items: items.map(({ meal, food_id, grams, portion_name }) => ({ meal, food_id, grams: grams.replace(',', '.'), portion_name })),
-    })
+    }, { onSuccess: () => setDirty(false) })
   }
 
   return (
@@ -50,7 +54,7 @@ export function MealPlanPanel({ clientId }: { clientId: string }) {
       {plan.isError && !data && <FormError message={t('errors.loadFailed')} />}
       {data && !data.allowed && <p className="text-sm text-muted">{t('coachSpace.mealPlan.notAllowed')}</p>}
       {data?.allowed && (
-        <div className="flex flex-col gap-3">
+        <fieldset disabled={save.isPending} className="flex min-w-0 flex-col gap-3">
           <p className="text-sm text-muted">{t('coachSpace.mealPlan.hint')}</p>
           {PLAN_MEALS.map((meal) => {
             const rows = items.map((item, index) => ({ item, index })).filter(({ item }) => item.meal === meal)
@@ -96,8 +100,8 @@ export function MealPlanPanel({ clientId }: { clientId: string }) {
           })}
           <FormError message={error ?? (isCollaborationChanged(save.error) ? t('coachSpace.collaborationChanged') : save.error ? errorMessage(save.error) : null)} />
           <Button onClick={submit} disabled={save.isPending}>{save.isPending ? t('common.saving') : t('coachSpace.mealPlan.save')}</Button>
-          {save.isSuccess && <p role="status" className="text-sm text-brand-dark">{t('coachSpace.mealPlan.saved')}</p>}
-        </div>
+          {save.isSuccess && !dirty && <ActionFeedback message={t('coachSpace.mealPlan.saved')} detail={t('feedback.planPublished')} />}
+        </fieldset>
       )}
     </Card>
   )
