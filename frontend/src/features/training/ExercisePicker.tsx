@@ -21,10 +21,12 @@ export function ExercisePicker({
   onClose,
   onAdd,
   mode = 'add',
+  onAddGroup,
 }: {
   onClose: () => void
   onAdd: (exercises: Exercise[]) => void
   mode?: 'add' | 'replace'
+  onAddGroup?: (exercises: Exercise[]) => void
 }) {
   const single = mode === 'replace'
   const { t } = useTranslation()
@@ -185,6 +187,7 @@ export function ExercisePicker({
               ? selected.length ? t('picker.replaceWith', { name: selected[0].name }) : t('picker.chooseOne')
               : selected.length ? t('picker.add', { count: selected.length }) : t('picker.choose')}
           </Button>
+          {!single && onAddGroup && (selected.length === 2 || selected.length === 3) && <Button variant="secondary" onClick={() => { onAddGroup(selected); close() }}>{t(selected.length === 2 ? 'routine.studioAddSuperset' : 'routine.studioAddTriset')}</Button>}
           <Button variant="ghost" onClick={() => setCreating(true)}>
             {t('picker.createOwn')}
           </Button>

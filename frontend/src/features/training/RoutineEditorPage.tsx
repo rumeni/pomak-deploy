@@ -19,12 +19,15 @@ import {
   type DraftSet,
   type RoutineDraft,
 } from './draft'
+import { useAuth } from '../../lib/auth'
+import { routineFeedbackState } from './routineFeedbackState'
+import { commonWorkingTarget, resizeSharedSets, updateSharedTarget } from './studioSets'
 import { ExercisePicker } from './ExercisePicker'
 import { REST_OPTIONS, formatDuration } from './labels'
 import { ExerciseHeading } from './ExerciseHeading'
 import { formatRpe, parseRpe, rpeChoices } from '../workout/rpe'
 import { SupersetFrame } from './SupersetFrame'
-import { blocks, canLink, linkedWithNext, moveItem, removeItem, supersetLabels, toggleLink } from './supersets'
+import { blocks, canLink, linkedWithNext, moveItem, removeItem, renumber, supersetLabels, toggleLink } from './supersets'
 
 type T = ReturnType<typeof useTranslation>['t']
 
@@ -43,6 +46,7 @@ export function RoutineEditorPage() {
 function Editor({ initial }: { initial: RoutineDraft }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const { me } = useAuth()
   const location = useLocation()
   // Opened from the coach space (Programs): go back there, not to the personal Training tab.
   const from = (location.state as { from?: string } | null)?.from
@@ -62,20 +66,27 @@ function Editor({ initial }: { initial: RoutineDraft }) {
   const move = (index: number, delta: -1 | 1) => setDraft((d) => ({ ...d, exercises: moveItem(d.exercises, index, delta) }))
   const labels = supersetLabels(draft.exercises)
 
-  const addExercises = (exercises: Exercise[]) => {
+  const addExercises = (exercises: Exercise[], group = false) => {
     if (draft.exercises.length + exercises.length > MAX_ROUTINE_EXERCISES) {
       setError(t('routine.errors.tooManyExercises', { count: MAX_ROUTINE_EXERCISES }))
       return
     }
     setError(null)
-    setDraft((d) => ({ ...d, exercises: [...d.exercises, ...exercises.map(newDraftExercise)] }))
+    setDraft(d => {
+      const added = exercises.map(newDraftExercise)
+      const groupId = Math.max(0, ...d.exercises.map(e => e.superset ?? 0)) + 1
+      const grouped = group && added.length >= 2 && added.length <= 3
+        ? added.map(e => ({ ...e, superset: groupId })) : added
+      return { ...d, exercises: renumber([...d.exercises, ...grouped]) }
+    })
   }
 
   const onSave = () => {
+    if (save.isPending || remove.isPending || duplicate.isPending) return
     setError(null)
     try {
       const body = draftToPayload(draft)
-      save.mutate({ isNew: draft.isNew, body }, { onSuccess: () => navigate(returnTo, { replace: true }) })
+      save.mutate({ isNew: draft.isNew, body }, { onSuccess: () => navigate(returnTo, { replace: true, state: routineFeedbackState(me?.id, returnTo, body.name) }) })
     } catch (e) {
       if (e instanceof DraftError) setError(t(`routine.errors.${e.key}`, e.params))
       else throw e
@@ -92,19 +103,20 @@ function Editor({ initial }: { initial: RoutineDraft }) {
 
   const serverError = save.error ?? remove.error ?? duplicate.error
 
+
   return (
     <div className="min-h-full pb-44">
       <ScreenHeader
         title={draft.isNew ? t('routine.newTitle') : t('routine.editTitle')}
         onBack={() => confirmLeave(() => navigate(-1))}
         action={
-          <Button size="sm" onClick={onSave} disabled={save.isPending}>
+          <Button size="sm" onClick={onSave} disabled={save.isPending || remove.isPending || duplicate.isPending}>
             {save.isPending ? t('common.saving') : t('common.save')}
           </Button>
         }
       />
 
-      <div className="mx-auto flex max-w-xl flex-col gap-3 p-4">
+      <fieldset disabled={save.isPending || remove.isPending || duplicate.isPending} className="mx-auto flex min-w-0 max-w-xl flex-col gap-3 p-4">
         <input
           value={draft.name}
           onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))}
@@ -114,6 +126,10 @@ function Editor({ initial }: { initial: RoutineDraft }) {
           className="min-h-14 w-full rounded-xl border border-line bg-card px-4 text-xl font-semibold outline-none focus:border-brand"
         />
 
+        {draft.exercises.length > 0 && <div className="flex flex-wrap gap-x-4 gap-y-1 rounded-xl bg-card px-4 py-3 text-sm text-muted ring-1 ring-line">
+          <span>{t('training.exercises', { count: draft.exercises.length })}</span>
+          <span>{t('training.workingSets', { count: draft.exercises.reduce((n, e) => n + e.sets.filter(s => s.set_type === 'working').length, 0) })}</span>
+        </div>}
         {draft.exercises.length === 0 && (
           <EmptyState title={t('routine.noExercises')} text={t('routine.noExercisesText')} />
         )}
@@ -169,9 +185,9 @@ function Editor({ initial }: { initial: RoutineDraft }) {
             </Button>
           </div>
         )}
-      </div>
+      </fieldset>
 
-      {pickerOpen && <ExercisePicker onClose={() => setPickerOpen(false)} onAdd={addExercises} />}
+      {pickerOpen && <ExercisePicker onClose={() => setPickerOpen(false)} onAdd={addExercises} onAddGroup={exercises => addExercises(exercises, true)} />}
     </div>
   )
 }
@@ -219,6 +235,10 @@ function ExerciseCard({
   const { t } = useTranslation()
   const [limitError, setLimitError] = useState<string | null>(null)
   const { exercise } = item
+  const shared = commonWorkingTarget(item.sets)
+  // An individual-set editor must not disappear mid-keystroke if values briefly match.
+  const [detailed, setDetailed] = useState(() => shared === null || !!shared.rpe)
+  const quick = !detailed && shared !== null && !shared.rpe
   const m = exercise.measurement
   const columns = setColumns(exercise, t)
   // Target intensity (e.g. 3 × 5 @ RPE 8) for anything counted in reps.
@@ -278,6 +298,29 @@ function ExerciseCard({
       </label>
       )}
 
+      {quick && shared ? (
+        <div className="mt-3 flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-sm font-medium">{t('routine.studioSets')}</span>
+            <div className="flex items-center gap-2">
+              <IconButton label={t('routine.studioLess')} path="M6 12h12" disabled={item.sets.length <= 1} onClick={() => onChange(e => ({ ...e, sets: resizeSharedSets(e.sets, e.sets.length - 1) }))} />
+              <span className="min-w-8 text-center text-lg font-semibold tabular-nums">{item.sets.length}</span>
+              <IconButton label={t('routine.studioMore')} path="M6 12h12M12 6v12" disabled={item.sets.length >= MAX_ROUTINE_SETS} onClick={() => onChange(e => ({ ...e, sets: resizeSharedSets(e.sets, e.sets.length + 1) }))} />
+            </div>
+          </div>
+          <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))` }}>
+            {columns.map(col => <label key={col.field} className="flex min-w-0 flex-col gap-1 text-xs font-medium text-muted">
+              {col.label}
+              <input value={shared[col.field]} inputMode={col.inputMode} placeholder={col.placeholder}
+                onChange={e => { const value = e.target.value; onChange(x => ({ ...x, sets: updateSharedTarget(x.sets, { [col.field]: value }) })) }}
+                className="min-h-12 min-w-0 w-full rounded-lg border border-line bg-surface px-2 text-center text-base text-ink outline-none focus:border-brand" />
+            </label>)}
+          </div>
+          <p className="text-xs text-muted">{t('routine.studioSharedHint')}</p>
+          <button type="button" onClick={() => setDetailed(true)} className="min-h-11 rounded-lg text-sm font-semibold text-brand-dark active:bg-brand-soft">{t('routine.studioDetails')}</button>
+        </div>
+      ) : <>
+      {shared && !shared.rpe && <button type="button" onClick={() => setDetailed(false)} className="mt-2 min-h-11 w-full rounded-lg text-sm font-semibold text-brand-dark">{t('routine.studioSimple')}</button>}
       <div
         className="mt-3 grid gap-x-2 gap-y-2"
         style={{ gridTemplateColumns: `2.75rem repeat(${columns.length}, minmax(0, 1fr))${showRpe ? ' 3.75rem' : ''} 2.5rem` }}
@@ -316,6 +359,7 @@ function ExerciseCard({
       {showRpe && (
         <p className="px-1 text-xs text-muted">{t('routine.hint')} {t('rpe.routineHint')}</p>
       )}
+      </>}
     </section>
   )
 }

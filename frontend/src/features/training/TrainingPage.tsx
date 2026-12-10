@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { RoutineFeedback } from './RoutineFeedback'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 
@@ -35,6 +36,7 @@ export function TrainingPage() {
     <>
       <PageHeader title={t('training.title')} photo={trainingPhoto} />
       <div className="flex flex-col gap-4 px-4 pb-8">
+        <RoutineFeedback scope="/trening" />
         <ActiveWorkoutBanner />
 
         <div className="flex items-center justify-between">
