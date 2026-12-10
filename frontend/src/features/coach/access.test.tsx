@@ -26,6 +26,7 @@ vi.mock('./PlanPanel', () => ({ PlanPanel: () => null }))
 vi.mock('./MealPlanPanel', () => ({ MealPlanPanel: () => null }))
 vi.mock('../progress/ProgressPhotos', () => ({ ProgressPhotos: () => 'PROGRESS-PHOTOS' }))
 vi.mock('../schedule/PackagesPanel', () => ({ PackagesPanel: () => null }))
+vi.mock('./ServiceAgreements', () => ({ ServiceAgreements: () => null }))
 vi.mock('./Instructions', () => ({ InstructionsPanel: () => null }))
 vi.mock('./pictures', () => ({ usePictureUrl: () => ({ url: null, failed: false }) }))
 vi.mock('./api', () => {
