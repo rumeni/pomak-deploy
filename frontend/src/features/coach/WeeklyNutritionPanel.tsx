@@ -6,6 +6,8 @@ import { api, errorMessage, scopeIsCurrent, type ScopedRequestConfig } from '../
 import { useAuth } from '../../lib/auth'
 import { addDays, formatLongDate, fromISODate, toISODate } from '../../lib/format'
 import { tokens } from '../../lib/tokens'
+import { uuid } from '../../lib/uuid'
+import { isNetworkFailure } from './access'
 import { mealLabel, mealSettings } from '../diary/meals'
 import { MEALS, type MealKey } from '../diary/types'
 import { mondayOf, weekDates } from '../diary/weeklyPlan'
@@ -33,7 +35,7 @@ function WeeklyNutritionWeeks({ ownerId, clientId }: { ownerId: string; clientId
   const path = `/coach/clients/${clientId}/nutrition-weeks/${week}/`
   const plan = useQuery({ queryKey: key, queryFn: async () => (await api.get<CoachWeek>(path, config)).data, retry: false, refetchInterval: 30_000 })
   const guard = useClientGuard(clientId, plan, { key, redact: d => ({ ...d, items: [], allowed: false }) })
-  const data = guard.state === 'ok' && !plan.isError ? plan.data : undefined
+  const data = guard.state === 'ok' && (!plan.isError || isNetworkFailure(plan.error)) ? plan.data : undefined
   const navigateWeek = (offset: number) => setWeek(v => addDays(v, offset))
   return <div className="flex flex-col gap-3">
     <div className="flex items-center justify-between gap-2">
@@ -44,15 +46,18 @@ function WeeklyNutritionWeeks({ ownerId, clientId }: { ownerId: string; clientId
     {plan.isLoading && <p>{t('common.loading')}</p>}
     {plan.isError && <FormError message={t('errors.loadFailed')} />}
     {data && !data.allowed && <p>{t('coachSpace.mealPlan.notAllowed')}</p>}
-    {data?.allowed && <WeekEditor key={data.access.connection_id + ':' + week + ':' + (data.updated_at ?? '')} data={data} week={week} path={path} queryKey={key} config={config} />}
+    {data?.allowed && <WeekEditor key={data.access.connection_id + ':' + week} data={data} offline={plan.isError} week={week} path={path} queryKey={key} config={config} />}
   </div>
 }
 
-function WeekEditor({ data, week, path, queryKey, config }: { data: CoachWeek; week: string; path: string; queryKey: readonly unknown[]; config: ScopedRequestConfig }) {
+function WeekEditor({ data, offline, week, path, queryKey, config }: { data: CoachWeek; offline: boolean; week: string; path: string; queryKey: readonly unknown[]; config: ScopedRequestConfig }) {
   const { t, i18n } = useTranslation()
   const qc = useQueryClient()
   const scope = config.__pomakScope!
   const [items, setItems] = useState(() => weeklyDraft(data.items, t('coachSpace.weekNutrition.unavailable')))
+  const [baseRevision, setBaseRevision] = useState(data.revision)
+  const publication = useRef<{ id: string; signature: string } | null>(null)
+  const creation = useRef<string | null>(null)
   const [weekday, setWeekday] = useState(0)
   const [adding, setAdding] = useState<MealKey | null>(null)
   const [templateId, setTemplateId] = useState('')
@@ -65,21 +70,39 @@ function WeekEditor({ data, week, path, queryKey, config }: { data: CoachWeek; w
   const templates = useQuery({ queryKey: key, queryFn: async () => (await api.get<NutritionTemplate[]>('/coach/nutrition-templates/', config)).data, retry: false })
   const labels = mealSettings(null)
   const run = async (action: () => Promise<void>) => {
-    if (busy.current || !scopeIsCurrent(scope)) return
+    if (busy.current || offline || !scopeIsCurrent(scope)) return
     busy.current = true; setPending(true); setError(null); setNotice(null)
     try { await action() } catch (cause) { if (scopeIsCurrent(scope)) setError(errorMessage(cause)) }
     finally { busy.current = false; setPending(false) }
   }
+  const stale = data.revision !== baseRevision
+  const retryMatches = publication.current?.id === data.revision
+    && publication.current?.signature === JSON.stringify(weeklyInput(items))
   const publish = () => void run(async () => {
-    const res = await api.put<CoachWeek>(path, { connection_id: data.access.connection_id, items: weeklyInput(items) }, config)
-    if (scopeIsCurrent(scope)) qc.setQueryData(queryKey, res.data)
+    const input = weeklyInput(items)
+    const signature = JSON.stringify(input)
+    if (stale && !retryMatches) return
+    if (!publication.current || publication.current.signature !== signature) {
+      publication.current = { id: uuid(), signature }
+    }
+    const res = await api.put<CoachWeek>(path, {
+      connection_id: data.access.connection_id, items: input, expected_revision: baseRevision,
+      request_id: publication.current.id,
+    }, config)
+    if (!scopeIsCurrent(scope)) return
+    setBaseRevision(res.data.revision)
+    publication.current = null
+    qc.setQueryData(queryKey, res.data)
+    setNotice(t('coachSpace.weekNutrition.published'))
   })
   const saveTemplate = (replace: boolean) => void run(async () => {
     const body = { name: name.trim(), items: weeklyInput(items) }
+    if (!replace && !creation.current) creation.current = uuid()
     const res = replace && templateId
       ? await api.put<NutritionTemplate>(`/coach/nutrition-templates/${templateId}/`, body, config)
-      : await api.post<NutritionTemplate>('/coach/nutrition-templates/', body, config)
+      : await api.post<NutritionTemplate>('/coach/nutrition-templates/', { ...body, id: creation.current }, config)
     if (!scopeIsCurrent(scope)) return
+    if (!replace) creation.current = null
     setTemplateId(res.data.id); setNotice(t('coachSpace.weekNutrition.templateSaved'))
     await qc.invalidateQueries({ queryKey: key })
   })
@@ -133,12 +156,20 @@ function WeekEditor({ data, week, path, queryKey, config }: { data: CoachWeek; w
     <label className="text-sm font-medium">{t('coachSpace.weekNutrition.templateName')}
       <input value={name} maxLength={100} onChange={e => setName(e.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-line bg-card px-2" />
     </label>
-    <Button variant="secondary" disabled={!name.trim()} onClick={() => saveTemplate(false)}>{t('coachSpace.weekNutrition.saveTemplate')}</Button>
+    <Button variant="secondary" disabled={offline || !name.trim()} onClick={() => saveTemplate(false)}>{t('coachSpace.weekNutrition.saveTemplate')}</Button>
     {templateId && <>
-      <Button variant="secondary" disabled={!name.trim()} onClick={() => { if (window.confirm(t('coachSpace.weekNutrition.replaceConfirm'))) saveTemplate(true) }}>{t('coachSpace.weekNutrition.replaceTemplate')}</Button>
-      <Button variant="ghost" onClick={() => { if (window.confirm(t('coachSpace.weekNutrition.deleteConfirm'))) removeTemplate() }}>{t('coachSpace.weekNutrition.deleteTemplate')}</Button>
+      <Button variant="secondary" disabled={offline || !name.trim()} onClick={() => { if (window.confirm(t('coachSpace.weekNutrition.replaceConfirm'))) saveTemplate(true) }}>{t('coachSpace.weekNutrition.replaceTemplate')}</Button>
+      <Button variant="ghost" disabled={offline} onClick={() => { if (window.confirm(t('coachSpace.weekNutrition.deleteConfirm'))) removeTemplate() }}>{t('coachSpace.weekNutrition.deleteTemplate')}</Button>
     </>}
-    <Button onClick={publish}>{t('coachSpace.weekNutrition.publish')}</Button>
+    {stale && !retryMatches && <div role="alert" className="text-sm">
+      <p>{t('coachSpace.weekNutrition.staleDraft')}</p>
+      <Button variant="secondary" disabled={offline} onClick={() => {
+        if (!window.confirm(t('coachSpace.weekNutrition.loadConfirm'))) return
+        setItems(weeklyDraft(data.items, t('coachSpace.weekNutrition.unavailable')))
+        setBaseRevision(data.revision); publication.current = null; setError(null); setNotice(null)
+      }}>{t('coachSpace.weekNutrition.reloadDraft')}</Button>
+    </div>}
+    <Button disabled={offline || (stale && !retryMatches)} onClick={publish}>{t('coachSpace.weekNutrition.publish')}</Button>
     {data.assigned && <p className="text-sm text-muted">{t('coachSpace.weekNutrition.published')}</p>}
     {notice && <p role="status">{notice}</p>}
     <FormError message={error} />
