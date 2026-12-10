@@ -72,6 +72,11 @@ describe('suggested programs', () => {
     expect(programAlreadyAdded(program, [{ name: 'Celo telo A', notes: program.name, program_key: '' }])).toBe(true)
   })
 
+  it('shows a failure prescription without inventing a repetition target', () => {
+    const item = { ...program.routines[0].exercises[0], notes: 'Do tehničkog otkaza', sets: [{ ...set, reps_min: null, reps_max: null, rpe: null }, { ...set, reps_min: null, reps_max: null, rpe: null }] }
+    expect(describePrescription(item, 's')).toBe('2 × Do tehničkog otkaza')
+  })
+
   it('describes the prescription for the preview', () => {
     expect(describePrescription(program.routines[0].exercises[0], 's')).toBe('3 × 8–10 @ 6,5')
     expect(describePrescription(program.routines[0].exercises[1], 's')).toBe('1 × 45 s')
