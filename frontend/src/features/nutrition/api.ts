@@ -25,6 +25,8 @@ export interface Food {
   fiber_g: string | null
   portions: FoodPortion[]
   is_custom: boolean
+  /** Latest logged quantity, returned only by the recent-foods endpoint. */
+  recent_grams?: string | null
   /** EAN/UPC from the package ('' if none); absent from older servers. */
   barcode?: string
   /** False for a community food an admin has not checked yet. */

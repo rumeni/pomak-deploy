@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { DiaryOpRow } from '../../lib/db'
 import type { Food } from '../nutrition/api'
-import { applyOps, copyEntry, entryFromFood, entryFromSavedItem, manualEntry, savedItemFromEntry, totals, validDiaryGrams, withAmount } from './model'
+import { applyOps, copyEntry, entryFromFood, entryFromSavedItem, manualEntry, savedItemFromEntry, totals, validDiaryGrams, withAmount, recentGrams, sameRecentPortion } from './model'
 import type { DiaryDay } from './types'
 
 const egg: Food = {
@@ -158,5 +158,23 @@ describe('kopiranje i sačuvani obroci', () => {
     expect(savedItemFromEntry(eggEntry)).toEqual({ food_id: 'egg', grams: '100.0', portion_name: '2 jaja' })
     const burek = manualEntry('m', DAY, 'lunch', 'Burek', { kcal: '600', protein_g: null, carbs_g: null, fat_g: '35', fiber_g: null }, now).preview
     expect(savedItemFromEntry(burek)).toEqual({ name: 'Burek', kcal: '600.0', protein_g: null, carbs_g: null, fat_g: '35.00', fiber_g: null })
+  })
+})
+
+describe('repeat recent portion', () => {
+  const shown = { ...egg, recent_grams: '175.5' }
+  it('uses only valid recorded amounts', () => {
+    expect(recentGrams(shown)).toBe(175.5)
+    for (const recent_grams of [null, undefined, '0', '5001', 'NaN']) {
+      expect(recentGrams({ ...egg, recent_grams })).toBeNull()
+    }
+  })
+  it('requires fresh matching values and quantity', () => {
+    expect(sameRecentPortion(shown, { ...shown })).toBe(true)
+    expect(sameRecentPortion(shown, undefined)).toBe(false)
+    expect(sameRecentPortion(shown, { ...shown, recent_grams: '50' })).toBe(false)
+    expect(sameRecentPortion(shown, { ...shown, kcal: '150.0' })).toBe(false)
+    expect(sameRecentPortion(shown, { ...shown, protein_g: null })).toBe(false)
+    expect(sameRecentPortion(shown, { ...shown, id: 'another' })).toBe(false)
   })
 })

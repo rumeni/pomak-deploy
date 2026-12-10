@@ -65,7 +65,7 @@ export function setDayStatus(ownerId: string, date: string, status: DayStatus): 
 
 /** Pamti namirnicu kao nedavno korišćenu (i za unos bez interneta). */
 export async function rememberFood(ownerId: string, food: Food): Promise<void> {
-  await db.foodCache.put({ key: `${ownerId}:${food.id}`, ownerId, food, usedAt: new Date().toISOString() })
+  await db.foodCache.put({ key: `${ownerId}:${food.id}`, ownerId, food: { ...food, recent_grams: undefined }, usedAt: new Date().toISOString() })
 }
 
 export async function cachedFood(ownerId: string, foodId: string): Promise<Food | undefined> {
@@ -145,7 +145,7 @@ export function mergeRecentFoods(local: Food[], remote: Food[]): Food[] {
 /** Nedavne namirnice: sa servera kad ima interneta, inače one sačuvane na telefonu. */
 export function useRecentFoods(ownerId: string | undefined): Food[] | undefined {
   const remote = useQuery({
-    queryKey: ['recent-foods'],
+    queryKey: ['recent-foods', ownerId],
     queryFn: async () => (await api.get<Food[]>('/nutrition/recent-foods/')).data,
     enabled: !!ownerId,
     retry: false,
