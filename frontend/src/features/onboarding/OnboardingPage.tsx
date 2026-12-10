@@ -258,6 +258,8 @@ function TrainingStep({
         value={experience}
         onChange={setExperience}
       />
+      {experience && <p className="text-sm text-muted">{t(`target.experienceText_${experience}`)}</p>}
+      <p className="text-xs text-muted">{t('target.experienceContinuity')}</p>
       <Segmented
         legend={t('onboarding.perWeek')}
         options={['2', '3', '4', '5', '6'].map((n) => ({ value: n, label: n }))}
