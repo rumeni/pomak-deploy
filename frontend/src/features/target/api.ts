@@ -41,6 +41,8 @@ export interface Explanation {
   protein_weight_adjusted?: boolean
   fat_share_target?: number
   fat_weight_kg?: number
+  fat_g_per_kg?: number
+  fat_large_loss?: boolean
 }
 
 export interface TargetInputs {
@@ -53,6 +55,7 @@ export interface TargetInputs {
   goal: Goal | LegacyGoal
   pace: number
   training_experience?: TrainingExperience
+  target_weight_kg?: number
 }
 
 /** Kalorijski cilj koji važi od `valid_from` do sledećeg. Makroi su null kad ih korisnik nije postavio. */
@@ -69,7 +72,7 @@ export interface Target {
   created_at: string
 }
 
-export type UnsupportedReason = 'age' | 'special_conditions' | 'missing' | 'below_floor' | 'macros'
+export type UnsupportedReason = 'age' | 'special_conditions' | 'missing' | 'below_floor' | 'macros' | 'target_weight' | 'experience'
 
 export type Estimate =
   | ({ supported: true } & Pick<Target, 'kcal' | 'protein_g' | 'carbs_g' | 'fat_g' | 'method'> & { inputs: TargetInputs; explanation: Explanation })
@@ -81,6 +84,8 @@ export interface EstimateChoices {
   pace: number
   special_conditions: boolean
   training_experience?: TrainingExperience
+  method_version?: 'msj-v4'
+  target_weight_kg?: number
 }
 
 export type TargetWrite =

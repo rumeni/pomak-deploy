@@ -1,3 +1,4 @@
+import { BmiPreview } from '../progress/BmiPreview'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -218,6 +219,7 @@ function BodyStep({
         <Field label={t('onboarding.heightCm')} name="height" inputMode="decimal" placeholder={t('onboarding.heightExample')} value={height} onChange={(e) => setHeight(e.target.value)} />
         <Field label={t('onboarding.weightKg')} name="weight" inputMode="decimal" placeholder={t('onboarding.weightExample')} value={weight} onChange={(e) => setWeight(e.target.value)} />
       </div>
+      <BmiPreview weightKg={parseDecimal(weight)} heightCm={parseDecimal(height)} birthDate={birthDate} />
     </StepLayout>
   )
 }
@@ -256,6 +258,8 @@ function TrainingStep({
         value={experience}
         onChange={setExperience}
       />
+      {experience && <p className="text-sm text-muted">{t(`target.experienceText_${experience}`)}</p>}
+      <p className="text-xs text-muted">{t('target.experienceContinuity')}</p>
       <Segmented
         legend={t('onboarding.perWeek')}
         options={['2', '3', '4', '5', '6'].map((n) => ({ value: n, label: n }))}

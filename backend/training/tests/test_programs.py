@@ -24,16 +24,19 @@ class ProgramsTests(APITestCase):
             e = Exercise.objects.get(slug=slug)
             self.assertTrue(e.name_en and e.instructions and e.instructions_en, slug)
 
-    def test_programs_are_routine_shaped_with_unspecified_rpe_and_exact_timed_sets(self):
+    def test_programs_are_routine_shaped_with_recommended_rpe_and_exact_timed_sets(self):
         data = self.get()
         self.assertEqual(len(data), len(programs.PROGRAMS))
-        beginner = next(p for p in data if p['key'] == 'kal-202612-full-body-male')
+        beginner = next(p for p in data if p['key'] == 'kal-202612r2-full-body-male')
         bench = next(i for i in beginner['routines'][0]['exercises'] if i['exercise']['slug'] == 'bench-press')
         self.assertEqual(len(bench['sets']), 3)
         self.assertEqual(bench['sets'][0], {
             'set_type': 'working', 'reps_min': 8, 'reps_max': 10, 'weight_kg': None,
-            'duration_seconds': None, 'distance_m': None, 'rpe': None,
+            'duration_seconds': None, 'distance_m': None, 'rpe': '7.5',
         })
+        self.assertEqual(bench['rest_seconds'], 180)
+        fly = next(i for i in beginner['routines'][0]['exercises'] if i['exercise']['slug'] == 'dumbbell-fly')
+        self.assertEqual(fly['rest_seconds'], 90)
         plank = next(i for i in beginner['routines'][0]['exercises'] if i['exercise']['slug'] == 'plank')
         self.assertEqual((plank['sets'][0]['reps_min'], plank['sets'][0]['duration_seconds'], plank['sets'][0]['rpe']), (None, 30, None))
 
@@ -42,7 +45,7 @@ class ProgramsTests(APITestCase):
         profile.sex, profile.training_experience = 'female', 'intermediate'
         profile.save()
         data = self.get()
-        self.assertEqual(data[0]['key'], 'kal-202612-upper-lower-female')
+        self.assertEqual(data[0]['key'], 'kal-202612r2-upper-lower-female')
         self.assertTrue(data[0]['recommended'])
         self.assertEqual(sum(p['recommended'] for p in data), 1)
         # Same-sex programs come before the others, by level.
@@ -50,13 +53,13 @@ class ProgramsTests(APITestCase):
 
         profile.sex, profile.training_experience = '', ''  # not answered
         profile.save()
-        self.assertEqual(self.get()[0]['key'], 'kal-202612-full-body-male')
+        self.assertEqual(self.get()[0]['key'], 'kal-202612r2-full-body-male')
 
     def test_names_follow_the_app_language(self):
         sr = self.get(HTTP_ACCEPT_LANGUAGE='sr-latn')
         en = self.get(HTTP_ACCEPT_LANGUAGE='en')
-        self.assertIn('Celo telo', {p['key']: p for p in sr}['kal-202612-full-body-male']['name'])
-        self.assertEqual({p['key']: p for p in en}['kal-202612-full-body-male']['name'], 'Full body for beginners')
+        self.assertIn('Celo telo', {p['key']: p for p in sr}['kal-202612r2-full-body-male']['name'])
+        self.assertEqual({p['key']: p for p in en}['kal-202612r2-full-body-male']['name'], 'Full body for beginners')
 
     def test_all_six_revised_programs_and_prescription_counts(self):
         data = self.get()
@@ -73,7 +76,7 @@ class ProgramsTests(APITestCase):
         }
         for p in data:
             self.assertEqual((p['days'], [len(r['exercises']) for r in p['routines']]), expected[(p['sex'], p['level'])])
-            self.assertTrue(p['key'].startswith('kal-202612-'))
+            self.assertTrue(p['key'].startswith('kal-202612r2-'))
         male = next(p for p in data if p['sex'] == 'male' and p['level'] == 'beginner')
         dips = male['routines'][2]['exercises'][1]
         self.assertEqual(dips['exercise']['slug'], 'dips')
@@ -81,13 +84,32 @@ class ProgramsTests(APITestCase):
         self.assertEqual(dips['notes'], 'Do tehničkog otkaza')
         self.assertIsNone(dips['sets'][0]['reps_min'])
         self.assertIsNone(dips['sets'][0]['reps_max'])
+        self.assertIsNone(dips['sets'][0]['rpe'])
+        self.assertEqual(dips['rest_seconds'], 180)
+
+    def test_leg_raise_variant_and_rest_for_every_prescription(self):
+        self.assertFalse(programs.MULTI_JOINT & programs.SINGLE_JOINT_OR_CORE)
+        for p in self.get():
+            slugs = {i['exercise']['slug'] for r in p['routines'] for i in r['exercises']}
+            if p['level'] == 'beginner':
+                self.assertIn('lying-leg-raise', slugs)
+                self.assertNotIn('hanging-leg-raise', slugs)
+            elif p['level'] == 'intermediate':
+                self.assertIn('hanging-leg-raise', slugs)
+                self.assertNotIn('lying-leg-raise', slugs)
+            for r in p['routines']:
+                for i in r['exercises']:
+                    slug = i['exercise']['slug']
+                    self.assertEqual(i['rest_seconds'], 180 if slug in programs.MULTI_JOINT else 90)
+                    for s in i['sets']:
+                        self.assertEqual(s['rpe'], None if slug == 'plank' or s['reps_min'] is None else '7.5')
 
     def test_missing_exercise_does_not_expose_partial_program(self):
         Exercise.objects.filter(slug='high-cable-fly').update(archived_at=self.user.date_joined)
         data = self.get()
-        self.assertNotIn('kal-202612-full-body-male', {p['key'] for p in data})
-        self.assertNotIn('kal-202612-upper-lower-male', {p['key'] for p in data})
-        self.assertIn('kal-202612-full-body-female', {p['key'] for p in data})
+        self.assertNotIn('kal-202612r2-full-body-male', {p['key'] for p in data})
+        self.assertNotIn('kal-202612r2-upper-lower-male', {p['key'] for p in data})
+        self.assertIn('kal-202612r2-full-body-female', {p['key'] for p in data})
 
     def test_new_variants_have_correct_metadata_and_instructions(self):
         from training.data.kal_variants import VARIANTS

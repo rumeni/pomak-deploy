@@ -20,3 +20,10 @@ Existing msj-v3 implementation handles sex/experience, protein tiers, fat range 
 Existing coach program picker shows reasons for unavailable workouts and private exercise handling is subject to collaboration rules; verify actual coach and athlete flows on mobile. No additional business capability is introduced by this change.
 
 CI, Codex review and real-device verification are required before rollout.
+
+
+## 10 December clarification (supersedes earlier unspecified-rest and leg-raise decisions)
+
+The expert's follow-up recommends 2–4 minutes for compound movements, up to 2 minutes for isolation, RPE 7–8 (2–3 reps in reserve), technical failure for the specified dips, lateral raises for "letenje", lying leg raises for beginners and hanging leg raises for intermediate/advanced when prescribed. Choose editable defaults of 180 s / 90 s and RPE 7.5; no numeric RPE for the explicitly technical-failure set or the timed plank. Exercise classification is an implementation judgment; core and accessory work uses 90 s. The revised keys carry r2 so existing imported routines are not silently replaced. No change to set counts or other exercise prescriptions.
+
+The nutrition v4 update is described in KALORIJSKI_METOD.md. The previous expert questions about reference weight, sex-specific tiers and fat percentage are superseded; the remaining explicit assumptions are documented there.

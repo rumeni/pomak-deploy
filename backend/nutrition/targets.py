@@ -19,6 +19,15 @@ from dataclasses import dataclass
 
 METHOD = 'msj-v2'
 KAL_METHOD = 'msj-v3'
+REVISED_KAL_METHOD = 'msj-v4'
+KAL_PROTEIN = {
+    'male': {'beginner': 1.5, 'intermediate': 1.8, 'advanced': 2.0},
+    'female': {'beginner': 1.2, 'intermediate': 1.5, 'advanced': 1.8},
+}
+KAL_FAT = {
+    'male': {'beginner': 0.8, 'intermediate': 0.9, 'advanced': 1.0},
+    'female': {'beginner': 1.0, 'intermediate': 1.1, 'advanced': 1.2},
+}
 EXPERIENCE_PROTEIN = {'beginner': 1.5, 'intermediate': 1.8, 'advanced': 2.0}
 EXPERIENCE_FAT_SHARE = {'male': 0.25, 'female': 0.30}
 MIN_FAT_G_PER_KG = 0.7
@@ -105,6 +114,8 @@ class Inputs:
     pace: float
     valid_from: datetime.date
     training_experience: str = ''
+    method_version: str = ''
+    target_weight_kg: float | None = None
 
     @property
     def age(self) -> int:
@@ -115,6 +126,18 @@ class Inputs:
 def round_half_up(value: float, step: int = 1) -> int:
     # int() truncates toward zero: -1 would incorrectly become 0.
     return math.floor((value / step) + 0.5) * step
+
+
+def kal_bmi_deficit_cap(bmi: float, age: int) -> int:
+    """BMI is only a ceiling, never a reason to increase the planned deficit.
+
+    Use conservative adult limits; do not use adult BMI categories for ages 18–19.
+    """
+    if age < 20 or bmi < 25:
+        return 300
+    if bmi < 30:
+        return 500
+    return 750
 
 
 def estimate(i: Inputs) -> dict:
@@ -129,11 +152,59 @@ def estimate(i: Inputs) -> dict:
     tdee = bmr * factor
     weekly_kg = i.weight_kg * i.pace / 100 if rule['sign'] else 0.0
     daily_adjustment = rule['sign'] * weekly_kg * KCAL_PER_KG / 7
+    revised = not legacy and i.method_version == REVISED_KAL_METHOD
+    large_loss = False
+    bmi_cap = None
+    if revised and goal == 'fat_loss':
+        if (i.target_weight_kg is None or not 20 <= i.target_weight_kg < i.weight_kg
+                or i.target_weight_kg / (i.height_cm / 100) ** 2 < 18.5):
+            return {'supported': False, 'reason': 'target_weight'}
+        large_loss = round(i.weight_kg - i.target_weight_kg, 2) > 10
+        # Same precision as the existing BMI screening helper; not the displayed rounded BMI.
+        bmi = round(i.weight_kg / (i.height_cm / 100) ** 2, 6)
+        bmi_cap = kal_bmi_deficit_cap(bmi, i.age)
+        daily_adjustment = -min(500 if large_loss else 300, bmi_cap)
+        weekly_kg = abs(daily_adjustment) * 7 / KCAL_PER_KG
     kcal = round_half_up(tdee + daily_adjustment, 10)
 
     floor = KCAL_FLOOR[i.sex]
     if kcal < floor:
         return {'supported': False, 'reason': 'below_floor', 'floor': floor}
+
+    if revised:
+        if i.training_experience not in KAL_PROTEIN[i.sex]:
+            return {'supported': False, 'reason': 'experience'}
+        # For v4 use actual weight, not the v2/v3 adjusted reference.
+        # An intended loss over 10 kg takes precedence over the experience fat tier.
+        protein_rate = KAL_PROTEIN[i.sex][i.training_experience]
+        fat_rate = KAL_FAT[i.sex]['beginner' if large_loss else i.training_experience]
+        protein = round_half_up(i.weight_kg * protein_rate)
+        fat = round_half_up(i.weight_kg * fat_rate)
+        raw_carbs = (kcal - 4 * protein - 9 * fat) / 4
+        carbs = round_half_up(raw_carbs)
+        if raw_carbs < 0 or carbs <= protein or kcal > 8000 or protein > 600 or fat > 500 or carbs > 1500:
+            return {'supported': False, 'reason': 'macros'}
+        return {
+            'supported': True, 'kcal': kcal, 'protein_g': protein, 'fat_g': fat, 'carbs_g': carbs,
+            'method': REVISED_KAL_METHOD,
+            'inputs': {
+                'sex': i.sex, 'age': i.age, 'height_cm': i.height_cm, 'weight_kg': i.weight_kg,
+                'weight_date': i.weight_date.isoformat(), 'activity': i.activity, 'goal': goal,
+                'pace': round(weekly_kg / i.weight_kg * 100, 4) if goal == 'fat_loss' else i.pace if rule['sign'] else 0.0,
+                'training_experience': i.training_experience,
+                **({'target_weight_kg': i.target_weight_kg} if goal == 'fat_loss' else {}),
+            },
+            'explanation': {
+                'bmr': round_half_up(bmr), 'activity_factor': factor, 'tdee': round_half_up(tdee),
+                'daily_adjustment': round_half_up(daily_adjustment) if daily_adjustment >= 0 else -round_half_up(-daily_adjustment),
+                'weekly_change_kg': round(rule['sign'] * weekly_kg, 2), 'floor': floor,
+                'protein_g_per_kg': protein_rate, 'protein_weight_kg': i.weight_kg,
+                'protein_weight_adjusted': False, 'fat_g_per_kg': fat_rate,
+                'fat_weight_kg': i.weight_kg, 'fat_share': fat * 9 / kcal,
+                'fat_large_loss': large_loss,
+                **({'bmi_deficit_cap': bmi_cap} if bmi_cap is not None else {}),
+            },
+        }
 
     # msj-v1 (older apps): 1.6 g per kg of actual weight for every goal.
     weight_for_protein = i.weight_kg if legacy else protein_weight(i.weight_kg, i.height_cm)

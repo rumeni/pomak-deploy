@@ -59,15 +59,18 @@ export function TargetExplanation({
         ))}
       </ol>
       {inputs.training_experience && <p className="text-muted">{t('target.experienceLegend')}: {t(`target.experience_${inputs.training_experience}`)}</p>}
+      {inputs.target_weight_kg != null && <p className="text-muted">{t('target.targetWeight')}: {n(inputs.target_weight_kg)} kg</p>}
       <p className="text-muted">
-        {t('target.macrosLine', {
+        {t(e.fat_g_per_kg != null ? 'target.macrosLinePerKg' : 'target.macrosLine', {
           protein: protein === null ? '?' : n(protein),
           perKg: n(e.protein_g_per_kg),
           fat: fat === null ? '?' : n(fat),
           fatShare: Math.round(e.fat_share * 100),
+          fatPerKg: e.fat_g_per_kg != null ? n(e.fat_g_per_kg) : '',
           carbs: carbs === null ? '?' : n(carbs),
         })}
       </p>
+      {e.fat_large_loss && <p className="text-muted">{t('target.largeLossFat')}</p>}
       {e.protein_weight_adjusted && e.protein_weight_kg != null && (
         <p className="text-muted">{t('target.proteinAdjusted', { weight: n(e.protein_weight_kg) })}</p>
       )}

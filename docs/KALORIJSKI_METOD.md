@@ -107,3 +107,25 @@ Takav korisnik može da unese **svoj cilj** ili (kasnije) da ga vodi trener.
 3. Da li su dozvoljeni tempi i donje granice prihvatljivi?
 4. Da li gornju starosnu granicu (80) i listu stanja bez automatske preporuke treba menjati?
 5. Da li umesto poslednjeg merenja uzimati prosek merenja iz poslednjih 7 dana?
+
+
+## msj-v4 — expert clarification, 10 December 2026
+
+The original MSJ maintenance energy calculation, PALs, muscle-gain pace choices, age/special-condition gates and calorie floors are unchanged. The later 10 December chat clarification replaces percentage-based fat-loss pace for v4 with a fixed recommended deficit: 300 kcal/day up to and including 10 kg intended loss and 500 kcal/day above 10 kg. The expert allows up to 600 for the latter; automatic recommendations use 500. V4 fat-loss requests use pace=0 and report the derived approximate weekly change; older methods retain their existing pace choices. New web/native clients explicitly request msj-v4; omitted method version retains v1/v2/v3 behavior for older clients. Persisted targets are not recalculated or migrated.
+
+| Experience | Male protein / fat (g/kg) | Female protein / fat (g/kg) |
+|---|---|---|
+| Beginner | 1.5 / 0.8 | 1.2 / 1.0 |
+| Intermediate | 1.8 / 0.9 | 1.5 / 1.1 |
+| Advanced | 2.0 / 1.0 | 1.8 / 1.2 |
+
+Current measured body weight is the basis for both. For fat loss, request desired weight; a planned loss strictly over 10 kg selects the lower sex-specific fat coefficient, overriding the experience tier. Compare the difference to hundredths of a kilogram (measurement precision). At exactly 10 kg use the normal tier. Other goals use the experience tier. Protein and fat are rounded to integer grams (existing target model), carbohydrates are the rounded remainder of the calorie budget after these values. The expert's examples are approximate; the 63 kg male example is calculated at 63 kg (126 g protein, 63 g fat), not 65 kg. Do not silently lower prescribed macros or raise the energy target: if carbohydrate grams cannot exceed protein grams, reject the automatic estimate and provide an editable/manual alternative. Reject a loss target that is at/above current weight or below adult BMI 18.5; this last guard is a product safety decision, not a claim of individual ideal weight.
+
+The expert gave approximate beginner ranges of 3–6 months, middle through 12, advanced over 12. For non-overlapping labels, Pomak uses up to 6 / over 6 through 12 / over 12 months. Estimates are individualized starting suggestions, not obligatory intake. The request/save flow still requires the exact current accepted proposal. Tests reproduce the approximate calorie budgets with illustrative ages because the source omitted ages; the original MSJ assumptions are not inferred from those examples.
+
+
+### Later 10 December clarification — BMI and training continuity
+
+Use the lower of the planned-loss deficit (300 or 500 kcal) and the BMI ceiling: below 25: 300; 25 to below 30: 500 (conservative end of the 500–600 range); 30 and above: maximum 750. Thus the combined automatic rule still never exceeds 500 kcal/day. BMI alone never increases a deficit. For ages 18–19, retain a conservative 300 ceiling without assigning adult BMI categories; the existing age and target-weight checks, calorie floors and infeasible-macro guard remain. An underweight target is not recommended automatically. This precedence and the specific boundaries are implementation decisions reconciling the two expert messages, not a new clinical rule.
+
+BMI does not distinguish muscle from fat; categories remain optional. Experience is based on consistent training and nutrition, not merely elapsed time since starting. Advanced users with low current activity receive a reminder to verify their selections, not an automatically inflated activity factor. Existing manual target and diary-only workflows remain available.

@@ -27,6 +27,7 @@ import {
   type TrainingExperience,
   type WeightMeasurement,
 } from './api'
+import { BmiPreview } from '../progress/BmiPreview'
 import { GoalGuidance } from './GoalGuidance'
 import { TargetExplanation } from './TargetExplanation'
 import { emptyProposal, settleProposal } from './proposalState'
@@ -103,6 +104,7 @@ function AppTargetForm({ profile, weight, onManual }: { profile: Profile; weight
   const [activity, setActivity] = useState<Activity | ''>('')
   const [goal, setGoal] = useState<Goal | ''>('')
   const [pace, setPace] = useState('')
+  const [targetWeightText, setTargetWeightText] = useState('')
   const [special, setSpecial] = useState<'no' | 'yes' | ''>('')
   const [validFrom, setValidFrom] = useState(toISODate(new Date()))
   const [proposal, setProposal] = useState(() => emptyProposal(0))
@@ -134,6 +136,7 @@ function AppTargetForm({ profile, weight, onManual }: { profile: Profile; weight
     }
 
   const weightKg = parseDecimal(weightText)
+  const targetWeightKg = parseDecimal(targetWeightText)
   const paceOptions = goal ? PACES[goal] : []
 
   const calculate = async () => {
@@ -145,8 +148,9 @@ function AppTargetForm({ profile, weight, onManual }: { profile: Profile; weight
       if (!sex || !birthDate || heightCm === null || weightKg === null) throw new InputError('target.errors.bodyData')
       if (!activity) throw new InputError('target.errors.activity')
       if (!experience) throw new InputError('target.experienceRequired')
-      if (!goal || (hasPace(goal) && !pace)) throw new InputError('target.errors.goal')
+      if (!goal || (goal === 'muscle_gain' && !pace)) throw new InputError('target.errors.goal')
       if (!special) throw new InputError('target.errors.special')
+      if (goal === 'fat_loss' && (targetWeightKg === null || targetWeightKg < 20 || targetWeightKg > 500 || targetWeightKg >= weightKg || Math.abs(targetWeightKg * 10 - Math.round(targetWeightKg * 10)) > 1e-7)) throw new InputError('target.errors.targetWeight')
 
       // A form can stay open while another tab/device edits the profile or weight.
       // Re-fetch before either write: never save stale form defaults as a new measurement.
@@ -187,7 +191,7 @@ function AppTargetForm({ profile, weight, onManual }: { profile: Profile; weight
         await queryClient.invalidateQueries({ queryKey: ['measurements'] })
       }
       const estimate = await estimateTarget(
-        { activity, goal, pace: hasPace(goal) ? Number(pace) : 0, special_conditions: special === 'yes', training_experience: experience }, validFrom, config,
+        { activity, goal, pace: goal === 'muscle_gain' ? Number(pace) : 0, special_conditions: special === 'yes', training_experience: experience, method_version: 'msj-v4', ...(goal === 'fat_loss' && targetWeightKg !== null ? { target_weight_kg: targetWeightKg } : {}) }, validFrom, config,
       )
       if (version === calculationVersion.current) settle(version, estimate)
     } catch (e) {
@@ -204,7 +208,7 @@ function AppTargetForm({ profile, weight, onManual }: { profile: Profile; weight
     // Only the current form's proposal can be accepted. The server still computes the target.
     const expected = { method: result.method, kcal: result.kcal, protein_g: result.protein_g, carbs_g: result.carbs_g, fat_g: result.fat_g }
     try {
-      await save.mutateAsync({ validFrom, body: { mode: 'app', activity, goal, pace: hasPace(goal) ? Number(pace) : 0, special_conditions: special === 'yes', training_experience: experience, expected } })
+      await save.mutateAsync({ validFrom, body: { mode: 'app', activity, goal, pace: goal === 'muscle_gain' ? Number(pace) : 0, special_conditions: special === 'yes', training_experience: experience, method_version: 'msj-v4', ...(goal === 'fat_loss' && targetWeightKg !== null ? { target_weight_kg: targetWeightKg } : {}), expected } })
       if (version === calculationVersion.current) navigate('/ishrana/cilj', { replace: true })
     } catch (e) {
       if (version !== calculationVersion.current) return
@@ -234,6 +238,7 @@ function AppTargetForm({ profile, weight, onManual }: { profile: Profile; weight
           <Field label={t('onboarding.heightCm')} name="height" inputMode="decimal" value={height} onChange={(e) => changed(setHeight)(e.target.value)} />
           <Field label={t('onboarding.weightKg')} name="weight" inputMode="decimal" value={weightText} onChange={(e) => changed(setWeightText)(e.target.value)} />
         </div>
+        <BmiPreview weightKg={weightKg} heightCm={parseDecimal(height)} birthDate={birthDate} />
         {weight && <p className="-mt-2 text-sm text-muted">{t('target.lastWeight', { date: formatShortDate(weight.measured_on) })}</p>}
       </section>
 
@@ -244,6 +249,7 @@ function AppTargetForm({ profile, weight, onManual }: { profile: Profile; weight
         value={experience}
         onChange={changed(setExperience)}
       />
+      <p className="-mt-3 text-xs text-muted">{t('target.experienceContinuity')}</p>
       <ChoiceCards
         name="activity"
         legend={t('target.activityLegend')}
@@ -252,6 +258,7 @@ function AppTargetForm({ profile, weight, onManual }: { profile: Profile; weight
         onChange={changed(setActivity)}
       />
       <p className="-mt-3 text-sm text-muted">{t('target.activityNote')}</p>
+      {experience === 'advanced' && (activity === 'sedentary' || activity === 'light') && <p className="rounded-xl bg-surface p-3 text-sm text-muted">{t('target.advancedActivityHint')}</p>}
 
       <ChoiceCards
         name="goal"
@@ -263,8 +270,10 @@ function AppTargetForm({ profile, weight, onManual }: { profile: Profile; weight
           setPace('')
         }}
       />
+      {goal === 'fat_loss' && <Field label={t('target.targetWeight')} name="target_weight_kg" inputMode="decimal" value={targetWeightText} onChange={(e) => changed(setTargetWeightText)(e.target.value)} />}
       {goal && !hasPace(goal) && <GoalGuidance goal={goal} />}
-      {goal && hasPace(goal) && (
+      {goal === 'fat_loss' && <p className="text-sm text-muted">{t('target.deficitGuidance')}</p>}
+      {goal === 'muscle_gain' && (
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1.5 text-sm font-medium">{t('target.paceLegend')}</legend>
           <div className="grid grid-cols-2 gap-2">

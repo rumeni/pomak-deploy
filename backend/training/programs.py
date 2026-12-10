@@ -1,25 +1,51 @@
 """Suggested workouts transcribed from Kal's revised 7 Dec 2026 program tables.
 
 New versioned keys deliberately leave all existing imported workouts and history intact.
-RPE and rest are unspecified in the source; do not manufacture prescribed values.
+Rest and RPE defaults follow the expert's 10 Dec clarification; both remain editable.
 See docs/KAL_PROGRAM_ALIGNMENT.md for exercise mappings and open questions.
 """
 B, I, A = 'beginner', 'intermediate', 'advanced'
 
 
+# Explicit classification of the catalogue prescriptions, not a guess based on muscle group.
+MULTI_JOINT = {
+    'bench-press', 'incline-bench-press', 'dumbbell-bench-press', 'incline-dumbbell-press',
+    'dumbbell-shoulder-press', 'overhead-press', 'chest-press-machine', 'push-up',
+    'close-grip-bench-press', 'dips', 'pull-up', 'weighted-pull-up', 'lat-pulldown',
+    'close-grip-pulldown', 'underhand-close-pulldown', 'machine-row', 'barbell-row',
+    'dumbbell-row', 't-bar-row', 'chest-supported-row', 'seated-cable-row',
+    'back-squat', 'smith-squat', 'goblet-squat', 'sumo-goblet-squat', 'leg-press',
+    'dumbbell-lunge', 'reverse-lunge', 'split-squat', 'bulgarian-split-squat',
+    'deadlift', 'sumo-deadlift', 'romanian-deadlift', 'dumbbell-romanian-deadlift',
+}
+SINGLE_JOINT_OR_CORE = {
+    'dumbbell-fly', 'high-cable-fly', 'low-cable-fly', 'cable-crossover',
+    'lateral-raise', 'front-raise', 'rear-delt-fly', 'face-pull', 'rope-pushdown',
+    'triceps-pushdown', 'overhead-triceps-extension', 'overhead-cable-extension',
+    'dumbbell-kickback', 'dumbbell-curl', 'barbell-curl', 'cable-curl', 'hammer-curl',
+    'ez-bar-curl', 'straight-arm-pulldown', 'leg-extension', 'leg-curl',
+    'hip-thrust', 'glute-bridge', 'hip-abduction', 'hip-adduction', 'cable-hip-abduction',
+    'smith-calf-raise', 'calf-raise', 'plank', 'crunch', 'lying-leg-raise',
+    'hanging-leg-raise', 'weighted-roman-chair-crunch',
+}
+
+
 def ex(slug, sets, low=None, high=None, *, failure=False, generic_attachment=False):
+    if slug not in MULTI_JOINT | SINGLE_JOINT_OR_CORE:
+        raise ValueError(f'Classify rest for {slug}')
     notes = {'sr': 'Do tehničkog otkaza', 'en': 'To technical failure'} if failure else {
         'triceps-pushdown': {'sr': 'Ravna šipka na sajli', 'en': 'Straight bar attachment'},
         'cable-curl': {'sr': 'Šipka na sajli', 'en': 'Bar attachment'},
     }.get(slug, {}) if not generic_attachment else {}
     return {'slug': slug, 'sets': sets, 'reps_min': low, 'reps_max': high,
-            'rpe': None, 'rest_seconds': None,
+            'rpe': None if failure or slug == 'plank' else 7.5,
+            'rest_seconds': 180 if slug in MULTI_JOINT else 90,
             **({'notes': notes} if notes else {})}
 
 
 PROGRAMS = [
     {
-        'key': "kal-202612-full-body-male", 'sex': "male", 'level': "beginner", 'days': 3,
+        'key': "kal-202612r2-full-body-male", 'sex': "male", 'level': "beginner", 'days': 3,
         'name': {'sr': "Celo telo za početnike", 'en': "Full body for beginners"},
         'description': {'sr': "Tri različita treninga celog tela nedeljno.", 'en': "Three distinct full-body workouts per week."},
         'routines': [
@@ -62,7 +88,7 @@ PROGRAMS = [
         ],
     },
     {
-        'key': "kal-202612-full-body-female", 'sex': "female", 'level': "beginner", 'days': 3,
+        'key': "kal-202612r2-full-body-female", 'sex': "female", 'level': "beginner", 'days': 3,
         'name': {'sr': "Celo telo za početnice", 'en': "Full body for beginners (women)"},
         'description': {'sr': "Tri različita treninga celog tela nedeljno.", 'en': "Three distinct full-body workouts per week."},
         'routines': [
@@ -102,7 +128,7 @@ PROGRAMS = [
         ],
     },
     {
-        'key': "kal-202612-upper-lower-male", 'sex': "male", 'level': "intermediate", 'days': 4,
+        'key': "kal-202612r2-upper-lower-male", 'sex': "male", 'level': "intermediate", 'days': 4,
         'name': {'sr': "Upper/Lower – 4 dana", 'en': "Upper/Lower – 4 days"},
         'description': {'sr': "Dva treninga gornjeg i dva treninga donjeg dela tela.", 'en': "Two upper-body and two lower-body workouts per week."},
         'routines': [
@@ -122,7 +148,7 @@ PROGRAMS = [
                 ex("leg-press", 3, 8, 12),
                 ex("dumbbell-lunge", 3, 8, 10),
                 ex("smith-calf-raise", 4, 12, 16),
-                ex("lying-leg-raise", 4, 10, 15),
+                ex("hanging-leg-raise", 4, 10, 15),
             ]},
             {'name': {'sr': "Upper 2", 'en': "Upper 2"}, 'exercises': [
                 ex("overhead-press", 4, 6, 10),
@@ -145,7 +171,7 @@ PROGRAMS = [
         ],
     },
     {
-        'key': "kal-202612-upper-lower-female", 'sex': "female", 'level': "intermediate", 'days': 4,
+        'key': "kal-202612r2-upper-lower-female", 'sex': "female", 'level': "intermediate", 'days': 4,
         'name': {'sr': "Upper/Lower – 4 dana (žene)", 'en': "Upper/Lower – 4 days (women)"},
         'description': {'sr': "Dva treninga gornjeg i dva treninga donjeg dela tela.", 'en': "Two upper-body and two lower-body workouts per week."},
         'routines': [
@@ -164,7 +190,7 @@ PROGRAMS = [
                 ex("leg-extension", 3, 10, 12),
                 ex("hip-abduction", 3, 10, 15),
                 ex("smith-calf-raise", 4, 12, 16),
-                ex("lying-leg-raise", 4, 10, 15),
+                ex("hanging-leg-raise", 4, 10, 15),
             ]},
             {'name': {'sr': "Upper 2", 'en': "Upper 2"}, 'exercises': [
                 ex("dumbbell-shoulder-press", 3, 6, 10),
@@ -187,7 +213,7 @@ PROGRAMS = [
         ],
     },
     {
-        'key': "kal-202612-ppl-male", 'sex': "male", 'level': "advanced", 'days': 6,
+        'key': "kal-202612r2-ppl-male", 'sex': "male", 'level': "advanced", 'days': 6,
         'name': {'sr': "Push / Pull / Legs – 6 dana", 'en': "Push / Pull / Legs – 6 days"},
         'description': {'sr': "Tri treninga ponovljena dva puta nedeljno.", 'en': "Three workouts repeated twice per week."},
         'routines': [
@@ -221,7 +247,7 @@ PROGRAMS = [
         ],
     },
     {
-        'key': "kal-202612-ppl-female", 'sex': "female", 'level': "advanced", 'days': 6,
+        'key': "kal-202612r2-ppl-female", 'sex': "female", 'level': "advanced", 'days': 6,
         'name': {'sr': "Push / Pull / Legs – 6 dana (žene)", 'en': "Push / Pull / Legs – 6 days (women)"},
         'description': {'sr': "Tri treninga ponovljena dva puta nedeljno.", 'en': "Three workouts repeated twice per week."},
         'routines': [
