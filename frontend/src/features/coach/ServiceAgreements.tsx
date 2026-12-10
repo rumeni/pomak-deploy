@@ -8,6 +8,7 @@ import { priceText, type CoachService, type BillingPeriod, type Currency } from 
 
 type Agreement = {
   id: string; name: string; price: string | null; currency: Currency; billing_period: BillingPeriod
+  sessions_count: number | null; can_renew: boolean
   status: 'requested' | 'offered' | 'active' | 'declined' | 'ended'
   renewal_offered: boolean; auto_renew: boolean; starts_on: string | null; ends_on: string | null; next_renewal: string | null
 }
@@ -24,8 +25,10 @@ export function ServiceAgreements({ connectionId, coach = false }: { connectionI
   const [replace, setReplace] = useState('')
   const [history, setHistory] = useState(false)
   const change = useMutation({
-    mutationFn: (body: Change | { service_id: string; replaces?: string }) =>
-      'id' in body ? api.post(`${url}${body.id}/`, { action: body.action, price: body.price, auto_renew: body.auto_renew }) : api.post(url, body),
+    mutationFn: async (body: Change | { service_id: string; replaces?: string }): Promise<void> => {
+      if ('id' in body) await api.post(`${url}${body.id}/`, { action: body.action, price: body.price, auto_renew: body.auto_renew })
+      else await api.post(url, body)
+    },
     onSuccess: async () => { await qc.invalidateQueries({ queryKey: ['service-agreements', connectionId] }); setService(''); setReplace('') },
   })
   const label = (k: string) => t(`coachSpace.agreements.${k}`)
@@ -66,11 +69,12 @@ function AgreementRow({ row, coach, busy, onAction, onReplace }: { row: Agreemen
   const [price, setPrice] = useState('')
   const [renew, setRenew] = useState(false)
   const label = (k: string) => t(`coachSpace.agreements.${k}`)
-  const recurring = row.billing_period === 'monthly' || row.billing_period === 'weekly'
+  const recurring = row.can_renew
   const send = (action: Change['action'], extra: Partial<Change> = {}) => onAction({ id: row.id, action, ...extra })
   return <section className="rounded-xl border border-line bg-surface p-3">
     <p className="font-semibold">{row.name}</p>
     <p className="text-xs text-muted">{label(row.status)}</p>
+    {row.sessions_count !== null && <p className="text-sm">{t('coachSpace.pricing.sessions', { count: row.sessions_count })}</p>}
     {row.price !== null && <p className="font-bold">{priceText({ price: row.price, price_type: 'fixed', currency: row.currency, billing_period: row.billing_period }, t, getFormatLocale())}</p>}
     {row.next_renewal && <p className="text-sm">{label('nextRenewal')}: {row.next_renewal}</p>}
     {row.ends_on && <p className="text-sm">{label('ends')}: {row.ends_on}</p>}
