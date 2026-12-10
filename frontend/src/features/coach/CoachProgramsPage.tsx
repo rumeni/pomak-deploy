@@ -1,3 +1,4 @@
+import { RoutineFeedback } from '../training/RoutineFeedback'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 
@@ -19,6 +20,7 @@ export function CoachProgramsPage() {
     <>
       <CoachHeader title={t('coachSpace.programs.title')} />
       <div className="flex flex-col gap-3 px-4 pb-8">
+        <RoutineFeedback scope="/trener/programi" />
         <section className="flex flex-col gap-2" aria-labelledby="templates-title">
           <div className="flex items-center justify-between gap-2">
             <h2 id="templates-title" className="text-lg font-bold">{t('coachSpace.templates.title')}</h2>

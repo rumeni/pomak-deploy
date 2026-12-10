@@ -19,14 +19,15 @@ import {
   type DraftSet,
   type RoutineDraft,
 } from './draft'
-import { ActionFeedback } from '../../components/ActionFeedback'
+import { useAuth } from '../../lib/auth'
+import { routineFeedbackState } from './RoutineFeedback'
 import { commonWorkingTarget, resizeSharedSets, updateSharedTarget } from './studioSets'
 import { ExercisePicker } from './ExercisePicker'
 import { REST_OPTIONS, formatDuration } from './labels'
 import { ExerciseHeading } from './ExerciseHeading'
 import { formatRpe, parseRpe, rpeChoices } from '../workout/rpe'
 import { SupersetFrame } from './SupersetFrame'
-import { blocks, canLink, linkedWithNext, moveItem, removeItem, supersetLabels, toggleLink } from './supersets'
+import { blocks, canLink, linkedWithNext, moveItem, removeItem, renumber, supersetLabels, toggleLink } from './supersets'
 
 type T = ReturnType<typeof useTranslation>['t']
 
@@ -45,14 +46,14 @@ export function RoutineEditorPage() {
 function Editor({ initial }: { initial: RoutineDraft }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const { me } = useAuth()
   const location = useLocation()
   // Opened from the coach space (Programs): go back there, not to the personal Training tab.
   const from = (location.state as { from?: string } | null)?.from
   const returnTo = from === '/trener/programi' ? from : '/trening'
   const [draft, setDraft] = useState(initial)
-  const [saved, setSaved] = useState(false)
   const [initialFingerprint] = useState(() => JSON.stringify(initial))
-  const confirmLeave = useUnsavedWarning(JSON.stringify(draft) !== initialFingerprint && !saved)
+  const confirmLeave = useUnsavedWarning(JSON.stringify(draft) !== initialFingerprint)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const save = useSaveRoutine()
@@ -65,21 +66,27 @@ function Editor({ initial }: { initial: RoutineDraft }) {
   const move = (index: number, delta: -1 | 1) => setDraft((d) => ({ ...d, exercises: moveItem(d.exercises, index, delta) }))
   const labels = supersetLabels(draft.exercises)
 
-  const addExercises = (exercises: Exercise[]) => {
+  const addExercises = (exercises: Exercise[], group = false) => {
     if (draft.exercises.length + exercises.length > MAX_ROUTINE_EXERCISES) {
       setError(t('routine.errors.tooManyExercises', { count: MAX_ROUTINE_EXERCISES }))
       return
     }
     setError(null)
-    setDraft((d) => ({ ...d, exercises: [...d.exercises, ...exercises.map(newDraftExercise)] }))
+    setDraft(d => {
+      const added = exercises.map(newDraftExercise)
+      const groupId = Math.max(0, ...d.exercises.map(e => e.superset ?? 0)) + 1
+      const grouped = group && added.length >= 2 && added.length <= 3
+        ? added.map(e => ({ ...e, superset: groupId })) : added
+      return { ...d, exercises: renumber([...d.exercises, ...grouped]) }
+    })
   }
 
   const onSave = () => {
-    if (save.isPending || saved) return
+    if (save.isPending || remove.isPending || duplicate.isPending) return
     setError(null)
     try {
       const body = draftToPayload(draft)
-      save.mutate({ isNew: draft.isNew, body }, { onSuccess: () => setSaved(true) })
+      save.mutate({ isNew: draft.isNew, body }, { onSuccess: () => navigate(returnTo, { replace: true, state: routineFeedbackState(me?.id, returnTo, body.name) }) })
     } catch (e) {
       if (e instanceof DraftError) setError(t(`routine.errors.${e.key}`, e.params))
       else throw e
@@ -96,16 +103,6 @@ function Editor({ initial }: { initial: RoutineDraft }) {
 
   const serverError = save.error ?? remove.error ?? duplicate.error
 
-  // Confirm only after the server accepts the workout; then continue to the correct workspace.
-  if (saved) return (
-    <div className="min-h-full">
-      <ScreenHeader title={t('routine.savedTitle')} onBack={() => navigate(returnTo, { replace: true })} />
-      <div className="mx-auto flex max-w-xl flex-col gap-4 p-4">
-        <ActionFeedback message={t('routine.savedTitle')} detail={draft.name.trim()} />
-        <Button onClick={() => navigate(returnTo, { replace: true })}>{t('routine.backToWorkouts')}</Button>
-      </div>
-    </div>
-  )
 
   return (
     <div className="min-h-full pb-44">
@@ -190,7 +187,7 @@ function Editor({ initial }: { initial: RoutineDraft }) {
         )}
       </fieldset>
 
-      {pickerOpen && <ExercisePicker onClose={() => setPickerOpen(false)} onAdd={addExercises} />}
+      {pickerOpen && <ExercisePicker onClose={() => setPickerOpen(false)} onAdd={addExercises} onAddGroup={exercises => addExercises(exercises, true)} />}
     </div>
   )
 }
