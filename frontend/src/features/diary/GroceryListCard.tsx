@@ -124,7 +124,7 @@ function GroceryWeek({ ownerId, date, isCoach, open }: { ownerId: string; date: 
             {row.name}{row.recipe && <span className="block text-xs text-muted">{t('diary.groceryRecipe')}</span>}
             {row.state !== 'na' && <span className="block text-xs text-muted">{t(`nutrition.state_${row.state}`)}</span>}
           </span>
-          <span className="shrink-0 font-semibold tabular-nums">{row.grams >= 1000 ? `${formatDecimal(row.grams / 1000)} kg` : `${formatDecimal(row.grams)} g`}</span>
+          <span className="shrink-0 font-semibold tabular-nums">{row.grams >= 1000 && Math.round(row.grams * 10) % 100 === 0 ? `${formatDecimal(row.grams / 1000)} kg` : `${formatDecimal(row.grams)} g`}</span>
         </label>)}
         <p className="text-xs text-muted">{t('diary.groceryWeightHint')}</p>
       </>}
