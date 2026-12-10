@@ -88,6 +88,8 @@ export function describePrescription(item: RoutineExercise, secondsUnit: string)
   const s = item.sets[0]
   if (!s) return ''
   const count = item.sets.length
+  // A failure prescription intentionally has no numeric rep target.
+  if (s.duration_seconds === null && s.reps_min === null && s.reps_max === null && item.notes) return `${count} × ${item.notes}`
   const amount = s.duration_seconds !== null
     ? `${s.duration_seconds} ${secondsUnit}`
     : s.reps_min === s.reps_max ? String(s.reps_min) : `${s.reps_min}–${s.reps_max}`
