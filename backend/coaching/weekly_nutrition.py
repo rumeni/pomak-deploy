@@ -1,10 +1,10 @@
 """Weekly coaching prescriptions. Legacy daily plan endpoints remain unchanged."""
 import datetime
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers, status
-from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.exceptions import APIException, NotFound, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -43,8 +43,20 @@ class TemplateWrite(WeekWrite):
     name = serializers.CharField(max_length=100)
 
 
+class TemplateCreate(TemplateWrite):
+    id = serializers.UUIDField()
+
+
+class WriteConflict(APIException):
+    status_code = 409
+    default_detail = _('This plan or template has changed. Refresh before trying again.')
+    default_code = 'nutrition_write_conflict'
+
+
 class AssignmentWrite(WeekWrite):
     connection_id = serializers.UUIDField()
+    expected_revision = serializers.UUIDField(allow_null=True)
+    request_id = serializers.UUIDField()
 
 
 def week_start(day):
@@ -75,11 +87,22 @@ class NutritionTemplatesView(APIView):
     def post(self, request):
         coach_only(request)
         User.objects.select_for_update().get(pk=request.user.pk)
-        serializer = TemplateWrite(data=request.data)
+        serializer = TemplateCreate(data=request.data)
         serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        existing = NutritionTemplate.objects.select_for_update().filter(coach=request.user, pk=data['id']).first()
+        if existing is not None:
+            if existing.name != data['name'] or existing.items != data['items']:
+                raise WriteConflict()
+            return Response(template_data(existing, request))
         if NutritionTemplate.objects.filter(coach=request.user).count() >= 50:
             raise ValidationError({'detail': _('At most 50 templates.')})
-        template = NutritionTemplate.objects.create(coach=request.user, **serializer.validated_data)
+        try:
+            with transaction.atomic():
+                template = NutritionTemplate.objects.create(coach=request.user, **data)
+        except IntegrityError:
+            # The client-generated UUID is already occupied; never overwrite another owner.
+            raise WriteConflict() from None
         return Response(template_data(template, request), status=status.HTTP_201_CREATED)
 
 
@@ -108,6 +131,7 @@ def assignment_data(connection, start, request):
     assignment = WeeklyNutritionAssignment.objects.filter(connection=connection, week_start=start).first() if allowed else None
     return {'allowed': allowed, 'assigned': assignment is not None,
             'updated_at': assignment.updated_at if assignment else None,
+            'revision': str(assignment.revision) if assignment else None,
             'items': hydrate(assignment.items, request) if assignment else [],
             'access': access_facts(connection)}
 
@@ -125,7 +149,18 @@ class ClientWeeklyNutritionView(APIView):
         connection = active_connection_for(request, client_id, lock=True, expected=data['connection_id'])
         if not connection.coach_sets_nutrition:
             raise ValidationError({'detail': _('The client has not let you guide his nutrition.')})
-        WeeklyNutritionAssignment.objects.update_or_create(connection=connection, week_start=start, defaults={'items': data['items']})
+        current = WeeklyNutritionAssignment.objects.filter(connection=connection, week_start=start).first()
+        revision = current.revision if current else None
+        if current and revision == data['request_id']:
+            if current.items != data['items']:
+                raise WriteConflict()
+            return Response(assignment_data(connection, start, request))
+        if revision != data['expected_revision'] or data['request_id'] == data['expected_revision']:
+            raise WriteConflict()
+        WeeklyNutritionAssignment.objects.update_or_create(
+            connection=connection, week_start=start,
+            defaults={'items': data['items'], 'revision': data['request_id']},
+        )
         return Response(assignment_data(connection, start, request))
 
 
