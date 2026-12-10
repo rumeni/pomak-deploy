@@ -56,7 +56,7 @@ function WeekEditor({ data, offline, week, path, queryKey, config }: { data: Coa
   const scope = config.__pomakScope!
   const [items, setItems] = useState(() => weeklyDraft(data.items, t('coachSpace.weekNutrition.unavailable')))
   const [baseRevision, setBaseRevision] = useState(data.revision)
-  const publication = useRef<{ id: string; signature: string } | null>(null)
+  const [publication, setPublication] = useState<{ id: string; signature: string } | null>(null)
   const creation = useRef<string | null>(null)
   const [weekday, setWeekday] = useState(0)
   const [adding, setAdding] = useState<MealKey | null>(null)
@@ -76,22 +76,21 @@ function WeekEditor({ data, offline, week, path, queryKey, config }: { data: Coa
     finally { busy.current = false; setPending(false) }
   }
   const stale = data.revision !== baseRevision
-  const retryMatches = publication.current?.id === data.revision
-    && publication.current?.signature === JSON.stringify(weeklyInput(items))
+  const retryMatches = publication?.id === data.revision
+    && publication?.signature === JSON.stringify(weeklyInput(items))
   const publish = () => void run(async () => {
     const input = weeklyInput(items)
     const signature = JSON.stringify(input)
     if (stale && !retryMatches) return
-    if (!publication.current || publication.current.signature !== signature) {
-      publication.current = { id: uuid(), signature }
-    }
+    const attempt = publication?.signature === signature ? publication : { id: uuid(), signature }
+    setPublication(attempt)
     const res = await api.put<CoachWeek>(path, {
       connection_id: data.access.connection_id, items: input, expected_revision: baseRevision,
-      request_id: publication.current.id,
+      request_id: attempt.id,
     }, config)
     if (!scopeIsCurrent(scope)) return
     setBaseRevision(res.data.revision)
-    publication.current = null
+    setPublication(null)
     qc.setQueryData(queryKey, res.data)
     setNotice(t('coachSpace.weekNutrition.published'))
   })
@@ -166,7 +165,7 @@ function WeekEditor({ data, offline, week, path, queryKey, config }: { data: Coa
       <Button variant="secondary" disabled={offline} onClick={() => {
         if (!window.confirm(t('coachSpace.weekNutrition.loadConfirm'))) return
         setItems(weeklyDraft(data.items, t('coachSpace.weekNutrition.unavailable')))
-        setBaseRevision(data.revision); publication.current = null; setError(null); setNotice(null)
+        setBaseRevision(data.revision); setPublication(null); setError(null); setNotice(null)
       }}>{t('coachSpace.weekNutrition.reloadDraft')}</Button>
     </div>}
     <Button disabled={offline || (stale && !retryMatches)} onClick={publish}>{t('coachSpace.weekNutrition.publish')}</Button>
