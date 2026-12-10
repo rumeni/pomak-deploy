@@ -871,6 +871,12 @@ export const sr = {
       noPrices: 'Cene nisu navedene',
     },
     agreements: {
+      replacesLabel: "Zamenjuje postojeću uslugu",
+      started: "Početak usluge",
+      replacementUnavailable: "Prethodna usluga više nije aktivna ili dostupna. Povuci ovaj zahtev i pošalji novi.",
+      replacementHint: "Prihvatanjem nove ponude ova postojeća usluga se odmah završava i njena automatska obnova prestaje. Saradnja se nastavlja.",
+      additionalHint: "Dodatna usluga — postojeće usluge ostaju aktivne.",
+      acceptReplacement: "Prihvati i zameni uslugu",
       title: "Moje usluge",
       hint: "Dogovori o uslugama. Ovde nema naplate ni rezervacije. Paketi treninga se prate odvojeno u terminima.",
       empty: "Još nema dogovorenih usluga.",
