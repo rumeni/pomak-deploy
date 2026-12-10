@@ -73,3 +73,30 @@ describe('Training Studio individual sets', () => {
     expect(repInputs().map(el => el.value)).toEqual(['8', '8', '8'])
   })
 })
+
+
+describe('Training Studio rest prescription', () => {
+  it('displays imported null as unspecified and preserves null, zero and a timed rest in the save payload', () => {
+    fixture.routine!.exercises[0].rest_seconds = null
+    act(() => root.render(<MemoryRouter key="imported" initialEntries={['/trening/rutine/r']}><Routes><Route path="/trening/rutine/:id" element={<RoutineEditorPage />} /></Routes></MemoryRouter>))
+    const rest = [...host.querySelectorAll('select')].find(el => [...el.options].some(o => o.text === 'routine.restUnspecified'))!
+    expect(rest.value).toBe('')
+    expect(rest.selectedOptions[0].text).toBe('routine.restUnspecified')
+    const change = (value: string) => act(() => {
+      rest.value = value
+      rest.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    const saveRest = () => {
+      act(() => button('common.save').click())
+      return fixture.save.mock.lastCall![0].body.exercises[0].rest_seconds
+    }
+    expect(saveRest()).toBeNull()
+    change('0')
+    expect(rest.selectedOptions[0].text).toBe('routine.noRest')
+    expect(saveRest()).toBe(0)
+    change('120')
+    expect(saveRest()).toBe(120)
+    change('')
+    expect(saveRest()).toBeNull()
+  })
+})
