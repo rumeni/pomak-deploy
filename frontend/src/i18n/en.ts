@@ -1993,6 +1993,7 @@ export const en = {
     removeSet: 'Remove set',
     rest: 'Rest',
     noRest: 'no rest',
+    restUnspecified: 'Not specified',
     set: 'SET',
     addSet: '+ Set',
     warmupShort: 'W',

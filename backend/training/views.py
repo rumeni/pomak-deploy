@@ -196,11 +196,14 @@ class ProgramsView(APIView):
         profile = getattr(request.user, 'profile', None)
         sex = getattr(profile, 'sex', None) or 'male'  # no answer: the general programs
         level = getattr(profile, 'training_experience', None) or programs.B
-        exercises = {e.slug: e for e in Exercise.objects.filter(owner__isnull=True, slug__in={
+        exercises = {e.slug: e for e in Exercise.objects.filter(owner__isnull=True, archived_at__isnull=True, slug__in={
             item['slug'] for p in programs.PROGRAMS for r in p['routines'] for item in r['exercises']
         })}
         result = []
         for p in programs.PROGRAMS:
+            # A missing library migration must not allow importing a truncated prescription.
+            if any(item['slug'] not in exercises for routine in p['routines'] for item in routine['exercises']):
+                continue
             routines = []
             for routine in p['routines']:
                 items = []
@@ -212,7 +215,7 @@ class ProgramsView(APIView):
                     items.append({
                         'exercise': ExerciseSerializer(exercise).data,
                         'rest_seconds': item['rest_seconds'],
-                        'notes': '',
+                        'notes': item.get('notes', {}).get(lang, ''),
                         'sets': [{
                             'set_type': 'working',
                             'reps_min': None if timed else item['reps_min'],

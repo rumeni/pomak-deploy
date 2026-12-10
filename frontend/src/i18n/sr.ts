@@ -2055,6 +2055,7 @@ export const sr = {
     removeSet: 'Ukloni seriju',
     rest: 'Pauza',
     noRest: 'bez pauze',
+    restUnspecified: 'Nije određena',
     set: 'SERIJA',
     addSet: '+ Serija',
     warmupShort: 'Z',

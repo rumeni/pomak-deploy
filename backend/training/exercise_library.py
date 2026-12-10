@@ -358,3 +358,10 @@ NAMES_EN = {
     'power-clean': 'Power Clean (Barbell)',
     'turkish-get-up': 'Turkish Get-Up (Kettlebell)',
 }
+
+# Exact variants used by the revised expert program tables.
+from training.data.kal_variants import VARIANTS as KAL_VARIANTS
+
+EXERCISES.extend((v['slug'], v['name'], v['aliases'], v['equipment'], v['measurement'], v['muscle'], v['load_mode']) for v in KAL_VARIANTS)
+NAMES_EN.update({v['slug']: v['name_en'] for v in KAL_VARIANTS})
+UNILATERAL.update(v['slug'] for v in KAL_VARIANTS if v['unilateral'])

@@ -285,10 +285,12 @@ function ExerciseCard({
       <label className="mt-2 flex items-center gap-2 px-1 text-sm text-muted">
         {superset ? t('routine.superset.restAfter') : t('routine.rest')}
         <select
-          value={item.rest_seconds ?? 0}
-          onChange={(e) => onChange((x) => ({ ...x, rest_seconds: Number(e.target.value) }))}
+          value={item.rest_seconds ?? ''}
+          onChange={(e) => { const value = e.target.value; onChange((x) => ({ ...x, rest_seconds: value === '' ? null : Number(value) })) }}
           className="min-h-10 rounded-lg border border-line bg-surface px-2 text-sm font-medium text-ink outline-none focus:border-brand"
         >
+          <option value="">{t('routine.restUnspecified')}</option>
+          {item.rest_seconds !== null && !REST_OPTIONS.includes(item.rest_seconds) && <option value={item.rest_seconds}>{formatDuration(item.rest_seconds)}</option>}
           {REST_OPTIONS.map((s) => (
             <option key={s} value={s}>
               {s ? formatDuration(s) : t('routine.noRest')}
