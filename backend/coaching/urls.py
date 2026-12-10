@@ -2,7 +2,7 @@ from django.urls import path
 
 from progress import photos as progress_photos
 
-from . import agreements, directory, favorites, invitations, public, plan_views, review_views, services, views
+from . import agreements, directory, favorites, invitations, public, plan_views, review_views, services, views, weekly_nutrition
 
 urlpatterns = [
     path('connections/<uuid:connection_id>/services/', agreements.AgreementsView.as_view(), name='service-agreements'),
@@ -63,5 +63,9 @@ urlpatterns = [
     path('clients/<uuid:client_id>/weeks/<str:day>/', review_views.ClientWeekView.as_view(), name='coach-client-week'),
     path('clients/<uuid:client_id>/nutrition-target/', review_views.ClientNutritionTargetView.as_view(), name='coach-client-nutrition-target'),
     path('clients/<uuid:client_id>/meal-plan/', review_views.ClientMealPlanView.as_view(), name='coach-client-meal-plan'),
+    path('nutrition-templates/', weekly_nutrition.NutritionTemplatesView.as_view()),
+    path('nutrition-templates/<uuid:pk>/', weekly_nutrition.NutritionTemplateView.as_view()),
+    path('clients/<uuid:client_id>/nutrition-weeks/<str:day>/', weekly_nutrition.ClientWeeklyNutritionView.as_view()),
+    path('nutrition-weeks/<str:day>/', weekly_nutrition.MyWeeklyNutritionView.as_view()),
     path('meal-plan/', review_views.MyMealPlanView.as_view(), name='coach-my-meal-plan'),
 ]

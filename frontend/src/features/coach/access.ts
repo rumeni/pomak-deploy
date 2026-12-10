@@ -275,7 +275,7 @@ export function visibleTaskList(tasks: CoachTask[], dashboard: DashboardAccess |
 export function purgeClient(qc: QueryClient, clientId: string): Promise<unknown> {
   forgetClientPhotos(qc, clientId)
   for (const key of ['coach-client', 'coach-messages', 'coach-client-plan', 'coach-client-workout', 'coach-client-stats',
-    'coach-client-targets', 'coach-client-week', 'coach-client-instructions', 'schedule-packages']) {
+    'coach-client-targets', 'coach-client-week', 'coach-client-nutrition-week', 'coach-client-instructions', 'schedule-packages']) {
     qc.removeQueries({ queryKey: [key, clientId] })
   }
   return refreshCoachLists(qc)
@@ -291,6 +291,7 @@ export function refreshCoachLists(qc: QueryClient, clientId?: string): Promise<u
       qc.invalidateQueries({ queryKey: ['coach-client', clientId] }),
       // The meal plan needs the nutrition consent: reload it so the panel shows the new access.
       qc.invalidateQueries({ queryKey: ['coach-client-meal-plan', clientId] }),
+      qc.invalidateQueries({ queryKey: ['coach-client-nutrition-week', clientId] }),
     ] : []),
   ])
 }

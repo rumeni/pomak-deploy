@@ -72,6 +72,7 @@ vi.mock('../coach/MyPlanCard', () => ({ MyPlanCard: () => null }))
 vi.mock('./CoachPlanRow', () => ({ CoachPlanRow: () => null }))
 // This test isolates the diary's saved-meal feedback, not the planner's query lifecycle.
 vi.mock('./WeeklyMealPlan', () => ({ WeeklyMealPlan: () => null }))
+vi.mock('./WeeklyCoachNutrition', () => ({ WeeklyCoachNutrition: () => null }))
 vi.mock('../schedule/MyBookingsCard', () => ({ MyBookingsCard: () => null }))
 
 import { DiaryPage } from './DiaryPage'

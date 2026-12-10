@@ -8,6 +8,7 @@ vi.mock('react-i18next', () => ({
 }))
 vi.mock('../../lib/api', () => ({ errorMessage: String }))
 vi.mock('../nutrition/api', () => ({ useFoods: () => ({ data: [] }) }))
+vi.mock('./WeeklyNutritionPanel', () => ({ WeeklyNutritionPanel: () => null }))
 vi.mock('./guard', () => ({ useClientGuard: () => ({ state: 'ok' }) }))
 let plan: ClientMealPlan
 vi.mock('./mealPlanApi', () => ({
