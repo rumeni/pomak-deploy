@@ -140,20 +140,24 @@ def estimate(i: Inputs) -> dict:
     tdee = bmr * factor
     weekly_kg = i.weight_kg * i.pace / 100 if rule['sign'] else 0.0
     daily_adjustment = rule['sign'] * weekly_kg * KCAL_PER_KG / 7
+    revised = not legacy and i.method_version == REVISED_KAL_METHOD
+    large_loss = False
+    if revised and goal == 'fat_loss':
+        if (i.target_weight_kg is None or not 20 <= i.target_weight_kg < i.weight_kg
+                or i.target_weight_kg / (i.height_cm / 100) ** 2 < 18.5):
+            return {'supported': False, 'reason': 'target_weight'}
+        large_loss = round(i.weight_kg - i.target_weight_kg, 2) > 10
+        daily_adjustment = -500 if large_loss else -300
+        weekly_kg = abs(daily_adjustment) * 7 / KCAL_PER_KG
     kcal = round_half_up(tdee + daily_adjustment, 10)
 
     floor = KCAL_FLOOR[i.sex]
     if kcal < floor:
         return {'supported': False, 'reason': 'below_floor', 'floor': floor}
 
-    revised = not legacy and i.method_version == REVISED_KAL_METHOD
     if revised:
         if i.training_experience not in KAL_PROTEIN[i.sex]:
             return {'supported': False, 'reason': 'experience'}
-        if goal == 'fat_loss' and (i.target_weight_kg is None or not 20 <= i.target_weight_kg < i.weight_kg
-                                   or i.target_weight_kg / (i.height_cm / 100) ** 2 < 18.5):
-            return {'supported': False, 'reason': 'target_weight'}
-        large_loss = goal == 'fat_loss' and round(i.weight_kg - i.target_weight_kg, 2) > 10
         # For v4 use actual weight, not the v2/v3 adjusted reference.
         # An intended loss over 10 kg takes precedence over the experience fat tier.
         protein_rate = KAL_PROTEIN[i.sex][i.training_experience]
@@ -170,7 +174,8 @@ def estimate(i: Inputs) -> dict:
             'inputs': {
                 'sex': i.sex, 'age': i.age, 'height_cm': i.height_cm, 'weight_kg': i.weight_kg,
                 'weight_date': i.weight_date.isoformat(), 'activity': i.activity, 'goal': goal,
-                'pace': i.pace if rule['sign'] else 0.0, 'training_experience': i.training_experience,
+                'pace': round(weekly_kg / i.weight_kg * 100, 4) if goal == 'fat_loss' else i.pace if rule['sign'] else 0.0,
+                'training_experience': i.training_experience,
                 **({'target_weight_kg': i.target_weight_kg} if goal == 'fat_loss' else {}),
             },
             'explanation': {
