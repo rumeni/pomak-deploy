@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Food } from '../nutrition/api'
 import type { WeeklyItem } from '../coach/weeklyNutrition'
 import type { SavedMealItem } from './model'
-import { coachGroceries, groceryCheckKey, groceryChoiceScope, personalGroceries } from './groceryList'
+import { coachGroceries, groceryCheckKey, groceryChoiceScope, groceryReady, personalGroceries } from './groceryList'
 
 const raw: Food = { id: 'raw', name: 'Rice', aliases: '', source: 'usda', source_ref: '', state: 'raw',
   kcal: '360', protein_g: null, carbs_g: null, fat_g: null, fiber_g: null, portions: [], is_custom: false }
@@ -48,5 +48,16 @@ describe('weekly grocery list', () => {
     expect(groceryChoiceScope(week)).not.toBe(groceryChoiceScope({ ...week, connection_id: 'b' }))
     const row = coachGroceries([weekly], {}).rows[0]
     expect(groceryCheckKey(row)).not.toBe(groceryCheckKey({ ...row, grams: 101 }))
+  })
+})
+
+describe('shopping list refresh', () => {
+  it('keeps successful results during polling and hides failed or uninitialized queries', () => {
+    const refreshing = { isSuccess: true, isError: false, isFetching: true }
+    const loaded = { isSuccess: true, isError: false, isFetching: false }
+    expect(groceryReady(refreshing)).toBe(true)
+    expect(groceryReady(loaded, refreshing)).toBe(true)
+    expect(groceryReady(loaded, { isSuccess: false, isError: false })).toBe(false)
+    expect(groceryReady({ isSuccess: false, isError: true })).toBe(false)
   })
 })
