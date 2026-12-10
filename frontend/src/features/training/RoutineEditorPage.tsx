@@ -20,7 +20,7 @@ import {
   type RoutineDraft,
 } from './draft'
 import { useAuth } from '../../lib/auth'
-import { routineFeedbackState } from './RoutineFeedback'
+import { routineFeedbackState } from './routineFeedbackState'
 import { commonWorkingTarget, resizeSharedSets, updateSharedTarget } from './studioSets'
 import { ExercisePicker } from './ExercisePicker'
 import { REST_OPTIONS, formatDuration } from './labels'
@@ -236,7 +236,8 @@ function ExerciseCard({
   const [limitError, setLimitError] = useState<string | null>(null)
   const { exercise } = item
   const shared = commonWorkingTarget(item.sets)
-  const [detailed, setDetailed] = useState(false)
+  // An individual-set editor must not disappear mid-keystroke if values briefly match.
+  const [detailed, setDetailed] = useState(() => shared === null || !!shared.rpe)
   const quick = !detailed && shared !== null && !shared.rpe
   const m = exercise.measurement
   const columns = setColumns(exercise, t)

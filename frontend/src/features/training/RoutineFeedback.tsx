@@ -4,11 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { ActionFeedback } from '../../components/ActionFeedback'
 import { useAuth } from '../../lib/auth'
 
-type Notice = { ownerId: string; scope: string; name: string }
-
-export function routineFeedbackState(ownerId: string | undefined, scope: string, name: string) {
-  return ownerId ? { routineFeedback: { ownerId, scope, name } } : null
-}
+import type { RoutineNotice } from './routineFeedbackState'
 
 /** A confirmed save follows the user back to the correct list, once. */
 export function RoutineFeedback({ scope }: { scope: string }) {
@@ -16,7 +12,7 @@ export function RoutineFeedback({ scope }: { scope: string }) {
   const { t } = useTranslation()
   const location = useLocation()
   const navigate = useNavigate()
-  const incoming = (location.state as { routineFeedback?: Notice } | null)?.routineFeedback
+  const incoming = (location.state as { routineFeedback?: RoutineNotice } | null)?.routineFeedback
   const match = incoming?.ownerId === me?.id && incoming?.scope === scope ? incoming ?? null : null
   const [state, setState] = useState(() => ({ key: location.key, notice: match }))
   if (incoming && state.key !== location.key) setState({ key: location.key, notice: match })
