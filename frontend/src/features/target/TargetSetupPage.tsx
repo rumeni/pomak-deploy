@@ -138,8 +138,6 @@ function AppTargetForm({ profile, weight, onManual }: { profile: Profile; weight
   const weightKg = parseDecimal(weightText)
   const targetWeightKg = parseDecimal(targetWeightText)
   const paceOptions = goal ? PACES[goal] : []
-  const lossDeficit = weightKg !== null && targetWeightKg !== null && targetWeightKg < weightKg && targetWeightKg >= 20 && targetWeightKg <= 500
-    ? (Math.round((weightKg - targetWeightKg) * 100) > 1000 ? 500 : 300) : null
 
   const calculate = async () => {
     if (pending || save.isPending) return
@@ -259,6 +257,7 @@ function AppTargetForm({ profile, weight, onManual }: { profile: Profile; weight
         onChange={changed(setActivity)}
       />
       <p className="-mt-3 text-sm text-muted">{t('target.activityNote')}</p>
+      {experience === 'advanced' && (activity === 'sedentary' || activity === 'light') && <p className="rounded-xl bg-surface p-3 text-sm text-muted">{t('target.advancedActivityHint')}</p>}
 
       <ChoiceCards
         name="goal"
@@ -272,7 +271,7 @@ function AppTargetForm({ profile, weight, onManual }: { profile: Profile; weight
       />
       {goal === 'fat_loss' && <Field label={t('target.targetWeight')} name="target_weight_kg" inputMode="decimal" value={targetWeightText} onChange={(e) => changed(setTargetWeightText)(e.target.value)} />}
       {goal && !hasPace(goal) && <GoalGuidance goal={goal} />}
-      {goal === 'fat_loss' && lossDeficit !== null && <p className="text-sm text-muted">{t('target.fixedDeficit', { kcal: lossDeficit })}</p>}
+      {goal === 'fat_loss' && <p className="text-sm text-muted">{t('target.deficitGuidance')}</p>}
       {goal === 'muscle_gain' && (
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1.5 text-sm font-medium">{t('target.paceLegend')}</legend>
