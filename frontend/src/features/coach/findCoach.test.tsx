@@ -406,10 +406,10 @@ describe('a coach profile from the directory', () => {
   })
 
   it('updates the fixed price when another service is selected and includes the selection in the request', async () => {
-    const service = { category: 'individual', description: '', currency: 'RSD', billing_period: 'session', duration_minutes: 60, sessions_count: null, free_consultation: false, price_type: 'fixed' }
+    const service = { category: 'individual', description: '', currency: 'RSD', billing_period: 'per_session', duration_minutes: 60, sessions_count: null, free_consultation: false, price_type: 'fixed' }
     server.page = { ...server.page, services: [
       { ...service, id: 's1', name: 'Individual session', price: '2000.00' },
-      { ...service, id: 's2', name: 'Small group', price: '1100.00', price_type: 'from' },
+      { ...service, id: 's2', category: 'group', name: 'Small group', price: '1100.00', price_type: 'from' },
     ] }
     await mount()
     await act(async () => { button('coachSpace.profileTabs.prices')!.click() })
