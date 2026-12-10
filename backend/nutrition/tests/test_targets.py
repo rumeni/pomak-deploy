@@ -84,7 +84,7 @@ class MethodTests(SimpleTestCase):
                 r = targets.estimate(inputs(
                     sex=sex, birth_date=datetime.date(2030 - age, 1, 1), height_cm=170,
                     weight_kg=weight, target_weight_kg=target, activity=activity,
-                    goal='fat_loss', pace=0.5, training_experience=experience,
+                    goal='fat_loss', pace=0, training_experience=experience,
                     method_version='msj-v4',
                 ))
                 self.assertTrue(r['supported'], r)
@@ -108,7 +108,7 @@ class MethodTests(SimpleTestCase):
 
     def test_revised_large_loss_threshold_and_invalid_targets(self):
         base = dict(sex='male', height_cm=180, weight_kg=90.1, activity='very_active',
-                    goal='fat_loss', pace=0.25, training_experience='advanced', method_version='msj-v4')
+                    goal='fat_loss', pace=0, training_experience='advanced', method_version='msj-v4')
         at = targets.estimate(inputs(**base, target_weight_kg=80.1))
         over = targets.estimate(inputs(**base, target_weight_kg=80.0))
         self.assertEqual((at['explanation']['fat_g_per_kg'], over['explanation']['fat_g_per_kg']), (1.0, 0.8))
@@ -120,7 +120,7 @@ class MethodTests(SimpleTestCase):
     def test_revised_refuses_infeasible_split_without_reducing_macros(self):
         r = targets.estimate(inputs(sex='female', height_cm=170, weight_kg=100,
                                      target_weight_kg=90, activity='sedentary', goal='fat_loss',
-                                     pace=0.5, training_experience='advanced', method_version='msj-v4'))
+                                     pace=0, training_experience='advanced', method_version='msj-v4'))
         self.assertEqual(r, {'supported': False, 'reason': 'macros'})
 
     def test_each_goal(self):
