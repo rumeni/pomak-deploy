@@ -15,6 +15,7 @@ class Migration(migrations.Migration):
                 ('created_at', models.DateTimeField(auto_now_add=True)),
                 ('updated_at', models.DateTimeField(auto_now=True)),
                 ('name', models.CharField(max_length=80)),
+                ('category', models.CharField(choices=[('individual', 'Individual training'), ('group', 'Group training'), ('package', 'Training package'), ('online_coaching', 'Online coaching'), ('training_plan', 'Training plan'), ('nutrition_plan', 'Nutrition plan'), ('combo', 'Combined package'), ('custom', 'Custom service')], max_length=20)),
                 ('billing_period', models.CharField(choices=[('per_session', 'Per session'), ('one_time', 'One-time'), ('weekly', 'Weekly'), ('monthly', 'Monthly'), ('per_package', 'Per package')], max_length=12)),
                 ('currency', models.CharField(choices=[('RSD', 'RSD'), ('EUR', 'EUR')], max_length=3)),
                 ('price', models.DecimalField(blank=True, decimal_places=2, max_digits=10, null=True)),
@@ -31,7 +32,7 @@ class Migration(migrations.Migration):
             options={'ordering': ['-created_at', '-id'], 'constraints': [
                 models.CheckConstraint(condition=models.Q(status__in=['requested', 'offered', 'active', 'declined', 'ended']), name='service_agreement_status_valid'),
                 models.CheckConstraint(condition=models.Q(price__isnull=True) | models.Q(price__gt=0, price__lte=10000000), name='service_agreement_price_valid'),
-                models.CheckConstraint(condition=models.Q(auto_renew=False) | models.Q(renewal_offered=True, billing_period__in=['weekly', 'monthly'], status='active'), name='service_agreement_renewal_valid'),
+                models.CheckConstraint(condition=models.Q(auto_renew=False) | (models.Q(renewal_offered=True, billing_period__in=['weekly', 'monthly'], sessions_count__isnull=True, status='active') & ~models.Q(category='package')), name='service_agreement_renewal_valid'),
                 models.CheckConstraint(condition=models.Q(ends_on__isnull=True) | models.Q(starts_on__isnull=False, ends_on__gte=models.F('starts_on')), name='service_agreement_dates_valid'),
             ]},
         ),
