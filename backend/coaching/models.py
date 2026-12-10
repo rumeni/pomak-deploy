@@ -422,6 +422,7 @@ class WeeklyNutritionAssignment(TimeStampedModel):
 
     connection = models.ForeignKey(CoachConnection, on_delete=models.CASCADE, related_name='weekly_nutrition_assignments')
     week_start = models.DateField()
+    revision = models.UUIDField()
     items = models.JSONField(default=list)
 
     class Meta:
