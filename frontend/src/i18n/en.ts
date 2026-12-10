@@ -394,7 +394,7 @@ export const en = {
     experienceText_intermediate: "More than 6 to 12 months of consistent training and nutrition",
     experienceText_advanced: "More than 12 months of consistent training and nutrition",
     experienceContinuity: 'Count consistent training and nutrition, not time since your first gym visit. After a long break, choose the level that matches your current condition.',
-    advancedActivityHint: 'Advanced training usually means consistent workouts (around 4–5 times a week or more). Check that your activity matches your current routine; do not increase it just because of your experience.',
+    advancedActivityHint: 'Advanced training usually means consistent workouts (around 4–5 times a week or more). Check that your activity matches your current lifestyle and training; do not increase it just because of your experience.',
     experienceRequired: "Choose your training experience.",
     title: 'Calorie target',
     loadFailed: 'Could not load the target. Check your internet connection.',
