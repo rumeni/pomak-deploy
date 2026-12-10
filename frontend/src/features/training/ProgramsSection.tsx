@@ -271,7 +271,7 @@ function ProgramCard({ program, routines }: { program: Program; routines: Routin
               <ul className="mt-1 flex flex-col gap-0.5 text-sm">
                 {routine.exercises.map((item) => (
                   <li key={item.exercise.id} className="flex justify-between gap-3">
-                    <span className="min-w-0 break-words">{item.exercise.name}</span>
+                    <span className="min-w-0 break-words">{item.exercise.name}{item.notes && item.sets[0]?.reps_min != null && <span className="block text-xs text-muted">{item.notes}</span>}</span>
                     <span className="max-w-[45%] shrink-0 text-right tabular-nums text-muted">{describePrescription(item, 's')}</span>
                   </li>
                 ))}
