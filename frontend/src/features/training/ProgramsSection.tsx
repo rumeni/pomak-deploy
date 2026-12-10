@@ -271,14 +271,14 @@ function ProgramCard({ program, routines }: { program: Program; routines: Routin
               <ul className="mt-1 flex flex-col gap-0.5 text-sm">
                 {routine.exercises.map((item) => (
                   <li key={item.exercise.id} className="flex justify-between gap-3">
-                    <span className="min-w-0 truncate">{item.exercise.name}</span>
-                    <span className="shrink-0 tabular-nums text-muted">{describePrescription(item, 's')}</span>
+                    <span className="min-w-0 break-words">{item.exercise.name}</span>
+                    <span className="max-w-[45%] shrink-0 text-right tabular-nums text-muted">{describePrescription(item, 's')}</span>
                   </li>
                 ))}
               </ul>
             </div>
           ))}
-          <p className="text-xs text-muted">{t('programs.rpeHint')}</p>
+          {program.routines.some(routine => routine.exercises.some(item => item.sets.some(set => set.rpe))) && <p className="text-xs text-muted">{t('programs.rpeHint')}</p>}
         </div>
       )}
 
