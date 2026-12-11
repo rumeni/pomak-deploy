@@ -80,9 +80,8 @@ export function ActiveWorkoutPage() {
   const workout = row?.workout
   const [timer, setTimer] = useState<RunningExerciseTimer | null>(null)
   const activeTimer = timer && row?.ownerId === timer.ownerId && timerSet(workout, timer) ? timer : null
-  useEffect(() => {
-    if (timer && !activeTimer) setTimer(null)
-  }, [timer, activeTimer])
+  // Discard an invalid selection before rendering, rather than scheduling a second render in an effect.
+  if (timer && !activeTimer) setTimer(null)
   // Keep expiry feedback at page level too: reordering a card must not vibrate twice.
   const notifiedTimer = useRef<number | null>(null)
   const timerFinished = !!activeTimer && elapsedMs(activeTimer.clock, now.getTime(), activeTimer.target ?? MAX_TIMER_SECONDS) >= (activeTimer.target ?? MAX_TIMER_SECONDS) * 1000
