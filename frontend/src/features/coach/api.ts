@@ -61,7 +61,7 @@ export interface InvitePreview {
   current_coach?: { name: string } | null
 }
 
-export type Specialty = 'strength' | 'hypertrophy' | 'weight_loss' | 'general_fitness' | 'beginners' | 'mobility' | 'injury_recovery' | 'sport' | 'seniors' | 'women'
+export type Specialty = 'strength' | 'hypertrophy' | 'weight_loss' | 'general_fitness' | 'beginners' | 'mobility' | 'injury_recovery' | 'sport' | 'seniors' | 'women' | 'conditioning' | 'pilates'
 export type WorkMode = 'in_person' | 'online' | 'both'
 
 /** What a client sees about a coach. Qualifications are self-reported. */

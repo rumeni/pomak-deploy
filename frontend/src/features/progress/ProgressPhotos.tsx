@@ -1,3 +1,4 @@
+import { RevealImage } from '../../components/RevealImage'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -103,7 +104,7 @@ function PhotoImage({ source, photo, large = false }: { source: PhotoSource; pho
   return (
     <span className={`flex items-center justify-center overflow-hidden rounded-lg bg-surface ${large ? 'aspect-[3/4]' : 'aspect-square'}`}>
       {url ? (
-        <img src={url} alt={t('photos.alt', { date: formatShortDate(photo.taken_on) })} className="size-full object-cover" />
+        <RevealImage src={url} alt={t('photos.alt', { date: formatShortDate(photo.taken_on) })} className="size-full" fallback={<span className="text-xs text-muted">…</span>} errorFallback={<span className="text-xs text-muted">{t('coach.pictures.unavailable')}</span>} />
       ) : (
         <span className="text-xs text-muted">{failed ? t('coach.pictures.unavailable') : '…'}</span>
       )}
