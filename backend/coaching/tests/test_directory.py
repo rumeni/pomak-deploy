@@ -58,6 +58,16 @@ class DirectoryListTests(DirectoryTestCase):
         self.assertEqual(names(specialty='weight_loss'), ['Bojan'])
         self.assertEqual(names(q='an'), ['Ana', 'Bojan'])
 
+    def test_conditioning_and_pilates_are_independent_specialty_filters(self):
+        self.coach('conditioning@example.test', 'Kondicija', specialties=('conditioning',))
+        self.coach('pilates@example.test', 'Pilates', specialties=('pilates',))
+        self.coach('hidden-pilates@example.test', 'Hidden Pilates', listed=False, specialties=('pilates',))
+        for specialty, expected in [('conditioning', 'Kondicija'), ('pilates', 'Pilates')]:
+            data = self.client.get('/api/coach/directory/', {'specialty': specialty}).data
+            self.assertIn(specialty, data['specialties'])
+            self.assertEqual([c['name'] for c in data['coaches']], [expected])
+            self.assertEqual(data['coaches'][0]['specialties'], [specialty])
+
     def test_nearby_filters_before_limit_and_orders_by_distance(self):
         CoachProfile.objects.filter(user=self.ana).update(public_latitude=45.255, public_longitude=19.845)
         CoachProfile.objects.filter(user=self.full).update(public_latitude=45.270, public_longitude=19.845)

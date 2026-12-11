@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { RevealImage } from '../../components/RevealImage'
 import { exerciseImageUrls, type WithSlug } from './exerciseImageUrls'
 
 /** Mala sličica vežbe; bez crteža ujednačena ikonica (kardio ili snaga). */
@@ -10,7 +11,7 @@ export function ExerciseThumb({ exercise, size = 'md' }: { exercise: WithSlug; s
   return (
     <span className={`${box} flex shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white ring-1 ring-line`} aria-hidden>
       {urls ? (
-        <img src={urls[0]} alt="" loading="lazy" className="size-full object-contain p-0.5" />
+        <RevealImage src={urls[0]} alt="" loading="lazy" className="size-full" imageClassName="object-contain p-0.5" fallback={<FallbackIcon cardio={exercise.muscle === 'cardio'} />} />
       ) : (
         <FallbackIcon cardio={exercise.muscle === 'cardio'} />
       )}

@@ -187,7 +187,7 @@ class CoachProfile(TimeStampedModel):
 
     SPECIALTIES = (
         'strength', 'hypertrophy', 'weight_loss', 'general_fitness', 'beginners',
-        'mobility', 'injury_recovery', 'sport', 'seniors', 'women',
+        'mobility', 'injury_recovery', 'sport', 'seniors', 'women', 'conditioning', 'pilates',
     )
 
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='coach_profile')

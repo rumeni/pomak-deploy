@@ -84,6 +84,17 @@ class CoachProfileTests(WorkspaceTestCase):
         self.assertEqual(self.client.put('/api/coach/profile/', body, format='json').status_code, 200)
         self.assertEqual(self.client.put('/api/coach/profile/', {'specialties': ['magic']}, format='json').status_code, 400)
 
+    def test_coach_can_choose_only_conditioning_or_pilates(self):
+        self.as_user(self.coach)
+        for specialty in ('conditioning', 'pilates'):
+            response = self.client.put('/api/coach/profile/', {
+                'complete': True, 'years_experience': 3, 'specialties': [specialty], 'work_mode': 'online',
+            }, format='json')
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.data['specialties'], [specialty])
+            self.assertIn(specialty, response.data['specialty_choices'])
+            self.assertEqual(self.client.get('/api/coach/profile/').data['specialties'], [specialty])
+
     def test_only_coaches_have_a_coach_profile(self):
         self.as_user(self.athlete)
         self.assertEqual(self.client.get('/api/coach/profile/').status_code, 403)

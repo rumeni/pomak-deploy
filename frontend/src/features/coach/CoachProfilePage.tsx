@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
 
+import { ActionFeedback } from '../../components/ActionFeedback'
 import { Button, Card, ChoiceCards, Field, FormError, ScreenHeader } from '../../components/ui'
 import { errorMessage } from '../../lib/api'
 import { PictureError, shrinkPicture, useCoachPhoto } from './pictures'
@@ -79,11 +80,15 @@ function PhotoControls({ hasPhoto }: { hasPhoto: boolean }) {
   const { t } = useTranslation()
   const { upload, remove } = useCoachPhoto()
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<'photoSaved' | 'photoRemoved' | null>(null)
   const pick = async (file: File | undefined) => {
     if (!file) return
     setError(null)
+    setNotice(null)
+    upload.reset()
+    remove.reset()
     try {
-      upload.mutate(await shrinkPicture(file, 1024))
+      upload.mutate(await shrinkPicture(file, 1024), { onSuccess: () => setNotice('photoSaved') })
     } catch (e) {
       setError(e instanceof PictureError ? t(e.message) : errorMessage(e))
     }
@@ -97,8 +102,9 @@ function PhotoControls({ hasPhoto }: { hasPhoto: boolean }) {
           {upload.isPending ? t('common.saving') : hasPhoto ? t('coachSpace.profile.changePhoto') : t('coachSpace.profile.addPhoto')}
           <input type="file" accept="image/*" className="sr-only" disabled={busy} onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} />
         </label>
-        {hasPhoto && <Button size="sm" variant="ghost" className="text-danger" disabled={busy} onClick={() => remove.mutate()}>{t('coachSpace.profile.removePhoto')}</Button>}
+        {hasPhoto && <Button size="sm" variant="ghost" className="text-danger" disabled={busy} onClick={() => { setError(null); setNotice(null); upload.reset(); remove.reset(); remove.mutate(undefined, { onSuccess: () => setNotice('photoRemoved') }) }}>{t('coachSpace.profile.removePhoto')}</Button>}
       </div>
+      {notice && !busy && !error && <ActionFeedback message={t(`coachSpace.profile.${notice}`)} onDismiss={() => setNotice(null)} />}
     </div>
   )
 }
@@ -179,10 +185,13 @@ function EditProfile({ profile }: { profile: CoachProfile }) {
   const navigate = useNavigate()
   const save = useSaveCoachProfile()
   const [draft, setDraft] = useState(() => toDraft(profile))
-  const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }))
+  const set = (patch: Partial<Draft>) => {
+    if (save.isSuccess) save.reset()
+    setDraft((d) => ({ ...d, ...patch }))
+  }
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    save.mutate(toInput(draft))
+    if (!save.isPending) save.mutate(toInput(draft))
   }
   return (
     <div className="min-h-full pb-12">
@@ -201,7 +210,7 @@ function EditProfile({ profile }: { profile: CoachProfile }) {
           <Card><div className="flex flex-col gap-4"><WhereFields draft={draft} set={set} /></div></Card>
           <Card><div className="flex flex-col gap-4"><AboutFields draft={draft} set={set} /></div></Card>
           <FormError message={save.error ? errorMessage(save.error) : null} />
-          {save.isSuccess && !save.isPending && <p role="status" className="text-sm text-brand-dark">{t('coachSpace.profile.saved')}</p>}
+          {save.isSuccess && !save.isPending && <ActionFeedback message={t('coachSpace.profile.saved')} floating onDismiss={save.reset} />}
           <Button disabled={save.isPending}>{save.isPending ? t('common.saving') : t('common.save')}</Button>
         </form>
         <Link to="/profil" className="app-card flex items-center justify-between !p-4 font-semibold">
@@ -237,6 +246,7 @@ function DirectorySettings({ profile }: { profile: CoachProfile }) {
         {listed && profile.completed_at && profile.id && <ShareOwnProfile coachId={profile.id} name={profile.name} />}
         <p className="text-xs text-muted">{t('coachSpace.directory.privacy')}</p>
         <FormError message={save.error ? errorMessage(save.error) : null} />
+        {save.isSuccess && !save.isPending && <ActionFeedback message={t('coachSpace.profile.settingsSaved')} onDismiss={save.reset} />}
       </div>
     </Card>
   )
@@ -277,7 +287,7 @@ function Switch({ label, text, checked, disabled, onChange }: { label: string; t
 
 type FieldsProps = { draft: Draft; set: (patch: Partial<Draft>) => void }
 
-const SPECIALTIES: Specialty[] = ['strength', 'hypertrophy', 'weight_loss', 'general_fitness', 'beginners', 'mobility', 'injury_recovery', 'sport', 'seniors', 'women']
+const SPECIALTIES: Specialty[] = ['strength', 'hypertrophy', 'weight_loss', 'general_fitness', 'beginners', 'mobility', 'injury_recovery', 'sport', 'seniors', 'women', 'conditioning', 'pilates']
 
 function ExperienceFields({ draft, set }: FieldsProps) {
   const { t } = useTranslation()
