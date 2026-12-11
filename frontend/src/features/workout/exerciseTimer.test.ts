@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyExerciseTime, elapsedMs, pauseClock, resumeClock, timerTarget, timerSet, type ExerciseTimerSelection } from './exerciseTimer'
+import { applyExerciseTime, elapsedMs, pauseClock, resumeClock, timerTarget, timerSet, startExerciseTimer, toggleExerciseClock, type ExerciseTimerSelection } from './exerciseTimer'
 import { emptyActiveSet, startEmpty, type ActiveWorkout, type ActiveExercise } from './model'
 import type { Exercise } from '../training/api'
 
@@ -27,6 +27,19 @@ describe('exercise timer', () => {
     const resumed = resumeClock(paused, 51000)
     expect(elapsedMs(resumed, 56000, 40)).toBe(15000)
     expect(elapsedMs(resumed, 100000, 40)).toBe(40000)
+  })
+  it('retains paused time through exercise reordering and removal of an earlier card', () => {
+    const { workout, item, selection } = fixture()
+    const other = { ...item, key: 'other' }
+    const paused = toggleExerciseClock(startExerciseTimer(selection), 10000)
+    const reordered = { ...workout, exercises: [other, item] }
+    expect(timerSet(reordered, paused)).toBe(item.sets[0])
+    expect(timerSet(workout, paused)).toBe(item.sets[0])
+    expect(paused.clock.runningSince).toBeNull()
+    expect(elapsedMs(paused.clock, 50000, 40)).toBe(10000)
+    const resumed = toggleExerciseClock(paused, 50000)
+    expect(elapsedMs(resumed.clock, 55000, 40)).toBe(15000)
+    expect(applyExerciseTime(reordered, resumed, 15).exercises[1].sets[0].duration).toBe('0:15')
   })
   it('fills only the time of the intended set without confirming or starting rest', () => {
     const { workout, selection } = fixture()

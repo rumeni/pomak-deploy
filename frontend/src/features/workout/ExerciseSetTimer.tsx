@@ -1,37 +1,27 @@
-import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../../components/ui'
-import { useNow } from '../../lib/useNow'
 import { formatDuration } from '../training/labels'
-import { elapsedMs, MAX_TIMER_SECONDS, pauseClock, resumeClock, type ExerciseClock } from './exerciseTimer'
-import { restEndedFeedback } from './restNotification'
+import { elapsedMs, MAX_TIMER_SECONDS, type ExerciseClock } from './exerciseTimer'
 
 /** One active exercise timer on the workout screen. No automatic set confirmation. */
-export function ExerciseSetTimer({ target, startedAt, label, unilateral, disabled, onApply, onCancel }: {
+export function ExerciseSetTimer({ target, clock, now, label, unilateral, disabled, onToggle, onApply, onCancel }: {
   target: number | null
-  startedAt: number
+  clock: ExerciseClock
+  now: number
   label: string
   unilateral: boolean
   disabled: boolean
+  onToggle: () => void
   onApply: (seconds: number) => void
   onCancel: () => void
 }) {
   const { t } = useTranslation()
-  const [clock, setClock] = useState<ExerciseClock>(() => ({ accumulatedMs: 0, runningSince: startedAt }))
-  const now = useNow(clock.runningSince !== null)
   const limit = target ?? MAX_TIMER_SECONDS
-  const elapsed = elapsedMs(clock, Math.max(now.getTime(), startedAt), limit)
+  const elapsed = elapsedMs(clock, now, limit)
   const finished = elapsed >= limit * 1000
   const running = clock.runningSince !== null && !finished
   const seconds = Math.floor(elapsed / 1000)
   const display = target === null ? seconds : Math.ceil((target * 1000 - elapsed) / 1000)
-  const notified = useRef(false)
-  useEffect(() => {
-    if (finished && !notified.current && !disabled) {
-      notified.current = true
-      if (target !== null && document.visibilityState === 'visible') void restEndedFeedback().catch(() => undefined)
-    }
-  }, [finished, target, disabled])
   const apply = () => {
     const measured = Math.floor(elapsedMs(clock, Date.now(), limit) / 1000)
     if (!disabled && measured >= 1) onApply(measured)
@@ -49,7 +39,7 @@ export function ExerciseSetTimer({ target, startedAt, label, unilateral, disable
       </div>
       {unilateral && <p className="text-xs text-muted">{t('workout.exerciseTimer.perSide')}</p>}
       <div className="flex flex-wrap gap-2">
-        {!finished && <Button type="button" variant="secondary" className="flex-1" disabled={disabled} onClick={() => setClock((c) => running ? pauseClock(c, Date.now(), limit) : resumeClock(c, Date.now()))}>{t(running ? 'workout.exerciseTimer.pause' : 'workout.exerciseTimer.resume')}</Button>}
+        {!finished && <Button type="button" variant="secondary" className="flex-1" disabled={disabled} onClick={onToggle}>{t(running ? 'workout.exerciseTimer.pause' : 'workout.exerciseTimer.resume')}</Button>}
         <Button type="button" className="flex-1" disabled={disabled || seconds < 1} onClick={apply}>{t('workout.exerciseTimer.useTime')}</Button>
       </div>
       <p className="text-xs text-muted">{t('workout.exerciseTimer.confirmHint')}</p>

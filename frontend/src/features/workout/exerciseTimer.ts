@@ -47,6 +47,20 @@ export function applyExerciseTime(workout: ActiveWorkout, selection: ExerciseTim
 }
 
 export type ExerciseClock = { accumulatedMs: number; runningSince: number | null }
+
+/** Screen-owned timer state, independent of the exercise card's React lifetime. */
+export type RunningExerciseTimer = ExerciseTimerSelection & { clock: ExerciseClock }
+
+export function startExerciseTimer(selection: ExerciseTimerSelection): RunningExerciseTimer {
+  return { ...selection, clock: { accumulatedMs: 0, runningSince: selection.startedAt } }
+}
+
+export function toggleExerciseClock(timer: RunningExerciseTimer, now: number): RunningExerciseTimer {
+  const limit = timer.target ?? MAX_TIMER_SECONDS
+  if (elapsedMs(timer.clock, now, limit) >= limit * 1000) return timer
+  const clock = timer.clock.runningSince === null ? resumeClock(timer.clock, now) : pauseClock(timer.clock, now, limit)
+  return { ...timer, clock }
+}
 export function elapsedMs(clock: ExerciseClock, now: number, limitSeconds: number): number {
   const running = clock.runningSince === null ? 0 : Math.max(0, now - clock.runningSince)
   return Math.min(limitSeconds * 1000, Math.max(0, clock.accumulatedMs + running))

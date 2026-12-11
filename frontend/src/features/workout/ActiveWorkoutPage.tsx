@@ -42,7 +42,7 @@ import { cancelRestEnd, restEndedFeedback, restNotificationAction, scheduleRestE
 import { usePersistentWorkout } from './store'
 import { ConfirmSetsHint } from './ConfirmSetsHint'
 import { ExerciseSetTimer } from './ExerciseSetTimer'
-import { applyExerciseTime, supportsExerciseTimer, timerSet, timerTarget, type ExerciseTimerSelection } from './exerciseTimer'
+import { applyExerciseTime, elapsedMs, MAX_TIMER_SECONDS, startExerciseTimer, supportsExerciseTimer, timerSet, timerTarget, toggleExerciseClock, type RunningExerciseTimer } from './exerciseTimer'
 import { useQueryClient } from '@tanstack/react-query'
 import type { CoachDashboard } from '../coach/api'
 import { useMyInstructions } from '../coach/inboxApi'
@@ -78,11 +78,19 @@ export function ActiveWorkoutPage() {
   const [finishCheck, setFinishCheck] = useState<string | null>(null)
   const now = useNow()
   const workout = row?.workout
-  const [timer, setTimer] = useState<ExerciseTimerSelection | null>(null)
+  const [timer, setTimer] = useState<RunningExerciseTimer | null>(null)
   const activeTimer = timer && row?.ownerId === timer.ownerId && timerSet(workout, timer) ? timer : null
   useEffect(() => {
     if (timer && !activeTimer) setTimer(null)
   }, [timer, activeTimer])
+  // Keep expiry feedback at page level too: reordering a card must not vibrate twice.
+  const notifiedTimer = useRef<number | null>(null)
+  const timerFinished = !!activeTimer && elapsedMs(activeTimer.clock, now.getTime(), activeTimer.target ?? MAX_TIMER_SECONDS) >= (activeTimer.target ?? MAX_TIMER_SECONDS) * 1000
+  useEffect(() => {
+    if (!activeTimer || !timerFinished || conflict || notifiedTimer.current === activeTimer.startedAt) return
+    notifiedTimer.current = activeTimer.startedAt
+    if (activeTimer.target !== null && document.visibilityState === 'visible') void restEndedFeedback().catch(() => undefined)
+  }, [activeTimer, timerFinished, conflict])
 
   // Obaveštenje za kraj pauze prati tajmer: novo vreme -> novo obaveštenje. Otkazuje se samo
   // ako je pauza prekinuta pre kraja (Preskoči, ±15 s); kad istekne, obaveštenje mora da ostane.
@@ -228,10 +236,17 @@ export function ActiveWorkoutPage() {
                 showHint={index === 0}
                 update={update}
                 timer={activeTimer}
+                timerNow={now.getTime()}
+                onToggleTimer={() => {
+                  if (!activeTimer || conflict) return
+                  const at = Date.now()
+                  setTimer((current) => current?.startedAt === activeTimer.startedAt ? toggleExerciseClock(current, at) : current)
+                }}
                 timerDisabled={conflict}
                 onStartTimer={(set, target) => {
                   if (activeTimer || conflict || workout.rest) return
-                  setTimer({ ownerId: row.ownerId, workoutId: workout.id, exerciseKey: item.key, exerciseId: item.exercise.id, setKey: set.key, initialDuration: set.duration, setType: set.set_type, target, startedAt: Date.now() })
+                  const next = startExerciseTimer({ ownerId: row.ownerId, workoutId: workout.id, exerciseKey: item.key, exerciseId: item.exercise.id, setKey: set.key, initialDuration: set.duration, setType: set.set_type, target, startedAt: Date.now() })
+                  setTimer((current) => current ?? next)
                 }}
                 onCancelTimer={() => setTimer(null)}
                 onApplyTimer={(seconds) => {
@@ -285,6 +300,8 @@ function WorkoutExerciseCard({
   showHint,
   update,
   timer,
+  timerNow,
+  onToggleTimer,
   timerDisabled,
   onStartTimer,
   onCancelTimer,
@@ -301,7 +318,9 @@ function WorkoutExerciseCard({
   isLast: boolean
   showHint: boolean
   update: Update
-  timer: ExerciseTimerSelection | null
+  timer: RunningExerciseTimer | null
+  timerNow: number
+  onToggleTimer: () => void
   timerDisabled: boolean
   onStartTimer: (set: ActiveSet, target: number | null) => void
   onCancelTimer: () => void
@@ -514,7 +533,7 @@ function WorkoutExerciseCard({
       </div>
 
       {ownTimer ? (
-        <ExerciseSetTimer key={ownTimer.startedAt} target={ownTimer.target} startedAt={ownTimer.startedAt} label={labels[item.sets.findIndex((s) => s.key === ownTimer.setKey)]} unilateral={!!exercise.unilateral} disabled={timerDisabled} onApply={onApplyTimer} onCancel={onCancelTimer} />
+        <ExerciseSetTimer key={ownTimer.startedAt} target={ownTimer.target} clock={ownTimer.clock} now={timerNow} onToggle={onToggleTimer} label={labels[item.sets.findIndex((s) => s.key === ownTimer.setKey)]} unilateral={!!exercise.unilateral} disabled={timerDisabled} onApply={onApplyTimer} onCancel={onCancelTimer} />
       ) : nextTimedSet && nextTimerTarget !== undefined && !timer && (
         <Button type="button" variant="secondary" className="mt-3 w-full" disabled={timerDisabled || !!workout.rest} onClick={() => onStartTimer(nextTimedSet, nextTimerTarget)}>
           {t(nextTimerTarget === null ? 'workout.exerciseTimer.startStopwatch' : 'workout.exerciseTimer.startCountdown', { n: labels[nextTimedIndex], time: nextTimerTarget === null ? '' : formatDuration(nextTimerTarget) })}
