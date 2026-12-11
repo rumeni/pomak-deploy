@@ -41,6 +41,8 @@ import { loadPrevious } from './previous'
 import { cancelRestEnd, restEndedFeedback, restNotificationAction, scheduleRestEnd } from './restNotification'
 import { usePersistentWorkout } from './store'
 import { ConfirmSetsHint } from './ConfirmSetsHint'
+import { ExerciseSetTimer } from './ExerciseSetTimer'
+import { applyExerciseTime, supportsExerciseTimer, timerSet, timerTarget, type ExerciseTimerSelection } from './exerciseTimer'
 import { useQueryClient } from '@tanstack/react-query'
 import type { CoachDashboard } from '../coach/api'
 import { useMyInstructions } from '../coach/inboxApi'
@@ -76,6 +78,11 @@ export function ActiveWorkoutPage() {
   const [finishCheck, setFinishCheck] = useState<string | null>(null)
   const now = useNow()
   const workout = row?.workout
+  const [timer, setTimer] = useState<ExerciseTimerSelection | null>(null)
+  const activeTimer = timer && row?.ownerId === timer.ownerId && timerSet(workout, timer) ? timer : null
+  useEffect(() => {
+    if (timer && !activeTimer) setTimer(null)
+  }, [timer, activeTimer])
 
   // Obaveštenje za kraj pauze prati tajmer: novo vreme -> novo obaveštenje. Otkazuje se samo
   // ako je pauza prekinuta pre kraja (Preskoči, ±15 s); kad istekne, obaveštenje mora da ostane.
@@ -189,9 +196,9 @@ export function ActiveWorkoutPage() {
       {conflictAlert}
       <ScreenHeader
         title={workout.name}
-        onBack={() => navigate('/trening')}
+        onBack={() => { setTimer(null); navigate('/trening') }}
         action={
-          <Button className="min-h-10 px-4 text-sm" onClick={() => (unconfirmedWithValues(workout) > 0 ? setFinishCheck(workout.id) : setFinishId(workout.id))}>
+          <Button className="min-h-10 px-4 text-sm" onClick={() => { setTimer(null); if (unconfirmedWithValues(workout) > 0) setFinishCheck(workout.id); else setFinishId(workout.id) }}>
             {t('workout.finish')}
           </Button>
         }
@@ -203,7 +210,7 @@ export function ActiveWorkoutPage() {
 
       <div className="mx-auto flex max-w-xl flex-col gap-3 p-4">
         <ConfirmSetsHint ownerId={row.ownerId} />
-        <ReadinessRow readiness={workout.readiness} onOpen={() => setEditingCheckIn(true)} />
+        <ReadinessRow readiness={workout.readiness} onOpen={() => { setTimer(null); setEditingCheckIn(true) }} />
         {workout.exercises.length === 0 && <p className="py-6 text-center text-muted">{t('workout.noExercises')}</p>}
         {blocks(workout.exercises).map((block) => {
           const cards = block.items.map((item, offset) => {
@@ -220,6 +227,18 @@ export function ActiveWorkoutPage() {
                 // The how-to line under the sets is the same on every card; show it once.
                 showHint={index === 0}
                 update={update}
+                timer={activeTimer}
+                timerDisabled={conflict}
+                onStartTimer={(set, target) => {
+                  if (activeTimer || conflict || workout.rest) return
+                  setTimer({ ownerId: row.ownerId, workoutId: workout.id, exerciseKey: item.key, exerciseId: item.exercise.id, setKey: set.key, initialDuration: set.duration, setType: set.set_type, target, startedAt: Date.now() })
+                }}
+                onCancelTimer={() => setTimer(null)}
+                onApplyTimer={(seconds) => {
+                  if (!activeTimer || conflict) return
+                  update((w) => applyExerciseTime(w, activeTimer, seconds))
+                  setTimer(null)
+                }}
                 onReplace={() => setReplaceFor(item.key)}
               />
             )
@@ -265,6 +284,11 @@ function WorkoutExerciseCard({
   isLast,
   showHint,
   update,
+  timer,
+  timerDisabled,
+  onStartTimer,
+  onCancelTimer,
+  onApplyTimer,
   onReplace,
 }: {
   workout: ActiveWorkout
@@ -277,6 +301,11 @@ function WorkoutExerciseCard({
   isLast: boolean
   showHint: boolean
   update: Update
+  timer: ExerciseTimerSelection | null
+  timerDisabled: boolean
+  onStartTimer: (set: ActiveSet, target: number | null) => void
+  onCancelTimer: () => void
+  onApplyTimer: (seconds: number) => void
   onReplace: () => void
 }) {
   const { t } = useTranslation()
@@ -300,6 +329,10 @@ function WorkoutExerciseCard({
     return [...acc, s.set_type === 'warmup' ? warmup : String(done + 1)]
   }, [])
 
+  const nextTimedIndex = supportsExerciseTimer(item) ? item.sets.findIndex((s) => !s.done) : -1
+  const nextTimedSet = item.sets[nextTimedIndex]
+  const nextTimerTarget = nextTimedSet ? timerTarget(nextTimedSet, previousSet(workout, item, nextTimedIndex)?.duration_seconds) : undefined
+  const ownTimer = timer?.exerciseKey === item.key ? timer : null
   const fields = inputFields(m, exercise.load_mode === 'per_side', t, exercise.unilateral)
   const plan = planSummary(item)
   // Where the grey weight comes from, per row, when the plan prescribes RPE instead of a weight.
@@ -479,6 +512,14 @@ function WorkoutExerciseCard({
           )
         })}
       </div>
+
+      {ownTimer ? (
+        <ExerciseSetTimer key={ownTimer.startedAt} target={ownTimer.target} startedAt={ownTimer.startedAt} label={labels[item.sets.findIndex((s) => s.key === ownTimer.setKey)]} unilateral={!!exercise.unilateral} disabled={timerDisabled} onApply={onApplyTimer} onCancel={onCancelTimer} />
+      ) : nextTimedSet && nextTimerTarget !== undefined && !timer && (
+        <Button type="button" variant="secondary" className="mt-3 w-full" disabled={timerDisabled || !!workout.rest} onClick={() => onStartTimer(nextTimedSet, nextTimerTarget)}>
+          {t(nextTimerTarget === null ? 'workout.exerciseTimer.startStopwatch' : 'workout.exerciseTimer.startCountdown', { n: labels[nextTimedIndex], time: nextTimerTarget === null ? '' : formatDuration(nextTimerTarget) })}
+        </Button>
+      )}
 
       {error && (
         <p role="alert" className="mt-2 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">

@@ -287,7 +287,7 @@ function parseDistance(text: string): number | null {
   return metres
 }
 
-function parseSeconds(text: string): number | null {
+export function parseSeconds(text: string): number | null {
   const t = text.trim()
   if (!t) return null
   if (!/^\d+(:\d{1,2}){0,2}$/.test(t)) throw new SetInputError('workout.errors.invalidDuration')
