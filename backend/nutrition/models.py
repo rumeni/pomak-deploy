@@ -15,6 +15,7 @@ class Food(TimeStampedModel):
 
     class Source(models.TextChoices):
         USDA = 'usda', 'USDA FoodData Central'
+        EXPERT = 'expert', _('Expert food table')
         CUSTOM = 'custom', _('Custom')
         # Recept: vrednosti na 100 g se računaju iz sastojaka i mase gotovog jela (nutrition.recipes).
         RECIPE = 'recipe', _('Recipe')
@@ -40,6 +41,10 @@ class Food(TimeStampedModel):
     aliases = models.CharField(max_length=300, blank=True)
     search_name = models.CharField(max_length=1300, editable=False, db_index=True)
     state = models.CharField(max_length=10, choices=State.choices, default=State.NA)
+
+    # A legacy cooked entry remains addressable by saved meals and diary history.
+    catalog_hidden = models.BooleanField(default=False)
+    category = models.CharField(max_length=20, blank=True, default='', choices=[('meat', 'Meat'), ('fish', 'Fish and seafood'), ('deli', 'Deli meats'), ('dairy', 'Dairy'), ('grains', 'Grains'), ('vegetables', 'Vegetables'), ('fruit', 'Fruit'), ('legumes', 'Legumes'), ('nuts', 'Nuts and seeds'), ('fats', 'Oils and fats'), ('other', 'Other foods and additions')], db_index=True)
 
     kcal = models.DecimalField(max_digits=6, decimal_places=1)
     protein_g = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)

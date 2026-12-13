@@ -8,6 +8,7 @@ import { useUnsavedWarning } from '../../lib/useUnsavedWarning'
 import { formatDecimal, parseDecimal } from '../../lib/format'
 import { useDebounced } from '../../lib/useDebounced'
 import { uuid } from '../../lib/uuid'
+import { FoodCategories } from './FoodCategories'
 import { useDeleteFood, useFoods, useRecipe, useSaveRecipe, type Food, type Recipe, type RecipeBody } from './api'
 import { MacroLine } from './MacroLine'
 import { previewRecipe, recipeIngredientsUnchanged } from './recipe'
@@ -230,9 +231,10 @@ function PreviewLine({
 function IngredientSearch({ onPick, onClose }: { onPick: (food: Food) => void; onClose: () => void }) {
   const { t } = useTranslation()
   const [q, setQ] = useState('')
+  const [category, setCategory] = useState('')
   const search = useDebounced(q)
-  const { data, isLoading, isError } = useFoods(search)
-  const foods = data?.filter((f) => f.source !== 'recipe').slice(0, 20)
+  const { data, isLoading, isError } = useFoods(search, category)
+  const foods = data?.filter((f) => f.source !== 'recipe')
 
   return (
     <div className="flex flex-col gap-2 rounded-2xl bg-card p-3 shadow-sm ring-1 ring-line/60">
@@ -250,6 +252,7 @@ function IngredientSearch({ onPick, onClose }: { onPick: (food: Food) => void; o
           ✕
         </button>
       </div>
+      <FoodCategories value={category} onChange={setCategory} />
       {isLoading && <p className="py-2 text-center text-sm text-muted">{t('common.loading')}</p>}
       {isError && <p className="py-2 text-center text-sm text-danger">{t('nutrition.loadFailed')}</p>}
       {foods?.length === 0 && <p className="py-2 text-center text-sm text-muted">{t('recipe.noIngredientResults', { q: search })}</p>}

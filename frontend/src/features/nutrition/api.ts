@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import i18n from '../../i18n'
 import { api } from '../../lib/api'
@@ -15,7 +15,9 @@ export interface Food {
   id: string
   name: string
   aliases: string
-  source: 'usda' | 'custom' | 'recipe' | 'community'
+  source: 'usda' | 'expert' | 'custom' | 'recipe' | 'community'
+  category?: string
+  catalog_hidden?: boolean
   source_ref: string
   state: FoodState
   kcal: string
@@ -70,12 +72,11 @@ export function useReportFood() {
   })
 }
 
-export function useFoods(q: string) {
+export function useFoods(q: string, category = '') {
   return useQuery({
     // Nazivi zavise od jezika, pa je jezik deo ključa keša.
-    queryKey: ['foods', i18n.language, q],
-    queryFn: async () => (await api.get<Food[]>('/nutrition/foods/', { params: { q: q || undefined } })).data,
-    placeholderData: keepPreviousData,
+    queryKey: ['foods', i18n.language, q, category],
+    queryFn: async () => (await api.get<Food[]>('/nutrition/foods/', { params: { q: q || undefined, category: category || undefined } })).data,
     staleTime: 5 * 60_000,
   })
 }

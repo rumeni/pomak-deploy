@@ -31,7 +31,7 @@ class FoodDatabaseTests(APITestCase):
     def test_common_foods_come_from_usda_with_unknown_values_kept_unknown(self):
         beans = Food.objects.get(slug='red-beans-cooked')
         self.assertEqual((beans.source, beans.source_ref, float(beans.kcal)), ('usda', '175194', 127.0))
-        self.assertIn('Crveni pasulj, kuvani', self.names('crveni pasulj'))
+        self.assertNotIn('Crveni pasulj, kuvani', self.names('crveni pasulj'))
         self.assertIn('Džem/pekmez', self.names('pekmez'))
         self.assertIn('Žestoko piće 40% (rakija, vodka…)', self.names('rakija'))
         # Every value is from the USDA file; a value USDA does not have stays null, never 0.
@@ -59,7 +59,7 @@ class FoodDatabaseTests(APITestCase):
         self.assertIn('Piletina, belo meso (sirovo)', self.names('пилетина'))
         self.assertIn('Piletina, belo meso (sirovo)', self.names('ПИЛЕТИНА'))
         self.assertIn('Šargarepa', self.names('sargarepa'))
-        self.assertIn('Leblebije (kuvane)', self.names('slanutak kuvan'))
+        self.assertNotIn('Leblebije (kuvane)', self.names('slanutak kuvan'))
         self.assertIn('Chicken breast (raw)', self.names('chicken breast', HTTP_ACCEPT_LANGUAGE='en'))
 
     def test_portion_names_follow_language(self):

@@ -59,6 +59,13 @@ class FoodViewSet(
 
     def get_queryset(self):
         qs = Food.visible_to(self.request.user).filter(archived_at__isnull=True).prefetch_related('portions')
+        if getattr(self, 'action', None) == 'list':
+            qs = qs.filter(catalog_hidden=False)
+            category = self.request.query_params.get('category', '')
+            if category:
+                if category not in dict(Food._meta.get_field('category').choices):
+                    raise ValidationError({'category': _('Invalid category.')})
+                qs = qs.filter(category=category)
         query = self.request.query_params.get('q', '').strip()
         if BARCODE_RE.fullmatch(query):
             # Typed or scanned barcode: the product itself.
@@ -218,7 +225,7 @@ class RecentFoodsView(APIView):
 
     def get(self, request):
         portions = {}
-        visible = Food.visible_to(request.user).filter(archived_at__isnull=True)
+        visible = Food.visible_to(request.user).filter(archived_at__isnull=True, catalog_hidden=False)
         recent = MealEntry.objects.filter(owner=request.user, food__in=visible)
         for food_id, grams in recent.order_by('-created_at', '-pk').values_list('food_id', 'grams')[:200]:
             if food_id not in portions:

@@ -8,6 +8,7 @@ import { formatDecimal } from '../../lib/format'
 import { useDebounced } from '../../lib/useDebounced'
 import { mealLabel, mealSettings } from '../diary/meals'
 import type { MealKey } from '../diary/types'
+import { FoodCategories } from '../nutrition/FoodCategories'
 import { useFoods, type Food } from '../nutrition/api'
 import { isCollaborationChanged } from './access'
 import { useClientGuard } from './guard'
@@ -115,9 +116,10 @@ export function MealPlanPanel({ clientId }: { clientId: string }) {
 export function FoodSearch({ onPick, onCancel }: { onPick: (food: Food) => void; onCancel: () => void }) {
   const { t } = useTranslation()
   const [q, setQ] = useState('')
+  const [category, setCategory] = useState('')
   const search = useDebounced(q)
-  const foods = useFoods(search)
-  const shared = (foods.data ?? []).filter((food) => !food.is_custom).slice(0, 8)
+  const foods = useFoods(search, category)
+  const shared = (foods.data ?? []).filter((food) => !food.is_custom)
   return (
     <div className="mt-2 flex flex-col gap-1">
       <input
@@ -129,7 +131,8 @@ export function FoodSearch({ onPick, onCancel }: { onPick: (food: Food) => void;
         aria-label={t('nutrition.searchAria')}
         className="min-h-11 rounded-xl border border-line bg-card px-3"
       />
-      {search && shared.map((food) => (
+      <FoodCategories value={category} onChange={setCategory} />
+      {(search || category) && shared.map((food) => (
         <button key={food.id} type="button" onClick={() => onPick(food)} className="flex min-h-11 items-center justify-between gap-2 rounded-lg px-2 text-left active:bg-brand-soft">
           <span className="min-w-0 truncate">{food.name}</span>
           <span className="shrink-0 text-sm text-muted tabular-nums">{formatDecimal(Number(food.kcal))} kcal/100 g</span>
