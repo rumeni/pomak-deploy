@@ -88,7 +88,7 @@ Obrazloženje:
 - mlađi od 18 ili stariji od 80 godina;
 - trudnoća, dojenje, poremećaj ishrane ili bolest zbog koje ishranu vodi lekar (korisnik to označava pre proračuna);
 - nedostaje pol, datum rođenja, visina ili težina;
-- rezultat je ispod donje granice (predlaže se sporiji tempo);
+- rezultat je ispod donje granice (piše da toliki unos nije preporučljiv i da se korisnik posavetuje sa stručnjakom);
 - proteini i masti zajedno premašuju cilj.
 
 Takav korisnik može da unese **svoj cilj** ili (kasnije) da ga vodi trener.
@@ -129,3 +129,34 @@ The expert gave approximate beginner ranges of 3–6 months, middle through 12, 
 Use the lower of the planned-loss deficit (300 or 500 kcal) and the BMI ceiling: below 25: 300; 25 to below 30: 500 (conservative end of the 500–600 range); 30 and above: maximum 750. Thus the combined automatic rule still never exceeds 500 kcal/day. BMI alone never increases a deficit. For ages 18–19, retain a conservative 300 ceiling without assigning adult BMI categories; the existing age and target-weight checks, calorie floors and infeasible-macro guard remain. An underweight target is not recommended automatically. This precedence and the specific boundaries are implementation decisions reconciling the two expert messages, not a new clinical rule.
 
 BMI does not distinguish muscle from fat; categories remain optional. Experience is based on consistent training and nutrition, not merely elapsed time since starting. Advanced users with low current activity receive a reminder to verify their selections, not an automatically inflated activity factor. Existing manual target and diary-only workflows remain available.
+
+## msj-v5 — raspodela makroa u opsezima (odluka od 13. 12. 2026.)
+
+Predlog uvek drži udeo u kalorijama, bez obzira na aktivnost i iskustvo:
+
+| | Udeo u kalorijama | Granice u g po kg trenutne težine |
+|---|---|---|
+| Proteini | 20–30 % | muškarci 1,5–2,2; žene 1,2–1,8 |
+| Masti | 25–35 % | 0,8–1,2 (oba pola) |
+| Ugljeni hidrati | 40–55 % | ostatak; uvek više nego proteina |
+
+**Polazna tačka** (g/kg):
+- proteini po iskustvu, ne po aktivnosti: početnik 1,8 (žene 1,5), srednje napredni i napredni 2,0 (žene 1,8);
+- masti po BMI-ju: ispod 25 (i neuhranjenost) 1,0 (žene 1,2); od 25 do 28,5 uključujući obe granice 0,9 (žene 1,1);
+  preko 28,5 0,8 (žene 1,0). Planirani gubitak preko 10 kg ne menja masti.
+
+**Uklapanje** (`fit_macros`):
+1. Proteini i masti se pomeraju na najbližu vrednost u svojim granicama.
+2. Ako za ugljene hidrate ostane manje od 40 %, prvo se smanjuju masti, pa proteini, do donjih granica u g/kg.
+3. Kada procenti i g/kg ne mogu zajedno, **prednost imaju procenti**, a g/kg ide na najbližu moguću vrednost:
+   - kod velike potrošnje u odnosu na težinu 20 % proteina ili 25 % masti može biti iznad gornje granice u g/kg;
+   - kod velike telesne mase i malo kretanja 30 % proteina ili 35 % masti može biti ispod donje granice u g/kg.
+
+Grami su celi brojevi, pa udeo ugljenih hidrata može da odstupi za pola grama.
+
+Kalorije, deficit (300/500 kcal i ograničenje po BMI-ju) i donja granica kalorija su kao u `msj-v4`. Predlog se više ne
+odbija zbog raspodele makroa. Aplikacija traži `msj-v5`; starije verzije traže `msj-v4` i dobijaju `msj-v4`. Sačuvani
+ciljevi se ne menjaju.
+
+Aplikacija prikazuje samo predlog (kalorije i makroe) i napomenu, bez koeficijenata i koraka proračuna. Server uz
+sačuvan cilj i dalje beleži ulaze, metod i objašnjenje.

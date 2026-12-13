@@ -12,6 +12,7 @@ import { formatDecimal, formatShortDate, parseDecimal, toISODate } from '../../l
 import type { Me, Profile } from '../../lib/types'
 import { uuid } from '../../lib/uuid'
 import {
+  TARGET_METHOD,
   ACTIVITIES,
   estimateTarget,
   changedEstimate,
@@ -27,9 +28,9 @@ import {
   type TrainingExperience,
   type WeightMeasurement,
 } from './api'
+import { NoProposal } from './NoProposal'
 import { BmiPreview } from '../progress/BmiPreview'
 import { GoalGuidance } from './GoalGuidance'
-import { TargetExplanation } from './TargetExplanation'
 import { emptyProposal, settleProposal } from './proposalState'
 import { sourceChanged } from './sourceSnapshot'
 
@@ -191,7 +192,7 @@ function AppTargetForm({ profile, weight, onManual }: { profile: Profile; weight
         await queryClient.invalidateQueries({ queryKey: ['measurements'] })
       }
       const estimate = await estimateTarget(
-        { activity, goal, pace: goal === 'muscle_gain' ? Number(pace) : 0, special_conditions: special === 'yes', training_experience: experience, method_version: 'msj-v4', ...(goal === 'fat_loss' && targetWeightKg !== null ? { target_weight_kg: targetWeightKg } : {}) }, validFrom, config,
+        { activity, goal, pace: goal === 'muscle_gain' ? Number(pace) : 0, special_conditions: special === 'yes', training_experience: experience, method_version: TARGET_METHOD, ...(goal === 'fat_loss' && targetWeightKg !== null ? { target_weight_kg: targetWeightKg } : {}) }, validFrom, config,
       )
       if (version === calculationVersion.current) settle(version, estimate)
     } catch (e) {
@@ -208,7 +209,7 @@ function AppTargetForm({ profile, weight, onManual }: { profile: Profile; weight
     // Only the current form's proposal can be accepted. The server still computes the target.
     const expected = { method: result.method, kcal: result.kcal, protein_g: result.protein_g, carbs_g: result.carbs_g, fat_g: result.fat_g }
     try {
-      await save.mutateAsync({ validFrom, body: { mode: 'app', activity, goal, pace: goal === 'muscle_gain' ? Number(pace) : 0, special_conditions: special === 'yes', training_experience: experience, method_version: 'msj-v4', ...(goal === 'fat_loss' && targetWeightKg !== null ? { target_weight_kg: targetWeightKg } : {}), expected } })
+      await save.mutateAsync({ validFrom, body: { mode: 'app', activity, goal, pace: goal === 'muscle_gain' ? Number(pace) : 0, special_conditions: special === 'yes', training_experience: experience, method_version: TARGET_METHOD, ...(goal === 'fat_loss' && targetWeightKg !== null ? { target_weight_kg: targetWeightKg } : {}), expected } })
       if (version === calculationVersion.current) navigate('/ishrana/cilj', { replace: true })
     } catch (e) {
       if (version !== calculationVersion.current) return
@@ -272,7 +273,6 @@ function AppTargetForm({ profile, weight, onManual }: { profile: Profile; weight
       />
       {goal === 'fat_loss' && <Field label={t('target.targetWeight')} name="target_weight_kg" inputMode="decimal" value={targetWeightText} onChange={(e) => changed(setTargetWeightText)(e.target.value)} />}
       {goal && !hasPace(goal) && <GoalGuidance goal={goal} />}
-      {goal === 'fat_loss' && <p className="text-sm text-muted">{t('target.deficitGuidance')}</p>}
       {goal === 'muscle_gain' && (
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1.5 text-sm font-medium">{t('target.paceLegend')}</legend>
@@ -316,17 +316,7 @@ function AppTargetForm({ profile, weight, onManual }: { profile: Profile; weight
         </Button>
       )}
 
-      {result && !result.supported && (
-        <Card>
-          <h2 className="font-semibold">{t('target.unsupportedTitle')}</h2>
-          <p className="mt-1 text-sm">{t(`target.unsupported_${result.reason}`, { floor: result.floor })}</p>
-          <div className="mt-4">
-            <Button variant="ghost" onClick={onManual}>
-              {t('target.enterOwn')}
-            </Button>
-          </div>
-        </Card>
-      )}
+      {result && !result.supported && <NoProposal reason={result.reason} floor={result.floor} onManual={onManual} />}
 
       {result?.supported && (
         <Card>
@@ -334,18 +324,15 @@ function AppTargetForm({ profile, weight, onManual }: { profile: Profile; weight
           <p className="text-3xl font-bold tabular-nums">
             {formatDecimal(result.kcal)} <span className="text-base font-medium text-muted">{t('target.kcalPerDay')}</span>
           </p>
-          <div className="mt-3">
-            <TargetExplanation
-              kcal={result.kcal}
-              protein={result.protein_g}
-              carbs={result.carbs_g}
-              fat={result.fat_g}
-              inputs={result.inputs}
-              explanation={result.explanation}
-            />
-          </div>
+          <dl className="mt-3 text-sm">
+            {([['protein', result.protein_g], ['carbs', result.carbs_g], ['fat', result.fat_g]] as const).map(([macro, grams]) => (
+              <div key={macro} className="flex justify-between gap-3 border-b border-line py-2 last:border-0">
+                <dt className="text-muted">{t(`nutrition.${macro}`)}</dt>
+                <dd className="font-semibold tabular-nums">{grams === null ? '–' : `${formatDecimal(grams)} g`}</dd>
+              </div>
+            ))}
+          </dl>
           <p className="mt-3 rounded-xl bg-brand-soft p-3 text-sm text-brand-dark">{t('target.estimateNote')}</p>
-          <p className="mt-2 text-xs text-muted">{t('target.methodNote', { method: result.method })}</p>
           <div className="mt-4 flex flex-col gap-2">
             <Button onClick={() => void accept()} disabled={pending || save.isPending}>
               {save.isPending ? t('common.saving') : t('target.accept', { date: formatShortDate(validFrom) })}
