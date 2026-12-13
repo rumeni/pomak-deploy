@@ -39,6 +39,15 @@ afterEach(() => {
 })
 
 describe('recent food freshness', () => {
+  it('filters all hidden legacy USDA records without losing personal cooked foods', async () => {
+    const { mergeRecentFoods, isSelectableRecentFood } = await import('./store')
+    const excluded = ['171890', '173227', '170317', '170118'].map((source_ref, i) => ({ id: `old-${i}`, source: 'usda', state: 'prepared', source_ref }))
+    const cooked = { id: 'cooked', source: 'usda', state: 'cooked' }
+    const personal = { id: 'own', source: 'custom', state: 'cooked' }
+    const local = [...excluded, cooked, personal] as never[]
+    expect(local.filter(isSelectableRecentFood)).toEqual([personal])
+    expect(mergeRecentFoods(local, [])).toEqual([personal])
+  })
   it('uses current server nutrition for an older locally recent food, without losing recency order', async () => {
     const { mergeRecentFoods } = await import('./store')
     const old = { id: 'a', name: 'Bread', kcal: '250' }

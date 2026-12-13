@@ -29,6 +29,9 @@ from .serializers import (
 MAX_PREVIOUS_LOOKUP = 50
 
 
+from training.data.kal_catalog import matches as kal_category_matches
+
+
 class ExerciseViewSet(
     IdempotentCreateMixin, SharedLibraryMixin, mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.CreateModelMixin,
     mixins.UpdateModelMixin, mixins.DestroyModelMixin, viewsets.GenericViewSet,
@@ -44,8 +47,13 @@ class ExerciseViewSet(
     def get_queryset(self):
         qs = Exercise.visible_to(self.request.user).filter(archived_at__isnull=True)
         params = self.request.query_params
-        if muscle := params.get('muscle'):
-            qs = qs.filter(muscle=muscle)
+        muscle = params.get('muscle', '')
+        focus = params.get('focus', '')
+        joint = params.get('joint', '')
+        if focus or joint:
+            qs = qs.filter(owner__isnull=True, slug__in=kal_category_matches(muscle, focus, joint))
+        elif muscle:
+            qs = qs.filter(Q(muscle=muscle) | Q(owner__isnull=True, slug__in=kal_category_matches(muscle)))
         if equipment := params.get('equipment'):
             qs = qs.filter(equipment=equipment)
         return search_and_order(qs, params.get('q', ''))

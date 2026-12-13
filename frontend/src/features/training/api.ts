@@ -36,6 +36,7 @@ export interface Exercise {
   /** Done one side at a time: reps (or time) entered per side, shown "10 + 10". Missing before T6. */
   unilateral?: boolean
   muscle: Muscle
+  kal_categories?: { muscle: Muscle; focus: string; source_joint: string; joint: string }[]
   instructions: string
   is_custom: boolean
   /** The client's copy of a coach's private exercise: that coach's name. Empty or missing otherwise. */
@@ -84,12 +85,12 @@ export interface RoutinePayload {
 
 export type NewExercise = Pick<Exercise, 'name' | 'equipment' | 'measurement' | 'muscle' | 'load_mode' | 'unilateral'> & { id?: string }
 
-export function useExercises(q: string, muscle: Muscle | '') {
+export function useExercises(q: string, muscle: Muscle | '', focus = '', joint = '') {
   return useQuery({
     // Nazivi vežbi zavise od jezika, pa je jezik deo ključa keša.
-    queryKey: ['exercises', i18n.language, q, muscle],
+    queryKey: ['exercises', i18n.language, q, muscle, focus, joint],
     queryFn: async () =>
-      (await api.get<Exercise[]>('/training/exercises/', { params: { q: q || undefined, muscle: muscle || undefined } })).data,
+      (await api.get<Exercise[]>('/training/exercises/', { params: { q: q || undefined, muscle: muscle || undefined, focus: focus || undefined, joint: joint || undefined } })).data,
     placeholderData: keepPreviousData,
     staleTime: 5 * 60_000,
   })

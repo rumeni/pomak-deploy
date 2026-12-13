@@ -23,6 +23,9 @@ export function ExerciseInfoSheet({ exercise, onClose }: { exercise: Exercise; o
   }, [onClose])
 
   const chips = [t(`muscle.${exercise.muscle}`), t(`equipment.${exercise.equipment}`), t(`measurement.${exercise.measurement}`)]
+  const categories = exercise.kal_categories ?? []
+  chips.push(...new Set(categories.map((c) => t('kalExercises.' + c.focus))))
+  chips.push(...new Set(categories.map((c) => t('kalExercises.' + c.joint))))
   if (exercise.unilateral) chips.push(t('newExercise.unilateral'))
   if (exercise.coach_name) chips.push(t('picker.fromCoach', { name: exercise.coach_name }))
   return (

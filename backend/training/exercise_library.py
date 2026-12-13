@@ -365,3 +365,10 @@ from training.data.kal_variants import VARIANTS as KAL_VARIANTS
 EXERCISES.extend((v['slug'], v['name'], v['aliases'], v['equipment'], v['measurement'], v['muscle'], v['load_mode']) for v in KAL_VARIANTS)
 NAMES_EN.update({v['slug']: v['name_en'] for v in KAL_VARIANTS})
 UNILATERAL.update(v['slug'] for v in KAL_VARIANTS if v['unilateral'])
+
+# Full expert exercise list, seeded additively by migration 0022.
+from training.data.kal_catalog import VARIANTS as KAL_FULL_VARIANTS
+
+EXERCISES.extend((v['slug'], v['name'], v['aliases'], v['equipment'], v['measurement'], v['muscle'], v['load_mode']) for v in KAL_FULL_VARIANTS)
+NAMES_EN.update({v['slug']: v['name_en'] for v in KAL_FULL_VARIANTS})
+UNILATERAL.update(v['slug'] for v in KAL_FULL_VARIANTS if v['unilateral'])
