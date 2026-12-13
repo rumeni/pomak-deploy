@@ -480,7 +480,7 @@ export const sr = {
     unsupported_age: 'Automatski predlog je namenjen odraslima od 18 do 80 godina. Možeš da uneseš svoj cilj, najbolje uz savet stručnjaka.',
     unsupported_special_conditions: 'U ovoj situaciji su potrebe drugačije i treba ih proceniti stručnjak. Možeš da uneseš cilj koji ti je on preporučio.',
     unsupported_missing: 'Nedostaju podaci za proračun.',
-    unsupported_below_floor: 'Proračun daje manje od {{floor}} kcal dnevno, što bez stručnog nadzora nije preporučljivo. Izaberi sporiji tempo ili unesi svoj cilj.',
+    unsupported_below_floor: 'Proračun daje manje od {{floor}} kcal dnevno. Toliki unos nije preporučljiv. Posavetuj se sa stručnjakom.',
     unsupported_macros: 'Zadate kalorije ne omogućavaju preporučenu raspodelu makroa. Proveri podatke ili postavi individualni cilj uz stručnu pomoć.',
     manualIntro: 'Upiši kalorije; makroi nisu obavezni. Aplikacija ih neće menjati.',
     kcalField: 'Kalorije (kcal)',

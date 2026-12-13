@@ -473,7 +473,7 @@ export const en = {
     unsupported_age: 'The automatic estimate is meant for adults aged 18 to 80. You can enter your own target, ideally with professional advice.',
     unsupported_special_conditions: 'In this situation your needs are different and should be assessed by a professional. You can enter the target they recommended.',
     unsupported_missing: 'Some data needed for the calculation is missing.',
-    unsupported_below_floor: 'The calculation gives less than {{floor}} kcal per day, which is not advisable without professional supervision. Choose a slower pace or enter your own target.',
+    unsupported_below_floor: 'The calculation gives less than {{floor}} kcal per day. Such a low intake is not recommended. Please consult a professional.',
     unsupported_macros: 'These calories do not allow the recommended macro split. Review your data or set an individual target with professional guidance.',
     manualIntro: 'Enter calories; macros are optional. The app will not change them.',
     kcalField: 'Calories (kcal)',

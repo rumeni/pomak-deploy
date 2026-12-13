@@ -28,6 +28,7 @@ import {
   type TrainingExperience,
   type WeightMeasurement,
 } from './api'
+import { NoProposal } from './NoProposal'
 import { BmiPreview } from '../progress/BmiPreview'
 import { GoalGuidance } from './GoalGuidance'
 import { emptyProposal, settleProposal } from './proposalState'
@@ -315,17 +316,7 @@ function AppTargetForm({ profile, weight, onManual }: { profile: Profile; weight
         </Button>
       )}
 
-      {result && !result.supported && (
-        <Card>
-          <h2 className="font-semibold">{t('target.unsupportedTitle')}</h2>
-          <p className="mt-1 text-sm">{t(`target.unsupported_${result.reason}`, { floor: result.floor })}</p>
-          <div className="mt-4">
-            <Button variant="ghost" onClick={onManual}>
-              {t('target.enterOwn')}
-            </Button>
-          </div>
-        </Card>
-      )}
+      {result && !result.supported && <NoProposal reason={result.reason} floor={result.floor} onManual={onManual} />}
 
       {result?.supported && (
         <Card>

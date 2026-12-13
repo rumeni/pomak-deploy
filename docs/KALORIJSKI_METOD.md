@@ -88,7 +88,7 @@ Obrazloženje:
 - mlađi od 18 ili stariji od 80 godina;
 - trudnoća, dojenje, poremećaj ishrane ili bolest zbog koje ishranu vodi lekar (korisnik to označava pre proračuna);
 - nedostaje pol, datum rođenja, visina ili težina;
-- rezultat je ispod donje granice (predlaže se sporiji tempo);
+- rezultat je ispod donje granice (piše da toliki unos nije preporučljiv i da se korisnik posavetuje sa stručnjakom);
 - proteini i masti zajedno premašuju cilj.
 
 Takav korisnik može da unese **svoj cilj** ili (kasnije) da ga vodi trener.
