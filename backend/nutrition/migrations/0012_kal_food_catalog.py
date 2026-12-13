@@ -25,7 +25,7 @@ def populate(apps, schema_editor):
         if not slug.startswith('kal-'):
             # Equivalent USDA entry: preserve original verified values and ID.
             continue
-        foods.get_or_create(slug=slug, defaults={
+        food, _created = foods.get_or_create(slug=slug, defaults={
             'source': 'expert',
             'source_ref': f"kal:2026-12-02:{row['category']}:{row['row']}",
             'name': row['name'],
@@ -36,6 +36,7 @@ def populate(apps, schema_editor):
             'category': row['category'],
             **{key: Decimal(str(row[key])) for key in ('kcal', 'protein_g', 'carbs_g', 'fat_g')},
         })
+        foods.filter(pk=food.pk, source='expert', owner__isnull=True).update(category=row['category'])
 
 
 class Migration(migrations.Migration):

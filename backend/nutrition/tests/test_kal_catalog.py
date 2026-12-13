@@ -67,3 +67,16 @@ class KalCatalogTests(APITestCase):
         food = Food.objects.create(owner=self.user, source='custom', name='Moja kuvana hrana', state='cooked', kcal=100)
         response = self.client.get('/api/nutrition/foods/', {'q': 'moja kuvana hrana'})
         self.assertIn(str(food.pk), [f['id'] for f in response.data])
+
+    def test_reapply_restores_expert_category_without_changing_id_or_values(self):
+        from importlib import import_module
+        from django.apps import apps
+
+        food = Food.objects.get(slug='kal-coconut-flour')
+        Food.objects.filter(pk=food.pk).update(category='')
+        populate = import_module('nutrition.migrations.0012_kal_food_catalog').populate
+        populate(apps, None)
+        food.refresh_from_db()
+        self.assertEqual(food.category, 'other')
+        self.assertEqual(food.kcal, Decimal('400'))
+        self.assertEqual(Food.objects.get(slug='kal-coconut-flour').pk, food.pk)

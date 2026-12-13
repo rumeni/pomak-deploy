@@ -113,7 +113,7 @@ export function AddEntryPage() {
     if (window.confirm(t('diary.deleteSavedMealConfirm', { name: saved.name }))) deleteSaved.mutate(saved.id)
   }
 
-  const list = browsing ? results.data : recent?.filter((food) => !food.catalog_hidden && !(food.source === 'usda' && food.state === 'cooked'))
+  const list = browsing ? results.data : recent
   return (
     <div className="min-h-full pb-10">
       <ScreenHeader title={t('diary.addTitle', { meal: label })} onBack={() => navigate(-1)} />
