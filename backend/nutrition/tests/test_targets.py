@@ -1,4 +1,5 @@
 import datetime
+import itertools
 
 from unittest import mock
 
@@ -141,39 +142,66 @@ class MethodTests(SimpleTestCase):
                 self.assertEqual(r['explanation']['bmi_deficit_cap'], cap)
                 self.assertEqual(r['explanation']['daily_adjustment'], -deficit)
 
-    def test_v5_fat_rate_follows_bmi_with_exact_boundaries(self):
+    def v5(self, **kwargs):
+        return targets.estimate(inputs(**{'pace': 0, 'goal': 'maintenance', 'training_experience': 'beginner', **kwargs}, method_version='msj-v5'))
+
+    def test_v5_fat_tier_boundaries(self):
         for bmi, tier in [(17, 'high'), (24.99, 'high'), (25, 'middle'), (28.5, 'middle'), (28.51, 'low'), (40, 'low')]:
             self.assertEqual(targets.fat_tier(bmi), tier)
-        for sex, rates in [('male', (1.0, 0.9, 0.8)), ('female', (1.2, 1.1, 1.0))]:
-            # 200 cm: BMI = kg / 4, so 99.9 / 100 / 114 / 114.1 kg sit on both sides of each limit.
-            for weight, rate in [(72, rates[0]), (99.9, rates[0]), (100, rates[1]), (114, rates[1]), (114.1, rates[2])]:
-                for experience in ('beginner', 'intermediate', 'advanced'):
-                    with self.subTest(sex=sex, weight=weight, experience=experience):
-                        r = targets.estimate(inputs(sex=sex, height_cm=200, weight_kg=weight, goal='maintenance', pace=0,
-                                                    activity='very_active', training_experience=experience, method_version='msj-v5'))
-                        self.assertTrue(r['supported'], r)
-                        self.assertEqual(r['method'], 'msj-v5')
-                        self.assertEqual(r['explanation']['fat_g_per_kg'], rate)
-                        self.assertEqual(r['fat_g'], targets.round_half_up(weight * rate))
 
-    def test_v5_protein_follows_experience_and_not_activity(self):
-        for sex, rates in [('male', (1.8, 2.0, 2.0)), ('female', (1.5, 1.8, 1.8))]:
-            for experience, rate in zip(('beginner', 'intermediate', 'advanced'), rates):
-                for activity in ('moderate', 'active', 'very_active'):
-                    with self.subTest(sex=sex, experience=experience, activity=activity):
-                        r = targets.estimate(inputs(sex=sex, height_cm=175, weight_kg=70, goal='maintenance', pace=0,
-                                                    activity=activity, training_experience=experience, method_version='msj-v5'))
-                        self.assertTrue(r['supported'], r)
-                        self.assertEqual((r['explanation']['protein_g_per_kg'], r['protein_g']), (rate, targets.round_half_up(70 * rate)))
+    def test_v5_starts_from_experience_and_bmi_when_everything_fits(self):
+        man = dict(sex='male', height_cm=180, activity='moderate')
+        self.assertEqual([self.v5(**man, weight_kg=80, training_experience=e)['protein_g'] for e in ('beginner', 'intermediate', 'advanced')], [144, 160, 160])
+        self.assertEqual([self.v5(**man, weight_kg=w)['fat_g'] for w in (80, 90, 100)], [80, 81, 84])
+        # 100 kg (BMI 30.9) starts at 80 g, which is under 25 % of 3000 kcal: raised to 25 %.
+        self.assertAlmostEqual(self.v5(**man, weight_kg=100)['explanation']['fat_share'], 0.25, places=2)
+
+    def test_v5_example_that_had_no_proposal(self):
+        r = self.v5(sex='female', birth_date=datetime.date(1996, 5, 5), valid_from=datetime.date(2026, 12, 13), height_cm=165,
+                    weight_kg=65, activity='sedentary', goal='fat_loss', target_weight_kg=60)
+        self.assertEqual((r['kcal'], r['protein_g'], r['fat_g'], r['carbs_g']), (1340, 84, 52, 134))
+        e = r['explanation']
+        self.assertEqual((e['protein_g_per_kg'], e['fat_g_per_kg'], e['bmi']), (1.29, 0.8, 23.87))
+        self.assertEqual([round(100 * e[k]) for k in ('protein_share', 'fat_share', 'carbs_share')], [25, 35, 40])
+
+    def test_v5_shares_hold_for_everyone_and_grams_per_kg_whenever_possible(self):
+        seen = {'inside': 0, 'above': 0, 'below': 0}
+        for sex, goal, activity, experience in itertools.product(('male', 'female'), targets.GOALS, targets.ACTIVITY_FACTORS, targets.V5_PROTEIN['male']):
+            for height, bmi, year in itertools.product((150, 172, 195), (18.6, 22, 25, 28.5, 33, 45), (2005, 1985, 1955)):
+                weight = round(bmi * (height / 100) ** 2, 1)
+                r = self.v5(sex=sex, goal=goal, activity=activity, training_experience=experience, height_cm=height, weight_kg=weight,
+                            birth_date=datetime.date(year, 1, 1), pace=0.5 if goal == 'muscle_gain' else 0,
+                            target_weight_kg=round(weight - 3, 1))
+                if not r['supported']:
+                    self.assertIn(r['reason'], ('below_floor', 'target_weight'))
+                    continue
+                kcal, p, f, c = r['kcal'], r['protein_g'], r['fat_g'], r['carbs_g']
+                with self.subTest(sex=sex, goal=goal, activity=activity, experience=experience, height=height, weight=weight, year=year):
+                    self.assertTrue(20 * kcal <= 400 * p <= 30 * kcal, (kcal, p))
+                    self.assertTrue(25 * kcal <= 900 * f <= 35 * kcal, (kcal, f))
+                    # Carbohydrates are the rounded remainder: up to half a gram over 55 %.
+                    self.assertTrue(40 * kcal <= 400 * c <= 55 * kcal + 200, (kcal, c))
+                    self.assertGreater(c, p)
+                    self.assertLessEqual(abs(4 * p + 9 * f + 4 * c - kcal), 2)
+                    low, high = targets.V5_PROTEIN_RANGE[sex]
+                    # Outside the g per kg range only where the share leaves no other choice.
+                    if p > high * weight:
+                        seen['above'] += 1
+                        self.assertLess(400 * (p - 1), 20 * kcal)
+                    elif p < low * weight:
+                        seen['below'] += 1
+                        self.assertGreater(400 * (p + 1), 30 * kcal)
+                    else:
+                        seen['inside'] += 1
+                    if f > 1.2 * weight:
+                        self.assertLess(900 * (f - 1), 25 * kcal)
+        self.assertTrue(all(seen.values()), seen)
 
     def test_v5_planned_loss_changes_the_deficit_but_not_the_fat_rate(self):
-        base = dict(sex='male', height_cm=180, weight_kg=90.1, activity='very_active',
-                    goal='fat_loss', pace=0, training_experience='advanced', method_version='msj-v5')
-        at = targets.estimate(inputs(**base, target_weight_kg=80.1))
-        over = targets.estimate(inputs(**base, target_weight_kg=80.0))
+        base = dict(sex='male', height_cm=180, weight_kg=90.1, activity='active', goal='fat_loss', training_experience='advanced')
+        at, over = self.v5(**base, target_weight_kg=80.1), self.v5(**base, target_weight_kg=80.0)
         self.assertEqual((at['fat_g'], over['fat_g']), (81, 81))  # BMI 27.8: 0.9 g/kg both times
         self.assertEqual((at['explanation']['daily_adjustment'], over['explanation']['daily_adjustment']), (-300, -500))
-        self.assertEqual((over['explanation']['fat_bmi_tier'], over['explanation']['bmi']), ('middle', 27.8))
         self.assertNotIn('fat_large_loss', over['explanation'])
 
     def test_revised_refuses_infeasible_split_without_reducing_macros(self):
@@ -387,11 +415,12 @@ class RevisedKalApiTests(TargetApiBase):
         endpoint = '/api/nutrition/targets/estimate/'
         body = self.app_body(goal='fat_loss', pace=0, training_experience='beginner', method_version='msj-v5', target_weight_kg=65, valid_from=FUTURE)
         result = self.client.post(endpoint, body, format='json').data
-        # Same person as in the v4 test: BMI just over 25 gives 1.1 g/kg, whatever the experience.
-        self.assertEqual((result['method'], result['fat_g'], result['explanation']['fat_bmi_tier']), ('msj-v5', 77, 'middle'))
+        self.assertEqual(result['method'], 'msj-v5')
+        self.assertLessEqual(result['explanation']['fat_share'], 0.35)
         self.assertEqual(self.client.post(endpoint, {**body, 'method_version': 'msj-v4'}, format='json').data['fat_g'], 70)
         expected = {f: result[f] for f in ('method', 'kcal', 'protein_g', 'carbs_g', 'fat_g')}
         response = self.client.put(f'/api/nutrition/targets/{FUTURE}/', {**body, 'expected': expected}, format='json')
         self.assertEqual(response.status_code, 200, response.data)
         saved = NutritionTarget.objects.get()
-        self.assertEqual((saved.method, saved.fat_g, saved.explanation['fat_g_per_kg']), ('msj-v5', 77, 1.1))
+        self.assertEqual({f: getattr(saved, f) for f in expected}, expected)
+        self.assertEqual(saved.explanation['carbs_share'], result['explanation']['carbs_share'])

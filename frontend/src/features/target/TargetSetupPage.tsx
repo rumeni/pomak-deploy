@@ -30,7 +30,6 @@ import {
 } from './api'
 import { BmiPreview } from '../progress/BmiPreview'
 import { GoalGuidance } from './GoalGuidance'
-import { TargetExplanation } from './TargetExplanation'
 import { emptyProposal, settleProposal } from './proposalState'
 import { sourceChanged } from './sourceSnapshot'
 
@@ -273,7 +272,6 @@ function AppTargetForm({ profile, weight, onManual }: { profile: Profile; weight
       />
       {goal === 'fat_loss' && <Field label={t('target.targetWeight')} name="target_weight_kg" inputMode="decimal" value={targetWeightText} onChange={(e) => changed(setTargetWeightText)(e.target.value)} />}
       {goal && !hasPace(goal) && <GoalGuidance goal={goal} />}
-      {goal === 'fat_loss' && <p className="text-sm text-muted">{t('target.deficitGuidance')}</p>}
       {goal === 'muscle_gain' && (
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1.5 text-sm font-medium">{t('target.paceLegend')}</legend>
@@ -335,18 +333,15 @@ function AppTargetForm({ profile, weight, onManual }: { profile: Profile; weight
           <p className="text-3xl font-bold tabular-nums">
             {formatDecimal(result.kcal)} <span className="text-base font-medium text-muted">{t('target.kcalPerDay')}</span>
           </p>
-          <div className="mt-3">
-            <TargetExplanation
-              kcal={result.kcal}
-              protein={result.protein_g}
-              carbs={result.carbs_g}
-              fat={result.fat_g}
-              inputs={result.inputs}
-              explanation={result.explanation}
-            />
-          </div>
+          <dl className="mt-3 text-sm">
+            {([['protein', result.protein_g], ['carbs', result.carbs_g], ['fat', result.fat_g]] as const).map(([macro, grams]) => (
+              <div key={macro} className="flex justify-between gap-3 border-b border-line py-2 last:border-0">
+                <dt className="text-muted">{t(`nutrition.${macro}`)}</dt>
+                <dd className="font-semibold tabular-nums">{grams === null ? '–' : `${formatDecimal(grams)} g`}</dd>
+              </div>
+            ))}
+          </dl>
           <p className="mt-3 rounded-xl bg-brand-soft p-3 text-sm text-brand-dark">{t('target.estimateNote')}</p>
-          <p className="mt-2 text-xs text-muted">{t('target.methodNote', { method: result.method })}</p>
           <div className="mt-4 flex flex-col gap-2">
             <Button onClick={() => void accept()} disabled={pending || save.isPending}>
               {save.isPending ? t('common.saving') : t('target.accept', { date: formatShortDate(validFrom) })}

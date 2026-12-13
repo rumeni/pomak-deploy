@@ -31,16 +31,23 @@ KAL_FAT = {
     'male': {'beginner': 0.8, 'intermediate': 0.9, 'advanced': 1.0},
     'female': {'beginner': 1.0, 'intermediate': 1.1, 'advanced': 1.2},
 }
-# msj-v5: two protein rates by experience; the activity level does not change them.
+# msj-v5: where the split starts (g per kg): protein by experience, not by activity ...
 V5_PROTEIN = {
     'male': {'beginner': 1.8, 'intermediate': 2.0, 'advanced': 2.0},
     'female': {'beginner': 1.5, 'intermediate': 1.8, 'advanced': 1.8},
 }
-# msj-v5: the same fat rates, chosen by BMI instead of experience (docs/KALORIJSKI_METOD.md).
+# ... and fat by BMI.
 BMI_FAT = {
     'male': {'high': 1.0, 'middle': 0.9, 'low': 0.8},
     'female': {'high': 1.2, 'middle': 1.1, 'low': 1.0},
 }
+# msj-v5: the ranges the split is then fitted into (docs/KALORIJSKI_METOD.md). The shares of
+# energy (%) always hold; the g per kg ranges hold whenever they fit together with the shares.
+V5_PROTEIN_RANGE = {'male': (1.5, 2.2), 'female': (1.2, 1.8)}
+V5_FAT_RANGE = (0.8, 1.2)
+V5_PROTEIN_SHARE = (20, 30)
+V5_FAT_SHARE = (25, 35)
+V5_CARBS_SHARE = (40, 55)
 EXPERIENCE_PROTEIN = {'beginner': 1.5, 'intermediate': 1.8, 'advanced': 2.0}
 EXPERIENCE_FAT_SHARE = {'male': 0.25, 'female': 0.30}
 MIN_FAT_G_PER_KG = 0.7
@@ -160,6 +167,36 @@ def fat_tier(bmi: float) -> str:
     return 'middle' if bmi <= 28.5 else 'low'
 
 
+def _gram_range(kcal: int, share: tuple, kcal_per_g: int, weight_kg: float, per_kg: tuple) -> tuple[int, int]:
+    """Whole grams inside the share of energy and, when both can hold, inside the g per kg range."""
+    low, high = -(-kcal * share[0] // (100 * kcal_per_g)), kcal * share[1] // (100 * kcal_per_g)
+    # round() first: 0.8 * 65 must not become 53 because of a binary remainder.
+    kg_low, kg_high = math.ceil(round(per_kg[0] * weight_kg, 6)), math.floor(round(per_kg[1] * weight_kg, 6))
+    if low > kg_high:
+        return low, low
+    if high < kg_low:
+        return high, high
+    return max(low, kg_low), min(high, kg_high)
+
+
+def fit_macros(kcal: int, weight_kg: float, sex: str, protein_rate: float, fat_rate: float) -> tuple[int, int, int]:
+    """msj-v5: protein, fat and carbohydrate grams that keep every share of energy in its range.
+
+    Starts from the given rates. When too little is left for carbohydrates, fat is lowered first,
+    then protein, both inside their g per kg ranges; only then fat below its g per kg range.
+    Carbohydrates are at least 40 % and protein at most 30 %, so there are always more of them.
+    """
+    protein_low, protein_high = _gram_range(kcal, V5_PROTEIN_SHARE, 4, weight_kg, V5_PROTEIN_RANGE[sex])
+    fat_low, fat_high = _gram_range(kcal, V5_FAT_SHARE, 9, weight_kg, V5_FAT_RANGE)
+    protein = min(protein_high, max(protein_low, round_half_up(weight_kg * protein_rate)))
+    fat = min(fat_high, max(fat_low, round_half_up(weight_kg * fat_rate)))
+    budget = kcal * (100 - V5_CARBS_SHARE[0]) // 100  # the most protein and fat can take together
+    fat = min(fat, max(fat_low, (budget - 4 * protein) // 9))
+    protein = min(protein, max(protein_low, (budget - 9 * fat) // 4))
+    fat = min(fat, (budget - 4 * protein) // 9)
+    return protein, fat, round_half_up((kcal - 4 * protein - 9 * fat) / 4)
+
+
 def estimate(i: Inputs) -> dict:
     """Cilj i objašnjenje svakog koraka, ili razlog zašto nema automatske preporuke."""
     if not MIN_AGE <= i.age <= MAX_AGE:
@@ -198,15 +235,21 @@ def estimate(i: Inputs) -> dict:
         by_bmi = i.method_version == BMI_FAT_METHOD
         protein_rate = (V5_PROTEIN if by_bmi else KAL_PROTEIN)[i.sex][i.training_experience]
         if by_bmi:
-            # BMI alone decides: neither the experience nor the size of the planned loss.
+            # The starting rate: BMI alone decides, neither the experience nor the planned loss.
             fat_rate = BMI_FAT[i.sex][fat_tier(bmi)]
         else:
             # v4: an intended loss over 10 kg takes precedence over the experience fat tier.
             fat_rate = KAL_FAT[i.sex]['beginner' if large_loss else i.training_experience]
-        protein = round_half_up(i.weight_kg * protein_rate)
-        fat = round_half_up(i.weight_kg * fat_rate)
-        raw_carbs = (kcal - 4 * protein - 9 * fat) / 4
-        carbs = round_half_up(raw_carbs)
+        if by_bmi:
+            protein, fat, carbs = fit_macros(kcal, i.weight_kg, i.sex, protein_rate, fat_rate)
+            raw_carbs = carbs
+            # Shown as they came out, not as they started.
+            protein_rate, fat_rate = round(protein / i.weight_kg, 2), round(fat / i.weight_kg, 2)
+        else:
+            protein = round_half_up(i.weight_kg * protein_rate)
+            fat = round_half_up(i.weight_kg * fat_rate)
+            raw_carbs = (kcal - 4 * protein - 9 * fat) / 4
+            carbs = round_half_up(raw_carbs)
         if raw_carbs < 0 or carbs <= protein or kcal > 8000 or protein > 600 or fat > 500 or carbs > 1500:
             return {'supported': False, 'reason': 'macros'}
         return {
@@ -226,7 +269,8 @@ def estimate(i: Inputs) -> dict:
                 'protein_g_per_kg': protein_rate, 'protein_weight_kg': i.weight_kg,
                 'protein_weight_adjusted': False, 'fat_g_per_kg': fat_rate,
                 'fat_weight_kg': i.weight_kg, 'fat_share': fat * 9 / kcal,
-                **({'fat_bmi_tier': fat_tier(bmi), 'bmi': math.floor(bmi * 100) / 100} if by_bmi
+                **({'bmi': math.floor(bmi * 100) / 100,
+                    'protein_share': protein * 4 / kcal, 'carbs_share': carbs * 4 / kcal} if by_bmi
                    else {'fat_large_loss': large_loss}),
                 **({'bmi_deficit_cap': bmi_cap} if bmi_cap is not None else {}),
             },

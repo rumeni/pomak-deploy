@@ -44,9 +44,6 @@ export interface Explanation {
   fat_g_per_kg?: number
   /** msj-v4 only: the lower fat rate because of a planned loss over 10 kg. */
   fat_large_loss?: boolean
-  /** msj-v5: the fat rate is chosen by BMI (below 25, 25 to 28.5, above). */
-  fat_bmi_tier?: 'high' | 'middle' | 'low'
-  bmi?: number
 }
 
 export interface TargetInputs {
