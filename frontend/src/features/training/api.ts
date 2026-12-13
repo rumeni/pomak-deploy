@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import i18n from '../../i18n'
 import { api } from '../../lib/api'
@@ -91,7 +91,6 @@ export function useExercises(q: string, muscle: Muscle | '', focus = '', joint =
     queryKey: ['exercises', i18n.language, q, muscle, focus, joint],
     queryFn: async () =>
       (await api.get<Exercise[]>('/training/exercises/', { params: { q: q || undefined, muscle: muscle || undefined, focus: focus || undefined, joint: joint || undefined } })).data,
-    placeholderData: keepPreviousData,
     staleTime: 5 * 60_000,
   })
 }

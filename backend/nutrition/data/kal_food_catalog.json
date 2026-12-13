@@ -11,7 +11,8 @@
       "kcal": 120,
       "protein_g": 22.5,
       "carbs_g": 0,
-      "fat_g": 2.6
+      "fat_g": 2.6,
+      "source_name": "Пилеће бело месо (сирово)"
     },
     {
       "category": "meat",
@@ -23,7 +24,8 @@
       "kcal": 120,
       "protein_g": 19.7,
       "carbs_g": 0,
-      "fat_g": 4.1
+      "fat_g": 4.1,
+      "source_name": "Пилећи батак без коже (сиров)"
     },
     {
       "category": "meat",
@@ -35,7 +37,8 @@
       "kcal": 121,
       "protein_g": 19.7,
       "carbs_g": 0,
-      "fat_g": 4.1
+      "fat_g": 4.1,
+      "source_name": "Пилећи карабатак (сиров)"
     },
     {
       "category": "meat",
@@ -47,7 +50,8 @@
       "kcal": 191,
       "protein_g": 17.5,
       "carbs_g": 0,
-      "fat_g": 12.8
+      "fat_g": 12.8,
+      "source_name": "Пилећа крилца (сирова)"
     },
     {
       "category": "meat",
@@ -59,7 +63,8 @@
       "kcal": 114,
       "protein_g": 20.5,
       "carbs_g": 0,
-      "fat_g": 3.6
+      "fat_g": 3.6,
+      "source_name": "Ћурећи батак (сиров)"
     },
     {
       "category": "meat",
@@ -71,7 +76,8 @@
       "kcal": 135,
       "protein_g": 29,
       "carbs_g": 0,
-      "fat_g": 1.5
+      "fat_g": 1.5,
+      "source_name": "Ћурећа прса (печена)"
     },
     {
       "category": "meat",
@@ -83,7 +89,8 @@
       "kcal": 143,
       "protein_g": 21,
       "carbs_g": 0,
-      "fat_g": 6
+      "fat_g": 6,
+      "source_name": "Свињски бут (сиров)"
     },
     {
       "category": "meat",
@@ -95,7 +102,8 @@
       "kcal": 120,
       "protein_g": 21,
       "carbs_g": 0,
-      "fat_g": 3.5
+      "fat_g": 3.5,
+      "source_name": "Свињски филе (сиров)"
     },
     {
       "category": "meat",
@@ -107,7 +115,8 @@
       "kcal": 250,
       "protein_g": 17,
       "carbs_g": 0,
-      "fat_g": 20
+      "fat_g": 20,
+      "source_name": "Свињски врат (сиров)"
     },
     {
       "category": "meat",
@@ -119,7 +128,8 @@
       "kcal": 173,
       "protein_g": 21,
       "carbs_g": 0,
-      "fat_g": 9
+      "fat_g": 9,
+      "source_name": "Свињски котлет (сиров)"
     },
     {
       "category": "meat",
@@ -131,7 +141,8 @@
       "kcal": 137,
       "protein_g": 21,
       "carbs_g": 0,
-      "fat_g": 5
+      "fat_g": 5,
+      "source_name": "Јунетина, бут (сиров)"
     },
     {
       "category": "meat",
@@ -143,7 +154,8 @@
       "kcal": 130,
       "protein_g": 22,
       "carbs_g": 0,
-      "fat_g": 4
+      "fat_g": 4,
+      "source_name": "Јунетина, бифтек (сиров)"
     },
     {
       "category": "meat",
@@ -155,7 +167,8 @@
       "kcal": 291,
       "protein_g": 18,
       "carbs_g": 0,
-      "fat_g": 24
+      "fat_g": 24,
+      "source_name": "Јунетина, ребра (сирова)"
     },
     {
       "category": "meat",
@@ -167,7 +180,8 @@
       "kcal": 120,
       "protein_g": 20,
       "carbs_g": 0,
-      "fat_g": 4
+      "fat_g": 4,
+      "source_name": "Телетина (сирова)"
     },
     {
       "category": "meat",
@@ -179,7 +193,8 @@
       "kcal": 230,
       "protein_g": 18,
       "carbs_g": 0,
-      "fat_g": 17
+      "fat_g": 17,
+      "source_name": "Јагњетина, плећка (сирова)"
     },
     {
       "category": "meat",
@@ -191,7 +206,8 @@
       "kcal": 135,
       "protein_g": 18.3,
       "carbs_g": 0,
-      "fat_g": 5.9
+      "fat_g": 5.9,
+      "source_name": "Пачје месо без коже (сирово)"
     },
     {
       "category": "deli",
@@ -203,7 +219,8 @@
       "kcal": 250,
       "protein_g": 27,
       "carbs_g": 0.5,
-      "fat_g": 16
+      "fat_g": 16,
+      "source_name": "Пршута (свињска)"
     },
     {
       "category": "deli",
@@ -215,7 +232,8 @@
       "kcal": 200,
       "protein_g": 35,
       "carbs_g": 0,
-      "fat_g": 6
+      "fat_g": 6,
+      "source_name": "Говеђа пршута"
     },
     {
       "category": "deli",
@@ -227,7 +245,8 @@
       "kcal": 350,
       "protein_g": 20,
       "carbs_g": 0.5,
-      "fat_g": 30
+      "fat_g": 30,
+      "source_name": "Свињски врат (сушени)"
     },
     {
       "category": "deli",
@@ -239,7 +258,8 @@
       "kcal": 180,
       "protein_g": 32,
       "carbs_g": 1,
-      "fat_g": 5
+      "fat_g": 5,
+      "source_name": "Сушена печеница"
     },
     {
       "category": "deli",
@@ -251,7 +271,8 @@
       "kcal": 650,
       "protein_g": 8,
       "carbs_g": 0.5,
-      "fat_g": 68
+      "fat_g": 68,
+      "source_name": "Сушена сланина"
     },
     {
       "category": "deli",
@@ -263,7 +284,8 @@
       "kcal": 450,
       "protein_g": 12,
       "carbs_g": 0.5,
-      "fat_g": 45
+      "fat_g": 45,
+      "source_name": "Панчета"
     },
     {
       "category": "deli",
@@ -275,7 +297,8 @@
       "kcal": 450,
       "protein_g": 22,
       "carbs_g": 2,
-      "fat_g": 38
+      "fat_g": 38,
+      "source_name": "Кулен"
     },
     {
       "category": "deli",
@@ -287,7 +310,8 @@
       "kcal": 650,
       "protein_g": 30,
       "carbs_g": 0,
-      "fat_g": 60
+      "fat_g": 60,
+      "source_name": "Чварци"
     },
     {
       "category": "deli",
@@ -299,7 +323,8 @@
       "kcal": 220,
       "protein_g": 40,
       "carbs_g": 0,
-      "fat_g": 6
+      "fat_g": 6,
+      "source_name": "Сушена говедина"
     },
     {
       "category": "deli",
@@ -311,7 +336,8 @@
       "kcal": 145,
       "protein_g": 22,
       "carbs_g": 1,
-      "fat_g": 5
+      "fat_g": 5,
+      "source_name": "Шунка"
     },
     {
       "category": "deli",
@@ -323,7 +349,8 @@
       "kcal": 105,
       "protein_g": 18,
       "carbs_g": 2,
-      "fat_g": 2
+      "fat_g": 2,
+      "source_name": "Пилећа шунка"
     },
     {
       "category": "deli",
@@ -335,7 +362,8 @@
       "kcal": 110,
       "protein_g": 20,
       "carbs_g": 2,
-      "fat_g": 2
+      "fat_g": 2,
+      "source_name": "Ћурећа шунка"
     },
     {
       "category": "deli",
@@ -347,7 +375,8 @@
       "kcal": 110,
       "protein_g": 22,
       "carbs_g": 1,
-      "fat_g": 2
+      "fat_g": 2,
+      "source_name": "Пилећа прса (димљена)"
     },
     {
       "category": "deli",
@@ -359,7 +388,8 @@
       "kcal": 115,
       "protein_g": 23,
       "carbs_g": 1,
-      "fat_g": 2
+      "fat_g": 2,
+      "source_name": "Ћурећа прса (димљена)"
     },
     {
       "category": "deli",
@@ -371,7 +401,8 @@
       "kcal": 160,
       "protein_g": 29,
       "carbs_g": 0,
-      "fat_g": 5
+      "fat_g": 5,
+      "source_name": "Свињска печеница"
     },
     {
       "category": "deli",
@@ -383,7 +414,8 @@
       "kcal": 140,
       "protein_g": 28,
       "carbs_g": 0,
-      "fat_g": 3
+      "fat_g": 3,
+      "source_name": "Говеђа печеница"
     },
     {
       "category": "deli",
@@ -395,7 +427,8 @@
       "kcal": 450,
       "protein_g": 22,
       "carbs_g": 1,
-      "fat_g": 40
+      "fat_g": 40,
+      "source_name": "Чајна кобасица"
     },
     {
       "category": "deli",
@@ -407,7 +440,8 @@
       "kcal": 450,
       "protein_g": 20,
       "carbs_g": 1,
-      "fat_g": 41
+      "fat_g": 41,
+      "source_name": "Сремска кобасица"
     },
     {
       "category": "deli",
@@ -419,7 +453,8 @@
       "kcal": 250,
       "protein_g": 12,
       "carbs_g": 4,
-      "fat_g": 21
+      "fat_g": 21,
+      "source_name": "Паризер"
     },
     {
       "category": "deli",
@@ -431,7 +466,8 @@
       "kcal": 190,
       "protein_g": 13,
       "carbs_g": 4,
-      "fat_g": 13
+      "fat_g": 13,
+      "source_name": "Пилећи паризер"
     },
     {
       "category": "deli",
@@ -443,7 +479,8 @@
       "kcal": 180,
       "protein_g": 14,
       "carbs_g": 3,
-      "fat_g": 12
+      "fat_g": 12,
+      "source_name": "Ћурећи паризер"
     },
     {
       "category": "deli",
@@ -455,7 +492,8 @@
       "kcal": 311,
       "protein_g": 16,
       "carbs_g": 3,
-      "fat_g": 25
+      "fat_g": 25,
+      "source_name": "Мортадела"
     },
     {
       "category": "fish",
@@ -467,7 +505,8 @@
       "kcal": 132,
       "protein_g": 28,
       "carbs_g": 0,
-      "fat_g": 1.3
+      "fat_g": 1.3,
+      "source_name": "Туњевина (сирова)"
     },
     {
       "category": "fish",
@@ -475,11 +514,12 @@
       "name": "Tunjevina u vodi (oceđena)",
       "name_en": "Tuna in water, drained",
       "slug": "tuna-canned-water",
-      "state": "raw",
+      "state": "prepared",
       "kcal": 116,
       "protein_g": 25.5,
       "carbs_g": 0,
-      "fat_g": 0.8
+      "fat_g": 0.8,
+      "source_name": "Туњевина у води (оцеђена)"
     },
     {
       "category": "fish",
@@ -487,11 +527,12 @@
       "name": "Tunjevina u ulju (oceđena)",
       "name_en": "Tuna in oil, drained",
       "slug": "tuna-canned-oil",
-      "state": "raw",
+      "state": "prepared",
       "kcal": 198,
       "protein_g": 29,
       "carbs_g": 0,
-      "fat_g": 8
+      "fat_g": 8,
+      "source_name": "Туњевина у уљу (оцеђена)"
     },
     {
       "category": "fish",
@@ -503,7 +544,8 @@
       "kcal": 208,
       "protein_g": 20.4,
       "carbs_g": 0,
-      "fat_g": 13.4
+      "fat_g": 13.4,
+      "source_name": "Лосос (сирови)"
     },
     {
       "category": "fish",
@@ -515,7 +557,8 @@
       "kcal": 205,
       "protein_g": 18.6,
       "carbs_g": 0,
-      "fat_g": 13.9
+      "fat_g": 13.9,
+      "source_name": "Скуша (сирова)"
     },
     {
       "category": "fish",
@@ -527,7 +570,8 @@
       "kcal": 208,
       "protein_g": 20.4,
       "carbs_g": 0,
-      "fat_g": 11.5
+      "fat_g": 11.5,
+      "source_name": "Сардина (свежа)"
     },
     {
       "category": "fish",
@@ -539,7 +583,8 @@
       "kcal": 148,
       "protein_g": 20.8,
       "carbs_g": 0,
-      "fat_g": 6.6
+      "fat_g": 6.6,
+      "source_name": "Пастрмка (сирова)"
     },
     {
       "category": "fish",
@@ -551,7 +596,8 @@
       "kcal": 86,
       "protein_g": 16.6,
       "carbs_g": 0,
-      "fat_g": 2.2
+      "fat_g": 2.2,
+      "source_name": "Ослић (сирови)"
     },
     {
       "category": "fish",
@@ -563,7 +609,8 @@
       "kcal": 127,
       "protein_g": 17.8,
       "carbs_g": 0,
-      "fat_g": 5.6
+      "fat_g": 5.6,
+      "source_name": "Шаран (сирови)"
     },
     {
       "category": "fish",
@@ -575,7 +622,8 @@
       "kcal": 97,
       "protein_g": 18.4,
       "carbs_g": 0,
-      "fat_g": 2
+      "fat_g": 2,
+      "source_name": "Бранцин (сирови)"
     },
     {
       "category": "fish",
@@ -587,7 +635,8 @@
       "kcal": 96,
       "protein_g": 20,
       "carbs_g": 0,
-      "fat_g": 1.2
+      "fat_g": 1.2,
+      "source_name": "Орада (сирова)"
     },
     {
       "category": "fish",
@@ -599,7 +648,8 @@
       "kcal": 92,
       "protein_g": 15.6,
       "carbs_g": 3.1,
-      "fat_g": 1.4
+      "fat_g": 1.4,
+      "source_name": "Лигње (сирове)"
     },
     {
       "category": "fish",
@@ -611,7 +661,8 @@
       "kcal": 85,
       "protein_g": 20.1,
       "carbs_g": 0.2,
-      "fat_g": 0.5
+      "fat_g": 0.5,
+      "source_name": "Шкампи (сирови)"
     },
     {
       "category": "fish",
@@ -623,7 +674,8 @@
       "kcal": 86,
       "protein_g": 11.9,
       "carbs_g": 3.7,
-      "fat_g": 2.2
+      "fat_g": 2.2,
+      "source_name": "Дагње (сирове)"
     },
     {
       "category": "fish",
@@ -635,7 +687,8 @@
       "kcal": 82,
       "protein_g": 14.9,
       "carbs_g": 2.2,
-      "fat_g": 1
+      "fat_g": 1,
+      "source_name": "Хоботница (сирова)"
     },
     {
       "category": "dairy",
@@ -647,7 +700,8 @@
       "kcal": 35,
       "protein_g": 3.4,
       "carbs_g": 5,
-      "fat_g": 0.5
+      "fat_g": 0.5,
+      "source_name": "Млеко 0,5% мм"
     },
     {
       "category": "dairy",
@@ -659,7 +713,8 @@
       "kcal": 46,
       "protein_g": 3.4,
       "carbs_g": 4.9,
-      "fat_g": 1.5
+      "fat_g": 1.5,
+      "source_name": "Млеко 1,5% мм"
     },
     {
       "category": "dairy",
@@ -671,7 +726,8 @@
       "kcal": 58,
       "protein_g": 3.3,
       "carbs_g": 4.7,
-      "fat_g": 2.8
+      "fat_g": 2.8,
+      "source_name": "Млеко 2,8% мм"
     },
     {
       "category": "dairy",
@@ -683,7 +739,8 @@
       "kcal": 61,
       "protein_g": 3.2,
       "carbs_g": 4.7,
-      "fat_g": 3.2
+      "fat_g": 3.2,
+      "source_name": "Млеко 3,2% мм"
     },
     {
       "category": "dairy",
@@ -695,7 +752,8 @@
       "kcal": 41,
       "protein_g": 3.4,
       "carbs_g": 4.7,
-      "fat_g": 1
+      "fat_g": 1,
+      "source_name": "Кефир 1% мм"
     },
     {
       "category": "dairy",
@@ -707,7 +765,8 @@
       "kcal": 56,
       "protein_g": 3.3,
       "carbs_g": 4.5,
-      "fat_g": 2.8
+      "fat_g": 2.8,
+      "source_name": "Кефир 2,8% мм"
     },
     {
       "category": "dairy",
@@ -719,7 +778,8 @@
       "kcal": 63,
       "protein_g": 11,
       "carbs_g": 4,
-      "fat_g": 0.2
+      "fat_g": 0.2,
+      "source_name": "Скир (обичан)"
     },
     {
       "category": "dairy",
@@ -731,7 +791,8 @@
       "kcal": 82,
       "protein_g": 11,
       "carbs_g": 3.4,
-      "fat_g": 2
+      "fat_g": 2,
+      "source_name": "Посни сир"
     },
     {
       "category": "dairy",
@@ -743,7 +804,8 @@
       "kcal": 98,
       "protein_g": 11,
       "carbs_g": 3,
-      "fat_g": 4.5
+      "fat_g": 4.5,
+      "source_name": "Млади сир"
     },
     {
       "category": "dairy",
@@ -755,7 +817,8 @@
       "kcal": 265,
       "protein_g": 14.2,
       "carbs_g": 3.9,
-      "fat_g": 21.5
+      "fat_g": 21.5,
+      "source_name": "Фета сир"
     },
     {
       "category": "dairy",
@@ -767,7 +830,8 @@
       "kcal": 280,
       "protein_g": 28,
       "carbs_g": 3.1,
-      "fat_g": 17
+      "fat_g": 17,
+      "source_name": "Моцарела"
     },
     {
       "category": "dairy",
@@ -779,7 +843,8 @@
       "kcal": 431,
       "protein_g": 38,
       "carbs_g": 4.1,
-      "fat_g": 29
+      "fat_g": 29,
+      "source_name": "Пармезан"
     },
     {
       "category": "dairy",
@@ -791,7 +856,8 @@
       "kcal": 356,
       "protein_g": 25,
       "carbs_g": 2.2,
-      "fat_g": 27.4
+      "fat_g": 27.4,
+      "source_name": "Гауда сир"
     },
     {
       "category": "dairy",
@@ -803,7 +869,8 @@
       "kcal": 135,
       "protein_g": 3,
       "carbs_g": 4,
-      "fat_g": 12
+      "fat_g": 12,
+      "source_name": "Павлака 12% мм"
     },
     {
       "category": "dairy",
@@ -815,7 +882,8 @@
       "kcal": 206,
       "protein_g": 2.8,
       "carbs_g": 3.5,
-      "fat_g": 20
+      "fat_g": 20,
+      "source_name": "Павлака 20% мм"
     },
     {
       "category": "dairy",
@@ -827,7 +895,8 @@
       "kcal": 429,
       "protein_g": 4.8,
       "carbs_g": 4.1,
-      "fat_g": 42
+      "fat_g": 42,
+      "source_name": "Маскарпоне"
     },
     {
       "category": "grains",
@@ -839,7 +908,8 @@
       "kcal": 365,
       "protein_g": 7.1,
       "carbs_g": 80,
-      "fat_g": 0.7
+      "fat_g": 0.7,
+      "source_name": "Пиринач бели (сув)"
     },
     {
       "category": "grains",
@@ -851,7 +921,8 @@
       "kcal": 370,
       "protein_g": 7.5,
       "carbs_g": 77.2,
-      "fat_g": 2.7
+      "fat_g": 2.7,
+      "source_name": "Пиринач интегрални (сув)"
     },
     {
       "category": "grains",
@@ -863,7 +934,8 @@
       "kcal": 389,
       "protein_g": 16.9,
       "carbs_g": 66.3,
-      "fat_g": 6.9
+      "fat_g": 6.9,
+      "source_name": "Овсене пахуљице"
     },
     {
       "category": "grains",
@@ -875,7 +947,8 @@
       "kcal": 370,
       "protein_g": 7.1,
       "carbs_g": 79,
-      "fat_g": 1.8
+      "fat_g": 1.8,
+      "source_name": "Кукурузно брашно"
     },
     {
       "category": "grains",
@@ -887,7 +960,8 @@
       "kcal": 370,
       "protein_g": 8.1,
       "carbs_g": 79,
-      "fat_g": 1.5
+      "fat_g": 1.5,
+      "source_name": "Палента (сува)"
     },
     {
       "category": "grains",
@@ -899,7 +973,8 @@
       "kcal": 368,
       "protein_g": 14.1,
       "carbs_g": 64.2,
-      "fat_g": 6.1
+      "fat_g": 6.1,
+      "source_name": "Киноа (сува)"
     },
     {
       "category": "grains",
@@ -911,7 +986,8 @@
       "kcal": 371,
       "protein_g": 13,
       "carbs_g": 75,
-      "fat_g": 1.5
+      "fat_g": 1.5,
+      "source_name": "Тестенина (сува)"
     },
     {
       "category": "grains",
@@ -923,7 +999,8 @@
       "kcal": 376,
       "protein_g": 12.8,
       "carbs_g": 77.4,
-      "fat_g": 0.6
+      "fat_g": 0.6,
+      "source_name": "Кускус (сув)"
     },
     {
       "category": "vegetables",
@@ -935,7 +1012,8 @@
       "kcal": 18,
       "protein_g": 0.9,
       "carbs_g": 3.9,
-      "fat_g": 0.2
+      "fat_g": 0.2,
+      "source_name": "Парадајз"
     },
     {
       "category": "vegetables",
@@ -947,7 +1025,8 @@
       "kcal": 15,
       "protein_g": 0.7,
       "carbs_g": 3.6,
-      "fat_g": 0.1
+      "fat_g": 0.1,
+      "source_name": "Краставац"
     },
     {
       "category": "vegetables",
@@ -959,7 +1038,8 @@
       "kcal": 31,
       "protein_g": 1,
       "carbs_g": 6,
-      "fat_g": 0.3
+      "fat_g": 0.3,
+      "source_name": "Паприка, црвена"
     },
     {
       "category": "vegetables",
@@ -971,7 +1051,8 @@
       "kcal": 20,
       "protein_g": 0.9,
       "carbs_g": 4.6,
-      "fat_g": 0.2
+      "fat_g": 0.2,
+      "source_name": "Паприка, зелена"
     },
     {
       "category": "vegetables",
@@ -983,7 +1064,8 @@
       "kcal": 41,
       "protein_g": 0.9,
       "carbs_g": 9.6,
-      "fat_g": 0.2
+      "fat_g": 0.2,
+      "source_name": "Шаргарепа"
     },
     {
       "category": "vegetables",
@@ -995,7 +1077,8 @@
       "kcal": 17,
       "protein_g": 1.2,
       "carbs_g": 3.1,
-      "fat_g": 0.3
+      "fat_g": 0.3,
+      "source_name": "Тиквице"
     },
     {
       "category": "vegetables",
@@ -1007,7 +1090,8 @@
       "kcal": 25,
       "protein_g": 1,
       "carbs_g": 5.9,
-      "fat_g": 0.2
+      "fat_g": 0.2,
+      "source_name": "Патлиџан"
     },
     {
       "category": "vegetables",
@@ -1019,7 +1103,8 @@
       "kcal": 22,
       "protein_g": 3.1,
       "carbs_g": 3.3,
-      "fat_g": 0.3
+      "fat_g": 0.3,
+      "source_name": "Шампињони"
     },
     {
       "category": "vegetables",
@@ -1031,7 +1116,8 @@
       "kcal": 23,
       "protein_g": 2.9,
       "carbs_g": 3.6,
-      "fat_g": 0.4
+      "fat_g": 0.4,
+      "source_name": "Спанаћ"
     },
     {
       "category": "vegetables",
@@ -1043,7 +1129,8 @@
       "kcal": 15,
       "protein_g": 1.4,
       "carbs_g": 2.9,
-      "fat_g": 0.2
+      "fat_g": 0.2,
+      "source_name": "Зелена салата"
     },
     {
       "category": "vegetables",
@@ -1055,7 +1142,8 @@
       "kcal": 25,
       "protein_g": 2.6,
       "carbs_g": 3.7,
-      "fat_g": 0.7
+      "fat_g": 0.7,
+      "source_name": "Рукола"
     },
     {
       "category": "vegetables",
@@ -1067,7 +1155,8 @@
       "kcal": 25,
       "protein_g": 1.9,
       "carbs_g": 5,
-      "fat_g": 0.3
+      "fat_g": 0.3,
+      "source_name": "Карфиол"
     },
     {
       "category": "vegetables",
@@ -1079,7 +1168,8 @@
       "kcal": 49,
       "protein_g": 4.3,
       "carbs_g": 8.8,
-      "fat_g": 0.9
+      "fat_g": 0.9,
+      "source_name": "Кељ"
     },
     {
       "category": "vegetables",
@@ -1091,7 +1181,8 @@
       "kcal": 43,
       "protein_g": 3.4,
       "carbs_g": 9,
-      "fat_g": 0.3
+      "fat_g": 0.3,
+      "source_name": "Прокељ"
     },
     {
       "category": "vegetables",
@@ -1103,7 +1194,8 @@
       "kcal": 61,
       "protein_g": 1.5,
       "carbs_g": 14.2,
-      "fat_g": 0.3
+      "fat_g": 0.3,
+      "source_name": "Празилук"
     },
     {
       "category": "vegetables",
@@ -1115,7 +1207,8 @@
       "kcal": 16,
       "protein_g": 0.7,
       "carbs_g": 3.4,
-      "fat_g": 0.1
+      "fat_g": 0.1,
+      "source_name": "Ротквице"
     },
     {
       "category": "vegetables",
@@ -1127,7 +1220,8 @@
       "kcal": 96,
       "protein_g": 3.4,
       "carbs_g": 21,
-      "fat_g": 1.5
+      "fat_g": 1.5,
+      "source_name": "Кукуруз"
     },
     {
       "category": "vegetables",
@@ -1139,7 +1233,8 @@
       "kcal": 77,
       "protein_g": 2,
       "carbs_g": 17.5,
-      "fat_g": 0.1
+      "fat_g": 0.1,
+      "source_name": "Кромпир"
     },
     {
       "category": "vegetables",
@@ -1151,7 +1246,8 @@
       "kcal": 32,
       "protein_g": 1.8,
       "carbs_g": 7.3,
-      "fat_g": 0.2
+      "fat_g": 0.2,
+      "source_name": "Млади лук"
     },
     {
       "category": "vegetables",
@@ -1163,7 +1259,8 @@
       "kcal": 40,
       "protein_g": 1.1,
       "carbs_g": 9.3,
-      "fat_g": 0.1
+      "fat_g": 0.1,
+      "source_name": "Црни лук"
     },
     {
       "category": "vegetables",
@@ -1175,7 +1272,8 @@
       "kcal": 149,
       "protein_g": 6.4,
       "carbs_g": 33.1,
-      "fat_g": 0.5
+      "fat_g": 0.5,
+      "source_name": "Бели лук"
     },
     {
       "category": "fruit",
@@ -1187,7 +1285,8 @@
       "kcal": 57,
       "protein_g": 0.4,
       "carbs_g": 15.2,
-      "fat_g": 0.1
+      "fat_g": 0.1,
+      "source_name": "Крушка"
     },
     {
       "category": "fruit",
@@ -1199,7 +1298,8 @@
       "kcal": 47,
       "protein_g": 0.9,
       "carbs_g": 11.8,
-      "fat_g": 0.1
+      "fat_g": 0.1,
+      "source_name": "Поморанџа"
     },
     {
       "category": "fruit",
@@ -1211,7 +1311,8 @@
       "kcal": 53,
       "protein_g": 0.8,
       "carbs_g": 13.3,
-      "fat_g": 0.3
+      "fat_g": 0.3,
+      "source_name": "Мандарина"
     },
     {
       "category": "fruit",
@@ -1223,7 +1324,8 @@
       "kcal": 61,
       "protein_g": 1.1,
       "carbs_g": 14.7,
-      "fat_g": 0.5
+      "fat_g": 0.5,
+      "source_name": "Киви"
     },
     {
       "category": "fruit",
@@ -1235,7 +1337,8 @@
       "kcal": 30,
       "protein_g": 0.6,
       "carbs_g": 7.6,
-      "fat_g": 0.2
+      "fat_g": 0.2,
+      "source_name": "Лубеница"
     },
     {
       "category": "fruit",
@@ -1247,7 +1350,8 @@
       "kcal": 52,
       "protein_g": 1.2,
       "carbs_g": 11.9,
-      "fat_g": 0.7
+      "fat_g": 0.7,
+      "source_name": "Малина"
     },
     {
       "category": "fruit",
@@ -1259,7 +1363,8 @@
       "kcal": 43,
       "protein_g": 1.4,
       "carbs_g": 9.6,
-      "fat_g": 0.5
+      "fat_g": 0.5,
+      "source_name": "Купина"
     },
     {
       "category": "fruit",
@@ -1271,7 +1376,8 @@
       "kcal": 63,
       "protein_g": 1.1,
       "carbs_g": 16,
-      "fat_g": 0.2
+      "fat_g": 0.2,
+      "source_name": "Трешње"
     },
     {
       "category": "fruit",
@@ -1283,7 +1389,8 @@
       "kcal": 50,
       "protein_g": 1,
       "carbs_g": 12.2,
-      "fat_g": 0.3
+      "fat_g": 0.3,
+      "source_name": "Вишње"
     },
     {
       "category": "fruit",
@@ -1295,7 +1402,8 @@
       "kcal": 46,
       "protein_g": 0.7,
       "carbs_g": 11.4,
-      "fat_g": 0.3
+      "fat_g": 0.3,
+      "source_name": "Шљива"
     },
     {
       "category": "fruit",
@@ -1307,7 +1415,8 @@
       "kcal": 48,
       "protein_g": 1.4,
       "carbs_g": 11.1,
-      "fat_g": 0.4
+      "fat_g": 0.4,
+      "source_name": "Кајсија"
     },
     {
       "category": "fruit",
@@ -1319,7 +1428,8 @@
       "kcal": 29,
       "protein_g": 1.1,
       "carbs_g": 9.3,
-      "fat_g": 0.3
+      "fat_g": 0.3,
+      "source_name": "Лимун"
     },
     {
       "category": "fruit",
@@ -1331,7 +1441,8 @@
       "kcal": 30,
       "protein_g": 0.7,
       "carbs_g": 10.5,
-      "fat_g": 0.2
+      "fat_g": 0.2,
+      "source_name": "Лајм"
     },
     {
       "category": "fruit",
@@ -1343,7 +1454,8 @@
       "kcal": 60,
       "protein_g": 0.8,
       "carbs_g": 15,
-      "fat_g": 0.4
+      "fat_g": 0.4,
+      "source_name": "Манго"
     },
     {
       "category": "fruit",
@@ -1355,7 +1467,8 @@
       "kcal": 43,
       "protein_g": 0.5,
       "carbs_g": 10.8,
-      "fat_g": 0.3
+      "fat_g": 0.3,
+      "source_name": "Папаја"
     },
     {
       "category": "fruit",
@@ -1367,7 +1480,8 @@
       "kcal": 83,
       "protein_g": 1.7,
       "carbs_g": 18.7,
-      "fat_g": 1.2
+      "fat_g": 1.2,
+      "source_name": "Нар"
     },
     {
       "category": "fruit",
@@ -1379,7 +1493,8 @@
       "kcal": 74,
       "protein_g": 0.8,
       "carbs_g": 19.2,
-      "fat_g": 0.3
+      "fat_g": 0.3,
+      "source_name": "Смокве"
     },
     {
       "category": "fruit",
@@ -1391,7 +1506,8 @@
       "kcal": 354,
       "protein_g": 3.3,
       "carbs_g": 15.2,
-      "fat_g": 33.5
+      "fat_g": 33.5,
+      "source_name": "Кокос"
     },
     {
       "category": "fruit",
@@ -1403,7 +1519,8 @@
       "kcal": 42,
       "protein_g": 0.8,
       "carbs_g": 10.7,
-      "fat_g": 0.1
+      "fat_g": 0.1,
+      "source_name": "Грејпфрут"
     },
     {
       "category": "legumes",
@@ -1415,7 +1532,8 @@
       "kcal": 352,
       "protein_g": 24.6,
       "carbs_g": 63.1,
-      "fat_g": 1.1
+      "fat_g": 1.1,
+      "source_name": "Сочиво"
     },
     {
       "category": "legumes",
@@ -1427,7 +1545,8 @@
       "kcal": 378,
       "protein_g": 20.5,
       "carbs_g": 62.9,
-      "fat_g": 6
+      "fat_g": 6,
+      "source_name": "Леблебије"
     },
     {
       "category": "legumes",
@@ -1439,7 +1558,8 @@
       "kcal": 333,
       "protein_g": 23.4,
       "carbs_g": 60.3,
-      "fat_g": 0.8
+      "fat_g": 0.8,
+      "source_name": "Бели пасуљ"
     },
     {
       "category": "legumes",
@@ -1451,7 +1571,8 @@
       "kcal": 341,
       "protein_g": 21.6,
       "carbs_g": 62.4,
-      "fat_g": 1.4
+      "fat_g": 1.4,
+      "source_name": "Црни пасуљ"
     },
     {
       "category": "legumes",
@@ -1463,7 +1584,8 @@
       "kcal": 446,
       "protein_g": 36.5,
       "carbs_g": 30.2,
-      "fat_g": 19.9
+      "fat_g": 19.9,
+      "source_name": "Соја"
     },
     {
       "category": "legumes",
@@ -1475,7 +1597,8 @@
       "kcal": 352,
       "protein_g": 23.8,
       "carbs_g": 63.1,
-      "fat_g": 1.2
+      "fat_g": 1.2,
+      "source_name": "Грашак"
     },
     {
       "category": "legumes",
@@ -1487,7 +1610,8 @@
       "kcal": 358,
       "protein_g": 23.9,
       "carbs_g": 63.1,
-      "fat_g": 1.1
+      "fat_g": 1.1,
+      "source_name": "Црвено сочиво"
     },
     {
       "category": "nuts",
@@ -1499,7 +1623,8 @@
       "kcal": 654,
       "protein_g": 15.2,
       "carbs_g": 13.7,
-      "fat_g": 65.2
+      "fat_g": 65.2,
+      "source_name": "Ораси"
     },
     {
       "category": "nuts",
@@ -1511,7 +1636,8 @@
       "kcal": 628,
       "protein_g": 15,
       "carbs_g": 16.7,
-      "fat_g": 60.8
+      "fat_g": 60.8,
+      "source_name": "Лешници"
     },
     {
       "category": "nuts",
@@ -1523,7 +1649,8 @@
       "kcal": 562,
       "protein_g": 20.2,
       "carbs_g": 27.2,
-      "fat_g": 45.3
+      "fat_g": 45.3,
+      "source_name": "Пистаћи"
     },
     {
       "category": "nuts",
@@ -1535,7 +1662,8 @@
       "kcal": 567,
       "protein_g": 25.8,
       "carbs_g": 16.1,
-      "fat_g": 49.2
+      "fat_g": 49.2,
+      "source_name": "Кикирики"
     },
     {
       "category": "nuts",
@@ -1547,7 +1675,8 @@
       "kcal": 659,
       "protein_g": 14.3,
       "carbs_g": 11.7,
-      "fat_g": 67.1
+      "fat_g": 67.1,
+      "source_name": "Бразилски орах"
     },
     {
       "category": "nuts",
@@ -1559,7 +1688,8 @@
       "kcal": 718,
       "protein_g": 7.9,
       "carbs_g": 13.8,
-      "fat_g": 75.8
+      "fat_g": 75.8,
+      "source_name": "Макадамија"
     },
     {
       "category": "nuts",
@@ -1571,7 +1701,8 @@
       "kcal": 584,
       "protein_g": 20.8,
       "carbs_g": 20,
-      "fat_g": 51.5
+      "fat_g": 51.5,
+      "source_name": "Сунцокрет"
     },
     {
       "category": "nuts",
@@ -1583,7 +1714,8 @@
       "kcal": 573,
       "protein_g": 17.7,
       "carbs_g": 23.4,
-      "fat_g": 49.7
+      "fat_g": 49.7,
+      "source_name": "Сусам"
     },
     {
       "category": "nuts",
@@ -1595,7 +1727,8 @@
       "kcal": 534,
       "protein_g": 18.3,
       "carbs_g": 28.9,
-      "fat_g": 42.2
+      "fat_g": 42.2,
+      "source_name": "Ланено семе"
     },
     {
       "category": "nuts",
@@ -1607,7 +1740,8 @@
       "kcal": 525,
       "protein_g": 18,
       "carbs_g": 28.1,
-      "fat_g": 41.6
+      "fat_g": 41.6,
+      "source_name": "Мак"
     },
     {
       "category": "fats",
@@ -1619,7 +1753,8 @@
       "kcal": 884,
       "protein_g": 0,
       "carbs_g": 0,
-      "fat_g": 100
+      "fat_g": 100,
+      "source_name": "Маслиново уље"
     },
     {
       "category": "fats",
@@ -1631,7 +1766,8 @@
       "kcal": 884,
       "protein_g": 0,
       "carbs_g": 0,
-      "fat_g": 100
+      "fat_g": 100,
+      "source_name": "Сунцокретово уље"
     },
     {
       "category": "fats",
@@ -1643,7 +1779,8 @@
       "kcal": 892,
       "protein_g": 0,
       "carbs_g": 0,
-      "fat_g": 100
+      "fat_g": 100,
+      "source_name": "Кокосово уље"
     },
     {
       "category": "fats",
@@ -1655,7 +1792,8 @@
       "kcal": 884,
       "protein_g": 0,
       "carbs_g": 0,
-      "fat_g": 100
+      "fat_g": 100,
+      "source_name": "Ланено уље"
     },
     {
       "category": "fats",
@@ -1667,7 +1805,8 @@
       "kcal": 884,
       "protein_g": 0,
       "carbs_g": 0,
-      "fat_g": 100
+      "fat_g": 100,
+      "source_name": "Уље од авокада"
     },
     {
       "category": "fats",
@@ -1679,7 +1818,8 @@
       "kcal": 884,
       "protein_g": 0,
       "carbs_g": 0,
-      "fat_g": 100
+      "fat_g": 100,
+      "source_name": "Бундевино уље"
     },
     {
       "category": "fats",
@@ -1691,7 +1831,8 @@
       "kcal": 717,
       "protein_g": 0.9,
       "carbs_g": 0.1,
-      "fat_g": 81.1
+      "fat_g": 81.1,
+      "source_name": "Путер"
     },
     {
       "category": "fats",
@@ -1703,7 +1844,8 @@
       "kcal": 902,
       "protein_g": 0,
       "carbs_g": 0,
-      "fat_g": 100
+      "fat_g": 100,
+      "source_name": "Свињска маст"
     },
     {
       "category": "fats",
@@ -1715,7 +1857,8 @@
       "kcal": 717,
       "protein_g": 0.2,
       "carbs_g": 0.7,
-      "fat_g": 80.7
+      "fat_g": 80.7,
+      "source_name": "Маргарин"
     },
     {
       "category": "other",
@@ -1727,7 +1870,8 @@
       "kcal": 387,
       "protein_g": 8,
       "carbs_g": 81,
-      "fat_g": 3
+      "fat_g": 3,
+      "source_name": "Пиринчане галете"
     },
     {
       "category": "other",
@@ -1739,7 +1883,8 @@
       "kcal": 380,
       "protein_g": 8,
       "carbs_g": 80,
-      "fat_g": 2
+      "fat_g": 2,
+      "source_name": "Кукурузне галете"
     },
     {
       "category": "other",
@@ -1751,7 +1896,8 @@
       "kcal": 310,
       "protein_g": 8,
       "carbs_g": 52,
-      "fat_g": 8
+      "fat_g": 8,
+      "source_name": "Тортиља пшенична"
     },
     {
       "category": "other",
@@ -1763,7 +1909,8 @@
       "kcal": 218,
       "protein_g": 5.7,
       "carbs_g": 44.6,
-      "fat_g": 2.9
+      "fat_g": 2.9,
+      "source_name": "Тортиља кукурузна"
     },
     {
       "category": "other",
@@ -1775,7 +1922,8 @@
       "kcal": 370,
       "protein_g": 10,
       "carbs_g": 70,
-      "fat_g": 6
+      "fat_g": 6,
+      "source_name": "Мусли"
     },
     {
       "category": "other",
@@ -1787,7 +1935,8 @@
       "kcal": 299,
       "protein_g": 3.1,
       "carbs_g": 79.2,
-      "fat_g": 0.5
+      "fat_g": 0.5,
+      "source_name": "Суво грожђе"
     },
     {
       "category": "other",
@@ -1799,7 +1948,8 @@
       "kcal": 240,
       "protein_g": 2.2,
       "carbs_g": 63.9,
-      "fat_g": 0.4
+      "fat_g": 0.4,
+      "source_name": "Суве шљиве"
     },
     {
       "category": "other",
@@ -1811,7 +1961,8 @@
       "kcal": 241,
       "protein_g": 3.4,
       "carbs_g": 62.6,
-      "fat_g": 0.5
+      "fat_g": 0.5,
+      "source_name": "Суве кајсије"
     },
     {
       "category": "other",
@@ -1823,7 +1974,8 @@
       "kcal": 282,
       "protein_g": 2.5,
       "carbs_g": 75,
-      "fat_g": 0.4
+      "fat_g": 0.4,
+      "source_name": "Суве урме"
     },
     {
       "category": "other",
@@ -1835,7 +1987,8 @@
       "kcal": 325,
       "protein_g": 40.4,
       "carbs_g": 41.2,
-      "fat_g": 7.6
+      "fat_g": 7.6,
+      "source_name": "Квасац, суви"
     },
     {
       "category": "other",
@@ -1847,7 +2000,8 @@
       "kcal": 400,
       "protein_g": 20,
       "carbs_g": 60,
-      "fat_g": 13
+      "fat_g": 13,
+      "source_name": "Кокосово брашно"
     },
     {
       "category": "other",
@@ -1859,7 +2013,8 @@
       "kcal": 112,
       "protein_g": 1.3,
       "carbs_g": 25.8,
-      "fat_g": 0.2
+      "fat_g": 0.2,
+      "source_name": "Кечап"
     },
     {
       "category": "other",
@@ -1871,7 +2026,8 @@
       "kcal": 680,
       "protein_g": 1,
       "carbs_g": 0.6,
-      "fat_g": 75
+      "fat_g": 75,
+      "source_name": "Мајонез"
     },
     {
       "category": "other",
@@ -1883,7 +2039,8 @@
       "kcal": 66,
       "protein_g": 4.4,
       "carbs_g": 5.8,
-      "fat_g": 3.3
+      "fat_g": 3.3,
+      "source_name": "Сенф"
     },
     {
       "category": "other",
@@ -1895,7 +2052,8 @@
       "kcal": 588,
       "protein_g": 25.1,
       "carbs_g": 20,
-      "fat_g": 50.4
+      "fat_g": 50.4,
+      "source_name": "Кикирики путер"
     },
     {
       "category": "other",
@@ -1907,7 +2065,8 @@
       "kcal": 304,
       "protein_g": 0.3,
       "carbs_g": 82.4,
-      "fat_g": 0
+      "fat_g": 0,
+      "source_name": "Мед"
     }
   ]
 }

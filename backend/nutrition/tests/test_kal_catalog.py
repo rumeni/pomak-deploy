@@ -74,7 +74,7 @@ class KalCatalogTests(APITestCase):
 
         food = Food.objects.get(slug='kal-coconut-flour')
         Food.objects.filter(pk=food.pk).update(category='')
-        populate = import_module('nutrition.migrations.0012_kal_food_catalog').populate
+        populate = import_module('nutrition.migrations.0013_populate_kal_food_catalog').populate
         populate(apps, None)
         food.refresh_from_db()
         self.assertEqual(food.category, 'other')

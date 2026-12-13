@@ -2008,7 +2008,7 @@ export const sr = {
     dayAria: { 0: 'Ponedeljak', 1: 'Utorak', 2: 'Sreda', 3: 'Četvrtak', 4: 'Petak', 5: 'Subota', 6: 'Nedelja' },
   },
   kalExercises: {
-    "focus": "Akcenat",
+    "focus": "Akcenat iz Kalove liste",
     "joint": "Vrsta pokreta",
     "allFocuses": "Svi akcenti",
     "allJoints": "Sve vrste pokreta",

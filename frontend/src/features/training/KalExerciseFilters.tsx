@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 
 import type { Muscle } from './api'
 
-export const FOCUSES: Partial<Record<Muscle, string[]>> = {
+const FOCUSES: Partial<Record<Muscle, string[]>> = {
   chest: ['upper_chest', 'middle_chest', 'lower_chest'],
   back: ['back_width', 'back_thickness', 'lower_back'],
   shoulders: ['front_delts', 'side_delts', 'rear_delts'],

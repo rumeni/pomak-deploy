@@ -1948,7 +1948,7 @@ export const en = {
     dayAria: { 0: 'Monday', 1: 'Tuesday', 2: 'Wednesday', 3: 'Thursday', 4: 'Friday', 5: 'Saturday', 6: 'Sunday' },
   },
   kalExercises: {
-    "focus": "Focus",
+    "focus": "Focus from Kal’s list",
     "joint": "Movement type",
     "allFocuses": "All focuses",
     "allJoints": "All movement types",
