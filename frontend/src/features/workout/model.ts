@@ -65,6 +65,8 @@ export interface ActiveWorkout {
   /** Captured when the workout starts; legacy drafts may not have it. */
   utcOffsetMinutes?: number | null
   planSnapshot: Routine | null
+  /** Started from a program week: its sets, reps and weights are offered before last time's results. */
+  planFirst?: boolean
   /** Preserved when a rejected outbox session is restored for editing. */
   draftFeeling?: number | null
   draftNotes?: string
@@ -81,8 +83,9 @@ export interface ActiveWorkout {
 /** Šta treba da se unese da bi serija bila potvrđena; ključ prevoda za grešku. */
 export class SetInputError extends Error {}
 
-export function startFromRoutine(routine: Routine, previous: Record<string, PreviousPerformance>, now: Date): ActiveWorkout {
+export function startFromRoutine(routine: Routine, previous: Record<string, PreviousPerformance>, now: Date, planFirst = false): ActiveWorkout {
   return {
+    ...(planFirst ? { planFirst } : {}),
     id: uuid(),
     routineId: routine.id,
     name: routine.name,
@@ -209,16 +212,22 @@ export function suggestion(workout: ActiveWorkout, item: ActiveExercise, index: 
   const target = item.sets[index]?.target
   const fromRpe = rpeTargetWeight(workout, item, index)
   // A prescription wins over last time's numbers when the load is derived from it.
-  const weight = fromRpe ? fromRpe.weight : prev?.weight_kg ?? target?.weight_kg ?? null
-  const reps = fromRpe ? fromRpe.reps : prev?.reps ?? target?.reps_max ?? target?.reps_min ?? null
+  const planned = {
+    weight: target?.weight_kg ?? null, reps: target?.reps_max ?? target?.reps_min ?? null,
+    duration: target?.duration_seconds ?? null, distance: target?.distance_m ?? null,
+  }
+  // Last time first, then the plan (e.g. plank 0:45 from a suggested program); the other way
+  // round in a program, where the week's progression is the point.
+  const pick = <T,>(last: T | null | undefined, plan: T | null): T | null => (workout.planFirst ? plan ?? last : last ?? plan) ?? null
+  const weight = fromRpe ? fromRpe.weight : pick<string | number>(prev?.weight_kg, planned.weight)
+  const reps = fromRpe ? fromRpe.reps : pick(prev?.reps, planned.reps)
+  const duration = pick(prev?.duration_seconds || null, planned.duration)
+  const distance = pick(prev?.distance_m || null, planned.distance)
   return {
     weight: weight === null ? '' : formatDecimal(Number(weight)),
     reps: reps === null ? '' : String(reps),
-    // Last time first, then the plan (e.g. plank 0:45 from a suggested program).
-    duration: prev?.duration_seconds ? formatDuration(prev.duration_seconds)
-      : target?.duration_seconds ? formatDuration(target.duration_seconds) : '',
-    distance: prev?.distance_m ? formatDecimal(prev.distance_m / 1000)
-      : target?.distance_m ? formatDecimal(target.distance_m / 1000) : '',
+    duration: duration ? formatDuration(duration) : '',
+    distance: distance ? formatDecimal(distance / 1000) : '',
   }
 }
 

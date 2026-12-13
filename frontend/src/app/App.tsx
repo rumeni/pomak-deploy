@@ -45,8 +45,15 @@ import { OnboardingPage } from '../features/onboarding/OnboardingPage'
 import { ProgressPage } from '../features/progress/ProgressPage'
 import { TodayPage } from '../features/today/TodayPage'
 import { RoutineEditorPage } from '../features/training/RoutineEditorPage'
+import { MyProgramPage } from '../features/training/MyProgramPage'
+import { MyWorkoutsPage } from '../features/training/MyWorkoutsPage'
+import { ProgramWeekPage } from '../features/training/ProgramWeekPage'
+import { ProgramWorkoutPage } from '../features/training/ProgramWorkoutPage'
+import { ProgressionPage } from '../features/training/ProgressionPage'
+import { SuggestedProgramsPage, SuggestedWorkoutsPage } from '../features/training/SuggestionsPages'
 import { TrainingPage } from '../features/training/TrainingPage'
 import { ActiveWorkoutPage } from '../features/workout/ActiveWorkoutPage'
+import { HistoryPage } from '../features/workout/HistoryPage'
 import { SessionDetailPage } from '../features/workout/SessionDetailPage'
 import { SessionEditPage } from '../features/workout/SessionEditPage'
 import { Button } from '../components/ui'
@@ -151,6 +158,7 @@ export function App() {
       <Route path="/trener/cenovnik/nova" element={<CoachOnly><ServiceEditorPage /></CoachOnly>} />
       <Route path="/trener/cenovnik/:id" element={<CoachOnly><ServiceEditorPage /></CoachOnly>} />
       <Route path="/trening/aktivan" element={<ActiveWorkoutPage />} />
+      <Route path="/trening/istorija" element={<HistoryPage />} />
       <Route path="/trening/istorija/:id" element={<SessionDetailPage />} />
       <Route path="/trening/istorija/:id/izmena" element={<SessionEditPage />} />
       <Route path="/profil" element={<ProfilePage />} />
@@ -172,6 +180,13 @@ export function App() {
       <Route path="/napredak/ciljevi/novi" element={<GoalFormPage />} />
       <Route path="/ishrana/cilj/novi" element={<TargetSetupPage />} />
       <Route path="/ishrana/recepti/:id" element={<RecipePage />} />
+      <Route path="/trening/program" element={<MyProgramPage />} />
+      <Route path="/trening/program/progresija" element={<ProgressionPage />} />
+      <Route path="/trening/program/nedelja/:week" element={<ProgramWeekPage />} />
+      <Route path="/trening/program/nedelja/:week/:weekday" element={<ProgramWorkoutPage />} />
+      <Route path="/trening/moji" element={<MyWorkoutsPage />} />
+      <Route path="/trening/predlozi/programi" element={<SuggestedProgramsPage />} />
+      <Route path="/trening/predlozi/treninzi" element={<SuggestedWorkoutsPage />} />
       <Route path="/trening/rutine/nova" element={<RoutineEditorPage />} />
       <Route path="/trening/rutine/:id" element={<RoutineEditorPage />} />
       <Route path="*" element={<Navigate to={me.profile.is_coach && lastSpace(me.id) === 'coach' ? '/trener' : '/danas'} replace />} />

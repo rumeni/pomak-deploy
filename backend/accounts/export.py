@@ -19,7 +19,7 @@ from coaching.models import (
     CoachReview, MealPlanItem, ServiceAgreement, NutritionTemplate, WeeklyNutritionAssignment,
 )
 from progress.models import Goal, Measurement, ProgressPhoto, WeeklyCheckIn
-from training.models import Exercise, Routine, ScheduleDay, SessionExercise, WorkoutSession
+from training.models import Exercise, Routine, ScheduleDay, SessionExercise, TrainingProgram, WorkoutSession
 
 PROFILE_FIELDS = [
     'display_name', 'language', 'is_coach', 'tracks_training', 'tracks_nutrition', 'training_experience',
@@ -139,6 +139,14 @@ def collect(user) -> dict:
         'schedule': [
             {'weekday': d.weekday, 'routine': d.routine.name}
             for d in ScheduleDay.objects.filter(owner=user).select_related('routine')
+        ],
+        'training_program': [
+            {
+                'name': p.name, 'starts_on': p.starts_on, 'weeks': p.weeks,
+                'days': list(p.days.values('week', 'weekday', 'routine__name')),
+                'changes': list(p.changes.values('week', 'exercise__name', 'scope', 'reps', 'weight_kg', 'sets', 'seconds')),
+            }
+            for p in TrainingProgram.objects.filter(owner=user)
         ],
         'routines': [
             {

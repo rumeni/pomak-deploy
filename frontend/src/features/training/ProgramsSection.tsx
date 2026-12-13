@@ -1,9 +1,8 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '../../components/ui'
-import i18n from '../../i18n'
 import axios from 'axios'
 
 import { api, errorMessage, scopeIsCurrent, type AuthScope, type ScopedRequestConfig } from '../../lib/api'
@@ -12,16 +11,8 @@ import { uuid } from '../../lib/uuid'
 import { useAuth } from '../../lib/auth'
 import type { Routine, RoutinePayload } from './api'
 import { describePrescription, firstImportRoutines, importProgram, isImportingProgram, loadPendingProgram, programAlreadyAdded, programCompletelyAdded, programToRoutines, withProgramImportLock, type PendingProgram, type Program } from './programs'
-import { setProgramsHidden, useProgramsHidden } from './programsPref'
-
-function usePrograms(enabled: boolean) {
-  return useQuery({
-    queryKey: ['programs', i18n.language],
-    queryFn: async () => (await api.get<Program[]>('/training/programs/')).data,
-    staleTime: 60 * 60_000,
-    enabled,
-  })
-}
+import { UseAsProgram } from './UseAsProgram'
+import { usePrograms } from './usePrograms'
 
 function Chevron({ open }: { open: boolean }) {
   return (
@@ -63,103 +54,31 @@ function useAddProgram() {
 /**
  * Suggested programs by level (and for women), the profile's match first. Adding one copies its
  * routines into "My routines", where they can be changed like any other.
- *
- * With routines of one's own the section starts collapsed to one row; it can also be hidden
- * (per account on this device) and brought back here right away or later in Profil.
  */
 export function ProgramsSection({ routines }: { routines: Routine[] | undefined }) {
   const { t } = useTranslation()
-  const { me } = useAuth()
-  const hidden = useProgramsHidden(me?.id)
-  const { data, isError } = usePrograms(!hidden)
+  const { data, isError, isLoading } = usePrograms()
   const [showAll, setShowAll] = useState(false)
-  const [expanded, setExpanded] = useState<boolean | null>(null)
-  // Open or collapsed is decided once per visit, when the routines first load: an import that
-  // creates routines must not fold the list away under its own card (and its error or retry).
-  const [startsCollapsed, setStartsCollapsed] = useState<boolean | null>(null)
-  if (startsCollapsed === null && routines !== undefined) setStartsCollapsed(routines.length > 0)
-  // No routines at all (also after the last one was deleted elsewhere): open, and it stays open
-  // when an import then creates the first routine, so its error or retry stays in sight.
-  if (routines?.length === 0 && expanded !== true) setExpanded(true)
-  // Hidden in this visit: a short note with undo, instead of the section vanishing silently.
-  const [justHidden, setJustHidden] = useState(false)
-
-  if (hidden) {
-    if (!justHidden || !me) return null
-    return (
-      <p role="status" className="flex items-center justify-between gap-3 rounded-2xl bg-brand-soft px-4 py-2 text-sm">
-        <span>{t('programs.hiddenNotice')}</span>
-        <button
-          type="button"
-          onClick={() => { setProgramsHidden(me.id, false); setJustHidden(false) }}
-          className="min-h-11 shrink-0 rounded-xl px-2 font-semibold underline"
-        >
-          {t('programs.undo')}
-        </button>
-      </p>
-    )
-  }
-  if (isError || !data?.length) return null
+  if (isLoading) return <p className="py-6 text-center text-muted">{t('common.loading')}</p>
+  if (isError || !data) return <p className="py-6 text-center text-danger">{t('training.loadFailed')}</p>
   const recommended = data.filter((p) => p.recommended)
   const shown = showAll || !recommended.length ? data : recommended
-  const collapsible = !!routines?.length
-  // Without any routine (e.g. the last one deleted elsewhere) the suggestions are always open:
-  // that is when they help most, and there is no toggle to open them.
-  const open = routines?.length === 0 || (expanded ?? !startsCollapsed)
-
-  const hide = () => {
-    if (!me) return
-    setJustHidden(true)
-    setProgramsHidden(me.id, true)
-  }
 
   return (
-    <section className="flex flex-col gap-3" aria-labelledby="programs-title">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0 flex-1">
-          <h2 id="programs-title" className="text-xl font-extrabold tracking-tight">
-            {collapsible ? (
-              <button
-                type="button"
-                aria-expanded={open}
-                aria-controls="programs-list"
-                onClick={() => setExpanded(!open)}
-                className="min-h-11 text-left"
-              >
-                {t('programs.title')}
-                <span className="ml-1.5 inline-block align-middle">
-                  <Chevron open={open} />
-                </span>
-              </button>
-            ) : (
-              t('programs.title')
-            )}
-          </h2>
-          <p className="text-sm text-muted">{open ? t('programs.intro') : t('programs.collapsedIntro', { count: data.length })}</p>
-        </div>
+    <section id="programs-list" className="flex flex-col gap-3">
+      <p className="text-sm text-muted">{t('programs.intro')}</p>
+      {shown.map((program) => (
+        <ProgramCard key={program.key} program={program} routines={routines} />
+      ))}
+      {recommended.length > 0 && (
         <button
           type="button"
-          onClick={hide}
-          className="min-h-11 shrink-0 rounded-xl px-2 text-sm font-semibold text-muted active:bg-brand-soft"
+          onClick={() => setShowAll((v) => !v)}
+          className="min-h-11 rounded-xl text-sm font-semibold text-brand-dark active:bg-brand-soft"
         >
-          {t('programs.hideSection')}
+          {showAll ? t('programs.showRecommended') : t('programs.showAll', { count: data.length })}
         </button>
-      </div>
-      {/* Kept mounted while collapsed, so a card keeps its import state (error, retry, done). */}
-      <div id="programs-list" className={open ? 'flex flex-col gap-3' : 'hidden'}>
-        {shown.map((program) => (
-          <ProgramCard key={program.key} program={program} routines={routines} />
-        ))}
-        {recommended.length > 0 && (
-          <button
-            type="button"
-            onClick={() => setShowAll((v) => !v)}
-            className="min-h-11 rounded-xl text-sm font-semibold text-brand-dark active:bg-brand-soft"
-          >
-            {showAll ? t('programs.showRecommended') : t('programs.showAll', { count: data.length })}
-          </button>
-        )}
-      </div>
+      )}
     </section>
   )
 }
@@ -226,7 +145,8 @@ function ProgramCard({ program, routines }: { program: Program; routines: Routin
   // Just added: one compact row instead of the whole card.
   if (added) {
     return (
-      <article role="status" className="app-card flex items-center gap-3">
+      <article role="status" className="app-card flex flex-col gap-3">
+        <div className="flex items-center gap-3">
         <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand text-white">
           <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round">
             <path d="m5 12 5 5 9-10" />
@@ -236,6 +156,8 @@ function ProgramCard({ program, routines }: { program: Program; routines: Routin
           <span className="block truncate font-semibold">{program.name}</span>
           <span className="block text-sm text-muted">{t('programs.added', { count: program.routines.length })}</span>
         </span>
+        </div>
+        <UseAsProgram program={program} routines={routines} />
       </article>
     )
   }
@@ -283,6 +205,7 @@ function ProgramCard({ program, routines }: { program: Program; routines: Routin
       )}
 
       {add.isError && <p role="alert" className="text-sm text-danger">{errorMessage(add.error)}</p>}
+      {inRoutines && <UseAsProgram program={program} routines={routines} />}
       <Button variant={program.recommended && !inRoutines ? 'primary' : 'secondary'} onClick={() => void onAdd()} disabled={add.isPending || waiting}>
         {add.isPending ? t('common.saving') : add.isError ? t('programs.retry') : t('programs.add', { count: program.routines.length })}
       </Button>

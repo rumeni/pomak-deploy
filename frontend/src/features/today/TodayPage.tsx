@@ -29,6 +29,8 @@ import { nextRoutine, sessionsWithPending } from './next'
 import { useMyPlan } from '../coach/plansApi'
 import { weekdayOf } from '../coach/plans'
 import { scheduledToday, useSchedule } from '../training/schedule'
+import { programStatus, programToday } from '../training/myProgram'
+import { useMyProgram } from '../training/myProgramApi'
 import { SpaceSwitch } from '../coach/SpaceSwitch'
 import { LanguageMenu } from '../../components/LanguageMenu'
 
@@ -159,17 +161,23 @@ function TrainingCard() {
   // Without a coach's plan, the athlete's own week (Training tab) says what today is.
   const coachPlan = !!plan.data?.current_version_id
   // Asked once the coach's plan is known (a coach has none: he is never a client).
-  const own = useSchedule(!!me && (me.profile.is_coach || plan.isFetched) && !coachPlan)
-  const ownToday = coachPlan ? undefined : scheduledToday(own.data, weekdayOf(new Date()))
+  const ownPlan = !!me && (me.profile.is_coach || plan.isFetched) && !coachPlan
+  // "Moj program" with this week's numbers; the older weekly schedule only until a program starts.
+  const program = useMyProgram(ownPlan)
+  const fromProgram = ownPlan ? programToday(program.data, routines, today) : undefined
+  const own = useSchedule(ownPlan && program.isFetched && (!program.data || programStatus(program.data, today).state === 'upcoming'))
+  const ownToday = !ownPlan ? undefined : program.data && programStatus(program.data, today).state !== 'upcoming'
+    ? fromProgram && (fromProgram.routine?.id ?? null)
+    : scheduledToday(own.data, weekdayOf(new Date()))
   const plannedId = coachPlan ? planToday?.routine?.id ?? null : ownToday ?? null
   const restDay = coachPlan ? !!planToday && !planToday.routine : ownToday === null
   const plannedDone = !!plannedId && doneToday.some((s) => s.routine_id === plannedId)
-  const planned = plannedId && !plannedDone ? routines?.find((r) => r.id === plannedId) ?? null : null
+  const planned = plannedId && !plannedDone ? fromProgram?.routine ?? routines?.find((r) => r.id === plannedId) ?? null : null
   const next = planned ?? (routines ? nextRoutine(routines, recent) : null)
   const onStart = async (routine: Parameters<typeof start>[0]) => {
     setStarting(true)
     try {
-      await start(routine)
+      await start(routine, { planFirst: !!routine && routine === fromProgram?.routine })
     } finally {
       setStarting(false)
     }
@@ -204,8 +212,8 @@ function TrainingCard() {
       {isLoading && <p className="py-2 text-muted">{t('common.loading')}</p>}
       {next ? (
         <>
-          {restDay && doneToday.length === 0 && <p className="mt-4 text-sm text-muted">{t(coachPlan ? 'today.planRestDay' : 'today.scheduleRestDay')}</p>}
-          <p className="mt-5 text-xs font-bold uppercase tracking-widest text-muted">{planned ? t(coachPlan ? 'today.plannedWorkout' : 'today.scheduledWorkout') : t('today.nextWorkout')}</p>
+          {restDay && doneToday.length === 0 && <p className="mt-4 text-sm text-muted">{t(coachPlan ? 'today.planRestDay' : fromProgram ? 'today.programRestDay' : 'today.scheduleRestDay')}</p>}
+          <p className="mt-5 text-xs font-bold uppercase tracking-widest text-muted">{planned ? (fromProgram ? t('today.programWorkout', { week: fromProgram.week }) : t(coachPlan ? 'today.plannedWorkout' : 'today.scheduledWorkout')) : t('today.nextWorkout')}</p>
           <p className="mt-1 text-xl font-bold tracking-tight">{next.name}</p>
           <p className="truncate text-sm text-muted">{next.exercises.map((e) => e.exercise.name).join(' · ')}</p>
           <Button className="mt-3 w-full" onClick={() => void onStart(next)} disabled={starting}>

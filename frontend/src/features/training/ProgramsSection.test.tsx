@@ -2,6 +2,7 @@
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Routine, RoutinePayload } from './api'
@@ -19,6 +20,8 @@ vi.mock('../../lib/api', () => ({
     get: vi.fn(async (url: string) => {
       if (url === '/training/programs/') return { data: [PROGRAM] }
       if (url === '/training/routines/') return { data: server.routines.map((r) => ({ ...r })) }
+      if (url === '/training/program/') return { data: { program: null } }
+      if (url === '/training/schedule/') return { data: { days: [] } }
       throw new Error(`unexpected GET ${url}`)
     }),
     post: vi.fn(async (_url: string, body: RoutinePayload) => {
@@ -82,14 +85,8 @@ async function mount() {
   const current = root
   client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   await act(async () => {
-    current.render(<QueryClientProvider client={client}><Screen /></QueryClientProvider>)
+    current.render(<MemoryRouter><QueryClientProvider client={client}><Screen /></QueryClientProvider></MemoryRouter>)
   })
-  await settle()
-}
-
-/** What the screen sees after a change elsewhere (another tab or device). */
-async function refetchRoutines() {
-  await act(async () => { await client.invalidateQueries({ queryKey: ['routines'] }) })
   await settle()
 }
 
@@ -122,16 +119,13 @@ afterEach(() => {
 
 describe('a first program import that fails halfway', () => {
   it('keeps the card, its error and retry visible, then resumes without duplicates', async () => {
-    // No routines: the suggestions are open.
-    expect(host.querySelector('#programs-list')?.className).not.toBe('hidden')
     server.failPost = 2 // the first routine is created, the second POST fails
 
     await act(async () => { button('programs.add')!.click() })
     await settle()
 
-    // The refetch now has one routine, but the list stays open with the card's error and retry.
+    // The refetch now has one routine, but the card still shows its error and retry.
     expect(server.routines).toHaveLength(1)
-    expect(host.querySelector('#programs-list')?.className).not.toBe('hidden')
     expect(host.querySelector('[role=alert]')?.textContent).toBe('Neuspelo.')
     expect(button('programs.retry')).toBeTruthy()
     // Partly imported is not "already in your routines".
@@ -145,73 +139,19 @@ describe('a first program import that fails halfway', () => {
     expect(host.textContent).toContain('programs.added')
     expect(host.querySelector('[role=alert]')).toBeNull()
   })
-
-  it('collapsing the section keeps the card state; opening it shows the same retry', async () => {
-    server.failPost = 2
-    await act(async () => { button('programs.add')!.click() })
-    await settle()
-    expect(button('programs.retry')).toBeTruthy()
-
-    const toggle = host.querySelector<HTMLButtonElement>('#programs-title button')!
-    await act(async () => { toggle.click() })
-    expect(host.querySelector('#programs-list')?.className).toBe('hidden')
-    await act(async () => { toggle.click() })
-    expect(host.querySelector('#programs-list')?.className).not.toBe('hidden')
-    expect(button('programs.retry')).toBeTruthy()
-  })
 })
 
 describe('with routines already there', () => {
-  it('a finished program is marked as in your routines and the section starts collapsed', async () => {
+  it('a finished program is marked as in your routines', async () => {
     server.routines = [routine(0), routine(1), routine(2)]
     await mount()
-    expect(host.querySelector('#programs-list')?.className).toBe('hidden')
     expect(host.textContent).toContain('programs.inYourRoutines')
-  })
-
-  it('the last routine deleted elsewhere: the suggestions open again', async () => {
-    server.routines = [routine(0, { program_key: '', notes: '', name: 'Moja' })]
-    await mount()
-    expect(host.querySelector('#programs-list')?.className).toBe('hidden')
-
-    server.routines = []
-    await refetchRoutines()
-    expect(host.querySelector('#programs-list')?.className).not.toBe('hidden')
-    expect(button('programs.add')).toBeTruthy()
-
-    // An import from here fails halfway: the routine count goes 0 → 1, the list stays open.
-    server.posts = 0
-    server.failPost = 2
-    await act(async () => { button('programs.add')!.click() })
-    await settle()
-    expect(server.routines).toHaveLength(1)
-    expect(host.querySelector('#programs-list')?.className).not.toBe('hidden')
-    expect(host.querySelector('[role=alert]')?.textContent).toBe('Neuspelo.')
-
-    await act(async () => { button('programs.retry')!.click() })
-    await settle()
-    expect(server.routines.map((r) => r.name)).toEqual(['A', 'B', 'C'])
-    expect(host.textContent).toContain('programs.added')
-  })
-
-  it('also after the user collapsed them on purpose', async () => {
-    server.routines = [routine(0, { program_key: '', notes: '', name: 'Moja' })]
-    await mount()
-    const toggle = host.querySelector<HTMLButtonElement>('#programs-title button')!
-    await act(async () => { toggle.click() }) // open
-    await act(async () => { toggle.click() }) // and collapse again
-    expect(host.querySelector('#programs-list')?.className).toBe('hidden')
-
-    server.routines = []
-    await refetchRoutines()
-    expect(host.querySelector('#programs-list')?.className).not.toBe('hidden')
   })
 
   it('a first import that stopped halfway on another device is not shown as in your routines', async () => {
     // One of three routines exists and this device has no record of the import.
     server.routines = [routine(0)]
     await mount()
-    await act(async () => { host.querySelector<HTMLButtonElement>('#programs-title button')!.click() })
     expect(host.textContent).not.toContain('programs.inYourRoutines')
   })
 })

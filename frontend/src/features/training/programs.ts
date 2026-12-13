@@ -74,6 +74,25 @@ export function programCompletelyAdded(program: Program, routines: readonly Pick
   return program.routines.every((r) => legacy.has(r.name))
 }
 
+/**
+ * The athlete's copies of a program's workouts in the program's order, or null when some are
+ * missing. A copy is known by the ID of its first import, else by name; what is left (older
+ * imports that were renamed) fills the remaining places in the order it was added.
+ */
+export function programRoutineIds(program: Program, routines: readonly Routine[] | undefined, firstImportIds: readonly string[] = []): string[] | null {
+  const left = (routines ?? [])
+    .filter((r) => r.program_key === program.key || (!r.program_key && r.notes === program.name))
+    .sort((x, y) => x.created_at.localeCompare(y.created_at))
+  const take = (match: (r: Routine) => boolean): string | undefined => {
+    const index = left.findIndex(match)
+    return index < 0 ? undefined : left.splice(index, 1)[0].id
+  }
+  const byId = program.routines.map((_p, i) => take((r) => r.id === firstImportIds[i]))
+  const byName = program.routines.map((p, i) => byId[i] ?? take((r) => r.name === p.name))
+  const ids = byName.map((id) => id ?? take(() => true))
+  return ids.every((id) => id !== undefined) ? ids : null
+}
+
 /** Serialise one program import across tabs on Chrome/Android secure origins.
  * The caller must re-read server routines AFTER taking the lock so a waiting
  * second tab can see what the first tab just imported.

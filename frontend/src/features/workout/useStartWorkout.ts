@@ -17,7 +17,7 @@ export function useStartWorkout() {
   const { t } = useTranslation()
   const navigate = useNavigate()
 
-  return async (routine: Routine | null) => {
+  return async (routine: Routine | null, { planFirst = false } = {}) => {
     const current = await getActiveWorkoutRow()
     const ownerId = current?.ownerId ?? getCurrentUserId()
     if (!ownerId) return
@@ -26,7 +26,7 @@ export function useStartWorkout() {
     }
     const now = new Date()
     const workout = routine
-      ? startFromRoutine(routine, await loadPrevious(routine.exercises.map((e) => e.exercise.id)), now)
+      ? startFromRoutine(routine, await loadPrevious(routine.exercises.map((e) => e.exercise.id)), now, planFirst)
       : startEmpty(t('workout.emptyName'), now)
     const started = await startConfirmedReplacement(
       () => startWorkoutIfUnchanged(workout, current?.workout.id ?? null, ownerId, current?.revision ?? 0),

@@ -1,0 +1,123 @@
+from rest_framework.test import APITestCase
+
+from accounts.export import collect
+from accounts.models import User
+from training.models import Exercise, ProgramChange, ProgramDay, Routine, TrainingProgram
+
+URL = '/api/training/program/'
+MONDAY = '2026-12-14'
+
+
+class MyProgramTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user('program@b.rs', 'jaka-lozinka-123')
+        self.client.force_authenticate(self.user)
+        self.upper = Routine.objects.create(owner=self.user, name='Upper')
+        self.lower = Routine.objects.create(owner=self.user, name='Lower')
+        self.bench = Exercise.objects.get(slug='bench-press')
+
+    def day(self, weekday, routine):
+        return {'weekday': weekday, 'routine_id': str(routine.pk)}
+
+    def change(self, **extra):
+        return {'exercise_id': str(self.bench.pk), 'scope': 'onward', 'reps': 0, 'weight_kg': '0.00', 'sets': 0, 'seconds': 0, **extra}
+
+    def payload(self, **extra):
+        week = [self.day(0, self.upper), self.day(1, self.lower)]
+        return {
+            'name': 'Upper / Lower', 'starts_on': MONDAY,
+            'weeks': [
+                {'days': week, 'changes': []},
+                {'days': week, 'changes': [self.change(reps=2)]},
+                {'days': week, 'changes': [self.change(reps=-4, weight_kg='2.50'), self.change(exercise_id=None, scope='weekly', sets=1)]},
+            ],
+            **extra,
+        }
+
+    def put(self, body):
+        return self.client.put(URL, body, format='json')
+
+    def test_saved_as_sent_and_read_back(self):
+        self.assertEqual(self.client.get(URL).data, {'program': None})
+        saved = self.put(self.payload())
+        self.assertEqual(saved.status_code, 200, saved.data)
+        program = self.client.get(URL).data['program']
+        self.assertEqual({k: program[k] for k in ('name', 'starts_on', 'weeks')}, self.payload())
+
+    def test_editing_needs_the_current_revision_and_a_repeat_changes_nothing(self):
+        first = self.put(self.payload()).data['program']
+        # The same request again (a lost answer): same program, same revision.
+        self.assertEqual(self.put(self.payload()).data['program'], first)
+        edited = self.put(self.payload(name='Novi naziv', revision=first['revision']))
+        self.assertEqual(edited.status_code, 200, edited.data)
+        # Another device still on the first version does not undo it.
+        stale = self.put(self.payload(name='Stari telefon', revision=first['revision']))
+        self.assertEqual(stale.status_code, 409)
+        self.assertEqual(self.put(self.payload(name='Bez revizije')).status_code, 409)
+        self.assertEqual(TrainingProgram.objects.get().name, 'Novi naziv')
+
+    def test_shorter_program_leaves_nothing_behind(self):
+        revision = self.put(self.payload()).data['program']['revision']
+        body = self.payload(revision=revision)
+        body['weeks'] = body['weeks'][:1]
+        self.assertEqual(self.put(body).status_code, 200)
+        self.assertEqual((ProgramDay.objects.count(), ProgramChange.objects.count()), (2, 0))
+
+    def test_refuses_what_cannot_be_a_program(self):
+        other = User.objects.create_user('other-program@b.rs', 'jaka-lozinka-123')
+        foreign = Routine.objects.create(owner=other, name='Tudji')
+        private = Exercise.objects.create(owner=other, name='Tudja vezba', equipment='other', measurement='weight_reps', muscle='chest')
+        archived = Routine.objects.create(owner=self.user, name='Obrisan', archived_at=self.upper.created_at)
+
+        def week2(**extra):
+            return {'weeks': [{'days': [], 'changes': []}, {'days': [], 'changes': [], **extra}]}
+
+        for case, extra in {
+            'not a monday': {'starts_on': '2026-12-15'},
+            'no weeks': {'weeks': []},
+            'too many weeks': {'weeks': [{'days': [], 'changes': []}] * 53},
+            'empty name': {'name': '  '},
+            'two workouts a day': week2(days=[self.day(0, self.upper), self.day(0, self.lower)]),
+            'foreign routine': week2(days=[self.day(0, foreign)]),
+            'deleted routine': week2(days=[self.day(0, archived)]),
+            'foreign exercise': week2(changes=[self.change(exercise_id=str(private.pk), reps=1)]),
+            'change of nothing': week2(changes=[self.change()]),
+            'unknown scope': week2(changes=[self.change(reps=1, scope='sometimes')]),
+            'change in week 1': {'weeks': [{'days': [], 'changes': [self.change(reps=1)]}]},
+        }.items():
+            with self.subTest(case):
+                self.assertEqual(self.put(self.payload(**extra)).status_code, 400)
+        self.assertFalse(TrainingProgram.objects.exists())
+
+    def test_a_deleted_routine_becomes_a_rest_day(self):
+        self.put(self.payload())
+        self.client.delete(f'/api/training/routines/{self.upper.pk}/')
+        weeks = self.client.get(URL).data['program']['weeks']
+        self.assertEqual([[d['weekday'] for d in w['days']] for w in weeks], [[1], [1], [1]])
+
+    def test_private_exported_and_deleted_without_the_routines(self):
+        self.put(self.payload())
+        exported = collect(self.user)['training_program'][0]
+        self.assertEqual((exported['name'], exported['weeks'], len(exported['days']), len(exported['changes'])), ('Upper / Lower', 3, 6, 3))
+        self.client.force_authenticate(User.objects.create_user('third-program@b.rs', 'jaka-lozinka-123'))
+        self.assertEqual(self.client.get(URL).data, {'program': None})
+        self.assertEqual(self.client.delete(URL).status_code, 204)
+        self.assertTrue(TrainingProgram.objects.exists())
+        self.client.force_authenticate(self.user)
+        self.assertEqual(self.client.delete(URL).status_code, 204)
+        self.assertEqual(self.client.get(URL).data, {'program': None})
+        self.assertEqual(Routine.objects.filter(owner=self.user, archived_at__isnull=True).count(), 2)
+
+    def test_deleting_also_clears_the_older_weekly_schedule(self):
+        # Week 1 was made from it; it must not come back as today's plan.
+        self.client.put('/api/training/schedule/', {'days': [self.day(0, self.upper)]}, format='json')
+        self.put(self.payload())
+        self.client.delete(URL)
+        self.assertEqual(self.client.get('/api/training/schedule/').data, {'days': []})
+
+    def test_errors_are_in_serbian(self):
+        self.assertIn('Program počinje u ponedeljak.', str(self.put(self.payload(starts_on='2026-12-15')).data))
+
+    def test_needs_an_account(self):
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.get(URL).status_code, 401)

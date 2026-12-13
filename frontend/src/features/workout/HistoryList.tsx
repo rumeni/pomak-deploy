@@ -3,24 +3,17 @@ import { Link } from 'react-router-dom'
 
 import { useAuth } from '../../lib/auth'
 import { getFormatLocale } from '../../lib/format'
-import { useSessions } from './api'
 import { combineHistory, durationSeconds, formatWorkoutDuration, fromOutbox, fromServer, setCount, type SessionView } from './history'
 import { usePendingSessions } from './outbox'
-import { saveHistory, useCachedHistory } from './historyCache'
-import { useEffect } from 'react'
+import { useCachedHistory } from './historyCache'
+import { useHistory } from './useHistory'
 
 export function HistoryList() {
   const { t } = useTranslation()
   const { me } = useAuth()
-  const { data, isLoading, isError, fetchStatus, hasNextPage, isFetchingNextPage, fetchNextPage } = useSessions(me?.id)
+  const { data, isLoading, isError, fetchStatus, hasNextPage, isFetchingNextPage, fetchNextPage } = useHistory(me?.id)
   const pending = usePendingSessions(me?.id)
   const cached = useCachedHistory(me?.id)
-
-  // Every successful load refreshes the copy kept on the phone (the latest 30).
-  const firstPage = data?.pages[0]
-  useEffect(() => {
-    if (me?.id && firstPage) void saveHistory(me.id, firstPage)
-  }, [me?.id, firstPage])
 
   // No answer from the server (no internet, or an error): the copy on the phone instead.
   const offline = !data && !!cached?.length && (isError || fetchStatus === 'paused')
@@ -30,7 +23,6 @@ export function HistoryList() {
 
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="mt-4 text-lg font-semibold">{t('history.title')}</h2>
       {offline ? (
         <p role="status" className="rounded-xl bg-surface px-3 py-2 text-sm text-muted">{t('history.offlineCopy', { count: cached.length })}</p>
       ) : (
@@ -63,7 +55,7 @@ function HistoryItem({ session: s }: { session: SessionView }) {
   return (
     <Link to={`/trening/istorija/${s.id}`} className="block rounded-2xl bg-card p-4 shadow-sm ring-1 ring-line/60 active:bg-brand-soft">
       <div className="flex items-start justify-between gap-2">
-        <h3 className="font-semibold">{s.name || t('history.deleting')}</h3>
+        <h2 className="font-semibold">{s.name || t('history.deleting')}</h2>
         {s.status !== 'sent' && <StatusBadge status={s.status} />}
       </div>
       <p className="text-sm text-muted">

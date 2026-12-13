@@ -1,0 +1,214 @@
+// @vitest-environment happy-dom
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import type { Exercise, Routine } from './api'
+import type { MyProgram } from './myProgram'
+
+// A tiny fake server: the program is saved whole, with a new revision each time.
+const server = vi.hoisted(() => ({
+  program: null as MyProgram | null, schedule: [] as { weekday: number; routine_id: string; name: string }[], routines: [] as Routine[], puts: 0, fail: false, scheduleFails: false,
+}))
+const start = vi.hoisted(() => vi.fn(async () => undefined))
+
+vi.mock('../../lib/api', () => ({
+  api: {
+    get: vi.fn(async (url: string) => {
+      if (url === '/training/program/') return { data: { program: server.program } }
+      if (url === '/training/schedule/' && server.scheduleFails) throw new Error('500')
+      if (url === '/training/schedule/') return { data: { days: server.schedule } }
+      if (url === '/training/routines/') return { data: server.routines }
+      if (url === '/training/programs/') return { data: [] }
+      throw new Error(`unexpected GET ${url}`)
+    }),
+    put: vi.fn(async (_url: string, body: MyProgram) => {
+      if (server.fail) throw new Error('409')
+      server.puts += 1
+      server.program = { ...structuredClone(body), revision: `r${server.puts}` }
+      return { data: { program: server.program } }
+    }),
+    delete: vi.fn(async () => { server.program = null; server.schedule = [] }),
+  },
+  errorMessage: () => 'Program je promenjen na drugom uređaju.',
+  scopeIsCurrent: () => true,
+}))
+vi.mock('../../lib/auth', () => ({ useAuth: () => ({ me: { id: 'u1', profile: { is_coach: false } } }) }))
+vi.mock('../coach/plansApi', async (original) => ({ ...(await original<typeof import('../coach/plansApi')>()), useMyPlan: () => ({ data: null, isFetched: true }) }))
+vi.mock('../workout/useStartWorkout', () => ({ useStartWorkout: () => start }))
+
+import i18n from '../../i18n'
+import { MyProgramPage } from './MyProgramPage'
+import { ProgramWeekPage } from './ProgramWeekPage'
+import { ProgramWorkoutPage } from './ProgramWorkoutPage'
+import { ProgressionPage } from './ProgressionPage'
+
+const bench: Exercise = { id: 'bench', name: 'Potisak', aliases: '', equipment: 'barbell', measurement: 'weight_reps', load_mode: 'total', muscle: 'chest', instructions: '', is_custom: false }
+const set = { set_type: 'working' as const, reps_min: 10, reps_max: 10, weight_kg: '50.00', duration_seconds: null, distance_m: null, rpe: null }
+const upper: Routine = { id: 'upper', name: 'Upper', notes: '', created_at: '', updated_at: '', exercises: [{ exercise: bench, rest_seconds: 90, notes: '', sets: [set, set, set] }] }
+
+let host: HTMLDivElement
+let root: Root
+const Where = () => <i data-path={useLocation().pathname} />
+const path = () => host.querySelector('[data-path]')?.getAttribute('data-path')
+
+async function open(url: string, state?: unknown) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+  root = createRoot(host)
+  await act(async () => {
+    root.render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[{ pathname: url.split('?')[0], search: url.includes('?') ? `?${url.split('?')[1]}` : '', state }]}>
+          <Where />
+          <Routes>
+            <Route path="/trening/program" element={<MyProgramPage />} />
+            <Route path="/trening/program/progresija" element={<ProgressionPage />} />
+            <Route path="/trening/program/nedelja/:week" element={<ProgramWeekPage />} />
+            <Route path="/trening/program/nedelja/:week/:weekday" element={<ProgramWorkoutPage />} />
+            <Route path="*" element={null} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+  })
+  await settle()
+}
+const settle = async () => {
+  for (let i = 0; i < 8; i++) await act(async () => { await new Promise((r) => setTimeout(r, 2)) })
+}
+const find = (text: string) => [...document.querySelectorAll<HTMLElement>('button, a')].find((b) => (b.getAttribute('aria-label') ?? b.textContent ?? '').trim().startsWith(text))
+async function tap(text: string) {
+  const element = find(text)
+  if (!element) throw new Error(`no "${text}" in: ${document.body.textContent}`)
+  await act(async () => { element.click() })
+  await settle()
+}
+
+beforeAll(async () => { await i18n.changeLanguage('sr') })
+beforeEach(() => {
+  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  Object.assign(server, { program: null, schedule: [], routines: [upper], puts: 0, fail: false, scheduleFails: false })
+  start.mockClear()
+  host = document.createElement('div')
+  document.body.appendChild(host)
+})
+afterEach(() => {
+  act(() => root.unmount())
+  host.remove()
+})
+
+describe('My program', () => {
+  it('from nothing to week 2 with +2 reps: the week opens its workout with both actions', async () => {
+    await open('/trening/program')
+    expect(host.textContent).toContain('Nedelja 1')
+    expect(server.puts).toBe(0) // looking does not save anything
+
+    await tap('Nedelja 1')
+    await tap('Dodaj trening: Ponedeljak')
+    await tap('Upper')
+    expect(server.program?.weeks).toEqual([{ days: [{ weekday: 0, routine_id: 'upper' }], changes: [] }])
+
+    await tap('Nazad')
+    await tap('+ Dodaj nedelju')
+    await tap('Isti treninzi kao u nedelji 1')
+    expect(path()).toBe('/trening/program/nedelja/2')
+
+    await tap('+ Dodaj izmenu')
+    await tap('Povećaj: Ponavljanja')
+    await tap('Povećaj: Ponavljanja')
+    expect(document.body.textContent).toContain('3 × 10 · 50 kg → 3 × 12 · 50 kg')
+    await tap('Sačuvaj')
+    expect(server.program?.weeks[1].changes).toEqual([{ exercise_id: 'bench', scope: 'onward', reps: 2, weight_kg: '0.00', sets: 0, seconds: 0 }])
+    expect(host.textContent).toContain('Potisak: +2 pon.')
+
+    await tap('Upper')
+    expect(path()).toBe('/trening/program/nedelja/2/0')
+    expect(host.textContent).toContain('3 × 12 · 50 kg')
+    expect(host.textContent).toContain('početni plan: 3 × 10 · 50 kg')
+    expect(find('Izmeni trening')).toBeTruthy()
+    await tap('Započni trening')
+    const [routine, options] = start.mock.calls[0] as unknown as [Routine, { planFirst: boolean }]
+    expect([routine.id, routine.exercises[0].sets[0].reps_min, options]).toEqual(['upper', 12, { planFirst: true }])
+  })
+
+  it('starts with the days of the earlier weekly schedule', async () => {
+    server.schedule = [{ weekday: 2, routine_id: 'upper', name: 'Upper' }]
+    await open('/trening/program')
+    expect(host.textContent).toContain('Upper')
+    await tap('+ Dodaj nedelju')
+    await tap('Prazna nedelja')
+    expect(server.program?.weeks.map((w) => w.days)).toEqual([[{ weekday: 2, routine_id: 'upper' }], []])
+  })
+
+  it('a schedule that did not load is an error, not an empty program to save over it', async () => {
+    server.scheduleFails = true
+    await open('/trening/program')
+    expect(host.textContent).toContain('Treninzi nisu učitani')
+    expect(find('+ Dodaj nedelju')).toBeUndefined()
+  })
+
+  it('deleting does not bring the older schedule back from the cache', async () => {
+    server.schedule = [{ weekday: 2, routine_id: 'upper', name: 'Upper' }]
+    window.confirm = () => true
+    await open('/trening/program') // the schedule is loaded and cached
+    await tap('+ Dodaj nedelju')
+    await tap('Isti treninzi kao u nedelji 1')
+    await tap('Nazad')
+    await tap('Obriši program')
+    expect(server.program).toBeNull()
+    expect(host.textContent).toContain('Još nema treninga')
+    expect(host.textContent).not.toContain('Upper')
+  })
+
+  it('a workout made for a day comes back onto that day, once', async () => {
+    await open('/trening/program/nedelja/1?dan=4', { createdRoutineId: 'upper' })
+    expect(server.program?.weeks[0].days).toEqual([{ weekday: 4, routine_id: 'upper' }])
+    expect(server.puts).toBe(1)
+  })
+})
+
+describe('changes', () => {
+  beforeEach(() => {
+    const days = [{ weekday: 0 as const, routine_id: 'upper' }]
+    server.program = {
+      name: 'Snaga', starts_on: '2026-12-14', revision: 'r0',
+      weeks: [{ days, changes: [] }, { days, changes: [{ exercise_id: 'bench', scope: 'onward', reps: 2, weight_kg: '0.00', sets: 0, seconds: 0 }] }, { days, changes: [] }],
+    }
+  })
+
+  it('all weeks are entered on the progression screen; an existing change can be removed', async () => {
+    await open('/trening/program/progresija')
+    expect(host.textContent).toContain('Potisak: +2 pon.')
+    await tap('Potisak: +2 pon.')
+    await tap('Ukloni izmenu')
+    expect(server.program?.weeks[1].changes).toEqual([])
+  })
+
+  it('editing offers the progression first, and can take the workout off the day', async () => {
+    await open('/trening/program/nedelja/3/0')
+    expect(host.textContent).toContain('3 × 12 · 50 kg')
+    await tap('Izmeni trening')
+    expect(document.body.textContent).toContain('Promeni ponavljanja, težinu ili serije')
+    expect(document.body.textContent).toContain('Važi za sve nedelje programa.')
+    await tap('Ukloni trening iz ovog dana')
+    expect(server.program?.weeks.map((w) => w.days.length)).toEqual([1, 1, 0])
+    expect(path()).toBe('/trening/program/nedelja/3')
+  })
+
+  it('shows why a save was refused and keeps the sheet open', async () => {
+    server.fail = true
+    await open('/trening/program/nedelja/3')
+    await tap('+ Dodaj izmenu')
+    await tap('Povećaj: Težina (kg)')
+    await tap('Sačuvaj')
+    expect(document.querySelector('[role=dialog]')?.textContent).toContain('Program je promenjen na drugom uređaju.')
+    expect(server.puts).toBe(0)
+  })
+
+  it('a week or a day that is not in the program leads back', async () => {
+    await open('/trening/program/nedelja/9')
+    expect(path()).toBe('/trening/program')
+  })
+})

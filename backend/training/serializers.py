@@ -11,7 +11,10 @@ from core.i18n import localized_name
 from core.views import AlreadySavedConflict, _matches_saved_payload
 from core.text import EXERCISE_PREMIGRATION_KEY_LIMIT, search_key_fits
 
-from .models import READINESS_FIELDS, Exercise, Routine, RoutineExercise, RoutineSet, SessionExercise, SetLog, WorkoutSession
+from .models import (
+    READINESS_FIELDS, Exercise, ProgramChange, Routine, RoutineExercise, RoutineSet, SessionExercise, SetLog, TrainingProgram,
+    WorkoutSession,
+)
 
 MAX_EXERCISES_PER_ROUTINE = 40
 MAX_SETS_PER_EXERCISE = 20
@@ -475,4 +478,53 @@ class ScheduleSerializer(serializers.Serializer):
         weekdays = [day['weekday'] for day in value]
         if len(weekdays) != len(set(weekdays)):
             raise serializers.ValidationError(_('One workout per day.'))
+        return value
+
+
+class ProgramChangeSerializer(serializers.Serializer):
+    """One change of the plan; `exercise_id` null means every exercise of the week."""
+
+    AMOUNTS = ('reps', 'weight_kg', 'sets', 'seconds')
+
+    exercise_id = serializers.PrimaryKeyRelatedField(queryset=Exercise.objects.all(), allow_null=True)
+    scope = serializers.ChoiceField(choices=ProgramChange.Scope.choices)
+    reps = serializers.IntegerField(min_value=-100, max_value=100, default=0)
+    weight_kg = serializers.DecimalField(max_digits=6, decimal_places=2, min_value=-500, max_value=500, default=0)
+    sets = serializers.IntegerField(min_value=-MAX_SETS_PER_EXERCISE, max_value=MAX_SETS_PER_EXERCISE, default=0)
+    seconds = serializers.IntegerField(min_value=-3600, max_value=3600, default=0)
+
+    def validate_exercise_id(self, exercise):
+        if exercise is not None and exercise.owner_id not in (None, self.context['request'].user.pk):
+            raise serializers.ValidationError(_('This exercise is not available.'))
+        return exercise
+
+    def validate(self, attrs):
+        if not any(attrs[field] for field in self.AMOUNTS):
+            raise serializers.ValidationError(_('Enter what changes.'))
+        return attrs
+
+
+class ProgramWeekSerializer(ScheduleSerializer):
+    """A week of the program: its days (as in the schedule) and what changes from it on."""
+
+    changes = ProgramChangeSerializer(many=True, max_length=50, default=list)
+
+
+class TrainingProgramSerializer(serializers.Serializer):
+    """The whole program at once; week 1 is the first item of `weeks`."""
+
+    name = serializers.CharField(max_length=100)
+    starts_on = serializers.DateField()
+    weeks = ProgramWeekSerializer(many=True, min_length=1, max_length=TrainingProgram.MAX_WEEKS)
+    # `updated_at` the app loaded; missing when it makes the first program.
+    revision = serializers.DateTimeField(required=False, allow_null=True, default=None)
+
+    def validate_starts_on(self, value):
+        if value.weekday() != 0:
+            raise serializers.ValidationError(_('A program starts on a Monday.'))
+        return value
+
+    def validate_weeks(self, value):
+        if value[0]['changes']:
+            raise serializers.ValidationError(_('The first week is the starting plan; changes begin with week 2.'))
         return value
