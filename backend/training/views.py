@@ -201,16 +201,19 @@ class WorkoutSessionViewSet(
 class ProgramsView(APIView):
     """Suggested programs (see programs.py); the ones matching the profile come first."""
 
+    catalog = programs.PROGRAMS
+    standalone = False
+
     def get(self, request):
         lang = 'en' if get_language() == 'en' else 'sr'
         profile = getattr(request.user, 'profile', None)
         sex = getattr(profile, 'sex', None) or 'male'  # no answer: the general programs
         level = getattr(profile, 'training_experience', None) or programs.B
         exercises = {e.slug: e for e in Exercise.objects.filter(owner__isnull=True, archived_at__isnull=True, slug__in={
-            item['slug'] for p in programs.PROGRAMS for r in p['routines'] for item in r['exercises']
+            item['slug'] for p in self.catalog for r in p['routines'] for item in r['exercises']
         })}
         result = []
-        for p in programs.PROGRAMS:
+        for p in self.catalog:
             # A missing library migration must not allow importing a truncated prescription.
             if any(item['slug'] not in exercises for routine in p['routines'] for item in routine['exercises']):
                 continue
@@ -240,10 +243,17 @@ class ProgramsView(APIView):
             result.append({
                 'key': p['key'], 'sex': p['sex'], 'level': p['level'], 'days': p['days'],
                 'name': p['name'][lang], 'description': p['description'][lang], 'routines': routines,
-                'recommended': p['sex'] == sex and p['level'] == level,
+                'recommended': not self.standalone and p['sex'] == sex and p['level'] == level,
             })
-        result.sort(key=lambda p: (not p['recommended'], p['sex'] != sex, programs.LEVEL_ORDER[p['level']]))
+        if not self.standalone:
+            result.sort(key=lambda p: (not p['recommended'], p['sex'] != sex, programs.LEVEL_ORDER[p['level']]))
         return Response(result)
+
+
+class SuggestedWorkoutsView(ProgramsView):
+    """The twelve independent workouts from PRIMER TRENINGA, in source order."""
+    catalog = programs.SUGGESTED_WORKOUTS
+    standalone = True
 
 
 class StatsView(APIView):

@@ -76,7 +76,7 @@ class ProgramsTests(APITestCase):
         }
         for p in data:
             self.assertEqual((p['days'], [len(r['exercises']) for r in p['routines']]), expected[(p['sex'], p['level'])])
-            self.assertTrue(p['key'].startswith('kal-202612r2-'))
+            self.assertTrue(p['key'].startswith(('kal-202612r2-', 'kal-202612r3-')))
         male = next(p for p in data if p['sex'] == 'male' and p['level'] == 'beginner')
         dips = male['routines'][2]['exercises'][1]
         self.assertEqual(dips['exercise']['slug'], 'dips')
@@ -108,7 +108,7 @@ class ProgramsTests(APITestCase):
         Exercise.objects.filter(slug='high-cable-fly').update(archived_at=self.user.date_joined)
         data = self.get()
         self.assertNotIn('kal-202612r2-full-body-male', {p['key'] for p in data})
-        self.assertNotIn('kal-202612r2-upper-lower-male', {p['key'] for p in data})
+        self.assertNotIn('kal-202612r3-upper-lower-male', {p['key'] for p in data})
         self.assertIn('kal-202612r2-full-body-female', {p['key'] for p in data})
 
     def test_new_variants_have_correct_metadata_and_instructions(self):
@@ -136,3 +136,53 @@ class ProgramsTests(APITestCase):
         self.assertEqual(existing.name, 'Existing')
         self.assertEqual(existing.program_key, 'full-body-beginner')
         self.assertEqual(Routine.objects.filter(owner=self.user).count(), 21)
+
+    def test_source_prescription_checksums(self):
+        def fnv(text):
+            checksum = 2166136261
+            for byte in text.encode():
+                checksum = ((checksum ^ byte) * 16777619) & 0xffffffff
+            return checksum
+
+        def cell(value):
+            return 'null' if value is None else str(value)
+
+        rows = [item for p in programs.PROGRAMS for r in p['routines'] for item in r['exercises']]
+        self.assertEqual(len(rows), 154)
+        seq = '\n'.join(':'.join(map(cell, (r['sets'], r['reps_min'], r['reps_max']))) for r in rows)
+        self.assertEqual(fnv(seq), 0x42c82d40)
+        source = [item for w in programs.STANDALONE_SOURCE for item in w['exercises']]
+        self.assertEqual(len(source), 80)
+        seq = '\n'.join(':'.join([cell(r['sets']), cell(r['low']), cell(r['high']), str(r['per_side']).lower()]) for r in source)
+        self.assertEqual(fnv(seq), 0x134b0b1e)
+
+    def test_all_twelve_standalone_workouts_are_exact_and_importable(self):
+        response = self.client.get('/api/training/suggested-workouts/', HTTP_ACCEPT_LANGUAGE='sr-latn')
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(len(data), 12)
+        self.assertEqual(sum(len(p['routines'][0]['exercises']) for p in data), 80)
+        for source, p in zip(programs.STANDALONE_SOURCE, data, strict=True):
+            self.assertEqual(p['key'], 'kal-202612-standalone-' + source['key'])
+            self.assertEqual(p['sex'], 'all')
+            self.assertEqual(p['level'], 'all')
+            routine = p['routines'][0]
+            self.assertEqual(routine['name'], source['title']['sr'])
+            for expected, item in zip(source['exercises'], routine['exercises'], strict=True):
+                self.assertEqual(item['exercise']['slug'], expected['slug'])
+                self.assertEqual(len(item['sets']), expected['sets'])
+                self.assertTrue(all(s['reps_min'] == expected['low'] and s['reps_max'] == expected['high'] for s in item['sets']))
+                if expected['failure']:
+                    self.assertEqual(item['notes'], 'Do tehničkog otkaza')
+                    self.assertIsNone(item['sets'][0]['rpe'])
+                if expected['per_side']:
+                    self.assertTrue(item['exercise']['unilateral'])
+                    self.assertEqual(item['sets'][0]['reps_min'], 8)
+            payload = {
+                'name': routine['name'], 'notes': p['name'], 'program_key': p['key'],
+                'exercises': [
+                    {**{k: v for k, v in item.items() if k != 'exercise'}, 'exercise_id': item['exercise']['id']}
+                    for item in routine['exercises']
+                ],
+            }
+            self.assertEqual(self.client.post('/api/training/routines/?create_only=1', payload, format='json').status_code, 201)

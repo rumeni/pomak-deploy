@@ -8,7 +8,7 @@ import { useStartWorkout } from '../workout/useStartWorkout'
 import { useRoutines } from './api'
 import type { Program } from './programs'
 import { ProgramsSection } from './ProgramsSection'
-import { useAddSuggested, useOwnCopies, usePrograms } from './usePrograms'
+import { useAddSuggested, useOwnCopies, usePrograms, useSuggestedWorkouts } from './usePrograms'
 import { WorkoutSummary } from './WorkoutSummary'
 
 /** Trening → Predlog programa. */
@@ -24,14 +24,14 @@ export function SuggestedProgramsPage() {
   )
 }
 
-/** Trening → Predlog treninga: the single workouts of the suggested programs. */
+/** Trening → Predlog treninga: standalone expert workouts, plus program-derived options. */
 export function SuggestedWorkoutsPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { data, isLoading, isError } = usePrograms()
+  const { data, isLoading, isError } = useSuggestedWorkouts()
+  const programWorkouts = usePrograms()
   const [showAll, setShowAll] = useState(false)
-  const recommended = data?.filter((p) => p.recommended) ?? []
-  const shown = showAll || !recommended.length ? data ?? [] : recommended
+  const shown = data ?? []
 
   return (
     <div className="min-h-full pb-10">
@@ -41,11 +41,12 @@ export function SuggestedWorkoutsPage() {
         {isLoading && <p className="py-6 text-center text-muted">{t('common.loading')}</p>}
         {isError && <p className="py-6 text-center text-danger">{t('training.loadFailed')}</p>}
         {shown.flatMap((program) => program.routines.map((_routine, index) => <SuggestedWorkout key={`${program.key}-${index}`} program={program} index={index} />))}
-        {recommended.length > 0 && (
-          <button type="button" onClick={() => setShowAll((v) => !v)} className="min-h-11 rounded-xl text-sm font-semibold text-brand-dark active:bg-brand-soft">
-            {showAll ? t('programs.showRecommended') : t('trainingHub.showAllWorkouts')}
-          </button>
-        )}
+        <button type="button" onClick={() => setShowAll((v) => !v)} className="min-h-11 rounded-xl text-sm font-semibold text-brand-dark active:bg-brand-soft">
+          {showAll ? t('programs.hide') : t('trainingHub.showProgramWorkouts')}
+        </button>
+        {showAll && programWorkouts.isLoading && <p className="text-muted">{t('common.loading')}</p>}
+        {showAll && programWorkouts.isError && <p className="text-danger">{t('training.loadFailed')}</p>}
+        {showAll && programWorkouts.data?.flatMap((program) => program.routines.map((_routine, index) => <SuggestedWorkout key={`${program.key}-${index}`} program={program} index={index} />))}
       </div>
     </div>
   )
@@ -60,7 +61,7 @@ function SuggestedWorkout({ program, index }: { program: Program; index: number 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const workout = program.routines[index]
-  const mine = useOwnCopies(routines)(program, index)
+  const mine = useOwnCopies(routines, [program])(program, index)
 
   const run = async (then?: 'start') => {
     setBusy(true)
@@ -79,7 +80,7 @@ function SuggestedWorkout({ program, index }: { program: Program; index: number 
     <article className="app-card flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-1.5 text-xs">
         {program.recommended && <span className="rounded-full bg-accent px-2 py-0.5 font-semibold text-white">{t('programs.forYou')}</span>}
-        <span className="rounded-full bg-brand-soft px-2 py-0.5 font-semibold">{t(`programs.level_${program.level}`)}</span>
+        {program.level !== 'all' && <span className="rounded-full bg-brand-soft px-2 py-0.5 font-semibold">{t(`programs.level_${program.level}`)}</span>}
         {program.sex === 'female' && <span className="rounded-full bg-brand-soft px-2 py-0.5 font-semibold">{t('programs.forWomen')}</span>}
         {mine && <span className="rounded-full bg-ink px-2 py-0.5 font-semibold text-white">{t('programs.inYourRoutines')}</span>}
       </div>

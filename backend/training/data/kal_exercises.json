@@ -1102,7 +1102,7 @@
       "muscle": "biceps",
       "focus": "biceps_long",
       "source_joint": "unspecified",
-      "slug": "machine-preacher-curl",
+      "slug": "machine-curl",
       "source": "PREGIB NA MAŠINI (MACHINE PREACHER CURL)"
     },
     {
@@ -1142,7 +1142,7 @@
       "muscle": "biceps",
       "focus": "biceps_short",
       "source_joint": "unspecified",
-      "slug": "machine-preacher-curl",
+      "slug": "machine-curl",
       "source": "PREGIB NA MAŠINI (MACHINE PREACHER CURL)"
     },
     {
@@ -2526,25 +2526,6 @@
       ]
     },
     {
-      "slug": "machine-preacher-curl",
-      "name": "Pregib na Skotovoj mašini",
-      "name_en": "Machine preacher curl",
-      "aliases": "Machine preacher curl",
-      "equipment": "machine",
-      "muscle": "biceps",
-      "measurement": "weight_reps",
-      "load_mode": "total",
-      "unilateral": false,
-      "sr": [
-        "Osloni nadlaktice na jastuk mašine i savij laktove bez podizanja ramena.",
-        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
-      ],
-      "en": [
-        "Rest upper arms on the machine pad and curl without lifting shoulders.",
-        "Tip: use a comfortable range of motion and controlled repetitions."
-      ]
-    },
-    {
       "slug": "wide-grip-barbell-curl",
       "name": "Pregib šipkom širokim hvatom",
       "name_en": "Wide-grip barbell curl",
@@ -2955,6 +2936,7 @@
     "single-arm-cable-lat-pulldown": "Same source/biomechanics distinction.",
     "incline-push-up": "Source chest emphasis preserved, not an anatomical claim; consult Kal.",
     "decline-push-up": "Source chest emphasis preserved, not an anatomical claim; consult Kal.",
-    "standing-calf-raise": "Source groups calves with hamstrings, preserved as written; anatomical distinction remains."
+    "standing-calf-raise": "Source groups calves with hamstrings, preserved as written; anatomical distinction remains.",
+    "machine-curl": "Existing machine curl instructions specify upper arms resting on pad, so this is the same machine preacher curl; reuse it."
   }
 }

@@ -11,7 +11,7 @@ VARIANTS = DATA['variants']
 # classification for the user-facing joint filter.
 COMPOUND_OVERRIDES = {
     'single-arm-machine-lat-pulldown', 'single-arm-cable-lat-pulldown',
-    'face-pull', 'dips', 'close-grip-bench-press', 'diamond-push-up',
+    'dips', 'close-grip-bench-press', 'diamond-push-up',
     'clean-and-jerk', 'snatch', 'kettlebell-swing', 'turkish-get-up', 'burpee',
 }
 ISOLATION_OVERRIDES = {

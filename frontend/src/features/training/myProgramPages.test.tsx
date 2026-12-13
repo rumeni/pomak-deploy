@@ -21,7 +21,7 @@ vi.mock('../../lib/api', () => ({
       if (url === '/training/schedule/' && server.scheduleFails) throw new Error('500')
       if (url === '/training/schedule/') return { data: { days: server.schedule } }
       if (url === '/training/routines/') return { data: server.routines }
-      if (url === '/training/programs/') return { data: [] }
+      if (url === '/training/programs/' || url === '/training/suggested-workouts/') return { data: [] }
       throw new Error(`unexpected GET ${url}`)
     }),
     put: vi.fn(async (_url: string, body: MyProgram) => {
