@@ -20,6 +20,9 @@ from dataclasses import dataclass
 METHOD = 'msj-v2'
 KAL_METHOD = 'msj-v3'
 REVISED_KAL_METHOD = 'msj-v4'
+BMI_FAT_METHOD = 'msj-v5'
+# Requested explicitly by the apps that know them: current weight, fixed deficit, rates per kg.
+FIXED_DEFICIT_METHODS = (REVISED_KAL_METHOD, BMI_FAT_METHOD)
 KAL_PROTEIN = {
     'male': {'beginner': 1.5, 'intermediate': 1.8, 'advanced': 2.0},
     'female': {'beginner': 1.2, 'intermediate': 1.5, 'advanced': 1.8},
@@ -27,6 +30,11 @@ KAL_PROTEIN = {
 KAL_FAT = {
     'male': {'beginner': 0.8, 'intermediate': 0.9, 'advanced': 1.0},
     'female': {'beginner': 1.0, 'intermediate': 1.1, 'advanced': 1.2},
+}
+# msj-v5: the same fat rates, chosen by BMI instead of experience (docs/KALORIJSKI_METOD.md).
+BMI_FAT = {
+    'male': {'high': 1.0, 'middle': 0.9, 'low': 0.8},
+    'female': {'high': 1.2, 'middle': 1.1, 'low': 1.0},
 }
 EXPERIENCE_PROTEIN = {'beginner': 1.5, 'intermediate': 1.8, 'advanced': 2.0}
 EXPERIENCE_FAT_SHARE = {'male': 0.25, 'female': 0.30}
@@ -140,6 +148,13 @@ def kal_bmi_deficit_cap(bmi: float, age: int) -> int:
     return 750
 
 
+def fat_tier(bmi: float) -> str:
+    """msj-v5: below 25 (underweight included) the highest fat rate, 25 to 28.5 the middle, above the lowest."""
+    if bmi < 25:
+        return 'high'
+    return 'middle' if bmi <= 28.5 else 'low'
+
+
 def estimate(i: Inputs) -> dict:
     """Cilj i objašnjenje svakog koraka, ili razlog zašto nema automatske preporuke."""
     if not MIN_AGE <= i.age <= MAX_AGE:
@@ -152,16 +167,16 @@ def estimate(i: Inputs) -> dict:
     tdee = bmr * factor
     weekly_kg = i.weight_kg * i.pace / 100 if rule['sign'] else 0.0
     daily_adjustment = rule['sign'] * weekly_kg * KCAL_PER_KG / 7
-    revised = not legacy and i.method_version == REVISED_KAL_METHOD
+    revised = not legacy and i.method_version in FIXED_DEFICIT_METHODS
     large_loss = False
     bmi_cap = None
+    # Same precision as the existing BMI screening helper; not the displayed rounded BMI.
+    bmi = round(i.weight_kg / (i.height_cm / 100) ** 2, 6)
     if revised and goal == 'fat_loss':
         if (i.target_weight_kg is None or not 20 <= i.target_weight_kg < i.weight_kg
                 or i.target_weight_kg / (i.height_cm / 100) ** 2 < 18.5):
             return {'supported': False, 'reason': 'target_weight'}
         large_loss = round(i.weight_kg - i.target_weight_kg, 2) > 10
-        # Same precision as the existing BMI screening helper; not the displayed rounded BMI.
-        bmi = round(i.weight_kg / (i.height_cm / 100) ** 2, 6)
         bmi_cap = kal_bmi_deficit_cap(bmi, i.age)
         daily_adjustment = -min(500 if large_loss else 300, bmi_cap)
         weekly_kg = abs(daily_adjustment) * 7 / KCAL_PER_KG
@@ -174,10 +189,15 @@ def estimate(i: Inputs) -> dict:
     if revised:
         if i.training_experience not in KAL_PROTEIN[i.sex]:
             return {'supported': False, 'reason': 'experience'}
-        # For v4 use actual weight, not the v2/v3 adjusted reference.
-        # An intended loss over 10 kg takes precedence over the experience fat tier.
+        # From v4 on use actual weight, not the v2/v3 adjusted reference.
         protein_rate = KAL_PROTEIN[i.sex][i.training_experience]
-        fat_rate = KAL_FAT[i.sex]['beginner' if large_loss else i.training_experience]
+        by_bmi = i.method_version == BMI_FAT_METHOD
+        if by_bmi:
+            # BMI alone decides: neither the experience nor the size of the planned loss.
+            fat_rate = BMI_FAT[i.sex][fat_tier(bmi)]
+        else:
+            # v4: an intended loss over 10 kg takes precedence over the experience fat tier.
+            fat_rate = KAL_FAT[i.sex]['beginner' if large_loss else i.training_experience]
         protein = round_half_up(i.weight_kg * protein_rate)
         fat = round_half_up(i.weight_kg * fat_rate)
         raw_carbs = (kcal - 4 * protein - 9 * fat) / 4
@@ -186,7 +206,7 @@ def estimate(i: Inputs) -> dict:
             return {'supported': False, 'reason': 'macros'}
         return {
             'supported': True, 'kcal': kcal, 'protein_g': protein, 'fat_g': fat, 'carbs_g': carbs,
-            'method': REVISED_KAL_METHOD,
+            'method': i.method_version,
             'inputs': {
                 'sex': i.sex, 'age': i.age, 'height_cm': i.height_cm, 'weight_kg': i.weight_kg,
                 'weight_date': i.weight_date.isoformat(), 'activity': i.activity, 'goal': goal,
@@ -201,7 +221,8 @@ def estimate(i: Inputs) -> dict:
                 'protein_g_per_kg': protein_rate, 'protein_weight_kg': i.weight_kg,
                 'protein_weight_adjusted': False, 'fat_g_per_kg': fat_rate,
                 'fat_weight_kg': i.weight_kg, 'fat_share': fat * 9 / kcal,
-                'fat_large_loss': large_loss,
+                **({'fat_bmi_tier': fat_tier(bmi), 'bmi': math.floor(bmi * 100) / 100} if by_bmi
+                   else {'fat_large_loss': large_loss}),
                 **({'bmi_deficit_cap': bmi_cap} if bmi_cap is not None else {}),
             },
         }

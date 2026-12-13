@@ -141,6 +141,33 @@ class MethodTests(SimpleTestCase):
                 self.assertEqual(r['explanation']['bmi_deficit_cap'], cap)
                 self.assertEqual(r['explanation']['daily_adjustment'], -deficit)
 
+    def test_v5_fat_rate_follows_bmi_with_exact_boundaries(self):
+        for bmi, tier in [(17, 'high'), (24.99, 'high'), (25, 'middle'), (28.5, 'middle'), (28.51, 'low'), (40, 'low')]:
+            self.assertEqual(targets.fat_tier(bmi), tier)
+        for sex, rates in [('male', (1.0, 0.9, 0.8)), ('female', (1.2, 1.1, 1.0))]:
+            # 200 cm: BMI = kg / 4, so 99.9 / 100 / 114 / 114.1 kg sit on both sides of each limit.
+            for weight, rate in [(72, rates[0]), (99.9, rates[0]), (100, rates[1]), (114, rates[1]), (114.1, rates[2])]:
+                for experience in ('beginner', 'intermediate', 'advanced'):
+                    with self.subTest(sex=sex, weight=weight, experience=experience):
+                        r = targets.estimate(inputs(sex=sex, height_cm=200, weight_kg=weight, goal='maintenance', pace=0,
+                                                    activity='very_active', training_experience=experience, method_version='msj-v5'))
+                        self.assertTrue(r['supported'], r)
+                        self.assertEqual(r['method'], 'msj-v5')
+                        self.assertEqual(r['explanation']['fat_g_per_kg'], rate)
+                        self.assertEqual(r['fat_g'], targets.round_half_up(weight * rate))
+                        # Protein still follows the experience.
+                        self.assertEqual(r['explanation']['protein_g_per_kg'], targets.KAL_PROTEIN[sex][experience])
+
+    def test_v5_planned_loss_changes_the_deficit_but_not_the_fat_rate(self):
+        base = dict(sex='male', height_cm=180, weight_kg=90.1, activity='very_active',
+                    goal='fat_loss', pace=0, training_experience='advanced', method_version='msj-v5')
+        at = targets.estimate(inputs(**base, target_weight_kg=80.1))
+        over = targets.estimate(inputs(**base, target_weight_kg=80.0))
+        self.assertEqual((at['fat_g'], over['fat_g']), (81, 81))  # BMI 27.8: 0.9 g/kg both times
+        self.assertEqual((at['explanation']['daily_adjustment'], over['explanation']['daily_adjustment']), (-300, -500))
+        self.assertEqual((over['explanation']['fat_bmi_tier'], over['explanation']['bmi']), ('middle', 27.8))
+        self.assertNotIn('fat_large_loss', over['explanation'])
+
     def test_revised_refuses_infeasible_split_without_reducing_macros(self):
         r = targets.estimate(inputs(sex='female', height_cm=170, weight_kg=100,
                                      target_weight_kg=90, activity='sedentary', goal='fat_loss',
@@ -347,3 +374,16 @@ class RevisedKalApiTests(TargetApiBase):
         self.assertEqual(response.status_code, 200, response.data)
         saved = NutritionTarget.objects.get()
         self.assertEqual((saved.method, saved.inputs['target_weight_kg'], saved.protein_g), ('msj-v4', 65, 84))
+
+    def test_v5_is_saved_as_shown_and_v4_stays_for_older_apps(self):
+        endpoint = '/api/nutrition/targets/estimate/'
+        body = self.app_body(goal='fat_loss', pace=0, training_experience='beginner', method_version='msj-v5', target_weight_kg=65, valid_from=FUTURE)
+        result = self.client.post(endpoint, body, format='json').data
+        # Same person as in the v4 test: BMI just over 25 gives 1.1 g/kg, whatever the experience.
+        self.assertEqual((result['method'], result['fat_g'], result['explanation']['fat_bmi_tier']), ('msj-v5', 77, 'middle'))
+        self.assertEqual(self.client.post(endpoint, {**body, 'method_version': 'msj-v4'}, format='json').data['fat_g'], 70)
+        expected = {f: result[f] for f in ('method', 'kcal', 'protein_g', 'carbs_g', 'fat_g')}
+        response = self.client.put(f'/api/nutrition/targets/{FUTURE}/', {**body, 'expected': expected}, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        saved = NutritionTarget.objects.get()
+        self.assertEqual((saved.method, saved.fat_g, saved.explanation['fat_g_per_kg']), ('msj-v5', 77, 1.1))

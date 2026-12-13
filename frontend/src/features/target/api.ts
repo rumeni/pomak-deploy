@@ -42,7 +42,11 @@ export interface Explanation {
   fat_share_target?: number
   fat_weight_kg?: number
   fat_g_per_kg?: number
+  /** msj-v4 only: the lower fat rate because of a planned loss over 10 kg. */
   fat_large_loss?: boolean
+  /** msj-v5: the fat rate is chosen by BMI (below 25, 25 to 28.5, above). */
+  fat_bmi_tier?: 'high' | 'middle' | 'low'
+  bmi?: number
 }
 
 export interface TargetInputs {
@@ -78,13 +82,16 @@ export type Estimate =
   | ({ supported: true } & Pick<Target, 'kcal' | 'protein_g' | 'carbs_g' | 'fat_g' | 'method'> & { inputs: TargetInputs; explanation: Explanation })
   | { supported: false; reason: UnsupportedReason; missing?: string[]; floor?: number }
 
+/** The method this app asks for; the server keeps earlier ones for older apps. */
+export const TARGET_METHOD = 'msj-v5'
+
 export interface EstimateChoices {
   activity: Activity
   goal: Goal
   pace: number
   special_conditions: boolean
   training_experience?: TrainingExperience
-  method_version?: 'msj-v4'
+  method_version?: typeof TARGET_METHOD
   target_weight_kg?: number
 }
 

@@ -12,6 +12,7 @@ import { formatDecimal, formatShortDate, parseDecimal, toISODate } from '../../l
 import type { Me, Profile } from '../../lib/types'
 import { uuid } from '../../lib/uuid'
 import {
+  TARGET_METHOD,
   ACTIVITIES,
   estimateTarget,
   changedEstimate,
@@ -191,7 +192,7 @@ function AppTargetForm({ profile, weight, onManual }: { profile: Profile; weight
         await queryClient.invalidateQueries({ queryKey: ['measurements'] })
       }
       const estimate = await estimateTarget(
-        { activity, goal, pace: goal === 'muscle_gain' ? Number(pace) : 0, special_conditions: special === 'yes', training_experience: experience, method_version: 'msj-v4', ...(goal === 'fat_loss' && targetWeightKg !== null ? { target_weight_kg: targetWeightKg } : {}) }, validFrom, config,
+        { activity, goal, pace: goal === 'muscle_gain' ? Number(pace) : 0, special_conditions: special === 'yes', training_experience: experience, method_version: TARGET_METHOD, ...(goal === 'fat_loss' && targetWeightKg !== null ? { target_weight_kg: targetWeightKg } : {}) }, validFrom, config,
       )
       if (version === calculationVersion.current) settle(version, estimate)
     } catch (e) {
@@ -208,7 +209,7 @@ function AppTargetForm({ profile, weight, onManual }: { profile: Profile; weight
     // Only the current form's proposal can be accepted. The server still computes the target.
     const expected = { method: result.method, kcal: result.kcal, protein_g: result.protein_g, carbs_g: result.carbs_g, fat_g: result.fat_g }
     try {
-      await save.mutateAsync({ validFrom, body: { mode: 'app', activity, goal, pace: goal === 'muscle_gain' ? Number(pace) : 0, special_conditions: special === 'yes', training_experience: experience, method_version: 'msj-v4', ...(goal === 'fat_loss' && targetWeightKg !== null ? { target_weight_kg: targetWeightKg } : {}), expected } })
+      await save.mutateAsync({ validFrom, body: { mode: 'app', activity, goal, pace: goal === 'muscle_gain' ? Number(pace) : 0, special_conditions: special === 'yes', training_experience: experience, method_version: TARGET_METHOD, ...(goal === 'fat_loss' && targetWeightKg !== null ? { target_weight_kg: targetWeightKg } : {}), expected } })
       if (version === calculationVersion.current) navigate('/ishrana/cilj', { replace: true })
     } catch (e) {
       if (version !== calculationVersion.current) return

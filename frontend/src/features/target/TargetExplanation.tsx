@@ -70,6 +70,7 @@ export function TargetExplanation({
           carbs: carbs === null ? '?' : n(carbs),
         })}
       </p>
+      {e.fat_bmi_tier && e.bmi != null && <p className="text-muted">{t(`target.fatByBmi_${e.fat_bmi_tier}`, { bmi: n(e.bmi) })}</p>}
       {e.fat_large_loss && <p className="text-muted">{t('target.largeLossFat')}</p>}
       {e.protein_weight_adjusted && e.protein_weight_kg != null && (
         <p className="text-muted">{t('target.proteinAdjusted', { weight: n(e.protein_weight_kg) })}</p>

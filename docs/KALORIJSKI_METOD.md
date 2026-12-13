@@ -129,3 +129,20 @@ The expert gave approximate beginner ranges of 3–6 months, middle through 12, 
 Use the lower of the planned-loss deficit (300 or 500 kcal) and the BMI ceiling: below 25: 300; 25 to below 30: 500 (conservative end of the 500–600 range); 30 and above: maximum 750. Thus the combined automatic rule still never exceeds 500 kcal/day. BMI alone never increases a deficit. For ages 18–19, retain a conservative 300 ceiling without assigning adult BMI categories; the existing age and target-weight checks, calorie floors and infeasible-macro guard remain. An underweight target is not recommended automatically. This precedence and the specific boundaries are implementation decisions reconciling the two expert messages, not a new clinical rule.
 
 BMI does not distinguish muscle from fat; categories remain optional. Experience is based on consistent training and nutrition, not merely elapsed time since starting. Advanced users with low current activity receive a reminder to verify their selections, not an automatically inflated activity factor. Existing manual target and diary-only workflows remain available.
+
+## msj-v5 — koeficijent masti prema BMI-ju (odluka od 13. 12. 2026.)
+
+Koeficijenti masti (g po kg trenutne težine) ostaju isti kao u `msj-v4`, ali ih bira **BMI**, a ne iskustvo:
+
+| BMI | Muškarci | Žene |
+|---|---|---|
+| ispod 25 (i neuhranjenost) | 1,0 | 1,2 |
+| od 25 do 28,5 (uključujući obe granice) | 0,9 | 1,1 |
+| preko 28,5 | 0,8 | 1,0 |
+
+- BMI se računa iz visine i trenutne težine, bez zaokruživanja na granici (28,51 je „preko 28,5“).
+- BMI je jedini kriterijum za masti: ni iskustvo ni planirani gubitak preko 10 kg više ne menjaju koeficijent.
+- Ostalo je kao u `msj-v4`: proteini po iskustvu i polu, deficit (300/500 kcal i ograničenje po BMI-ju), donje
+  granice kalorija i pravilo da ugljenih hidrata mora biti više nego proteina.
+- Aplikacija traži `msj-v5`. Starije verzije traže `msj-v4` i dobijaju `msj-v4`. Sačuvani ciljevi se ne menjaju;
+  novi koeficijent važi od sledećeg proračuna.
