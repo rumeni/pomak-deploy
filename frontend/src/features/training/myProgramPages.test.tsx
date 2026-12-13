@@ -10,7 +10,7 @@ import type { MyProgram } from './myProgram'
 
 // A tiny fake server: the program is saved whole, with a new revision each time.
 const server = vi.hoisted(() => ({
-  program: null as MyProgram | null, schedule: [] as { weekday: number; routine_id: string; name: string }[], routines: [] as Routine[], puts: 0, fail: false,
+  program: null as MyProgram | null, schedule: [] as { weekday: number; routine_id: string; name: string }[], routines: [] as Routine[], puts: 0, fail: false, scheduleFails: false,
 }))
 const start = vi.hoisted(() => vi.fn(async () => undefined))
 
@@ -18,6 +18,7 @@ vi.mock('../../lib/api', () => ({
   api: {
     get: vi.fn(async (url: string) => {
       if (url === '/training/program/') return { data: { program: server.program } }
+      if (url === '/training/schedule/' && server.scheduleFails) throw new Error('500')
       if (url === '/training/schedule/') return { data: { days: server.schedule } }
       if (url === '/training/routines/') return { data: server.routines }
       if (url === '/training/programs/') return { data: [] }
@@ -88,7 +89,7 @@ async function tap(text: string) {
 beforeAll(async () => { await i18n.changeLanguage('sr') })
 beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-  Object.assign(server, { program: null, schedule: [], routines: [upper], puts: 0, fail: false })
+  Object.assign(server, { program: null, schedule: [], routines: [upper], puts: 0, fail: false, scheduleFails: false })
   start.mockClear()
   host = document.createElement('div')
   document.body.appendChild(host)
@@ -139,6 +140,13 @@ describe('My program', () => {
     await tap('+ Dodaj nedelju')
     await tap('Prazna nedelja')
     expect(server.program?.weeks.map((w) => w.days)).toEqual([[{ weekday: 2, routine_id: 'upper' }], []])
+  })
+
+  it('a schedule that did not load is an error, not an empty program to save over it', async () => {
+    server.scheduleFails = true
+    await open('/trening/program')
+    expect(host.textContent).toContain('Treninzi nisu učitani')
+    expect(find('+ Dodaj nedelju')).toBeUndefined()
   })
 
   it('deleting does not bring the older schedule back from the cache', async () => {

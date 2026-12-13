@@ -20,15 +20,16 @@ export function useProgramEditor() {
   const save = useSaveMyProgram()
   const today = athleteToday()
   const program: MyProgram | undefined = saved.data
-    ?? (none && !schedule.isLoading
-      ? newProgram(t('myProgram.defaultName'), today, schedule.data?.days.map(({ weekday, routine_id }) => ({ weekday, routine_id })))
+    ?? (none && schedule.data
+      ? newProgram(t('myProgram.defaultName'), today, schedule.data.days.map(({ weekday, routine_id }) => ({ weekday, routine_id })))
       : undefined)
   return {
     program,
     isNew: none,
     routines: routines.data,
     today,
-    failed: saved.isError || routines.isError,
+    // A schedule that did not load must not look like an empty week 1: saving would replace it.
+    failed: saved.isError || routines.isError || (none && schedule.isError && !schedule.data),
     saving: save.isPending,
     error: save.isError ? errorMessage(save.error) : null,
     save: (next: MyProgram, onSaved?: () => void) => save.mutate(next, { onSuccess: onSaved }),

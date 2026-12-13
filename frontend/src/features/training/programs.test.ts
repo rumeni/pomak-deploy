@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { Exercise } from './api'
+import type { Exercise, Routine } from './api'
 import {
   clearUserPendingPrograms,
   createRoutines,
@@ -13,6 +13,7 @@ import {
   firstImportRoutines,
   programAlreadyAdded,
   programCompletelyAdded,
+  programRoutineIds,
   type Program,
 } from './programs'
 
@@ -279,5 +280,21 @@ describe('a program completely added', () => {
     expect(programCompletelyAdded(p, [{ name: 'A', notes: 'P', program_key: '' }])).toBe(false)
     expect(programCompletelyAdded(p, [{ name: 'A', notes: 'P', program_key: '' }, { name: 'B', notes: 'P', program_key: '' }])).toBe(true)
     expect(programCompletelyAdded(p, [{ name: 'A', notes: 'other', program_key: '' }, { name: 'B', notes: 'P', program_key: '' }])).toBe(false)
+  })
+})
+
+describe('the athlete\'s copies in the program\'s order', () => {
+  const copy = (id: string, name: string, created_at: string, program_key = program.key): Routine => ({ id, name, notes: '', program_key, exercises: [], created_at, updated_at: '' })
+  it('by first-import ID, also when B was added before A and both have other names now', () => {
+    const routines = [copy('b', 'Full body B', '1'), copy('a', 'Full body A', '2')]
+    expect(programRoutineIds(program, routines, ['a', 'b'])).toEqual(['a', 'b'])
+  })
+  it('by name, and what is left in the order it was added', () => {
+    expect(programRoutineIds(program, [copy('x', 'Celo telo B', '1'), copy('y', 'Celo telo A', '2')])).toEqual(['y', 'x'])
+    expect(programRoutineIds(program, [copy('x', 'Moj', '1'), copy('y', 'Celo telo A', '2')])).toEqual(['y', 'x'])
+  })
+  it('null while one is missing; other programs do not count', () => {
+    expect(programRoutineIds(program, [copy('a', 'Celo telo A', '1'), copy('z', 'Celo telo B', '2', 'other')])).toBeNull()
+    expect(programRoutineIds(program, undefined)).toBeNull()
   })
 })

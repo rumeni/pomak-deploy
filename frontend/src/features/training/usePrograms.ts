@@ -28,11 +28,11 @@ export function ownCopy(program: Program, index: number, routines: Routine[] | u
     ?? routines?.find((r) => r.program_key === program.key && r.name === program.routines[index].name)
 }
 
-/** `ownCopy` for the screens, for every suggested workout. */
-export function useOwnCopies(routines: Routine[] | undefined) {
+/** The first-import IDs of every suggested workout: program key -> IDs in the program's order. */
+export function useFirstImportIds() {
   const { me } = useAuth()
   const { data: programs } = usePrograms()
-  const ids = useQuery({
+  return useQuery({
     queryKey: ['first-import-ids', me?.id, programs?.map((p) => p.key)],
     queryFn: async () => Object.fromEntries(await Promise.all(
       programs!.map(async (p) => [p.key, (await firstImportRoutines(p, me!.id)).map((r) => r.id!)] as const),
@@ -40,6 +40,11 @@ export function useOwnCopies(routines: Routine[] | undefined) {
     enabled: !!me && !!programs,
     staleTime: Infinity,
   })
+}
+
+/** `ownCopy` for the screens, for every suggested workout. */
+export function useOwnCopies(routines: Routine[] | undefined) {
+  const ids = useFirstImportIds()
   return (program: Program, index: number) => ownCopy(program, index, routines, ids.data?.[program.key]?.[index])
 }
 
