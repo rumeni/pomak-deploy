@@ -141,6 +141,19 @@ describe('My program', () => {
     expect(server.program?.weeks.map((w) => w.days)).toEqual([[{ weekday: 2, routine_id: 'upper' }], []])
   })
 
+  it('deleting does not bring the older schedule back from the cache', async () => {
+    server.schedule = [{ weekday: 2, routine_id: 'upper', name: 'Upper' }]
+    window.confirm = () => true
+    await open('/trening/program') // the schedule is loaded and cached
+    await tap('+ Dodaj nedelju')
+    await tap('Isti treninzi kao u nedelji 1')
+    await tap('Nazad')
+    await tap('Obriši program')
+    expect(server.program).toBeNull()
+    expect(host.textContent).toContain('Još nema treninga')
+    expect(host.textContent).not.toContain('Upper')
+  })
+
   it('a workout made for a day comes back onto that day, once', async () => {
     await open('/trening/program/nedelja/1?dan=4', { createdRoutineId: 'upper' })
     expect(server.program?.weeks[0].days).toEqual([{ weekday: 4, routine_id: 'upper' }])

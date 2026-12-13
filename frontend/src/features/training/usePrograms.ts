@@ -19,9 +19,28 @@ export function usePrograms(enabled = true) {
   })
 }
 
-/** A suggested workout among the athlete's own, if it was added before. */
-export function ownCopy(program: Program, index: number, routines: Routine[] | undefined): Routine | undefined {
-  return routines?.find((r) => r.program_key === program.key && r.name === program.routines[index].name)
+/**
+ * A suggested workout among the athlete's own, if it was added before: by the ID of its first
+ * import, which survives a new name and another app language, else (later copies) by name.
+ */
+export function ownCopy(program: Program, index: number, routines: Routine[] | undefined, firstImportId: string | undefined): Routine | undefined {
+  return routines?.find((r) => r.id === firstImportId)
+    ?? routines?.find((r) => r.program_key === program.key && r.name === program.routines[index].name)
+}
+
+/** `ownCopy` for the screens, for every suggested workout. */
+export function useOwnCopies(routines: Routine[] | undefined) {
+  const { me } = useAuth()
+  const { data: programs } = usePrograms()
+  const ids = useQuery({
+    queryKey: ['first-import-ids', me?.id, programs?.map((p) => p.key)],
+    queryFn: async () => Object.fromEntries(await Promise.all(
+      programs!.map(async (p) => [p.key, (await firstImportRoutines(p, me!.id)).map((r) => r.id!)] as const),
+    )),
+    enabled: !!me && !!programs,
+    staleTime: Infinity,
+  })
+  return (program: Program, index: number) => ownCopy(program, index, routines, ids.data?.[program.key]?.[index])
 }
 
 /**
@@ -34,11 +53,11 @@ export function useAddSuggested() {
   return async (program: Program, index: number): Promise<Routine> => {
     const scope: AuthScope = { ownerId: me!.id, session: tokens.session() }
     const config: ScopedRequestConfig = { __pomakScope: scope }
-    const find = async () => ownCopy(program, index, (await api.get<Routine[]>('/training/routines/', config)).data)
-    const existing = await find()
-    if (existing) return existing
     // The same ID as a first import of the whole program, so both lead to one copy.
     const body = (await firstImportRoutines(program, scope.ownerId))[index]
+    const find = async () => ownCopy(program, index, (await api.get<Routine[]>('/training/routines/', config)).data, body.id)
+    const existing = await find()
+    if (existing) return existing
     const create = async (id: string) => (await api.post<Routine>('/training/routines/?create_only=1', { ...body, id }, config)).data
     let added: Routine
     try {

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { api } from '../../lib/api'
 import type { MyProgram } from './myProgram'
+import { SCHEDULE_KEY, type Schedule } from './schedule'
 
 const KEY = ['my-program']
 
@@ -33,6 +34,10 @@ export function useDeleteMyProgram() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async () => api.delete('/training/program/'),
-    onSuccess: () => qc.setQueryData(KEY, null),
+    onSuccess: () => {
+      // The server clears the older weekly schedule too; a cached one must not become week 1 again.
+      qc.setQueryData<Schedule>(SCHEDULE_KEY, { days: [] })
+      qc.setQueryData(KEY, null)
+    },
   })
 }

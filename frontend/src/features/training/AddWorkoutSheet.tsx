@@ -7,7 +7,7 @@ import { FormError } from '../../components/ui'
 import { errorMessage } from '../../lib/api'
 import type { Routine } from './api'
 import type { Program } from './programs'
-import { ownCopy, useAddSuggested, usePrograms } from './usePrograms'
+import { useAddSuggested, useOwnCopies, usePrograms } from './usePrograms'
 
 const row = 'flex min-h-14 w-full flex-col justify-center rounded-xl bg-card px-3 py-2 text-left ring-1 ring-line active:bg-brand-soft disabled:opacity-50'
 
@@ -28,6 +28,7 @@ export function AddWorkoutSheet({ day, routines, except, returnTo, saving, error
   const { t } = useTranslation()
   const programs = usePrograms()
   const add = useAddSuggested()
+  const ownCopy = useOwnCopies(routines)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState<string | null>(null)
   const [showAll, setShowAll] = useState(false)
@@ -35,7 +36,7 @@ export function AddWorkoutSheet({ day, routines, except, returnTo, saving, error
   const shown = showAll || !recommended.length ? programs.data ?? [] : recommended
   // A suggestion added before is already in the first list.
   const suggestions = shown.flatMap((program) => program.routines.map((routine, index) => ({ program, routine, index })))
-    .filter(({ program, index }) => !ownCopy(program, index, routines))
+    .filter(({ program, index }) => !ownCopy(program, index))
   const own = routines.filter((r) => r.id !== except)
   const disabled = busy || saving
 

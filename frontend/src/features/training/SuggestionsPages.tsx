@@ -8,7 +8,7 @@ import { useStartWorkout } from '../workout/useStartWorkout'
 import { useRoutines } from './api'
 import type { Program } from './programs'
 import { ProgramsSection } from './ProgramsSection'
-import { ownCopy, useAddSuggested, usePrograms } from './usePrograms'
+import { useAddSuggested, useOwnCopies, usePrograms } from './usePrograms'
 import { WorkoutSummary } from './WorkoutSummary'
 
 /** Trening → Predlog programa. */
@@ -60,7 +60,7 @@ function SuggestedWorkout({ program, index }: { program: Program; index: number 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const workout = program.routines[index]
-  const mine = ownCopy(program, index, routines)
+  const mine = useOwnCopies(routines)(program, index)
 
   const run = async (then?: 'start') => {
     setBusy(true)

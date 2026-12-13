@@ -8,11 +8,11 @@ export interface Schedule {
   days: { weekday: Weekday; routine_id: string; name: string }[]
 }
 
-const KEY = ['training-schedule']
+export const SCHEDULE_KEY = ['training-schedule']
 
 export function useSchedule(enabled = true) {
   return useQuery({
-    queryKey: KEY,
+    queryKey: SCHEDULE_KEY,
     queryFn: async () => (await api.get<Schedule>('/training/schedule/')).data,
     enabled,
     staleTime: 60_000,
