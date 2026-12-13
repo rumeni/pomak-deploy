@@ -1,0 +1,38 @@
+# Moj program (višenedeljni program vežbača)
+
+## Trening
+
+Kartica **Trening** ima pet ulaza, ovim redom: **Moj program**, **Moj trening**, **Predlog programa**, **Predlog treninga**,
+**Istorija treninga** (svi odrađeni treninzi). Ko u Profilu sakrije predloge, ne vidi ta dva ulaza. Slobodan trening se
+započinje sa kartice Danas.
+
+## Kako program radi
+
+- Program ima naziv, ponedeljak kad počinje i 1–52 nedelje. Svaka nedelja ima trening ili odmor za svaki dan.
+- **Nedelja 1 je početni plan.** Serije, ponavljanja i težine upisuju se u samom treningu.
+- Od nedelje 2 upisuje se samo **šta se menja**: vežba (ili sve vežbe), ponavljanja, kilogrami, serije, sekunde.
+  - *Od ove nedelje nadalje*: promena ostaje.
+  - *Svake nedelje iznova*: dodaje se ponovo svake nedelje.
+  - *Samo ove nedelje*: sledeće nedelje se vraća kako je bilo.
+- Izmene se sabiraju. Primer: 3 × 10 sa 50 kg; nedelja 2: +2 ponavljanja → 3 × 12 sa 50 kg; nedelja 3: −4 ponavljanja i
+  +2,5 kg → 3 × 8 sa 52,5 kg.
+- Menjaju se samo radne serije. Granice: bar 1 serija, 1 ponavljanje i 0 kg, najviše 20 serija po vežbi.
+- Vežba bez upisane težine nema na šta da doda kilograme; ekran to kaže.
+- **Posle poslednje nedelje ona se ponavlja** dok se ne doda nova. Program od jedne nedelje je zato isto što i raniji „Moj
+  raspored“. Nedelja dodata dok se poslednja ponavlja počinje narednog ponedeljka.
+
+## Podaci
+
+- `TrainingProgram` (jedan po korisniku), `ProgramDay` (nedelja, dan, trening), `ProgramChange` (nedelja, vežba, koliko, dokle važi).
+- Ništa se ne kopira po nedeljama: trening nedelje se računa u aplikaciji (`frontend/src/features/training/myProgram.ts`) iz
+  treninga i izmena, pa uređivanje vežbi treninga važi za ceo program. Odrađeni treninzi čuvaju svoj snimak plana.
+- `GET/PUT/DELETE /api/training/program/`. PUT čuva ceo program i šalje `revision`; izmena starije kopije se odbija (409).
+- Raniji raspored (`ScheduleDay`) ostaje zbog starijih verzija aplikacije: od njega se pravi nedelja 1 i on važi za Danas dok
+  program ne počne. Brisanje programa briše i njega.
+
+## Danas
+
+Redosled: plan trenera → Moj program (sa brojevima te nedelje) → raniji raspored → sledeći trening. U treningu započetom iz
+programa prvo se nude brojevi iz plana nedelje, a ne rezultat od prošlog puta.
+
+Migracija: `training/0021_my_program` (samo nove tabele).

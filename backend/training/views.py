@@ -15,13 +15,15 @@ from rest_framework.views import APIView
 
 from accounts.models import User
 from core.search import search_and_order
-from core.views import IdempotentCreateMixin, SharedLibraryMixin, require_object_body
+from core.views import AlreadySavedConflict, IdempotentCreateMixin, SharedLibraryMixin, require_object_body
 
 from . import programs, progress, stats
-from .models import Exercise, Routine, RoutineExercise, ScheduleDay, SessionExercise, WorkoutSession
+from .models import (
+    Exercise, ProgramChange, ProgramDay, Routine, RoutineExercise, ScheduleDay, SessionExercise, TrainingProgram, WorkoutSession,
+)
 from .serializers import (
-    ExerciseSerializer, RoutineSerializer, ScheduleSerializer, SetLogSerializer, WorkoutSessionEditSerializer,
-    WorkoutSessionSerializer,
+    ExerciseSerializer, RoutineSerializer, ScheduleSerializer, SetLogSerializer, TrainingProgramSerializer,
+    WorkoutSessionEditSerializer, WorkoutSessionSerializer,
 )
 
 MAX_PREVIOUS_LOOKUP = 50
@@ -326,3 +328,87 @@ class ScheduleView(APIView):
             for day in serializer.validated_data['days']
         ])
         return Response(self.week(request.user))
+
+
+class MyProgramView(APIView):
+    """The athlete's own program (weeks, days and progression); PUT saves the whole program.
+
+    `revision` is the `updated_at` the app loaded: an edit made on an older copy is refused (409)
+    instead of silently undoing the other device's change. Repeating the same request is harmless.
+    """
+
+    @staticmethod
+    def content(program):
+        """The program as the app sends it (a deleted routine's day is a rest day)."""
+        weeks = [{'days': [], 'changes': []} for _week in range(program.weeks)]
+        for day in program.days.filter(routine__archived_at__isnull=True).select_related('routine'):
+            weeks[day.week - 1]['days'].append({'weekday': day.weekday, 'routine_id': str(day.routine_id)})
+        for change in program.changes.all():
+            weeks[change.week - 1]['changes'].append({
+                'exercise_id': str(change.exercise_id) if change.exercise_id else None, 'scope': change.scope,
+                'reps': change.reps, 'weight_kg': str(change.weight_kg), 'sets': change.sets, 'seconds': change.seconds,
+            })
+        return {'name': program.name, 'starts_on': program.starts_on.isoformat(), 'weeks': weeks}
+
+    @classmethod
+    def body(cls, program):
+        return {'program': {**cls.content(program), 'revision': program.updated_at} if program else None}
+
+    @staticmethod
+    def requested(data):
+        """The validated request in the same form as `content`, to recognise a repeated one."""
+        return {
+            'name': data['name'], 'starts_on': data['starts_on'].isoformat(),
+            'weeks': [{
+                'days': sorted(
+                    ({'weekday': d['weekday'], 'routine_id': str(d['routine_id'].pk)} for d in week['days']),
+                    key=lambda d: d['weekday'],
+                ),
+                'changes': [{
+                    'exercise_id': str(c['exercise_id'].pk) if c['exercise_id'] else None, 'scope': c['scope'], 'reps': c['reps'],
+                    'weight_kg': f"{c['weight_kg']:.2f}", 'sets': c['sets'], 'seconds': c['seconds'],
+                } for c in week['changes']],
+            } for week in data['weeks']],
+        }
+
+    def get(self, request):
+        return Response(self.body(TrainingProgram.objects.filter(owner=request.user).first()))
+
+    @transaction.atomic
+    def put(self, request):
+        serializer = TrainingProgramSerializer(data=require_object_body(request), context={'request': request})
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        # One save of this person at a time, also for the first program (no row to lock yet).
+        User.objects.select_for_update().filter(pk=request.user.pk).first()
+        program = TrainingProgram.objects.filter(owner=request.user).first()
+        if (program.updated_at if program else None) != data['revision']:
+            if program is not None and self.content(program) == self.requested(data):
+                return Response(self.body(program))
+            raise AlreadySavedConflict()
+        if program is None:
+            program = TrainingProgram(owner=request.user)
+        program.name, program.starts_on, program.weeks = data['name'], data['starts_on'], len(data['weeks'])
+        program.save()
+        program.days.all().delete()
+        program.changes.all().delete()
+        ProgramDay.objects.bulk_create([
+            ProgramDay(program=program, week=number, weekday=day['weekday'], routine=day['routine_id'])
+            for number, week in enumerate(data['weeks'], start=1) for day in week['days']
+        ])
+        ProgramChange.objects.bulk_create([
+            ProgramChange(
+                program=program, week=number, position=position, exercise=change['exercise_id'],
+                **{field: value for field, value in change.items() if field != 'exercise_id'},
+            )
+            for number, week in enumerate(data['weeks'], start=1) for position, change in enumerate(week['changes'])
+        ])
+        return Response(self.body(program))
+
+    @transaction.atomic
+    def delete(self, request):
+        # The routines and everything already trained stay. The older weekly schedule, which week 1
+        # was made from, goes too: it must not come back as today's plan.
+        TrainingProgram.objects.filter(owner=request.user).delete()
+        ScheduleDay.objects.filter(owner=request.user).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)

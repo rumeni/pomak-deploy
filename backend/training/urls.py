@@ -2,7 +2,7 @@ from django.urls import path
 from rest_framework.routers import DefaultRouter
 
 from .views import (
-    ExerciseProgressView, ExerciseViewSet, PerformedExercisesView, ProgramsView, RoutineViewSet, ScheduleView, StatsView,
+    ExerciseProgressView, ExerciseViewSet, MyProgramView, PerformedExercisesView, ProgramsView, RoutineViewSet, ScheduleView, StatsView,
     WorkoutSessionViewSet,
 )
 
@@ -16,5 +16,6 @@ urlpatterns = router.urls + [
     path('stats/', StatsView.as_view()),
     path('programs/', ProgramsView.as_view()),
     path('schedule/', ScheduleView.as_view()),
+    path('program/', MyProgramView.as_view()),
     path('progress/exercises/<uuid:exercise_id>/', ExerciseProgressView.as_view()),
 ]

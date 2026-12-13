@@ -1275,3 +1275,21 @@ msgstr "Profil trenera na POMAK-u."
 
 msgid "Compare two or three coaches."
 msgstr "Uporedi dva ili tri trenera."
+
+msgid "Enter what changes."
+msgstr "Upiši šta se menja."
+
+msgid "A program starts on a Monday."
+msgstr "Program počinje u ponedeljak."
+
+msgid "The first week is the starting plan; changes begin with week 2."
+msgstr "Prva nedelja je početni plan; izmene idu od druge nedelje."
+
+msgid "Only this week"
+msgstr "Samo ove nedelje"
+
+msgid "From this week on"
+msgstr "Od ove nedelje nadalje"
+
+msgid "Again every week"
+msgstr "Svake nedelje iznova"

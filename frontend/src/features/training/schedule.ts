@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 
 import { api } from '../../lib/api'
 import type { Weekday } from '../coach/plansApi'
@@ -16,16 +16,6 @@ export function useSchedule(enabled = true) {
     queryFn: async () => (await api.get<Schedule>('/training/schedule/')).data,
     enabled,
     staleTime: 60_000,
-  })
-}
-
-/** Saves the whole week at once (a repeated request changes nothing). */
-export function useSaveSchedule() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: async (days: { weekday: Weekday; routine_id: string }[]) =>
-      (await api.put<Schedule>('/training/schedule/', { days })).data,
-    onSuccess: (schedule) => qc.setQueryData(KEY, schedule),
   })
 }
 

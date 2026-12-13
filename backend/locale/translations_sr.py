@@ -371,4 +371,10 @@ SR = {
     'End the collaboration with your current coach before connecting with another one.': 'Završi saradnju sa sadašnjim trenerom pre povezivanja sa novim.',
     'You already have a coach.': 'Već imaš trenera.',
     'Accepted your invitation. You can work together now.': 'Prihvatio/la je tvoju pozivnicu. Sada možete da sarađujete.',
+    'Enter what changes.': 'Upiši šta se menja.',
+    'A program starts on a Monday.': 'Program počinje u ponedeljak.',
+    'The first week is the starting plan; changes begin with week 2.': 'Prva nedelja je početni plan; izmene idu od druge nedelje.',
+    'Only this week': 'Samo ove nedelje',
+    'From this week on': 'Od ove nedelje nadalje',
+    'Again every week': 'Svake nedelje iznova',
 }

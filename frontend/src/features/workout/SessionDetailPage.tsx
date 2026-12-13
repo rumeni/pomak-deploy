@@ -43,7 +43,7 @@ export function SessionDetailPage() {
   const [discardError, setDiscardError] = useState<string | null>(null)
 
   const session: SessionView | null = local ? fromOutbox(local) : serverCopy ? fromServer(serverCopy) : null
-  const back = () => navigate('/trening')
+  const back = () => navigate('/trening/istorija', { replace: true })
 
   if (local === undefined || (local === null && remote.isLoading && !serverCopy && remote.fetchStatus !== 'paused')) {
     return <LoadingScreen />
@@ -51,7 +51,7 @@ export function SessionDetailPage() {
   if (!session) {
     return (
       <>
-        <ScreenHeader title={t('history.title')} onBack={back} />
+        <ScreenHeader title={t('trainingHub.history')} onBack={back} />
         <p className="p-6 text-center text-danger">
           {remote.fetchStatus === 'paused' || (axios.isAxiosError(remote.error) && !remote.error.response) ? t('errors.noConnection') : t('history.notFound')}
         </p>

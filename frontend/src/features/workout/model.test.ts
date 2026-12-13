@@ -631,3 +631,26 @@ describe('set progress and unconfirmed results', () => {
     expect(hasEnteredValues({ ...emptyActiveSet(), weight: '   ' })).toBe(false)
   })
 })
+
+describe('a workout started from a program week', () => {
+  const planned: Routine = {
+    ...routine,
+    exercises: [{ ...routine.exercises[0], sets: [{ set_type: 'working', reps_min: 12, reps_max: 12, weight_kg: '52.50', duration_seconds: null, distance_m: null, rpe: null }] }],
+  }
+  const id = planned.exercises[0].exercise.id
+  const last: Record<string, PreviousPerformance> = {
+    [id]: { session_id: 's', started_at: '', sets: [{ set_type: 'working', weight_kg: '50.00', reps: 10, duration_seconds: null, distance_m: null }] },
+  }
+  it('offers the week\'s numbers, not last time\'s', () => {
+    const w = startFromRoutine(planned, last, t0, true)
+    expect(suggestion(w, w.exercises[0], 0)).toMatchObject({ weight: '52,5', reps: '12' })
+    // Otherwise last time's result still comes first.
+    const usual = startFromRoutine(planned, last, t0)
+    expect(suggestion(usual, usual.exercises[0], 0)).toMatchObject({ weight: '50', reps: '10' })
+  })
+  it('falls back to last time for what the plan leaves open', () => {
+    const open = { ...planned, exercises: [{ ...planned.exercises[0], sets: [{ ...planned.exercises[0].sets[0], weight_kg: null }] }] }
+    const w = startFromRoutine(open, last, t0, true)
+    expect(suggestion(w, w.exercises[0], 0)).toMatchObject({ weight: '50', reps: '12' })
+  })
+})

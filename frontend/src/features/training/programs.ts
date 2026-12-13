@@ -74,6 +74,16 @@ export function programCompletelyAdded(program: Program, routines: readonly Pick
   return program.routines.every((r) => legacy.has(r.name))
 }
 
+/** The athlete's copies of a program's workouts in the program's order, or null when some are missing. */
+export function programRoutineIds(program: Program, routines: readonly Routine[] | undefined): string[] | null {
+  const keyed = (routines ?? []).filter((r) => r.program_key === program.key || (!r.program_key && r.notes === program.name))
+  const byName = program.routines.map((p) => keyed.find((r) => r.name === p.name)?.id)
+  if (byName.every((id) => id !== undefined)) return byName
+  // Renamed, or added in the other language: in the order they were added.
+  if (keyed.length < program.routines.length) return null
+  return [...keyed].sort((x, y) => x.created_at.localeCompare(y.created_at)).slice(0, program.routines.length).map((r) => r.id)
+}
+
 /** Serialise one program import across tabs on Chrome/Android secure origins.
  * The caller must re-read server routines AFTER taking the lock so a waiting
  * second tab can see what the first tab just imported.

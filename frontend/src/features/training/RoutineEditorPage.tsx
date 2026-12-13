@@ -48,9 +48,9 @@ function Editor({ initial }: { initial: RoutineDraft }) {
   const navigate = useNavigate()
   const { me } = useAuth()
   const location = useLocation()
-  // Opened from the coach space (Programs): go back there, not to the personal Training tab.
+  // Opened from the coach space (Programs) or a training screen: go back there.
   const from = (location.state as { from?: string } | null)?.from
-  const returnTo = from === '/trener/programi' ? from : '/trening'
+  const returnTo = from === '/trener/programi' || from?.startsWith('/trening/') ? from : '/trening'
   const [draft, setDraft] = useState(initial)
   const [initialFingerprint] = useState(() => JSON.stringify(initial))
   const confirmLeave = useUnsavedWarning(JSON.stringify(draft) !== initialFingerprint)
@@ -86,7 +86,13 @@ function Editor({ initial }: { initial: RoutineDraft }) {
     setError(null)
     try {
       const body = draftToPayload(draft)
-      save.mutate({ isNew: draft.isNew, body }, { onSuccess: () => navigate(returnTo, { replace: true, state: routineFeedbackState(me?.id, returnTo, body.name) }) })
+      save.mutate({ isNew: draft.isNew, body }, {
+        onSuccess: (saved) => navigate(returnTo, {
+          replace: true,
+          // A workout made for a day of the program is put on that day there.
+          state: { ...routineFeedbackState(me?.id, returnTo, body.name), ...(draft.isNew ? { createdRoutineId: saved.id } : {}) },
+        }),
+      })
     } catch (e) {
       if (e instanceof DraftError) setError(t(`routine.errors.${e.key}`, e.params))
       else throw e

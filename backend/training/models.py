@@ -257,3 +257,59 @@ class ScheduleDay(TimeStampedModel):
     class Meta:
         ordering = ['weekday']
         constraints = [models.UniqueConstraint(fields=['owner', 'weekday'], name='schedule_one_routine_per_day')]
+
+
+class TrainingProgram(TimeStampedModel):
+    """The athlete's own program: a number of weeks, each with its days, and how they progress.
+
+    Nothing is copied per week. A day points at one of his routines (the starting sets, reps and
+    weights) and `ProgramChange` rows say what is different from a week on; the app works out
+    each week's workout from the two, so editing the routine carries through the whole program.
+    """
+
+    MAX_WEEKS = 52
+
+    owner = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='training_program')
+    name = models.CharField(max_length=100)
+    # The Monday of week 1.
+    starts_on = models.DateField()
+    weeks = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(MAX_WEEKS)])
+
+    def __str__(self):
+        return self.name
+
+
+class ProgramDay(TimeStampedModel):
+    """One of the athlete's routines on a weekday of a program week; other days are rest days."""
+
+    program = models.ForeignKey(TrainingProgram, on_delete=models.CASCADE, related_name='days')
+    week = models.PositiveSmallIntegerField()
+    weekday = models.PositiveSmallIntegerField(validators=[MaxValueValidator(6)])
+    routine = models.ForeignKey(Routine, on_delete=models.CASCADE, related_name='+')
+
+    class Meta:
+        ordering = ['week', 'weekday']
+        constraints = [models.UniqueConstraint(fields=['program', 'week', 'weekday'], name='program_one_routine_per_day')]
+
+
+class ProgramChange(TimeStampedModel):
+    """What changes from week `week` on, compared with the routine: +2 reps, +2.5 kg, -1 set ..."""
+
+    class Scope(models.TextChoices):
+        ONCE = 'once', _('Only this week')
+        ONWARD = 'onward', _('From this week on')
+        WEEKLY = 'weekly', _('Again every week')
+
+    program = models.ForeignKey(TrainingProgram, on_delete=models.CASCADE, related_name='changes')
+    week = models.PositiveSmallIntegerField()
+    position = models.PositiveSmallIntegerField()
+    # Empty: every exercise of the week.
+    exercise = models.ForeignKey(Exercise, null=True, blank=True, on_delete=models.CASCADE, related_name='+')
+    scope = models.CharField(max_length=10, choices=Scope.choices, default=Scope.ONWARD)
+    reps = models.SmallIntegerField(default=0)
+    weight_kg = models.DecimalField(max_digits=6, decimal_places=2, default=0)
+    sets = models.SmallIntegerField(default=0)
+    seconds = models.SmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ['week', 'position']
