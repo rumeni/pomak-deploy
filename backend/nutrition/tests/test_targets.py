@@ -155,8 +155,16 @@ class MethodTests(SimpleTestCase):
                         self.assertEqual(r['method'], 'msj-v5')
                         self.assertEqual(r['explanation']['fat_g_per_kg'], rate)
                         self.assertEqual(r['fat_g'], targets.round_half_up(weight * rate))
-                        # Protein still follows the experience.
-                        self.assertEqual(r['explanation']['protein_g_per_kg'], targets.KAL_PROTEIN[sex][experience])
+
+    def test_v5_protein_follows_experience_and_not_activity(self):
+        for sex, rates in [('male', (1.8, 2.0, 2.0)), ('female', (1.5, 1.8, 1.8))]:
+            for experience, rate in zip(('beginner', 'intermediate', 'advanced'), rates):
+                for activity in ('moderate', 'active', 'very_active'):
+                    with self.subTest(sex=sex, experience=experience, activity=activity):
+                        r = targets.estimate(inputs(sex=sex, height_cm=175, weight_kg=70, goal='maintenance', pace=0,
+                                                    activity=activity, training_experience=experience, method_version='msj-v5'))
+                        self.assertTrue(r['supported'], r)
+                        self.assertEqual((r['explanation']['protein_g_per_kg'], r['protein_g']), (rate, targets.round_half_up(70 * rate)))
 
     def test_v5_planned_loss_changes_the_deficit_but_not_the_fat_rate(self):
         base = dict(sex='male', height_cm=180, weight_kg=90.1, activity='very_active',

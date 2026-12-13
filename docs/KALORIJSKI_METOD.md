@@ -130,7 +130,7 @@ Use the lower of the planned-loss deficit (300 or 500 kcal) and the BMI ceiling:
 
 BMI does not distinguish muscle from fat; categories remain optional. Experience is based on consistent training and nutrition, not merely elapsed time since starting. Advanced users with low current activity receive a reminder to verify their selections, not an automatically inflated activity factor. Existing manual target and diary-only workflows remain available.
 
-## msj-v5 — koeficijent masti prema BMI-ju (odluka od 13. 12. 2026.)
+## msj-v5 — masti prema BMI-ju i dva nivoa proteina (odluka od 13. 12. 2026.)
 
 Koeficijenti masti (g po kg trenutne težine) ostaju isti kao u `msj-v4`, ali ih bira **BMI**, a ne iskustvo:
 
@@ -142,7 +142,9 @@ Koeficijenti masti (g po kg trenutne težine) ostaju isti kao u `msj-v4`, ali ih
 
 - BMI se računa iz visine i trenutne težine, bez zaokruživanja na granici (28,51 je „preko 28,5“).
 - BMI je jedini kriterijum za masti: ni iskustvo ni planirani gubitak preko 10 kg više ne menjaju koeficijent.
-- Ostalo je kao u `msj-v4`: proteini po iskustvu i polu, deficit (300/500 kcal i ograničenje po BMI-ju), donje
+- **Proteini** (g po kg trenutne težine) zavise samo od iskustva, ne i od nivoa aktivnosti:
+  početnik 1,8 (žene 1,5), srednje napredni i napredni 2,0 (žene 1,8).
+- Ostalo je kao u `msj-v4`: deficit (300/500 kcal i ograničenje po BMI-ju), donje
   granice kalorija i pravilo da ugljenih hidrata mora biti više nego proteina.
 - Aplikacija traži `msj-v5`. Starije verzije traže `msj-v4` i dobijaju `msj-v4`. Sačuvani ciljevi se ne menjaju;
   novi koeficijent važi od sledećeg proračuna.

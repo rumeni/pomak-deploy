@@ -31,6 +31,11 @@ KAL_FAT = {
     'male': {'beginner': 0.8, 'intermediate': 0.9, 'advanced': 1.0},
     'female': {'beginner': 1.0, 'intermediate': 1.1, 'advanced': 1.2},
 }
+# msj-v5: two protein rates by experience; the activity level does not change them.
+V5_PROTEIN = {
+    'male': {'beginner': 1.8, 'intermediate': 2.0, 'advanced': 2.0},
+    'female': {'beginner': 1.5, 'intermediate': 1.8, 'advanced': 1.8},
+}
 # msj-v5: the same fat rates, chosen by BMI instead of experience (docs/KALORIJSKI_METOD.md).
 BMI_FAT = {
     'male': {'high': 1.0, 'middle': 0.9, 'low': 0.8},
@@ -190,8 +195,8 @@ def estimate(i: Inputs) -> dict:
         if i.training_experience not in KAL_PROTEIN[i.sex]:
             return {'supported': False, 'reason': 'experience'}
         # From v4 on use actual weight, not the v2/v3 adjusted reference.
-        protein_rate = KAL_PROTEIN[i.sex][i.training_experience]
         by_bmi = i.method_version == BMI_FAT_METHOD
+        protein_rate = (V5_PROTEIN if by_bmi else KAL_PROTEIN)[i.sex][i.training_experience]
         if by_bmi:
             # BMI alone decides: neither the experience nor the size of the planned loss.
             fat_rate = BMI_FAT[i.sex][fat_tier(bmi)]
