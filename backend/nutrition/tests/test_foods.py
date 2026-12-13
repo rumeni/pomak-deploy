@@ -23,7 +23,9 @@ class FoodDatabaseTests(APITestCase):
 
     def test_seed_matches_usda_file_exactly(self):
         data = json.loads(DATA.read_text(encoding='utf-8'))['foods']
-        self.assertEqual(Food.objects.filter(source='usda').count(), len(data))
+        # 84 existing USDA IDs now use Kal's exact values; no original slug disappears.
+        self.assertEqual(Food.objects.filter(slug__in=[f['slug'] for f in data]).count(), len(data))
+        self.assertEqual(Food.objects.filter(source='usda').count(), len(data) - 84)
         egg = Food.objects.get(slug='egg-raw')
         self.assertEqual((egg.source_ref, float(egg.kcal), float(egg.protein_g)), ('171287', 143.0, 12.56))
         self.assertEqual([(p.name, float(p.grams)) for p in egg.portions.all()], [('1 jaje (veliko)', 50.0), ('1 jaje (srednje)', 44.0)])
@@ -52,7 +54,7 @@ class FoodDatabaseTests(APITestCase):
         add_missing(apps, None)  # running again adds nothing twice
         self.assertEqual(Food.objects.filter(slug='quince').count(), 1)
         self.assertEqual(Food.objects.get(slug='egg-raw').name, 'Jaje (izmenio admin)')
-        self.assertEqual(Food.objects.filter(source='usda').count(), len(json.loads(DATA.read_text(encoding='utf-8'))['foods']))
+        self.assertEqual(Food.objects.filter(source='usda').count(), len(json.loads(DATA.read_text(encoding='utf-8'))['foods']) - 84)
 
     def test_search_without_diacritics_by_alias_and_in_english(self):
         self.assertIn('Piletina, belo meso (sirovo)', self.names('piletina'))

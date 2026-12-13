@@ -199,7 +199,7 @@ export const en = {
     source: 'Source',
     sourceUsda: 'USDA FoodData Central, ID {{id}}',
     sourceCustom: 'Your own food',
-    sourceExpert: 'Kal’s food table, 2 December 2026',
+    sourceExpert: 'Kal’s food table, 2 December 2026 (energy and macros; existing fiber and portions may be from USDA)',
     sourceCommunity: 'Added by a user (not verified yet)',
     sourceCommunityVerified: 'Added by a user, verified',
     unverified: 'not verified',

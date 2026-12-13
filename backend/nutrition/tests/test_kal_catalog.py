@@ -33,11 +33,13 @@ class KalCatalogTests(APITestCase):
             food = Food.objects.get(slug=row['slug'])
             self.assertEqual(food.category, row['category'], row)
             self.assertFalse(food.catalog_hidden, row)
+            self.assertEqual(food.source, 'expert', row)
+            self.assertEqual(food.source_ref, f"kal:2026-12-02:{row['category']}:{row['row']}", row)
+            for key in ('kcal', 'protein_g', 'carbs_g', 'fat_g'):
+                self.assertEqual(getattr(food, key), Decimal(str(row[key])), row)
             if row['slug'].startswith('kal-'):
-                self.assertEqual(food.source, 'expert')
-                for key in ('kcal', 'protein_g', 'carbs_g', 'fat_g'):
-                    self.assertEqual(getattr(food, key), Decimal(str(row[key])), row)
                 self.assertIsNone(food.fiber_g)
+        self.assertEqual(Food.objects.filter(source='expert', catalog_hidden=False).count(), 158)
 
     def test_original_rows_retained_and_categorized(self):
         data = json.loads((DATA / 'kal_existing_catalog.json').read_text(encoding='utf-8'))
@@ -80,3 +82,43 @@ class KalCatalogTests(APITestCase):
         self.assertEqual(food.category, 'other')
         self.assertEqual(food.kcal, Decimal('400'))
         self.assertEqual(Food.objects.get(slug='kal-coconut-flour').pk, food.pk)
+
+    def test_all_expert_values_are_exposed_in_catalogue_detail(self):
+        rows = json.loads((DATA / 'kal_food_catalog.json').read_text(encoding='utf-8'))['rows']
+        for row in rows:
+            if row['slug'] == 'EXCLUDE':
+                continue
+            food = Food.objects.get(slug=row['slug'])
+            data = self.client.get(f'/api/nutrition/foods/{food.pk}/').data
+            self.assertEqual(data['source'], 'expert')
+            self.assertEqual(data['category'], row['category'])
+            for field in ('kcal', 'protein_g', 'carbs_g', 'fat_g'):
+                self.assertEqual(Decimal(data[field]), Decimal(str(row[field])), row['source_name'])
+
+    def test_expert_override_preserves_food_id_recipe_and_old_diary_snapshot(self):
+        from importlib import import_module
+        from django.apps import apps
+        from nutrition.models import MealEntry, RecipeIngredient
+        from datetime import date
+
+        tuna = Food.objects.get(slug='tuna-canned-water')
+        # Simulate the old installation before the expert override.
+        Food.objects.filter(pk=tuna.pk).update(source='usda', source_ref='legacy', kcal=86, protein_g=Decimal('19.44'))
+        recipe = Food.objects.create(owner=self.user, source='recipe', name='Tuna recipe',
+                                     recipe_mass_g=100, kcal=86, protein_g=Decimal('19.44'))
+        ingredient = RecipeIngredient.objects.create(recipe=recipe, food=tuna, grams=100, position=0)
+        entry = MealEntry.objects.create(owner=self.user, date=date(2026, 12, 1), meal='lunch',
+                                         food=tuna, name=tuna.name, grams=100, kcal=86, per100_kcal=86)
+        apply = import_module('nutrition.migrations.0014_prefer_kal_nutrition_values').apply_kal_values
+        apply(apps, None)
+        apply(apps, None)
+        tuna.refresh_from_db()
+        recipe.refresh_from_db()
+        ingredient.refresh_from_db()
+        entry.refresh_from_db()
+        self.assertEqual((tuna.source, tuna.kcal, tuna.protein_g), ('expert', Decimal('116'), Decimal('25.5')))
+        self.assertEqual(ingredient.food_id, tuna.pk)
+        self.assertEqual(recipe.kcal, Decimal('116'))
+        self.assertEqual(entry.kcal, Decimal('86'))
+        self.assertEqual(entry.per100_kcal, Decimal('86'))
+        self.assertEqual(entry.food_id, tuna.pk)

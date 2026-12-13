@@ -202,7 +202,7 @@ export const sr = {
     source: 'Izvor',
     sourceUsda: 'USDA FoodData Central, ID {{id}}',
     sourceCustom: 'Lična namirnica',
-    sourceExpert: 'Kalova tabela namirnica, 02.12.2026.',
+    sourceExpert: 'Kalova tabela namirnica, 02.12.2026. (kalorije i makroi; vlakna i porcije, ako postoje, mogu biti iz USDA).',
     sourceCommunity: 'Dodao korisnik (još nije provereno)',
     sourceCommunityVerified: 'Dodao korisnik, provereno',
     unverified: 'nije provereno',

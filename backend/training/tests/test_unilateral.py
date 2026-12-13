@@ -34,7 +34,10 @@ class UnilateralTests(APITestCase):
         self.assertEqual(marked, UNILATERAL)
         listed = self.client.get('/api/training/exercises/', {'q': 'bugarski'}).data
         self.assertTrue(listed and listed[0]['unilateral'])
-        self.assertFalse(self.client.get('/api/training/exercises/', {'q': 'bench'}).data[0]['unilateral'])
+        # 'bench' now legitimately matches both bilateral and single-arm variants.
+        results = {exercise['slug']: exercise for exercise in self.client.get('/api/training/exercises/', {'q': 'bench'}).data}
+        self.assertFalse(results['bench-press']['unilateral'])
+        self.assertTrue(results['single-arm-dumbbell-bench-press']['unilateral'])
 
     def test_own_exercise_can_be_one_side(self):
         response = self.client.post('/api/training/exercises/', {

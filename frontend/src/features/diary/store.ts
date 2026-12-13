@@ -6,6 +6,7 @@ import { api } from '../../lib/api'
 import { db, type DiaryOpRow } from '../../lib/db'
 import { uuid } from '../../lib/uuid'
 import type { Food } from '../nutrition/api'
+import { upgradeLegacyFood } from '../nutrition/kalLegacyValues'
 import { requestSync } from '../workout/sync'
 import { applyOps, type DisplayDay, type EntryDraft } from './model'
 import type { DayStatus, DiaryDay, DiaryEntry, EntryWrite } from './types'
@@ -146,6 +147,7 @@ export function mergeRecentFoods(local: Food[], remote: Food[]): Food[] {
   return [...local.filter(isSelectableRecentFood).slice(0, 5), ...remote]
     .map((food) => fresh.get(food.id) ?? food)
     .filter((food) => isSelectableRecentFood(food) && !seen.has(food.id) && seen.add(food.id))
+    .map(upgradeLegacyFood)
 }
 
 /** Nedavne namirnice: sa servera kad ima interneta, inače one sačuvane na telefonu. */
@@ -163,5 +165,5 @@ export function useRecentFoods(ownerId: string | undefined): Food[] | undefined 
   if (remote.data) {
     return mergeRecentFoods(local ?? [], remote.data)
   }
-  return local?.filter(isSelectableRecentFood)
+  return local?.filter(isSelectableRecentFood).map(upgradeLegacyFood)
 }

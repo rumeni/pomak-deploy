@@ -39,6 +39,13 @@ afterEach(() => {
 })
 
 describe('recent food freshness', () => {
+  it('uses exact Kal values for pre-upgrade USDA recents without mutating the snapshot', async () => {
+    const { mergeRecentFoods } = await import('./store')
+    const old = { id: 'tuna', source: 'usda', source_ref: '173709', kcal: '86.0', protein_g: '19.44', carbs_g: '0.00', fat_g: '0.96' }
+    const [current] = mergeRecentFoods([old] as never[], [])
+    expect(current).toMatchObject({ id: 'tuna', source: 'expert', category: 'fish', kcal: '116.0', protein_g: '25.50', carbs_g: '0.00', fat_g: '0.80' })
+    expect(old.kcal).toBe('86.0')
+  })
   it('filters all hidden legacy USDA records without losing personal cooked foods', async () => {
     const { mergeRecentFoods, isSelectableRecentFood } = await import('./store')
     const excluded = ['171890', '173227', '170317', '170118'].map((source_ref, i) => ({ id: `old-${i}`, source: 'usda', state: 'prepared', source_ref }))
