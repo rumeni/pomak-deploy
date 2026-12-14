@@ -64,6 +64,14 @@ export async function pictureBlocks(image: Grey, recognise: Recogniser, onProgre
       onProgress?.(++done / total)
     }
     for (const { text, row, column } of unsure) note(withName(text, rows[row], column))
+    // Under "Dan | Namirnica | Količina" every row is a food. Otherwise the rows beside a merged day or meal are the lines of its one row.
+    if (!rows.some(isHeading)) {
+      for (const { row, column, tall } of grid.cells) {
+        if (column > 0 || tall < 2) continue
+        rows[row] = rows[row].map((_, c) => rows.slice(row, row + tall).map((r) => r[c]).filter(Boolean).join('\n'))
+        rows.fill([], row + 1, row + tall)
+      }
+    }
     const filled = rows.filter((r) => r.some(Boolean))
     if (filled.length) blocks.push({ kind: 'table', rows: filled })
     above = grid.box.y + grid.box.height

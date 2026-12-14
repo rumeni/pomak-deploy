@@ -82,7 +82,8 @@ const covered = (parts: Line[], from: number, to: number): number => {
   return sum / Math.max(1, to - from)
 }
 
-export interface GridCell { row: number; column: number; box: Box }
+/** `tall`: over how many rows a merged field goes. */
+export interface GridCell { row: number; column: number; tall: number; box: Box }
 export interface Grid { box: Box; rows: number; columns: number; cells: GridCell[] }
 
 /** From where to where a line goes, over its small breaks. */
@@ -110,7 +111,8 @@ export function findGrids(image: Grey): Grid[] {
     ...(found.some((l) => l.at <= alike) ? [] : [{ at: 0, parts: [{ at: 0, from: 0, to }], edge: true }]), ...found,
     ...(found.some((l) => l.at >= at - alike) ? [] : [{ at, parts: [{ at, from: 0, to }], edge: true }]),
   ]
-  const horizontal = framed(joined(lines(image, true), near).filter((h) => { const s = span(h.parts, near * 4); return s.to - s.from > image.width * 0.15 }), image.height - 1, image.width - 1)
+  const across = joined(lines(image, true), near)
+  const horizontal = framed(across.filter((h) => { const s = span(h.parts, near * 4); return s.to - s.from > image.width * 0.15 }), image.height - 1, image.width - 1)
     .map((g) => ({ ...g, ...span(g.parts, near * 4) }))
   const vertical = framed(joined(lines(image, false), near), image.width - 1, image.height - 1)
   const groups: (typeof horizontal)[] = []
@@ -123,7 +125,7 @@ export function findGrids(image: Grey): Grid[] {
   for (const group of groups) {
     // Two tables of the same width, one under the other, are apart where no column line joins their rows.
     let rows: typeof horizontal = []
-    const close = () => { const grid = rows.length > 1 && gridOf(rows, vertical, near); if (grid) grids.push(grid); rows = [] }
+    const close = () => { const grid = rows.length > 1 && gridOf(rows, across, vertical, near); if (grid) grids.push(grid); rows = [] }
     for (const line of group) {
       const above = rows[rows.length - 1]
       // The edge of the picture joins nothing by itself.
@@ -138,18 +140,29 @@ export function findGrids(image: Grey): Grid[] {
     .sort((a, b) => a.box.y - b.box.y)
 }
 
-function gridOf(across: { at: number; from: number; to: number }[], vertical: { at: number; parts: Line[] }[], near: number): Grid | null {
+/** `across` are the lines from side to side, `all` also those that only divide the fields beside a merged one. */
+function gridOf(across: { at: number; from: number; to: number }[], all: Joined[], vertical: Joined[], near: number): Grid | null {
   const left = Math.min(...across.map((h) => h.from)) - near * 3, right = Math.max(...across.map((h) => h.to)) + near * 3
   // A column line runs along at least one whole row.
   const down = vertical.filter((v) => v.at >= left && v.at <= right && across.slice(1).some((h, i) => covered(v.parts, across[i].at, h.at) > 0.8))
   if (down.length < 2) return null
-  const xs = down.map((v) => v.at), ys = across.map((h) => h.at)
+  const xs = down.map((v) => v.at)
+  // A divider fills a column from line to line; an underlined word does not.
+  const divides = (h: Joined, from: number, to: number) => covered(h.parts, xs[from] + near, xs[to] - near) > 0.95
+  const inner = all.filter((h) => h.at > across[0].at && h.at < across[across.length - 1].at && across.every((a) => Math.abs(a.at - h.at) > 2 * near + 8) && xs.slice(1).some((x, i) => x - xs[i] > 2 * near + 8 && divides(h, i, i + 1)))
+  const levels: { at: number; part?: Joined }[] = [...across.map((h) => ({ at: h.at })), ...inner.map((part) => ({ at: part.at, part }))].sort((a, b) => a.at - b.at)
+  const ys = levels.map((l) => l.at)
   const cells: GridCell[] = []
+  const taken = ys.map(() => new Set<number>())
   for (let row = 0; row < ys.length - 1; row++) {
     for (let column = 0; column < xs.length - 1; column++) {
+      if (taken[row].has(column)) continue
       let end = column + 1
       while (end < xs.length - 1 && covered(down[end].parts, ys[row] + near, ys[row + 1] - near) < 0.5) end++
-      cells.push({ row, column, box: { x: xs[column] + near, y: ys[row] + near, width: xs[end] - xs[column] - 2 * near, height: ys[row + 1] - ys[row] - 2 * near } })
+      let bottom = row + 1
+      for (let part = levels[bottom].part; part && !divides(part, column, end); part = levels[bottom].part) bottom++
+      for (let r = row; r < bottom; r++) for (let c = column; c < end; c++) taken[r].add(c)
+      cells.push({ row, column, tall: bottom - row, box: { x: xs[column] + near, y: ys[row] + near, width: xs[end] - xs[column] - 2 * near, height: ys[bottom] - ys[row] - 2 * near } })
       column = end - 1
     }
   }

@@ -52,6 +52,15 @@ describe('the table in a picture', () => {
     // The edge of the picture is not a row of a table that ends before it.
     expect(size([20, 200, 400, 580], [80, 140, 200], 600, 300)).toEqual([[2, 3]])
   })
+  it('keeps the rows beside a field merged over them, and no row for an underlined word', () => {
+    const { image, fill } = table([50, 200, 450, 650], [40, 100, 160, 220, 280])
+    // No line between the second and the third row in the first column; a word is underlined in the last field.
+    for (let y = 155; y < 168; y++) for (let x = 54; x < 198; x++) image.data[y * 700 + x] = 255
+    fill(480, 255, 120, 2)
+    const [grid, ...more] = findGrids(image)
+    expect([more.length, grid.rows, grid.columns, grid.cells.length]).toEqual([0, 4, 3, 11])
+    expect(grid.cells.filter((c) => c.tall > 1).map((c) => [c.row, c.column, c.tall, c.box.height > 100])).toEqual([[1, 0, 2, true]])
+  })
   it('finds two tables one under the other, and none in text', () => {
     const c = canvas(700, 500)
     for (const top of [40, 280]) { for (const y of [top, top + 60, top + 120]) c.fill(50, y, 602, 2); for (const x of [50, 350, 650]) c.fill(x, top, 2, 122) }
@@ -129,6 +138,17 @@ it('a sign between two words stays, a speck alone does not', () => {
 it('what is read wrong is put right only where it is certain', () => {
   expect(['4x10 Q8', '200m! mleka', '$0g sira', 'l00g mesa', '1O0g mesa', 'PEIAK', 'CEIVRIAK', 'UKUPNU:', '| 2 jaja |', 'Plank 3x30"', 'Plank 3x30”', 'sir "', 'Q10 100mg', 'LL', '—', 'Ručak', 'RUČAK', 'DORUCAK', 'VECERA', 'Rućek', 'Doručsk', 'Lat mašina', 'Sreda', 'sir', 'Fly', 'GHD', 'PB', 'kg', 'l L'].map(repair))
     .toEqual(['4x10 @8', '200ml mleka', '80g sira', '100g mesa', '100g mesa', 'PETAK', 'ČETVRTAK', 'UKUPNO', '2 jaja', 'Plank 3x30"', 'Plank 3x30"', 'sir', 'Q10 100mg', '', '', 'Ručak', 'RUČAK', 'DORUCAK', 'VECERA', 'RUČAK', 'DORUČAK', 'Lat mašina', 'Sreda', 'sir', 'Fly', 'GHD', 'PB', 'kg', ''])
+})
+
+it('foods beside a merged day stay apart, and lines beside a merged meal stay its foods', async () => {
+  const read = async (...answers: string[]) => {
+    const { image, fill } = table([50, 200, 450, 650], [40, 100, 160, 220])
+    for (let y = 155; y < 168; y++) for (let x = 54; x < 198; x++) image.data[y * 700 + x] = 255
+    for (const [x, y] of [[80, 65], [230, 65], [480, 65], [80, 150], [230, 125], [480, 125], [230, 185], [480, 185]]) fill(x, y, 40, 14)
+    return readNutrition((await pictureBlocks(image, async () => [word(answers.shift()!, 0, 0)])).blocks).map((d) => [d.weekday, ...d.meals.map((m) => [m.name, ...m.foods.map((f) => `${f.name} ${f.grams}`)])])
+  }
+  expect(await read('Obrok', 'Namirnica', 'Količina', 'Ručak', 'Piletina', '150g', 'Pirinač', '80g')).toEqual([[null, ['Ručak', 'Piletina 150', 'Pirinač 80']]])
+  expect(await read('Obrok', 'Ponedeljak', 'Utorak', 'Ručak', '150g piletine', '200g lososa', '80g pirinča', '100g krompira')).toEqual([[0, ['Ručak', 'piletine 150', 'pirinča 80']], [1, ['Ručak', 'lososa 200', 'krompira 100']]])
 })
 
 it('each field is read on its own, and unsure numbers say what they belong to', async () => {
