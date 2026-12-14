@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { api } from '../../lib/api'
+import type { ProgramChange, ProgramWeek } from '../training/myProgram'
 import type { ServerAccess } from './access'
 
 /** 0 = Monday ... 6 = Sunday (as on the server). */
@@ -11,8 +12,11 @@ export interface ProgramTemplate {
   id: string
   name: string
   notes: string
+  /** How long it runs; null: the last of its weeks repeats until the coach changes the plan. */
   weeks: number | null
+  /** Week 1. */
   days: { weekday: Weekday; routine: { id: string; name: string; archived: boolean } }[]
+  program_weeks: ProgramWeek[]
   updated_at: string
 }
 
@@ -20,7 +24,7 @@ export interface TemplateInput {
   name: string
   notes: string
   weeks: number | null
-  days: { weekday: Weekday; routine_id: string }[]
+  program_weeks: ProgramWeek[]
 }
 
 export interface PlanSet {
@@ -60,7 +64,11 @@ export interface PlanVersion {
   template_id: string | null
   created_at: string
   state: 'past' | 'current' | 'upcoming'
+  /** Which of the program's weeks `days` is: this week's while the version is current. */
+  week?: number
   days: { weekday: Weekday; routine: PlanRoutine | null }[]
+  /** All its weeks, names only. */
+  program_weeks?: { weekday: Weekday; name: string }[][]
 }
 
 /** The coach's view of a client's plan, with the access it was read under. */
@@ -71,7 +79,13 @@ export interface ClientPlanResponse {
 
 export interface ClientPlan {
   id: string
-  today: { weekday: Weekday; routine: PlanRoutine | null } | null
+  today: {
+    weekday: Weekday
+    routine: PlanRoutine | null
+    week?: number
+    /** What this week adds to the client's own copy of the workout. */
+    changes?: Omit<ProgramChange, 'scope'>[]
+  } | null
   current_version_id: string | null
   versions: PlanVersion[]
 }
@@ -114,8 +128,25 @@ export function useSaveTemplate() {
   const qc = useQueryClient()
   return useMutation({
     networkMode: 'always',
-    mutationFn: async ({ id, body }: { id?: string; body: TemplateInput }) =>
-      (id ? await api.put<ProgramTemplate>(`/coach/templates/${id}/`, body) : await api.post<ProgramTemplate>('/coach/templates/', body)).data,
+    // One after another: two quick edits must not both claim to change the same saved version.
+    scope: { id: 'coach-template' },
+    mutationFn: async ({ id, body }: { id: string; body: TemplateInput }) => {
+      const saved = qc.getQueryData<ProgramTemplate[]>(TEMPLATES)?.find((x) => x.id === id)
+      return (saved
+        ? await api.put<ProgramTemplate>(`/coach/templates/${id}/`, { ...body, revision: saved.updated_at })
+        : await api.post<ProgramTemplate>('/coach/templates/', { ...body, id })).data
+    },
+    onSuccess: (template) => qc.setQueryData<ProgramTemplate[]>(TEMPLATES, (list = []) =>
+      (list.some((x) => x.id === template.id) ? list.map((x) => (x.id === template.id ? template : x)) : [...list, template])),
+    onError: () => qc.invalidateQueries({ queryKey: TEMPLATES }),
+  })
+}
+
+export function useRestoreTemplate() {
+  const qc = useQueryClient()
+  return useMutation({
+    networkMode: 'always',
+    mutationFn: async (id: string) => api.post(`/coach/templates/${id}/restore/`),
     onSuccess: () => qc.invalidateQueries({ queryKey: TEMPLATES }),
   })
 }
@@ -172,7 +203,8 @@ export function useSavePlanVersion(clientId: string) {
 export function useMyPlan(enabled: boolean) {
   return useQuery({
     queryKey: MY_PLAN,
-    queryFn: async () => (await api.get<ClientPlan | null>('/coach/plan/')).data,
+    // Without a plan the server answers with an empty body, which arrives as ''.
+    queryFn: async () => (await api.get<ClientPlan | ''>('/coach/plan/')).data || null,
     enabled,
     staleTime: 60_000,
   })

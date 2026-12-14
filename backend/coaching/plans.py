@@ -28,6 +28,7 @@ from rest_framework import status
 from rest_framework.exceptions import APIException, ValidationError
 
 from training.models import Exercise, Routine, RoutineExercise, RoutineSet
+from training.progression import changed_sets, changes_in_week
 from training.serializers import RoutineSerializer
 
 from notifications.push import notify
@@ -165,12 +166,31 @@ def version_on(versions, day):
     return None if end is not None and day >= end else current
 
 
+def week_on(version, day) -> int:
+    """Which week of the version's program `day` is in; after the last one that week repeats. Weeks
+    run from `valid_from`, so a start on a Wednesday leaves no workout of week 1 out."""
+    return max(1, min((day - version.valid_from).days // 7 + 1, version.program_weeks))
+
+
+def plan_day_on(version, day):
+    """The plan's entry for a date on which this version applies, or None on a rest day."""
+    week = week_on(version, day)
+    return next((d for d in version.days.all() if d.week == week and d.weekday == day.weekday()), None)
+
+
+def prescription_in_week(prescription, week_changes) -> dict:
+    """A prescribed workout with the sets, reps and weights of one week of the program."""
+    return {**prescription, 'exercises': [
+        {**item, 'sets': changed_sets(item['sets'], item['exercise_id'], week_changes)} for item in prescription['exercises']
+    ]}
+
+
 def plan_routine_ids(plan) -> set:
     return set(ClientPlanDay.objects.filter(version__plan=plan).exclude(routine__isnull=True).values_list('routine_id', flat=True))
 
 
-def save_version(connection, *, valid_from, weeks, name, reason, template, days):
-    """Create a plan version. `days`: [(weekday, client routine, prescription)]. Call with the
+def save_version(connection, *, valid_from, weeks, name, reason, template, days, program_weeks=1, changes=()):
+    """Create a plan version. `days`: [(week, weekday, client routine, prescription)]. Call with the
     collaboration locked."""
     plan, _created = ClientPlan.objects.get_or_create(connection=connection)
     notify(connection.client, title='POMAK', body=_('Your coach updated your plan.'), url='/trener', tag=f'plan-{connection.id}')
@@ -181,10 +201,10 @@ def save_version(connection, *, valid_from, weeks, name, reason, template, days)
         old.delete()
     version = ClientPlanVersion.objects.create(
         plan=plan, valid_from=valid_from, weeks=weeks, name=name, reason=reason,
-        template=template,
+        template=template, program_weeks=program_weeks, changes=list(changes),
     )
     ClientPlanDay.objects.bulk_create([
-        ClientPlanDay(version=version, weekday=w, routine=r, prescription=p) for w, r, p in days
+        ClientPlanDay(version=version, week=n, weekday=w, routine=r, prescription=p) for n, w, r, p in days
     ])
     # Copies only the replaced version used (not kept by the new one) leave the client's list.
     unused = replaced - plan_routine_ids(plan)
@@ -211,10 +231,35 @@ def record_request(connection, request_id, operation, digest):
     PlanRequest.objects.create(connection=connection, request_id=request_id, operation=operation, payload_hash=digest)
 
 
-def kept_prescription(plan, routine_id):
-    """What was prescribed for a routine already in the plan (its latest day), not its edited copy."""
-    day = ClientPlanDay.objects.filter(version__plan=plan, routine_id=routine_id).order_by('-version__valid_from', '-version__created_at').first()
-    return day.prescription if day else None
+def kept_workout(connection, plan, routine, valid_from):
+    """A workout of the plan carried into a change of it: (client routine, prescription).
+
+    What was prescribed is kept, not whatever the client has since changed in his copy. In a program
+    with progression the workout continues at the numbers it had reached by `valid_from`: they are
+    written into a copy of their own, since the changed plan starts again from its first week.
+    """
+    versions = list(plan.versions.prefetch_related('days').order_by('valid_from', 'created_at'))
+    holding = [v for v in versions if any(d.routine_id == routine.pk for d in v.days.all())]
+    version = version_on(versions, valid_from)
+    if version not in holding:
+        version = holding[-1]
+    week = week_on(version, valid_from)
+    days = [d for d in version.days.all() if d.routine_id == routine.pk]
+    # Not trained in that very week: as it was last, or as it will be first.
+    day = max((d for d in days if d.week <= week), key=lambda d: d.week, default=None) or min(days, key=lambda d: d.week)
+    reached = changes_in_week(version.changes, day.week)
+    exercise_ids = {item['exercise_id'] for item in day.prescription.get('exercises', [])}
+    if not any(c['exercise_id'] in (None, *exercise_ids) for c in reached):
+        return routine, day.prescription
+    copy = copy_routine(with_contents(routine), connection.client)
+    for item in copy.exercises.prefetch_related('sets'):
+        before = [set_values(s) for s in item.sets.all()]
+        after = changed_sets(before, item.exercise_id, reached)
+        if after != before:
+            item.sets.all().delete()
+            RoutineSet.objects.bulk_create([RoutineSet(routine_exercise=item, position=i, **s) for i, s in enumerate(after)])
+    attribute(connection, copy)
+    return copy, day.prescription
 
 
 def attribute(connection, routine):
@@ -227,6 +272,15 @@ def with_contents(routine) -> Routine:
     return Routine.objects.prefetch_related('exercises__exercise', 'exercises__sets').get(pk=routine.pk)
 
 
+def set_values(planned) -> dict:
+    return {
+        'set_type': planned.set_type, 'reps_min': planned.reps_min, 'reps_max': planned.reps_max,
+        'weight_kg': str(planned.weight_kg) if planned.weight_kg is not None else None,
+        'duration_seconds': planned.duration_seconds, 'distance_m': planned.distance_m,
+        'rpe': str(planned.rpe) if planned.rpe is not None else None,
+    }
+
+
 def prescription_of(routine) -> dict:
     """The routine as prescribed: name, exercises and planned sets (frozen on the plan day)."""
     return {
@@ -236,13 +290,7 @@ def prescription_of(routine) -> dict:
                 'exercise_id': str(item.exercise_id), 'name': item.exercise.name,
                 'name_en': getattr(item.exercise, 'name_en', '') or '', 'measurement': item.exercise.measurement,
                 'rest_seconds': item.rest_seconds, 'notes': item.notes, 'superset': item.superset,
-                'sets': [
-                    {'set_type': s.set_type, 'reps_min': s.reps_min, 'reps_max': s.reps_max,
-                     'weight_kg': str(s.weight_kg) if s.weight_kg is not None else None,
-                     'duration_seconds': s.duration_seconds, 'distance_m': s.distance_m,
-                     'rpe': str(s.rpe) if s.rpe is not None else None}
-                    for s in item.sets.all()
-                ],
+                'sets': [set_values(s) for s in item.sets.all()],
             }
             for item in routine.exercises.all()
         ],
@@ -278,19 +326,37 @@ def plan_summary(plan, today=None):
             ends.append(min(later))
         return min(ends) - timedelta(days=1) if ends else None
 
+    def shown_week(version):
+        """This week's of the current version, the first of an upcoming and the last of a past one."""
+        if version is current:
+            return week_on(version, today)
+        return 1 if version.valid_from > today else version.program_weeks
+
     def summary(version):
+        days = list(version.days.all())
         return {
             'id': str(version.id), 'name': version.name, 'reason': version.reason,
             'valid_from': version.valid_from, 'valid_until': until(version),
             'weeks': version.weeks, 'template_id': str(version.template_id) if version.template_id else None,
             'created_at': version.created_at, 'state': state(version),
-            'days': [{'weekday': d.weekday, 'routine': _day_summary(d)} for d in version.days.all()],
+            # One week, as the app knew it before programs had weeks.
+            'week': shown_week(version),
+            'days': [{'weekday': d.weekday, 'routine': _day_summary(d)} for d in days if d.week == shown_week(version)],
+            'program_weeks': [
+                [{'weekday': d.weekday, 'name': d.prescription.get('name', '')} for d in days if d.week == week]
+                for week in range(1, version.program_weeks + 1)
+            ],
         }
 
     today_day = None
     if current is not None:
-        day = next((d for d in current.days.all() if d.weekday == today.weekday()), None)
-        today_day = {'weekday': today.weekday(), 'routine': _day_summary(day) if day else None}
+        day = plan_day_on(current, today)
+        week = week_on(current, today)
+        today_day = {
+            'weekday': today.weekday(), 'routine': _day_summary(day) if day else None, 'week': week,
+            # What this week adds to the client's own copy of the workout when he starts it.
+            'changes': changes_in_week(current.changes, week),
+        }
     return {
         'id': str(plan.id),
         'today': today_day,

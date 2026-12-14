@@ -56,6 +56,21 @@ specifikacije, važi ovaj dokument. Tok saradnje (pozivnica, deljenje, prekid) i
 - Klijent može u svakom trenutku da promeni deljenje ili prekine saradnju. Sve dozvole se
   proveravaju na serveru.
 
+### Program po nedeljama
+
+- Trenerov program ima **Nedelju 1, Nedelju 2 ...**, dane i progresiju, na istim ekranima kao vežbačev „Moj program“
+  (`WeekList`, `WeekEditor`, `DayWorkout`, `ProgressionEditor`). Svaka izmena se čuva odmah; `revision` štiti od izmene
+  starije kopije. Posle poslednje nedelje ona se ponavlja, ili se program završava.
+- **Dodela:** klijent dobija jednu svoju kopiju svakog treninga, bez obzira na broj nedelja. Brojevi svake nedelje se
+  izračunaju i zamrznu u planu (`ClientPlanDay.week`, `prescription`; pravila u `training/progression.py` su ista kao u
+  `myProgram.ts`). Nedelje teku od datuma početka, pa početak u sredu ne preskače nijedan trening.
+- Na „Danas“ klijent započinje svoju kopiju sa izmenama te nedelje (`today.changes`).
+- **Izmena plana jednog klijenta** uvodi jednu nedelju koja se ponavlja; treninzi zadržavaju dostignute težine.
+- Program napravljen pre ove izmene (isti dani svake nedelje) prikazuje se ispisan po nedeljama. Stara aplikacija ne može da
+  sačuva program sa više nedelja, da ga ne bi svela na jednu.
+- Programi i treninzi se brišu na **⋯**, zadržavanjem ili desnim klikom, uz **Vrati**
+  (`POST /api/coach/templates/<id>/restore/`). Planovi klijenata ostaju.
+
 ## Faze
 
 | Faza | Sadržaj |

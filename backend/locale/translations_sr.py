@@ -377,4 +377,6 @@ SR = {
     'Only this week': 'Samo ove nedelje',
     'From this week on': 'Od ove nedelje nadalje',
     'Again every week': 'Svake nedelje iznova',
+    'The program cannot end before its last week.': 'Program ne može da se završi pre svoje poslednje nedelje.',
+    'This program has several weeks. Update the app to change it.': 'Ovaj program ima više nedelja. Ažuriraj aplikaciju da bi ga izmenio.',
 }

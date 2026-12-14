@@ -149,9 +149,9 @@ export function useRestoreRoutine() {
   })
 }
 
-/** The program and the weekly schedule leave out the days of a deleted workout. */
+/** The programs (one's own and a coach's for clients) and the weekly schedule leave out the days of a deleted workout. */
 function refreshRoutines(queryClient: QueryClient) {
-  return Promise.all([['routines'], ['my-program'], ['training-schedule']].map((queryKey) => queryClient.invalidateQueries({ queryKey })))
+  return Promise.all([['routines'], ['my-program'], ['training-schedule'], ['coach-templates']].map((queryKey) => queryClient.invalidateQueries({ queryKey })))
 }
 
 export function useDuplicateRoutine() {

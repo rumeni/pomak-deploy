@@ -8,13 +8,16 @@ from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from core.views import require_object_body
-from training.models import Routine
+from accounts.models import User
+from core.views import AlreadySavedConflict, require_object_body
+from training.models import Routine, TrainingProgram
+from training.progression import changes_in_week
+from training.serializers import ProgramWeekSerializer
 
 from .models import ClientPlan, CoachConnection, PlanRequest, ProgramTemplate, ProgramTemplateDay
 from .plans import (
-    ClientExerciseConfigurationMismatch, assignable_routine, attribute, check_valid_from, copy_routine, kept_prescription, payload_hash, plan_routine_ids,
-    plan_summary, prescription_of, prior_request, record_request, save_version, tailored_routine, with_contents,
+    ClientExerciseConfigurationMismatch, assignable_routine, attribute, check_valid_from, copy_routine, kept_workout, payload_hash, plan_routine_ids,
+    plan_summary, prescription_in_week, prescription_of, prior_request, record_request, save_version, tailored_routine, with_contents,
 )
 from .errors import CollaborationChanged, collaboration_not_found
 from .tasks import lock_active
@@ -33,7 +36,26 @@ class TemplateSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=100, trim_whitespace=True)
     notes = serializers.CharField(max_length=1000, required=False, allow_blank=True, default='')
     weeks = serializers.IntegerField(min_value=1, max_value=52, required=False, allow_null=True, default=None)
-    days = TemplateDaySerializer(many=True)
+    # The whole program week by week, as in the athlete's own program; week 1 is the first item.
+    program_weeks = ProgramWeekSerializer(many=True, min_length=1, max_length=TrainingProgram.MAX_WEEKS, required=False)
+    # Apps from before programs had weeks send only these: the same days every week.
+    days = TemplateDaySerializer(many=True, required=False)
+    # Chosen by the app, so repeating a request whose response was lost makes one program.
+    id = serializers.UUIDField(required=False)
+    # `updated_at` the app loaded; an edit of an older copy is refused.
+    revision = serializers.DateTimeField(required=False)
+
+    def validate_program_weeks(self, value):
+        if value[0]['changes']:
+            raise serializers.ValidationError(_('The first week is the starting plan; changes begin with week 2.'))
+        return value
+
+    def validate(self, attrs):
+        if 'program_weeks' not in attrs and 'days' not in attrs:
+            raise serializers.ValidationError({'days': _('Pick a workout for at least one day.')})
+        if attrs['weeks'] is not None and attrs['weeks'] < len(attrs.get('program_weeks', [])):
+            raise serializers.ValidationError({'weeks': _('The program cannot end before its last week.')})
+        return attrs
 
     def validate_days(self, value):
         if not value:
@@ -86,6 +108,20 @@ class AssignTemplateSerializer(serializers.Serializer):
     request_id = serializers.UUIDField()
 
 
+def template_weeks(template, days):
+    """The weeks as the app edits them. A deleted workout's day is a rest day. A program from before
+    weeks existed has one week and a length: its weeks are written out."""
+    weeks = [{'days': [], 'changes': []} for _week in range(template.program_weeks)]
+    for day in days:
+        if day.routine.archived_at is None:
+            weeks[day.week - 1]['days'].append({'weekday': day.weekday, 'routine_id': str(day.routine_id)})
+    for change in template.changes:
+        weeks[change['week'] - 1]['changes'].append({key: value for key, value in change.items() if key != 'week'})
+    for _week in range(template.program_weeks, template.weeks or 0):
+        weeks.append({'days': weeks[template.program_weeks - 1]['days'], 'changes': []})
+    return weeks
+
+
 def template_summary(template):
     days = list(template.days.select_related('routine'))
     return {
@@ -93,26 +129,52 @@ def template_summary(template):
         'days': [
             {'weekday': d.weekday, 'routine': {'id': str(d.routine_id), 'name': d.routine.name,
                                               'archived': d.routine.archived_at is not None}}
-            for d in days
+            for d in days if d.week == 1
         ],
+        'program_weeks': template_weeks(template, days),
         'updated_at': template.updated_at,
     }
 
 
-def coach_template(request, pk):
+def coach_template(request, pk, *, lock=False):
     coach_only(request)
-    template = ProgramTemplate.objects.filter(pk=pk, coach=request.user, archived_at__isnull=True).first()
+    query = ProgramTemplate.objects.select_for_update() if lock else ProgramTemplate.objects
+    template = query.filter(pk=pk, coach=request.user, archived_at__isnull=True).first()
     if template is None:
         raise NotFound()
     return template
 
 
-def write_template_days(request, template, days):
+def write_template(request, template, data):
+    template.name, template.notes, template.weeks = data['name'], data['notes'], data['weeks']
+    weeks = data.get('program_weeks')
+    if weeks is None:
+        template.program_weeks, template.changes = 1, []
+        days = [(1, d['weekday'], assignable_routine(request.user, d['routine_id'])) for d in data['days']]
+    else:
+        template.program_weeks = len(weeks)
+        template.changes = [
+            {'week': number, 'exercise_id': str(c['exercise_id'].pk) if c['exercise_id'] else None, 'scope': c['scope'],
+             'reps': c['reps'], 'weight_kg': f"{c['weight_kg']:.2f}", 'sets': c['sets'], 'seconds': c['seconds']}
+            for number, week in enumerate(weeks, start=1) for c in week['changes']
+        ]
+        days = [(number, d['weekday'], d['routine_id']) for number, week in enumerate(weeks, start=1) for d in week['days']]
+    template.save()
     template.days.all().delete()
     ProgramTemplateDay.objects.bulk_create([
-        ProgramTemplateDay(template=template, weekday=d['weekday'], routine=assignable_routine(request.user, d['routine_id']))
-        for d in days
+        ProgramTemplateDay(template=template, week=week, weekday=weekday, routine=routine) for week, weekday, routine in days
     ])
+
+
+def requested_weeks(weeks) -> list[dict]:
+    """The validated weeks in the form of `template_weeks`, to recognise a repeated request."""
+    return [{
+        'days': sorted(({'weekday': d['weekday'], 'routine_id': str(d['routine_id'].pk)} for d in week['days']), key=lambda d: d['weekday']),
+        'changes': [{
+            'exercise_id': str(c['exercise_id'].pk) if c['exercise_id'] else None, 'scope': c['scope'], 'reps': c['reps'],
+            'weight_kg': f"{c['weight_kg']:.2f}", 'sets': c['sets'], 'seconds': c['seconds'],
+        } for c in week['changes']],
+    } for week in weeks]
 
 
 class TemplatesView(APIView):
@@ -125,13 +187,21 @@ class TemplatesView(APIView):
     def post(self, request):
         coach_only(request)
         require_object_body(request)
-        serializer = TemplateSerializer(data=request.data)
+        serializer = TemplateSerializer(data=request.data, context={'request': request})
         serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        # One save of this coach at a time, so a repeated request finds what the first one made.
+        User.objects.select_for_update().filter(pk=request.user.pk).first()
+        template = ProgramTemplate.objects.filter(pk=data['id']).first() if 'id' in data else None
+        if template is not None:
+            if template.coach_id != request.user.pk or template.archived_at is not None:
+                raise ValidationError({'id': _('This ID is already taken.')})
+            write_template(request, template, data)
+            return Response(template_summary(template))
         if ProgramTemplate.objects.filter(coach=request.user, archived_at__isnull=True).count() >= MAX_TEMPLATES:
             raise ValidationError({'detail': _('Archive an old program before adding another one.')})
-        data = serializer.validated_data
-        template = ProgramTemplate.objects.create(coach=request.user, name=data['name'], notes=data['notes'], weeks=data['weeks'])
-        write_template_days(request, template, data['days'])
+        template = ProgramTemplate(coach=request.user, **({'id': data['id']} if 'id' in data else {}))
+        write_template(request, template, data)
         return Response(template_summary(template), status=status.HTTP_201_CREATED)
 
 
@@ -142,14 +212,20 @@ class TemplateView(APIView):
     @transaction.atomic
     def put(self, request, pk):
         require_object_body(request)
-        template = coach_template(request, pk)
-        serializer = TemplateSerializer(data=request.data)
+        template = coach_template(request, pk, lock=True)
+        serializer = TemplateSerializer(data=request.data, context={'request': request})
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
+        if 'program_weeks' not in data and template.program_weeks > 1:
+            raise ValidationError({'detail': _('This program has several weeks. Update the app to change it.')})
+        if data.get('revision', template.updated_at) != template.updated_at:
+            saved = template_weeks(template, list(template.days.select_related('routine')))
+            if (template.name, template.notes, template.weeks, saved) == (
+                    data['name'], data['notes'], data['weeks'], requested_weeks(data.get('program_weeks', []))):
+                return Response(template_summary(template))
+            raise AlreadySavedConflict()
         # The template only: clients' plans hold their own copies and stay as they are.
-        template.name, template.notes, template.weeks = data['name'], data['notes'], data['weeks']
-        template.save()
-        write_template_days(request, template, data['days'])
+        write_template(request, template, data)
         return Response(template_summary(template))
 
     def delete(self, request, pk):
@@ -157,6 +233,46 @@ class TemplateView(APIView):
         template.archived_at = timezone.now()
         template.save(update_fields=['archived_at', 'updated_at'])
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class TemplateRestoreView(APIView):
+    """Undo a deletion."""
+
+    def post(self, request, pk):
+        coach_only(request)
+        template = ProgramTemplate.objects.filter(pk=pk, coach=request.user).first()
+        if template is None:
+            raise NotFound()
+        if template.archived_at is not None:
+            template.archived_at = None
+            template.save(update_fields=['archived_at', 'updated_at'])
+        return Response(template_summary(template))
+
+
+def prescribed_program(template, connection, sources, days):
+    """The template for one client: his own copies of the workouts, and each week's numbers worked
+    out and frozen. One copy per workout, however many weeks it is in."""
+    copies, starting, exercise_ids = {}, {}, {}
+    for source_id, source in sources.items():
+        copy = with_contents(copy_routine(source, connection.client))
+        attribute(connection, copy)
+        copies[source_id] = copy
+        # Prescribed from the client's copy: same content, his exercise IDs.
+        starting[source_id] = prescription_of(copy)
+        for mine, theirs in zip(source.exercises.all(), copy.exercises.all(), strict=True):
+            exercise_ids[str(mine.exercise_id)] = str(theirs.exercise_id)
+    changes = [
+        {**change, 'exercise_id': exercise_ids.get(change['exercise_id'])}
+        for change in template.changes if change['exercise_id'] is None or change['exercise_id'] in exercise_ids
+    ]
+    return {
+        'program_weeks': template.program_weeks, 'changes': changes,
+        'days': [
+            (d.week, d.weekday, copies[d.routine_id],
+             prescription_in_week(starting[d.routine_id], changes_in_week(changes, d.week)))
+            for d in days
+        ],
+    }
 
 
 class AssignTemplateView(APIView):
@@ -177,7 +293,10 @@ class AssignTemplateView(APIView):
                    .values_list('connection_id', flat=True))
         if any(cid not in done for cid in mine):
             check_valid_from(data['start_date'])  # only new work needs a date from today on
-        days = list(template.days.all())
+        # A workout deleted since is a rest day, as the coach sees it in the program.
+        days = list(template.days.filter(routine__archived_at__isnull=True))
+        if not days and any(cid not in done for cid in mine):
+            raise ValidationError({'days': _('Pick a workout for at least one day.')})
         sources = None
         results = []
         for connection_id in connection_ids:
@@ -191,16 +310,10 @@ class AssignTemplateView(APIView):
                     if not prior_request(connection, data['request_id'], PlanRequest.Operation.ASSIGN, digest):
                         if sources is None:
                             sources = {d.routine_id: assignable_routine(request.user, d.routine_id) for d in days}
-                        copies, prescribed = {}, {}
-                        for source_id, source in sources.items():
-                            copies[source_id] = copy_routine(source, connection.client)
-                            attribute(connection, copies[source_id])
-                            # Prescribed from the client's copy: same content, his exercise IDs.
-                            prescribed[source_id] = prescription_of(with_contents(copies[source_id]))
                         save_version(
                             connection, valid_from=data['start_date'], weeks=template.weeks, name=template.name,
                             reason=data['reason'], template=template,
-                            days=[(d.weekday, copies[d.routine_id], prescribed[d.routine_id]) for d in days],
+                            **prescribed_program(template, connection, sources, days),
                         )
                         record_request(connection, data['request_id'], PlanRequest.Operation.ASSIGN, digest)
                     results.append({'connection_id': str(connection_id), 'client_id': str(connection.client_id),
@@ -260,14 +373,15 @@ class ClientPlanVersionsView(APIView):
         check_valid_from(data['valid_from'])
         plan = ClientPlan.objects.filter(connection=connection).first()
         kept = plan_routine_ids(plan) if plan else set()
-        days = []
+        days, carried = [], {}
         for day in data['days']:
             if 'keep_routine_id' in day:
                 routine = Routine.objects.filter(pk=day['keep_routine_id'], owner=connection.client, archived_at__isnull=True).first()
                 if day['keep_routine_id'] not in kept or routine is None:
                     raise ValidationError({'days': _('That workout is not part of this plan any more.')})
-                # Keep what was prescribed, not whatever the client has since changed in his copy.
-                prescription = kept_prescription(plan, routine.pk) or prescription_of(routine)
+                if routine.pk not in carried:
+                    carried[routine.pk] = kept_workout(connection, plan, routine, data['valid_from'])
+                routine, prescription = carried[routine.pk]
             elif 'routine_id' in day:
                 source = assignable_routine(request.user, day['routine_id'])
                 routine = copy_routine(source, connection.client)
@@ -277,7 +391,7 @@ class ClientPlanVersionsView(APIView):
                 routine = tailored_routine(request, day['routine'], connection.client)
                 attribute(connection, routine)
                 prescription = prescription_of(with_contents(routine))
-            days.append((day['weekday'], routine, prescription))
+            days.append((1, day['weekday'], routine, prescription))
         current_name = plan.versions.order_by('-valid_from').values_list('name', flat=True).first() if plan else None
         save_version(
             connection, valid_from=data['valid_from'], weeks=data['weeks'],

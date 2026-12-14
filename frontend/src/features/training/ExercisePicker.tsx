@@ -1,22 +1,27 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button, Field, FormError, ScreenHeader, SelectField } from '../../components/ui'
 import { errorMessage } from '../../lib/api'
+import { useCloseOnBack } from '../../lib/backNavigation'
 import { uuid } from '../../lib/uuid'
 import { useDebounced } from '../../lib/useDebounced'
 import { useCreateExercise, useExercises, type Exercise, type Muscle, type NewExercise } from './api'
 import { EQUIPMENT, MEASUREMENTS, MUSCLES } from './labels'
 import { ExerciseThumbButton } from './ExerciseHeading'
 import { ExerciseInfoSheet } from './ExerciseInfoSheet'
-import { MuscleMap } from './MuscleMap'
+import { MuscleMap, type MapView } from './MuscleMap'
+import { WHOLE_BODY_GROUPS } from './muscleMapData'
 import { filterRegion } from './muscleRegions'
 import { KalExerciseFilters } from './KalExerciseFilters'
 
-/** Izbor vežbi preko celog ekrana. Može da se izabere više vežbi odjednom. */
+/** Where in the picker the person is; going back returns one step, with everything as it was left. */
+type Step = 'body' | 'area' | 'list' | 'create'
+
 /**
- * Exercise library picker. `mode="replace"` picks exactly one exercise (to swap a card's
- * exercise during a workout); the default adds any number of them.
+ * Exercise library picker over the whole screen. It opens on the muscle map; a muscle group leads to
+ * its parts and then to its exercises. `mode="replace"` picks exactly one exercise (to swap a card's
+ * exercise during a workout); the default adds any number of them, also from several muscle groups.
  */
 export function ExercisePicker({
   onClose,
@@ -31,126 +36,142 @@ export function ExercisePicker({
 }) {
   const single = mode === 'replace'
   const { t } = useTranslation()
-  const [q, setQ] = useState('')
-  const [muscle, setMuscle] = useState<Muscle | ''>('')
-  const [showMap, setShowMap] = useState(false)
-  const mapOpenRef = useRef(false)
-  const [region, setRegion] = useState('')
-  const [focus, setFocus] = useState('')
-  const [joint, setJoint] = useState('')
+  const [steps, setSteps] = useState<Step[]>(['body'])
+  const step = steps[steps.length - 1]
+  const [view, setView] = useState<MapView>({ figure: 'male', side: 'front', muscle: '', region: '' })
   const [selected, setSelected] = useState<Exercise[]>([])
-  const [creating, setCreating] = useState(false)
-  const [info, setInfo] = useState<Exercise | null>(null)
-  const search = useDebounced(q)
-  const { data: exercises, isLoading, isError } = useExercises(search, muscle, focus, joint)
+  const [typed, setTyped] = useState('')
 
-  const visibleExercises = filterRegion(exercises, muscle, region)
-  const chooseMuscle = (value: Muscle | '') => { setMuscle(value); setRegion(''); setFocus(''); setJoint('') }
-
-  // Sistemsko "nazad" zatvara izbor umesto da napusti ceo ekran rutine: izbor dodaje
-  // svoj zapis u istoriju, a zatvaranje (bilo kojim putem) ide preko history.back().
+  // Every step is its own entry in the history, so the phone's and the browser's back button, the
+  // arrow on the screen and "whole body" all do the same: one step back.
   const onCloseRef = useRef(onClose)
   useEffect(() => {
     onCloseRef.current = onClose
   }, [onClose])
   useEffect(() => {
-    window.history.pushState({ picker: true }, '')
-    const onPop = () => {
-      if (mapOpenRef.current) {
-        mapOpenRef.current = false
-        setShowMap(false)
-      } else onCloseRef.current()
+    window.history.pushState({ picker: ['body'] }, '')
+    const onPop = (event: PopStateEvent) => {
+      const there = (event.state as { picker?: Step[] } | null)?.picker
+      if (there) setSteps(there)
+      else onCloseRef.current()
     }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
   }, [])
-  const close = () => window.history.back()
-  const openMap = () => {
-    window.history.pushState({ picker: true, anatomy: true }, '')
-    mapOpenRef.current = true
-    setShowMap(true)
+  const open = (next: Step) => {
+    const there = [...steps, next]
+    window.history.pushState({ picker: there }, '')
+    setSteps(there)
+  }
+  const back = () => {
+    if (step === 'body' && selected.length && !window.confirm(t('picker.discardConfirm', { count: selected.length }))) return
+    window.history.back()
+  }
+  useCloseOnBack(back)
+  const finish = (save: (exercises: Exercise[]) => void) => {
+    save(selected)
+    window.history.go(-steps.length)
   }
 
-  const toggle = (exercise: Exercise) =>
-    setSelected((list) =>
-      list.some((e) => e.id === exercise.id)
-        ? list.filter((e) => e.id !== exercise.id)
-        : single ? [exercise] : [...list, exercise])
+  const footer = selected.length > 0 && (
+    <>
+      <Button className="w-full" onClick={() => finish(onAdd)}>
+        {single ? t('picker.replaceWith', { name: selected[0].name }) : t('picker.add', { count: selected.length })}
+      </Button>
+      {!single && onAddGroup && (selected.length === 2 || selected.length === 3) && (
+        <Button className="w-full" variant="secondary" onClick={() => finish(onAddGroup)}>{t(selected.length === 2 ? 'routine.studioAddSuperset' : 'routine.studioAddTriset')}</Button>
+      )}
+    </>
+  )
 
-  if (showMap) {
-    return <Overlay><MuscleMap initialMuscle={muscle} initialRegion={region} onClose={close}
-      onApply={(value, area) => {
-        setMuscle(value)
-        setRegion(area)
-        setFocus('')
-        setJoint('')
-        setQ('')
-        close()
-      }}/></Overlay>
-  }
-
-  if (creating) {
+  if (step === 'create') {
     return (
-      <Overlay>
+      <Overlay key="create">
         <CreateExerciseForm
-          initialName={q}
-          onCancel={() => setCreating(false)}
+          initialName={typed}
+          initialMuscle={view.muscle || 'chest'}
+          onCancel={back}
           onCreated={(exercise) => {
-            setCreating(false)
             setSelected((list) => (single ? [exercise] : [...list, exercise]))
+            window.history.back()
           }}
         />
       </Overlay>
     )
   }
+  if (step === 'list') {
+    return (
+      <Overlay key="list">
+        <ExerciseList
+          view={view} single={single} selected={selected} footer={footer} typed={typed} onTyped={setTyped} onBack={back} onCreate={() => open('create')}
+          onRegion={(region) => setView((v) => ({ ...v, region }))}
+          onToggle={(exercise) => setSelected((list) =>
+            list.some((e) => e.id === exercise.id) ? list.filter((e) => e.id !== exercise.id) : single ? [exercise] : [...list, exercise])}
+        />
+      </Overlay>
+    )
+  }
+  return (
+    <Overlay key={step}>
+      <MuscleMap
+        view={view} zoom={step === 'area'} title={t(single ? 'picker.replaceTitle' : 'picker.title')} footer={footer} onChange={setView} onBack={back}
+        onPick={(next) => {
+          setView(next)
+          setTyped('')
+          open(WHOLE_BODY_GROUPS.includes(next.muscle as Muscle) ? 'list' : 'area')
+        }}
+        onResults={() => open('list')}
+      />
+    </Overlay>
+  )
+}
 
-  const filters: { value: Muscle | ''; label: string }[] = [
-    { value: '', label: t('picker.all') },
-    ...MUSCLES.map((m) => ({ value: m, label: t(`muscle.${m}`) })),
-  ]
+/** The exercises of the chosen muscle group (and its part), with a search by name. */
+function ExerciseList({ view, single, selected, footer, typed, onTyped, onBack, onCreate, onRegion, onToggle }: {
+  view: MapView
+  single: boolean
+  selected: Exercise[]
+  footer: ReactNode
+  typed: string
+  onTyped: (text: string) => void
+  onBack: () => void
+  onCreate: () => void
+  onRegion: (region: string) => void
+  onToggle: (exercise: Exercise) => void
+}) {
+  const { t } = useTranslation()
+  const [everywhere, setEverywhere] = useState(false)
+  const [focus, setFocus] = useState('')
+  const [joint, setJoint] = useState('')
+  const [info, setInfo] = useState<Exercise | null>(null)
+  const search = useDebounced(typed)
+  const muscle = everywhere ? '' : view.muscle
+  const region = everywhere ? '' : view.region
+  const { data: exercises, isLoading, isError } = useExercises(search, muscle, everywhere ? '' : focus, everywhere ? '' : joint)
+  const visible = filterRegion(exercises, muscle, region)
 
   return (
-    <Overlay>
-      <ScreenHeader title={single ? t('picker.replaceTitle') : t('picker.title')} onBack={close} />
+    <>
+      <ScreenHeader title={muscle ? t(`muscle.${muscle}`) : t('picker.allExercises')} onBack={onBack} />
       <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-10 bg-surface px-4 pb-2 pt-3">
-        <input
-          type="search"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder={t('picker.searchPlaceholder')}
-          aria-label={t('picker.searchAria')}
-          className="min-h-12 w-full rounded-xl border border-line bg-card px-4 text-base outline-none focus:border-brand"
-        />
-        <div className="-mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pb-1">
-          {filters.map((m) => (
-            <button
-              key={m.value}
-              type="button"
-              onClick={() => chooseMuscle(m.value)}
-              aria-pressed={muscle === m.value}
-              className={`min-h-9 shrink-0 rounded-full px-4 text-sm font-medium ${
-                muscle === m.value ? 'bg-brand text-white' : 'bg-card text-ink ring-1 ring-line'
-              }`}
-            >
-              {m.label}
-            </button>
-          ))}
+        <div className="mx-auto max-w-xl">
+          <input
+            type="search"
+            value={typed}
+            onChange={(e) => { onTyped(e.target.value); if (!e.target.value.trim()) setEverywhere(false) }}
+            placeholder={t('picker.searchPlaceholder')}
+            aria-label={t('picker.searchAria')}
+            className="min-h-12 w-full rounded-xl border border-line bg-card px-4 text-base outline-none focus:border-brand"
+          />
+          {!everywhere && <KalExerciseFilters muscle={muscle} focus={focus} joint={joint} setFocus={(value) => { setFocus(value); onRegion('') }} setJoint={setJoint} />}
+          {region && <button type="button" className="mt-2 min-h-10 rounded-full border border-accent px-3 text-sm font-semibold" onClick={() => onRegion('')}>{t('anatomy.' + region)} ×</button>}
         </div>
-        <KalExerciseFilters muscle={muscle} focus={focus} joint={joint} setFocus={(value) => { setFocus(value); setRegion('') }} setJoint={setJoint} />
       </div>
-
-      <div className="px-4">
-        <button type="button" onClick={openMap}
-          className="mx-auto flex min-h-12 w-full max-w-xl items-center justify-between rounded-xl border border-line bg-card px-4 font-semibold">
-          <span>{t('anatomy.title')}</span><span aria-hidden="true" className="text-accent">›</span>
-        </button>
-        {region && <button type="button" className="my-2 min-h-10 rounded-full border border-accent px-3 text-sm font-semibold" onClick={() => setRegion('')}>{t('anatomy.' + region)} ×</button>}
-      </div>
-      <ul className="flex flex-col px-4 pb-40">
+      <ul className="mx-auto flex max-w-xl flex-col px-4 pb-48">
         {isLoading && <li className="py-6 text-center text-muted">{t('common.loading')}</li>}
         {isError && <li className="py-6 text-center text-danger">{t('picker.loadFailed')}</li>}
-        {visibleExercises?.length === 0 && <li className="py-6 text-center text-muted">{t('picker.noResults', { q: search })}</li>}
-        {visibleExercises?.map((exercise) => {
+        {visible?.length === 0 && <li className="py-6 text-center text-muted">{search ? t('picker.noResults', { q: search }) : t('picker.noneHere')}</li>}
+        {visible?.map((exercise) => {
           const isSelected = selected.some((e) => e.id === exercise.id)
           return (
             <li key={exercise.id} className="border-b border-line last:border-0">
@@ -159,9 +180,9 @@ export function ExercisePicker({
                   type={single ? 'radio' : 'checkbox'}
                   name={single ? 'replace-exercise' : undefined}
                   checked={isSelected}
-                  onChange={() => toggle(exercise)}
+                  onChange={() => onToggle(exercise)}
                   // A radio cannot be unchecked by itself; a second tap clears the choice.
-                  onClick={() => single && isSelected && toggle(exercise)}
+                  onClick={() => single && isSelected && onToggle(exercise)}
                   className="size-5 shrink-0 accent-brand"
                 />
                 <ExerciseThumbButton exercise={exercise} onClick={() => setInfo(exercise)} label={t('exerciseInfo.open', { name: exercise.name })} />
@@ -176,30 +197,20 @@ export function ExercisePicker({
             </li>
           )
         })}
+        {!everywhere && !!search.trim() && !isLoading && (
+          <li><Button variant="secondary" className="my-3 w-full" onClick={() => setEverywhere(true)}>{t('picker.searchAll', { q: search })}</Button></li>
+        )}
       </ul>
 
       {info && <ExerciseInfoSheet exercise={info} onClose={() => setInfo(null)} />}
 
       <div className="pb-safe fixed inset-x-0 bottom-0 z-20 border-t border-line bg-card">
         <div className="mx-auto flex max-w-xl flex-col gap-2 p-3">
-          <Button
-            onClick={() => {
-              onAdd(selected)
-              close()
-            }}
-            disabled={!selected.length}
-          >
-            {single
-              ? selected.length ? t('picker.replaceWith', { name: selected[0].name }) : t('picker.chooseOne')
-              : selected.length ? t('picker.add', { count: selected.length }) : t('picker.choose')}
-          </Button>
-          {!single && onAddGroup && (selected.length === 2 || selected.length === 3) && <Button variant="secondary" onClick={() => { onAddGroup(selected); close() }}>{t(selected.length === 2 ? 'routine.studioAddSuperset' : 'routine.studioAddTriset')}</Button>}
-          <Button variant="ghost" onClick={() => setCreating(true)}>
-            {t('picker.createOwn')}
-          </Button>
+          {footer || <Button disabled>{t(single ? 'picker.chooseOne' : 'picker.choose')}</Button>}
+          <Button variant="ghost" onClick={onCreate}>{t('picker.createOwn')}</Button>
         </div>
       </div>
-    </Overlay>
+    </>
   )
 }
 
@@ -209,10 +220,12 @@ function Overlay({ children }: { children: React.ReactNode }) {
 
 function CreateExerciseForm({
   initialName,
+  initialMuscle,
   onCancel,
   onCreated,
 }: {
   initialName: string
+  initialMuscle: Muscle
   onCancel: () => void
   onCreated: (exercise: Exercise) => void
 }) {
@@ -224,7 +237,7 @@ function CreateExerciseForm({
     name: initialName,
     equipment: 'machine',
     measurement: 'weight_reps',
-    muscle: 'chest',
+    muscle: initialMuscle,
     load_mode: 'total',
     unilateral: false,
   })

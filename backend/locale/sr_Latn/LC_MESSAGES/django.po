@@ -1293,3 +1293,9 @@ msgstr "Od ove nedelje nadalje"
 
 msgid "Again every week"
 msgstr "Svake nedelje iznova"
+
+msgid "The program cannot end before its last week."
+msgstr "Program ne može da se završi pre svoje poslednje nedelje."
+
+msgid "This program has several weeks. Update the app to change it."
+msgstr "Ovaj program ima više nedelja. Ažuriraj aplikaciju da bi ga izmenio."

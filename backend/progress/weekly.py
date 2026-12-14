@@ -26,7 +26,7 @@ def _plan(user, monday):
     active on that day (also an ended one: the past does not change when a coach goes or comes).
     Only the count is given, never another coach's plan itself."""
     from coaching.models import ClientPlan
-    from coaching.plans import version_on
+    from coaching.plans import plan_day_on, version_on
 
     plans = list(ClientPlan.objects.filter(connection__client=user).select_related('connection').order_by('connection__created_at'))
     if not plans:
@@ -46,7 +46,8 @@ def _plan(user, monday):
             continue
         covered = True
         version = version_on(versions[plan.id], day)
-        if version and any(d.weekday == day.weekday() and d.prescription for d in version.days.all()):
+        planned_day = plan_day_on(version, day) if version else None
+        if planned_day and planned_day.prescription:
             planned += 1
     return {'planned': planned} if covered else None
 

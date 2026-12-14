@@ -1,11 +1,20 @@
 import { RoutineFeedback } from '../training/RoutineFeedback'
+import { useCallback, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 
+import { ActionFeedback } from '../../components/ActionFeedback'
 import { Button, Card, FormError } from '../../components/ui'
-import { useRoutines } from '../training/api'
-import { useTemplates } from './plansApi'
+import { errorMessage } from '../../lib/api'
+import { useLongPress } from '../../lib/useLongPress'
+import { useDeleteRoutine, useRestoreRoutine, useRoutines } from '../training/api'
+import { MoreButton } from '../training/MoreButton'
+import { WorkoutOptions } from '../training/WorkoutOptions'
+import { useArchiveTemplate, useRestoreTemplate, useTemplates } from './plansApi'
 import { CoachHeader } from './SpaceSwitch'
+
+/** A program or a workout the coach holds (or just deleted). */
+interface Item { kind: 'program' | 'workout'; id: string; name: string }
 
 /**
  * Programs (templates: routines on weekdays, assigned to clients) and the coach's routines,
@@ -16,6 +25,16 @@ export function CoachProgramsPage() {
   const templates = useTemplates()
   const routines = useRoutines()
   const from = { from: '/trener/programi' }
+  const [options, setOptions] = useState<Item | null>(null)
+  const [deleted, setDeleted] = useState<Item | null>(null)
+  const removeProgram = useArchiveTemplate()
+  const removeWorkout = useDeleteRoutine()
+  const restoreProgram = useRestoreTemplate()
+  const restoreWorkout = useRestoreRoutine()
+  const forget = useCallback(() => setDeleted(null), [])
+  const remove = options?.kind === 'program' ? removeProgram : removeWorkout
+  const restore = deleted?.kind === 'program' ? restoreProgram : restoreWorkout
+  const hold = (item: Item) => { removeProgram.reset(); removeWorkout.reset(); setOptions(item) }
   return (
     <>
       <CoachHeader title={t('coachSpace.programs.title')} />
@@ -40,17 +59,19 @@ export function CoachProgramsPage() {
           <ul className="flex flex-col gap-2">
             {templates.data?.map((template) => (
               <li key={template.id} className="app-card !p-4">
-                <Link to={`/trener/programi/sablon/${template.id}`} className="block">
-                  <span className="block font-semibold">{template.name}</span>
-                  <span className="block text-xs text-muted">
-                    {t('coachSpace.templates.daysPerWeek', { count: template.days.length })}
-                    {' · '}
-                    {template.weeks ? t('coachSpace.templates.weeks', { count: template.weeks }) : t('coachSpace.templates.noEnd')}
-                  </span>
-                  <span className="mt-1 block text-sm text-muted">
-                    {template.days.map((d) => `${t(`coachSpace.weekdayShort.${d.weekday}`)}: ${d.routine.name}`).join(' · ')}
-                  </span>
-                </Link>
+                <div className="flex items-start gap-1">
+                  <HoldLink to={`/trener/programi/sablon/${template.id}`} onHold={() => hold({ kind: 'program', id: template.id, name: template.name })}>
+                    <span className="block font-semibold">{template.name}</span>
+                    <span className="block text-xs text-muted">
+                      {t('coachSpace.templates.weeks', { count: template.program_weeks.length })}
+                      {!template.weeks && ` · ${t('coachSpace.templates.lastRepeats')}`}
+                    </span>
+                    <span className="mt-1 block text-sm text-muted">
+                      {template.days.filter((d) => !d.routine.archived).map((d) => `${t(`coachSpace.weekdayShort.${d.weekday}`)}: ${d.routine.name}`).join(' · ')}
+                    </span>
+                  </HoldLink>
+                  <MoreButton name={template.name} onClick={() => hold({ kind: 'program', id: template.id, name: template.name })} />
+                </div>
                 <Link to={`/trener/programi/dodela?sablon=${template.id}`} className="app-button mt-3 inline-flex min-h-10 items-center bg-brand-soft px-4 text-sm text-brand-dark">
                   {t('coachSpace.templates.assign')}
                 </Link>
@@ -79,23 +100,49 @@ export function CoachProgramsPage() {
             {routines.data?.map((routine) => {
               const custom = routine.exercises.some((item) => item.exercise.is_custom)
               return (
-                <li key={routine.id}>
-                  <Link to={`/trening/rutine/${routine.id}`} state={from} className="app-card flex items-center justify-between gap-3 !p-4">
-                    <span className="min-w-0">
+                <li key={routine.id} className="app-card flex items-center gap-1 !p-4">
+                  <HoldLink to={`/trening/rutine/${routine.id}`} state={from} onHold={() => hold({ kind: 'workout', id: routine.id, name: routine.name })}>
+                    <span className="block min-w-0">
                       <span className="block truncate font-semibold">{routine.name}</span>
                       <span className="block text-xs text-muted">
                         {t('coachSpace.programs.exercises', { count: routine.exercises.length })}
                         {custom ? ` · ${t('coachSpace.programs.customWarning')}` : ''}
                       </span>
                     </span>
-                    <span className="text-muted" aria-hidden>›</span>
-                  </Link>
+                  </HoldLink>
+                  <MoreButton name={routine.name} onClick={() => hold({ kind: 'workout', id: routine.id, name: routine.name })} />
                 </li>
               )
             })}
           </ul>
+          {!!routines.data?.length && <p className="hidden text-center text-sm text-muted [@media(pointer:coarse)]:block">{t('coachSpace.programs.holdHint')}</p>}
         </section>
       </div>
+
+      {options && (
+        <WorkoutOptions
+          title={options.name} from="/trener/programi"
+          editTo={options.kind === 'program' ? `/trener/programi/sablon/${options.id}` : `/trening/rutine/${options.id}`}
+          editLabel={options.kind === 'program' ? t('coachSpace.templates.editTitle') : undefined}
+          also={options.kind === 'program' ? { label: t('coachSpace.templates.assign'), to: `/trener/programi/dodela?sablon=${options.id}` } : undefined}
+          removeLabel={t(options.kind === 'program' ? 'coachSpace.templates.delete' : 'routine.delete')}
+          busy={remove.isPending} error={remove.isError ? errorMessage(remove.error) : null} onClose={() => setOptions(null)}
+          onRemove={() => remove.mutate(options.id, { onSuccess: () => { restoreProgram.reset(); restoreWorkout.reset(); setDeleted(options); setOptions(null) } })}
+        />
+      )}
+      {deleted && (
+        <ActionFeedback
+          floating kind={restore.isError ? 'error' : 'info'} detail={deleted.name} onDismiss={forget}
+          message={restore.isError ? errorMessage(restore.error) : t(deleted.kind === 'program' ? 'coachSpace.templates.deleted' : 'workoutOptions.deleted')}
+          action={{ label: t('workoutOptions.undo'), disabled: restore.isPending, onClick: () => restore.mutate(deleted.id, { onSuccess: forget }) }}
+        />
+      )}
     </>
   )
+}
+
+/** Opens on a tap; held (or right-clicked), it offers what else can be done. */
+function HoldLink({ to, state, onHold, children }: { to: string; state?: unknown; onHold: () => void; children: ReactNode }) {
+  const hold = useLongPress(onHold)
+  return <Link to={to} state={state} draggable={false} {...hold} className="block min-h-11 min-w-0 flex-1 rounded-xl active:bg-brand-soft">{children}</Link>
 }

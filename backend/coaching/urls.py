@@ -53,6 +53,7 @@ urlpatterns = [
     path('clients/<uuid:client_id>/instructions/', review_views.ClientInstructionsView.as_view(), name='coach-client-instructions'),
     path('templates/', plan_views.TemplatesView.as_view(), name='coach-templates'),
     path('templates/<uuid:pk>/', plan_views.TemplateView.as_view(), name='coach-template'),
+    path('templates/<uuid:pk>/restore/', plan_views.TemplateRestoreView.as_view(), name='coach-template-restore'),
     path('templates/<uuid:pk>/assign/', plan_views.AssignTemplateView.as_view(), name='coach-template-assign'),
     path('clients/<uuid:client_id>/plan/', plan_views.ClientPlanView.as_view(), name='coach-client-plan'),
     path('clients/<uuid:client_id>/plan/versions/', plan_views.ClientPlanVersionsView.as_view(), name='coach-client-plan-versions'),

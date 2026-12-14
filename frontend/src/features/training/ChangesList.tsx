@@ -6,10 +6,10 @@ import type { Routine } from './api'
 import { ChangeSheet } from './ChangeSheet'
 import type { MyProgram } from './myProgram'
 import { useChangeText } from './useChangeText'
-import type { useProgramEditor } from './useProgramEditor'
+import type { ProgramEditor } from './useProgramEditor'
 
 /** What changes in one week of the program; tap a change to edit it. */
-export function ChangesList({ editor, program, routines, week }: { editor: ReturnType<typeof useProgramEditor>; program: MyProgram; routines: Routine[]; week: number }) {
+export function ChangesList({ editor, program, routines, week }: { editor: ProgramEditor; program: MyProgram; routines: Routine[]; week: number }) {
   const { t } = useTranslation()
   const changeText = useChangeText(routines)
   const [editing, setEditing] = useState<number | 'new' | null>(null)
