@@ -110,6 +110,8 @@ const COLUMNS: [Column, RegExp][] = [
   ['name', /^(vezb[ae]|naziv( vezbe)?|exercises?|ime vezbe)$/], ['sets', /^(br(oj)? )?(sets?|serij[ae]|ser|setovi)$/], ['reps', /^(br(oj)? )?(reps?|ponavljanj[ae]|pon|ponav)$/],
   ['weight', /^(kg|kilaz[ae]|tezin[ae]( kg)?|opterecenje|weight|kilogrami)$/], ['rpe', /^rpe$/], ['rest', /^(pauz[ae]|odmor|rest)( (s|sek\w*|sec\w*|min\w*))?$/], ['workout', /^(trening|dan|day|workout)$/],
 ]
+/** Whether these cells are the names of columns: "Vežba | Set | Rep". */
+export const isTrainingHeading = (cells: string[]): boolean => new Set(cells.map(columnOf).filter(Boolean)).size >= 2
 const columnOf = (cell: string): Column | null => COLUMNS.find(([, pattern]) => pattern.test(plain(cell)))?.[0] ?? null
 
 /** Seconds of "30 s", "30-45 sek" or "2 min" (the longer one); null when it is not a time. */
@@ -217,7 +219,7 @@ const hasSets = (cell: string | undefined) => !!cell && linesOf(cell).some((l) =
 
 function readTable(rows: string[][], reader: Reader) {
   // "Vežba | Serije | Ponavljanja | Kg": a row for each exercise.
-  const head = rows.findIndex((r) => new Set(r.map(columnOf).filter(Boolean)).size >= 2)
+  const head = rows.findIndex(isTrainingHeading)
   if (head >= 0) {
     const columns = rows[head].map(columnOf)
     const nameAt = columns.includes('name') ? columns.indexOf('name') : columns.findIndex((c) => c === null)

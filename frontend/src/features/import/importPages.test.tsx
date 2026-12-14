@@ -31,6 +31,9 @@ vi.mock('../../lib/api', () => {
 })
 vi.mock('../../lib/auth', () => ({ useAuth: () => ({ me: { id: 'u1', profile: { is_coach: false, meals: null } } }) }))
 
+const picture = vi.hoisted(() => ({ read: vi.fn() }))
+vi.mock('./readPicture', () => ({ isPicture: async (f: File) => f.type.startsWith('image/'), readPicture: picture.read }))
+
 import i18n from '../../i18n'
 import { ImportNutritionPage } from './ImportNutrition'
 import { ImportTrainingPage } from './ImportTraining'
@@ -158,6 +161,22 @@ it('a nutrition plan: one answer for every place, grams of a piece, and the rest
   ])
   expect(slots.map((s) => [s.weekday, s.meal, meals.findIndex((m) => m.id === s.saved_meal_id)])).toEqual([[0, 'breakfast', 0], [0, 'lunch', 1], [1, 'breakfast', 0], [1, 'lunch', 2]])
   expect(where()).toBe('/ishrana/plan')
+})
+
+it('a screenshot is read like a file, with the picture and its doubtful numbers next to the result', async () => {
+  picture.read.mockImplementation(async (_file: File, progress: (share: number) => void) => {
+    progress(0.4)
+    return { blocks: [{ kind: 'text', text: 'Push' }, { kind: 'text', text: 'Benč 4x6-10 80kg' }], doubtful: ['Benč 4x6-10 80kg'] }
+  })
+  await open('/trening/unos')
+  const input = host.querySelector<HTMLInputElement>('input[type=file]')!
+  Object.defineProperty(input, 'files', { value: [new File(['x'], 'plan.png', { type: 'image/png' })] })
+  await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })) })
+  await settle()
+  expect(host.textContent).toContain('Uporedi sa slikom')
+  expect(host.querySelector('img')!.src).toMatch(/^blob:/)
+  expect([...host.querySelectorAll('li')].map((li) => li.textContent)).toContain('Benč 4x6-10 80kg')
+  expect(host.textContent).toContain('Sigurno 1 od 1')
 })
 
 it('the wrong kind of file is offered where it belongs', async () => {

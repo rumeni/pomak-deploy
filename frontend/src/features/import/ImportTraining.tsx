@@ -15,11 +15,12 @@ import { newProgram, spreadOverWeek, type ProgramDay } from '../training/myProgr
 import { useProgramEditor } from '../training/useProgramEditor'
 import { ChooseMatch } from './ChooseMatch'
 import { allLines, type Block } from './document'
-import { ImportSource } from './ImportSource'
+import { ImportSource, type PlanPicture } from './ImportSource'
 import { loadMemory, nameKey, saveMemory } from './memory'
 import { nutritionLines } from './parseNutrition'
 import { readTraining, type ReadWorkout } from './parseTraining'
 import { ImportSummary, MatchRow } from './parts'
+import { PictureCheck } from './PictureCheck'
 import { findExercises, readText, toRoutine } from './resolveTraining'
 import { shorthandOf } from './shorthand'
 import { catalog } from './words'
@@ -31,13 +32,15 @@ export function ImportTrainingPage({ coach = false }: { coach?: boolean }) {
   const [workouts, setWorkouts] = useState<ReadWorkout[] | null>(() => { const read = given ? readTraining(given) : []; return read.length ? read : null })
   const [problem, setProblem] = useState<'nothing' | 'nutrition' | null>(null)
   const [source, setSource] = useState<Block[]>([])
+  const [picture, setPicture] = useState<PlanPicture>()
   const toParent = useBackTo(coach ? '/trener/programi' : '/trening')
   const exercises = useExercises('', '')
   const again = () => setWorkouts(null)
   useCloseOnBack(again, !!workouts)
 
-  const onRead = (blocks: Block[]) => {
+  const onRead = (blocks: Block[], from?: PlanPicture) => {
     const read = readTraining(blocks)
+    setPicture(from)
     setSource(blocks)
     setProblem(read.length ? null : nutritionLines(allLines(blocks)) >= 2 ? 'nutrition' : 'nothing')
     if (read.length) setWorkouts(read)
@@ -52,7 +55,7 @@ export function ImportTrainingPage({ coach = false }: { coach?: boolean }) {
             {problem === 'nutrition' && !coach && <Link to="/ishrana/unos" state={{ blocks: source }} replace className="app-button flex min-h-12 items-center justify-center bg-brand font-semibold text-white">{t('importPlan.toNutrition')}</Link>}
           </>
         ) : exercises.isError ? <p className="text-center text-danger">{t('errors.loadFailed')}</p>
-          : !exercises.data ? <LoadingScreen /> : <Review workouts={workouts} exercises={exercises.data} coach={coach} />}
+          : !exercises.data ? <LoadingScreen /> : <>{picture && <PictureCheck picture={picture} />}<Review workouts={workouts} exercises={exercises.data} coach={coach} /></>}
       </div>
     </div>
   )

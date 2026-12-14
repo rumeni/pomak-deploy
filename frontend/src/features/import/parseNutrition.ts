@@ -86,7 +86,7 @@ const VALUES = new RegExp(
   + '|\\d+(?:[.,]\\d+)?\\s*g\\s*(?:proteina|ugljenih hidrata)(?![a-z])', 'gi')
 const withoutValues = (line: string): string => toLatin(line).replace(VALUES, ' ')
 /** A line that sums up: it says so, or nothing but values is written in it. A food with its calories next to it stays. */
-const isTotal = (line: string) => TOTAL.test(plain(line)) || (/\d/.test(line) && !/[a-z]{2}/.test(plain(withoutValues(line))))
+export const isTotal = (line: string) => TOTAL.test(plain(line)) || (/\d/.test(line) && !/[a-z]{2}/.test(plain(withoutValues(line))))
 const MEAL = /^(dorucak|rucak|vecera|uzina|obrok|predobrok|pre treninga|posle treninga|snack|breakfast|lunch|dinner|meal|jutro|uzina \d|obrok \d)/
 const mealLabel = (text: string): string | null => {
   // "Ručak: 150g piletine" is a meal with its foods.
@@ -120,9 +120,13 @@ const COLUMNS: [Column, RegExp][] = [
   ['day', /^(dan|day)$/], ['meal', /^(obrok|meal)$/], ['food', /^(namirnic[ae]|hrana|food|sastojci|sastojak|naziv)$/], ['amount', /^(kolicina|grama?z?[ae]?|g|gr|grami|amount|kolicina g)$/],
 ]
 
+/** Whether these cells are the names of columns: "Dan | Obrok | Namirnica | Količina". */
+export const isNutritionHeading = (cells: string[]): boolean =>
+  cells.some((c) => COLUMNS[2][1].test(plain(c))) && cells.filter((c) => COLUMNS.some(([, p]) => p.test(plain(c)))).length >= 2
+
 function readTable(rows: string[][], plan: Plan, openDay: number | null) {
   // "Dan | Obrok | Namirnica | Količina": a row for each food.
-  const head = rows.findIndex((r) => r.some((c) => COLUMNS[2][1].test(plain(c))) && r.filter((c) => COLUMNS.some(([, p]) => p.test(plain(c)))).length >= 2)
+  const head = rows.findIndex(isNutritionHeading)
   if (head >= 0) {
     const at = Object.fromEntries(rows[head].flatMap((c, i) => { const k = COLUMNS.find(([, p]) => p.test(plain(c)))?.[0]; return k ? [[k, i]] : [] })) as Partial<Record<Column, number>>
     const inGrams = /\bg(r|rami|ramaza)?\b/.test(plain(rows[head][at.amount ?? -1] ?? ''))
@@ -155,7 +159,8 @@ function readTable(rows: string[][], plan: Plan, openDay: number | null) {
   if (top >= 0) {
     const columns = daysIn(rows[top])
     for (const row of rows.slice(top + 1)) {
-      const label = row.find((c, i) => columns[i] === null && c.trim())?.trim() ?? ''
+      // Not the number of the row in a picture of a spreadsheet.
+      const label = row.find((c, i) => columns[i] === null && /[a-z]{2}/.test(plain(c)))?.trim() ?? ''
       if (isTotal(label)) continue
       const cells = columns.map((d, i) => ({ weekday: d, foods: d === null ? [] : foodsOf(row[i] ?? '') })).filter((c) => c.weekday !== null)
       if (!cells.some((c) => c.foods.length)) continue

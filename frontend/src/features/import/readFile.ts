@@ -2,7 +2,7 @@ import { unzip, type Unzipped } from 'fflate'
 
 import { csvBlocks, tableBlock, textBlocks, type Block } from './document'
 
-export type ReadProblem = 'tooBig' | 'oldOffice' | 'unsupported' | 'broken' | 'empty'
+export type ReadProblem = 'tooBig' | 'oldOffice' | 'unsupported' | 'broken' | 'empty' | 'reader'
 export class ReadError extends Error {
   readonly problem: ReadProblem
   constructor(problem: ReadProblem) { super(problem); this.problem = problem }
@@ -12,7 +12,7 @@ const MAX_FILE = 10 * 1024 * 1024
 /** A small file can unpack into an enormous one. */
 const MAX_PART = 30 * 1024 * 1024
 /** What the file picker offers. */
-export const ACCEPTED = '.docx,.xlsx,.xlsm,.csv,.txt'
+export const ACCEPTED = '.docx,.xlsx,.xlsm,.csv,.txt,image/*'
 
 /** Reads a Word, Excel, CSV or text file on this device; nothing is sent anywhere. */
 export async function readPlanFile(file: File): Promise<Block[]> {
