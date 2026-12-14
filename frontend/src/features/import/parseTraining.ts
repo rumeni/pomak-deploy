@@ -32,7 +32,7 @@ const SCHEME = new RegExp(
 const SPOKEN = /(\d{1,2})\s*(?:serij\w*|set\w*)\s*(?:x|po|od|,|-)?\s*(\d{1,3})(?:\s*[-–—]\s*(\d{1,3}))?(?:\s*(?:ponavljanj\w*|pon\b\.?|rep\w*))?/gi
 /** What can follow the sets and still belongs to them. */
 const DETAILS: [keyof Pick<ReadExercise, 'weight' | 'rpe' | 'rest'> | 'rir' | 'minutes', RegExp][] = [
-  ['rpe', new RegExp(`rpe\\s*[:=]?\\s*(${N})|@\\s*(${N})(?!\\s*kg)`, 'i')],
+  ['rpe', new RegExp(`rpe\\s*[:=]?\\s*(${N})|@\\s*(${N})(?![.,]?\\d|\\s*(?:kg|%))`, 'i')],
   ['rir', /rir\s*[:=]?\s*(\d)|(\d)\s*rir/i],
   ['minutes', /(?:pauz\w*|odmor\w*|rest)\s*[:=]?\s*(\d{1,2})\s*(?:min\w*|')/i],
   ['rest', /(?:pauz\w*|odmor\w*|rest)\s*[:=]?\s*(\d{1,3})\s*(?:s\w*|")?/i],
@@ -80,7 +80,8 @@ export function readExercises(line: string): ReadExercise[] | null {
         const value = number(d[1] ?? d[2])
         if (field === 'rir') exercise.rpe ??= 10 - value
         else if (field === 'minutes') exercise.rest ??= value * 60
-        else if (field === 'rpe') { if (value > 10) continue; exercise.rpe ??= value }
+        // "@100" without a unit can only be kilograms.
+        else if (field === 'rpe') { if (value > 10) exercise.weight ??= value; else exercise.rpe ??= value }
         else exercise[field] ??= value
         rest = `${rest.slice(0, d.index)} ${rest.slice(d.index + d[0].length)}`
       }
@@ -271,8 +272,10 @@ export function readTraining(blocks: Block[]): ReadWorkout[] {
   })
   const found = reader.workouts.filter((w) => w.exercises.some((e) => e.sets !== null))
   // "Trening 1" of two programs in one document: told apart by the title above each table.
-  const groups = new Set(found.map((w) => titles.get(w) ?? ''))
-  const many = groups.size > 1 && !groups.has('')
+  // A title is a program's when it stands over several workouts; "Ponedeljak" over one table is that workout's own name.
+  const groups = new Map<string, number>()
+  for (const w of found) groups.set(titles.get(w) ?? '', (groups.get(titles.get(w) ?? '') ?? 0) + 1)
+  const many = groups.size > 1 && !groups.has('') && [...groups].every(([title]) => weekdayIn(title) === null) && [...groups.values()].some((n) => n > 1)
   return found.map((w) => {
     const whole = cleanName(toLatin(titles.get(w) ?? ''))
     const title = cleanName(whole.split('(')[0])

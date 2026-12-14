@@ -54,6 +54,15 @@ describe('reading workouts', () => {
     expect(training([{ kind: 'table', rows: [['Vežba', 'Rep', 'Kg', 'Set', 'RPE'], ['benč', '5', '80', '5', '8'], ['mrtvo', '8-10', '100', '3', '']] }])[0].slice(2)).toEqual(rows)
     expect(training(text('trening 1\n       rep   kg    set   rpe\nbenč   5     80    5     8\nmrtvo  8-10  100   3'))).toEqual([['trening 1', null, ...rows]])
   })
+  it('a table for each day is one program', () => {
+    const day = (title: string, name: string): Block[] => [{ kind: 'text', text: title }, { kind: 'table', rows: [['Vežba', 'Serije', 'Ponavljanja'], [name, '3', '8']] }]
+    expect(readTraining([...day('Ponedeljak', 'Benč'), ...day('Sreda', 'Čučanj')]).map((w) => [w.name, w.weekday, w.group])).toEqual([['Ponedeljak', 0, ''], ['Sreda', 2, '']])
+    expect(readTraining([...day('Push', 'Benč'), ...day('Pull', 'Zgibovi')]).map((w) => [w.name, w.group])).toEqual([['Push', ''], ['Pull', '']])
+  })
+  it('tells kilograms after @ from RPE', () => {
+    expect(training(text('Push\nBenč 3x8 @80kg\nČučanj 3x5 @100 kg @8,5\nLat 3x10 @9\nVeslanje 3x5 @102,5\nIskorak 3x8 @75%'))[0].slice(2).map((e) => (e as unknown[]).slice(3)))
+      .toEqual([[80, null], [100, 8.5], [null, 9], [102.5, null], [null, null]])
+  })
   it('times in a column of their own, with or without a space', () => {
     const rows = ['30 s', '45sek', '2 min', '30-60 sec', '12'].map((reps, i) => ['Plank', '3', reps, ['10 s', '2', '90', '1,5 min', ''][i]])
     const read = readTraining([{ kind: 'table', rows: [['Vežba', 'Serije', 'Ponavljanja', 'Pauza'], ...rows] }])[0].exercises
