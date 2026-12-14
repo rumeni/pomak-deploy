@@ -75,6 +75,16 @@ it('evenly spaced lines under the days are meals; with larger gaps the lines bet
   expect(week([10, 60, 90, 150, 180], ['Pon', 'Uto'], ['2 jaja', '50g ovsa'], ['50g sira', '1 banana'], ['150g mesa', '150g ribe'], ['80g pirinča', '100g tune'])).toEqual([[['jaja', 'sira'], ['mesa', 'pirinča']], [['ovsa', 'banana'], ['ribe', 'tune']]])
 })
 
+it('days, meals and workouts down the side keep their own lines', () => {
+  const put = (step: number, ...lines: string[][]) => layout(lines.flatMap((l, i) => l.flatMap((t, k) => (t ? [word(t, 10 + k * 250, 10 + i * step)] : []))))
+  const read = (blocks: ReturnType<typeof layout>) => readNutrition(blocks).map((d) => [d.weekday, ...d.meals.map((m) => [m.name, ...m.foods.map((f) => f.name)])])
+  expect(read(put(30, ['Dan', 'Doručak', 'Ručak'], ['Pon', '2 jaja', '150g mesa'], ['Uto', '50g ovsa', '150g ribe'], ['Sre', '1 banana', '100g tune']))).toEqual([
+    [0, ['Doručak', 'jaja'], ['Ručak', 'mesa']], [1, ['Doručak', 'ovsa'], ['Ručak', 'ribe']], [2, ['Doručak', 'banana'], ['Ručak', 'tune']],
+  ])
+  expect(read(put(30, ['Doručak', '2 jaja'], ['', '50g sira'], ['Ručak', '150g mesa'], ['', '80g pirinča']))).toEqual([[null, ['Doručak', 'jaja', 'sira'], ['Ručak', 'mesa', 'pirinča']]])
+  expect(readTraining(put(30, ['Push', 'Benč 4x8'], ['', 'Propadanja 3x10'], ['Pull', 'Zgibovi 4x8'], ['', 'Lat 3x10'])).map((w) => [w.name, ...w.exercises.map((e) => e.name)])).toEqual([['Push', 'Benč', 'Propadanja'], ['Pull', 'Zgibovi', 'Lat']])
+})
+
 it('names on the left and aligned sets on the right are one list, also without headings', () => {
   const rows: [string, string, string][] = [['Benč', '4x8', '80kg'], ['Čučanj', '3x10', '100kg'], ['Lat', '3x12', '55kg'], ['Plank', '3x30s', '']]
   const words = rows.flatMap(([name, sets, kg], i) => [word(name, 10, 10 + i * 30), word(sets, 300, 10 + i * 30), ...(kg ? [word(kg, 500, 10 + i * 30)] : [])])

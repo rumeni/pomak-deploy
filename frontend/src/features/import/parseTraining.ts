@@ -52,7 +52,8 @@ export function weekdayIn(text: string): number | null {
 }
 
 const HEADING = /^(trening|training|workout|dan|day)\b|\b(push|pull|legs?|upper|lower|full body|celo telo|gornji deo|donji deo|anterior|posterior)\b|^(grudi|ledja|ramena|ruke|noge|gluteus|prednja loza|zadnja loza|stomak|trbusnjaci|kardio)\b/
-const isHeading = (line: string) => weekdayIn(line) !== null || HEADING.test(plain(line)) || /:\s*$/.test(line)
+/** The name of a day, a workout or a group of muscles. */
+export const isHeading = (line: string) => weekdayIn(line) !== null || HEADING.test(plain(line)) || /:\s*$/.test(line)
 
 /** The exercises of one line, one for each "3x10" in it; null when there is none. */
 export function readExercises(line: string): ReadExercise[] | null {

@@ -88,7 +88,7 @@ const withoutValues = (line: string): string => toLatin(line).replace(VALUES, ' 
 /** A line that sums up: it says so, or nothing but values is written in it. A food with its calories next to it stays. */
 export const isTotal = (line: string) => TOTAL.test(plain(line)) || (/\d/.test(line) && !/[a-z]{2}/.test(plain(withoutValues(line))))
 const MEAL = /^(dorucak|rucak|vecera|uzina|obrok|predobrok|pre treninga|posle treninga|snack|breakfast|lunch|dinner|meal|jutro|uzina \d|obrok \d)/
-const mealLabel = (text: string): string | null => {
+export const mealLabel = (text: string): string | null => {
   // "Ručak: 150g piletine" is a meal with its foods.
   if (/:\s*\S/.test(text) || WEIGHT.test(toLatin(text))) return null
   const clean = toLatin(text).replace(BULLET, '').replace(/[\s:–—-]+$/, '').trim()

@@ -1,6 +1,7 @@
 import { isAmount, type Block } from './document'
 import type { Box } from './imageGrid'
-import { weekdayIn } from './parseTraining'
+import { mealLabel } from './parseNutrition'
+import { isHeading as isTrainingName, weekdayIn } from './parseTraining'
 
 /** As many meals as a day in the app has. */
 const MOST_MEALS = 6
@@ -74,10 +75,18 @@ export function layout(words: SeenWord[], isHeading: (cells: string[]) => boolea
   const meals = cells[0].filter((c) => weekdayIn(c) !== null).length >= 2 && under > 1 && under <= MOST_MEALS
     && tops.slice(2).every((t, i) => t - tops[i + 1] <= pitch * 1.5)
   const listed = amounts || meals || cells.some(isHeading)
+  // Days, meals or workouts down the side: each of them begins a row, and lines without one belong to it.
+  const isName = (cell: string) => !!cell && (isTrainingName(cell) || mealLabel(cell) !== null)
+  const side = cells.filter((c) => isName(c[0])).length >= 2
+  const begins = (line: string[], i: number): boolean => {
+    if (listed || i === 0) return true
+    const gap = tops[i] - tops[i - 1] > pitch * 1.5
+    if (!side) return i === 1 || gap
+    return gap || (!!line[0] && (!!rows[rows.length - 1][0] || i === 1)) || (i === 1 && !isName(cells[0][0]))
+  }
   const rows: string[][] = []
   cells.forEach((line, i) => {
-    // The first line is the heading of the columns.
-    if (listed || i <= 1 || tops[i] - tops[i - 1] > pitch * 1.5) rows.push([...line])
+    if (begins(line, i)) rows.push([...line])
     else rows[rows.length - 1] = rows[rows.length - 1].map((c, k) => [c, line[k]].filter(Boolean).join('\n'))
   })
   return [...asText(lines.slice(0, from)), { kind: 'table', rows }, ...asText(lines.slice(to))]
