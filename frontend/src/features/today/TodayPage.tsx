@@ -185,7 +185,8 @@ function TrainingCard() {
   const onStart = async (routine: Parameters<typeof start>[0]) => {
     setStarting(true)
     try {
-      await start(routine, { planFirst: !!routine && routine === planned && (byWeek || routine === fromProgram?.routine) })
+      // What the coach (or the program's week) prescribes comes before last time's results.
+      await start(routine, { planFirst: !!routine && routine === planned && (coachPlan || routine === fromProgram?.routine) })
     } finally {
       setStarting(false)
     }

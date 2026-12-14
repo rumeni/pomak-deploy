@@ -83,10 +83,10 @@ it("starts the coach's workout with this week's numbers", async () => {
   expect([routine.id, routine.exercises[0].sets[0].weight_kg, options]).toEqual(['upper', '62.50', { planFirst: true }])
 })
 
-it('a plan with the same week all along, also from an older server, starts as before', async () => {
+it('a plan with the same week all along, also from an older server, offers what the coach prescribed first', async () => {
   server.plan = { ...plan(1, []), versions: [{ id: 'v', state: 'current', days: [] }] }
   await open()
   expect(host.textContent).not.toContain('Nedelja 2')
   await press()
-  expect(start).toHaveBeenCalledWith(upper, { planFirst: false })
+  expect(start).toHaveBeenCalledWith(upper, { planFirst: true })
 })
