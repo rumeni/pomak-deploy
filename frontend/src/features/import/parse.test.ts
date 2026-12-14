@@ -96,6 +96,14 @@ describe('reading a nutrition plan', () => {
       [null, ['Doručak', ['jaja', '3'], ['ovsenih', 50]], ['Užina', ['avokada', '0.5']], ['Ručak', ['krompira', 1500]]],
     ])
   })
+  it('calories next to a food are not a total, and neither is a protein powder', () => {
+    expect(short(text('Doručak (430 kcal): 100g jaja (143 kcal), 50g ovsenih\nProtein u prahu 30g\nRučak\n150g piletine 248 kcal P 46g UH 0g M 5g\nUkupno: 2250 kcal\nP=130g UGH=275g M=70g\nProteini 130g\n2250 KCAL')))
+      .toEqual([[null, ['Doručak', ['jaja', 100], ['ovsenih', 50], ['Protein u prahu', 30]], ['Ručak', ['piletine', 150]]]])
+  })
+  it('a long list of foods on one line is not prose', () => {
+    const line = '3 jaja, 50g ovsenih pahuljica, 1 banana, 30g whey proteina, 200ml mleka, 10g badema, 100g borovnica, 20g meda'
+    expect(readNutrition(text(`Doručak\n${line}\nOvaj plan ishrane važi najmanje mesec dana i posle toga ga menjamo prema rezultatima koje vidimo na vagi`))[0].meals[0].foods).toHaveLength(8)
+  })
   it('a row for each food', () => {
     expect(short(csvBlocks('Dan;Obrok;Namirnica;Količina (g)\nPonedeljak;Doručak;Jaje;120\n;;Hleb;60\nUtorak;Ručak;"Piletina, belo meso";150\n'))).toEqual([
       [0, ['Doručak', ['Jaje', 120], ['Hleb', 60]]], [1, ['Ručak', ['Piletina belo meso', 150]]],

@@ -69,7 +69,7 @@ export function readFood(line: string): ReadFood | null {
 
 /** The foods of a line: "200ml mleka + voda", "3 jaja, 50g ovsenih". */
 export function readFoods(line: string): ReadFood[] {
-  const plus = line.split(/\s*\+\s*|;/)
+  const plus = withoutValues(line).split(/\s*\+\s*|;/)
   const parts = plus.flatMap((part) => {
     const byComma = part.split(/,\s+/)
     // "Piletina, belo meso" is one food; a list has an amount in more than one place.
@@ -78,8 +78,15 @@ export function readFoods(line: string): ReadFood[] {
   return parts.flatMap((p) => readFood(p) ?? [])
 }
 
-const TOTAL = /^(ukupno|total|suma|zbir|kcal|kalorij|makro|proteini?\s|ugh?\b|p \d|napomen|plan ishrane)/
-const isTotal = (line: string) => TOTAL.test(plain(line)) || /\d+\s*kcal\b/i.test(line) || /^\s*(p|uh?|ugh|m)\s*=/i.test(line)
+const TOTAL = /^(ukupno|total|suma|zbir|kalorij|makros|makronutrij|napomen|plan ishrane)/
+/** Calories and macros written next to a food or under a day: "(143 kcal)", "P=130g UGH=275g". The app works them out itself. */
+const VALUES = new RegExp(
+  '[~≈]?\\d+(?:[.,]\\d+)?\\s*(?:kcal|kalorij\\w*)(?![a-z])'
+  + '|(?<![a-zčćšžđ])(?:proteini|belančevine|ugljeni hidrati|masti|p|uh|ugh|m)\\s*[:=]?\\s*\\d+(?:[.,]\\d+)?\\s*(?:g|gr)?(?![a-zčćšžđ\\d])'
+  + '|\\d+(?:[.,]\\d+)?\\s*g\\s*(?:proteina|ugljenih hidrata)(?![a-z])', 'gi')
+const withoutValues = (line: string): string => toLatin(line).replace(VALUES, ' ')
+/** A line that sums up: it says so, or nothing but values is written in it. A food with its calories next to it stays. */
+const isTotal = (line: string) => TOTAL.test(plain(line)) || (/\d/.test(line) && !/[a-z]{2}/.test(plain(withoutValues(line))))
 const MEAL = /^(dorucak|rucak|vecera|uzina|obrok|predobrok|pre treninga|posle treninga|snack|breakfast|lunch|dinner|meal|jutro|uzina \d|obrok \d)/
 const mealLabel = (text: string): string | null => {
   // "Ručak: 150g piletine" is a meal with its foods.
@@ -171,8 +178,9 @@ function readTable(rows: string[][], plan: Plan, openDay: number | null) {
 /** Plain text: the day, then its meals, then their foods. Returns the day that is still open. */
 function readLines(lines: string[], plan: Plan, open: number | null): number | null {
   let weekday = open
-  for (const line of lines) {
-    if (isTotal(line)) continue
+  for (const written of lines) {
+    if (isTotal(written)) continue
+    const line = withoutValues(written).replace(/\(\s*[,;/\s]*\)/g, ' ')
     const day = dayOnly(line)
     if (day !== null) { weekday = day; plan.day(weekday); continue }
     const label = mealLabel(line)
@@ -180,8 +188,9 @@ function readLines(lines: string[], plan: Plan, open: number | null): number | n
     // "Doručak: 3 jaja, 50g ovsenih"
     const inline = /^([^:\d]{3,25}(?:\s\d)?)\s*:\s*(.+)$/.exec(line)
     if (inline && mealLabel(inline[1])) { plan.day(weekday).meals.push({ name: mealLabel(inline[1])!, foods: readFoods(inline[2]) }); continue }
-    if (line.trim().split(/\s+/).length > 14) continue
     const foods = readFoods(line)
+    // A long sentence is prose, unless it is a list of foods with their amounts.
+    if (line.trim().split(/\s+/).length > 14 && foods.filter((f) => f.grams !== null || f.count !== null).length < 2) continue
     const meals = plan.day(weekday).meals
     if (!meals.length) {
       // A title above the first meal has no amount.
