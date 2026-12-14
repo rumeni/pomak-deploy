@@ -1,17 +1,16 @@
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
 
 import { Card, LoadingScreen, ScreenHeader } from '../../components/ui'
+import { useBackTo } from '../../lib/backNavigation'
 import { ChangesList } from './ChangesList'
 import { useProgramEditor } from './useProgramEditor'
 
 /** Every week's changes on one screen, to enter the whole progression at once. */
 export function ProgressionPage() {
   const { t } = useTranslation()
-  const navigate = useNavigate()
   const editor = useProgramEditor()
   const { program, routines } = editor
-  const back = () => navigate('/trening/program', { replace: true })
+  const back = useBackTo('/trening/program')
   if (editor.failed) return <><ScreenHeader title={t('myProgram.progression')} onBack={back} /><p className="p-6 text-center text-danger">{t('training.loadFailed')}</p></>
   if (!program || !routines) return <LoadingScreen />
   return (

@@ -1,0 +1,13 @@
+import { useTranslation } from 'react-i18next'
+
+/** The visible way to a workout's options; pressing and holding the workout is the shortcut. */
+export function MoreButton({ name, onClick }: { name: string; onClick: () => void }) {
+  const { t } = useTranslation()
+  const label = t('workoutOptions.more', { name })
+  return (
+    <button type="button" onClick={onClick} aria-haspopup="dialog" aria-label={label} title={label}
+      className="grid size-11 shrink-0 place-items-center rounded-full text-muted hover:bg-brand-soft active:bg-line">
+      <svg viewBox="0 0 24 24" className="size-5" fill="currentColor" aria-hidden><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
+    </button>
+  )
+}

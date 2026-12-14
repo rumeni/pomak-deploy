@@ -10,6 +10,7 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.generics import get_object_or_404
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -87,6 +88,15 @@ class RoutineViewSet(IdempotentCreateMixin, viewsets.ModelViewSet):
     def perform_destroy(self, routine):
         routine.archived_at = timezone.now()
         routine.save(update_fields=['archived_at', 'updated_at'])
+
+    @action(detail=True, methods=['post'])
+    def restore(self, request, pk=None):
+        """Undo a deletion. The days it was planned for kept pointing at it, so they return too."""
+        routine = get_object_or_404(Routine, owner=request.user, pk=pk)
+        if routine.archived_at is not None:
+            routine.archived_at = None
+            routine.save(update_fields=['archived_at', 'updated_at'])
+        return Response(self.get_serializer(self.get_object()).data)
 
     @action(detail=True, methods=['post'])
     def duplicate(self, request, pk=None):

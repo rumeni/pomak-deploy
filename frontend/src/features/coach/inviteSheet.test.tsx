@@ -64,6 +64,8 @@ vi.mock('react-i18next', () => ({
   }),
 }))
 
+// The sheet loads the QR library on demand; on a busy machine that alone can outlast the first test.
+await import('@zxing/library')
 const { InviteSheet } = await import('./InviteSheet')
 
 let root: Root

@@ -36,3 +36,11 @@ Redosled: plan trenera → Moj program (sa brojevima te nedelje) → raniji rasp
 programa prvo se nude brojevi iz plana nedelje, a ne rezultat od prošlog puta.
 
 Migracija: `training/0021_my_program` (samo nove tabele).
+
+## Brisanje bez otvaranja treninga
+
+- U **Moj trening** i na danu u nedelji programa dugme **⋯** otvara opcije: izmena i brisanje (u programu: uklanjanje iz tog
+  dana). Isto otvara i zadržavanje prsta ili miša na treningu, kao i desni klik. Dugme je glavni put, zadržavanje je prečica.
+- Posle brisanja se 8 sekundi nudi **Vrati**. `POST /api/training/routines/<id>/restore/` vraća trening i sve dane za koje je
+  bio planiran (dani ostaju u bazi dok se program ponovo ne sačuva).
+- „Nazad“ (`frontend/src/lib/backNavigation.ts`): na telefonu prvo zatvara otvoren meni; ista stranica se ne pojavljuje dvaput.

@@ -95,6 +95,23 @@ class MyProgramTests(APITestCase):
         weeks = self.client.get(URL).data['program']['weeks']
         self.assertEqual([[d['weekday'] for d in w['days']] for w in weeks], [[1], [1], [1]])
 
+    def test_undoing_the_deletion_brings_the_days_back(self):
+        self.put(self.payload())
+        self.client.delete(f'/api/training/routines/{self.upper.pk}/')
+        for _repeat in range(2):  # a repeated request changes nothing
+            restored = self.client.post(f'/api/training/routines/{self.upper.pk}/restore/')
+            self.assertEqual((restored.status_code, restored.data['name']), (200, 'Upper'))
+        weeks = self.client.get(URL).data['program']['weeks']
+        self.assertEqual([[d['weekday'] for d in w['days']] for w in weeks], [[0, 1], [0, 1], [0, 1]])
+
+    def test_only_the_owner_can_undo(self):
+        self.client.delete(f'/api/training/routines/{self.upper.pk}/')
+        self.client.force_authenticate(User.objects.create_user('thief@b.rs', 'jaka-lozinka-123'))
+        self.assertEqual(self.client.post(f'/api/training/routines/{self.upper.pk}/restore/').status_code, 404)
+        self.assertEqual(self.client.post('/api/training/routines/nije-uuid/restore/').status_code, 404)
+        self.upper.refresh_from_db()
+        self.assertIsNotNone(self.upper.archived_at)
+
     def test_private_exported_and_deleted_without_the_routines(self):
         self.put(self.payload())
         exported = collect(self.user)['training_program'][0]

@@ -1999,6 +1999,15 @@ export const en = {
     historyUnsent: 'Not sent yet: {{count}}',
     addWorkout: 'Add',
   },
+  workoutOptions: {
+    editAllWeeks: 'Editing the workout applies to every week of the program.',
+    more: 'Options: {{name}}',
+    holdHint: 'Press and hold a workout to delete or edit it.',
+    holdHintDay: 'Press and hold a workout to remove it from the day.',
+    deleted: 'Workout deleted',
+    removedFromDay: 'Removed: {{day}}',
+    undo: 'Undo',
+  },
   myProgram: {
     defaultName: 'My program',
     name: 'Program name',

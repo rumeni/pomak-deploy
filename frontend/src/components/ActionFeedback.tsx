@@ -4,19 +4,22 @@ import { useTranslation } from 'react-i18next'
 /** Shared Pomak feedback: no modal for routine actions, no animation required.
  * Local/outbox success must be labeled queued, not server-confirmed.
  */
-export function ActionFeedback({ message, detail, kind = 'success', floating = false, onDismiss }: {
+export function ActionFeedback({ message, detail, kind = 'success', floating = false, action, onDismiss }: {
   message: string
   detail?: string
   kind?: 'success' | 'queued' | 'info' | 'error'
   floating?: boolean
+  /** E.g. undo; the message then stays a little longer. */
+  action?: { label: string; onClick: () => void; disabled?: boolean }
   onDismiss?: () => void
 }) {
   const { t } = useTranslation()
+  const hasAction = !!action
   useEffect(() => {
     if (!floating || !onDismiss || kind === 'error') return
-    const timer = window.setTimeout(onDismiss, 5000)
+    const timer = window.setTimeout(onDismiss, hasAction ? 8000 : 5000)
     return () => window.clearTimeout(timer)
-  }, [message, detail, floating, kind, onDismiss])
+  }, [message, detail, floating, kind, hasAction, onDismiss])
   return <div className={floating ? 'pointer-events-none fixed inset-x-4 z-50 mx-auto max-w-md' : ''} style={floating ? { bottom: 'calc(5.5rem + env(safe-area-inset-bottom, 0px))' } : undefined}>
     <div role={kind === 'error' ? 'alert' : 'status'} className={`pointer-events-auto flex items-start gap-3 rounded-2xl border border-line bg-card p-3 ${floating ? 'shadow-lg' : ''}`}>
       <span aria-hidden className={`flex size-9 shrink-0 items-center justify-center rounded-full ${kind === 'error' ? 'bg-danger/10 text-danger' : 'bg-brand-soft text-brand-dark'}`}>
@@ -25,6 +28,7 @@ export function ActionFeedback({ message, detail, kind = 'success', floating = f
         </svg>
       </span>
       <div className="min-w-0 flex-1"><p className="font-semibold [overflow-wrap:anywhere]">{message}</p>{detail && <p className="mt-0.5 text-sm text-muted">{detail}</p>}</div>
+      {action && <button type="button" onClick={action.onClick} disabled={action.disabled} className="min-h-11 shrink-0 rounded-xl px-3 font-semibold text-brand-dark underline active:bg-brand-soft disabled:opacity-50">{action.label}</button>}
       {onDismiss && <button type="button" aria-label={t('feedback.dismiss')} onClick={onDismiss} className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted active:bg-line">×</button>}
     </div>
   </div>

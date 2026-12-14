@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
 
 import { Button, FormError, ScreenHeader } from '../../components/ui'
 import { errorMessage } from '../../lib/api'
+import { useBackTo } from '../../lib/backNavigation'
 import { useStartWorkout } from '../workout/useStartWorkout'
 import { useRoutines } from './api'
 import type { Program } from './programs'
@@ -14,11 +14,11 @@ import { WorkoutSummary } from './WorkoutSummary'
 /** Trening → Predlog programa. */
 export function SuggestedProgramsPage() {
   const { t } = useTranslation()
-  const navigate = useNavigate()
+  const back = useBackTo('/trening')
   const { data: routines } = useRoutines()
   return (
     <div className="min-h-full pb-10">
-      <ScreenHeader title={t('trainingHub.suggestedPrograms')} onBack={() => navigate('/trening', { replace: true })} />
+      <ScreenHeader title={t('trainingHub.suggestedPrograms')} onBack={back} />
       <div className="mx-auto max-w-xl p-4"><ProgramsSection routines={routines} /></div>
     </div>
   )
@@ -27,7 +27,7 @@ export function SuggestedProgramsPage() {
 /** Trening → Predlog treninga: standalone expert workouts, plus program-derived options. */
 export function SuggestedWorkoutsPage() {
   const { t } = useTranslation()
-  const navigate = useNavigate()
+  const back = useBackTo('/trening')
   const { data, isLoading, isError } = useSuggestedWorkouts()
   const programWorkouts = usePrograms()
   const [showAll, setShowAll] = useState(false)
@@ -35,7 +35,7 @@ export function SuggestedWorkoutsPage() {
 
   return (
     <div className="min-h-full pb-10">
-      <ScreenHeader title={t('trainingHub.suggestedWorkouts')} onBack={() => navigate('/trening', { replace: true })} />
+      <ScreenHeader title={t('trainingHub.suggestedWorkouts')} onBack={back} />
       <div className="mx-auto flex max-w-xl flex-col gap-3 p-4">
         <p className="text-sm text-muted">{t('trainingHub.suggestedWorkoutsIntro')}</p>
         {isLoading && <p className="py-6 text-center text-muted">{t('common.loading')}</p>}

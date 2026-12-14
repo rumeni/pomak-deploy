@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom'
 
 import { BottomSheet } from '../../components/BottomSheet'
 import { Button, Field, FormError, LoadingScreen, ScreenHeader, SelectField } from '../../components/ui'
+import { useBackTo } from '../../lib/backNavigation'
 import { useAuth } from '../../lib/auth'
 import { addDays, formatShortDate } from '../../lib/format'
 import { useMyPlan } from '../coach/plansApi'
@@ -25,7 +26,7 @@ export function MyProgramPage() {
   const [adding, setAdding] = useState(false)
   const { program, routines, today, saving } = editor
 
-  const back = () => navigate('/trening', { replace: true })
+  const back = useBackTo('/trening')
   if (editor.failed) return <><ScreenHeader title={t('trainingHub.program')} onBack={back} /><p className="p-6 text-center text-danger">{t('training.loadFailed')}</p></>
   if (!program || !routines) return <LoadingScreen />
 

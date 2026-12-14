@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 
 import i18n from '../../i18n'
 import { api } from '../../lib/api'
@@ -136,8 +136,22 @@ export function useDeleteRoutine() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (id: string) => api.delete(`/training/routines/${id}/`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['routines'] }),
+    onSuccess: () => refreshRoutines(queryClient),
   })
+}
+
+/** Undo of a deletion: the workout comes back as it was, also on the days it was planned for. */
+export function useRestoreRoutine() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => api.post(`/training/routines/${id}/restore/`),
+    onSuccess: () => refreshRoutines(queryClient),
+  })
+}
+
+/** The program and the weekly schedule leave out the days of a deleted workout. */
+function refreshRoutines(queryClient: QueryClient) {
+  return Promise.all([['routines'], ['my-program'], ['training-schedule']].map((queryKey) => queryClient.invalidateQueries({ queryKey })))
 }
 
 export function useDuplicateRoutine() {

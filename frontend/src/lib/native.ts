@@ -3,6 +3,7 @@ import { Capacitor } from '@capacitor/core'
 import { StatusBar, Style } from '@capacitor/status-bar'
 
 import { listenForAppLinks } from '../features/coach/appLinks'
+import { handleBackButton } from './backNavigation'
 import { listenForNativePushTaps, startPushRecovery } from './push'
 import { subscribeTheme } from './theme'
 
@@ -37,8 +38,6 @@ export async function setupNative(): Promise<void> {
   await listenForAppLinks().catch(() => undefined)
 
   // Sistemsko dugme "nazad" vraća na prethodni ekran, a sa početnog izlazi iz aplikacije.
-  await App.addListener('backButton', ({ canGoBack }) => {
-    if (canGoBack) window.history.back()
-    else App.exitApp()
-  })
+  // Otvoren meni (BottomSheet) se prvo zatvara.
+  await App.addListener('backButton', ({ canGoBack }) => handleBackButton(canGoBack, () => void App.exitApp()))
 }
