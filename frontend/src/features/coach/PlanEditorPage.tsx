@@ -147,6 +147,7 @@ function Editor({ clientId, connectionId, plan }: { clientId: string; connection
               placeholder={t('coachSpace.plan.reasonPlaceholder')} onChange={(e) => setReason(e.target.value)} />
           </div>
         </Card>
+        {(latest?.program_weeks?.length ?? 0) > 1 && <p className="rounded-xl bg-brand-soft p-3 text-sm text-brand-dark">{t('coachSpace.plan.oneWeekNote')}</p>}
         <Card title={t('coachSpace.templates.week')}>
           {routines.isError && <FormError message={t('errors.loadFailed')} />}
           <div className="flex flex-col gap-3">

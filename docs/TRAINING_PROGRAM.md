@@ -44,3 +44,11 @@ Migracija: `training/0021_my_program` (samo nove tabele).
 - Posle brisanja se 8 sekundi nudi **Vrati**. `POST /api/training/routines/<id>/restore/` vraća trening i sve dane za koje je
   bio planiran (dani ostaju u bazi dok se program ponovo ne sačuva).
 - „Nazad“ (`frontend/src/lib/backNavigation.ts`): na telefonu prvo zatvara otvoren meni; ista stranica se ne pojavljuje dvaput.
+
+## Biranje vežbi
+
+- „Dodaj vežbe“ se otvara na mapi mišića: celo telo → deo mišića → spisak vežbi. „Nazad“ (strelica, telefon, pregledač) ide
+  jedan korak, a mapa i izabrane vežbe ostaju kakve su bile. Vežbe mogu da se skupe iz više grupa.
+- Celo telo i kardio nemaju mesto na mapi, pa njihova dugmad vode pravo na spisak. Pretraga po nazivu je na spisku i može da
+  se proširi na sve vežbe.
+- „Nazad“ (strelica, telefon i pregledač) pita pre izlaska iz nesačuvanog treninga (`useAskBeforeBack`).

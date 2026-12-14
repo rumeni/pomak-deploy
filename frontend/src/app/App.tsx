@@ -13,6 +13,7 @@ import { CoachProgramsPage } from '../features/coach/CoachProgramsPage'
 import { AssignTemplatePage } from '../features/coach/AssignTemplatePage'
 import { PlanEditorPage } from '../features/coach/PlanEditorPage'
 import { TemplateEditorPage } from '../features/coach/TemplateEditorPage'
+import { TemplateWeekPage } from '../features/coach/TemplateWeekPages'
 import { WorkoutReviewPage } from '../features/coach/WorkoutReviewPage'
 import { ClientWeekPage } from '../features/coach/ClientWeekPage'
 import { WeekPage } from '../features/progress/WeekPage'
@@ -146,6 +147,9 @@ export function App() {
       <Route path="/t/:id" element={<ShortCoachLink />} />
       <Route path="/treneri/:id" element={<CoachPublicPage />} />
       <Route path="/trener/programi/sablon/:id" element={<CoachOnly><TemplateEditorPage /></CoachOnly>} />
+      <Route path="/trener/programi/sablon/:id/progresija" element={<CoachOnly><TemplateWeekPage screen="progression" /></CoachOnly>} />
+      <Route path="/trener/programi/sablon/:id/nedelja/:week" element={<CoachOnly><TemplateWeekPage screen="week" /></CoachOnly>} />
+      <Route path="/trener/programi/sablon/:id/nedelja/:week/:weekday" element={<CoachOnly><TemplateWeekPage screen="workout" /></CoachOnly>} />
       <Route path="/trener/programi/dodela" element={<CoachOnly><AssignTemplatePage /></CoachOnly>} />
       <Route path="/trener/klijenti/:id/plan" element={<CoachOnly><PlanEditorPage /></CoachOnly>} />
       <Route path="/trener/klijenti/:id/trening/:workoutId" element={<CoachOnly><WorkoutReviewPage /></CoachOnly>} />

@@ -29,7 +29,7 @@ import { nextRoutine, sessionsWithPending } from './next'
 import { useMyPlan } from '../coach/plansApi'
 import { weekdayOf } from '../coach/plans'
 import { scheduledToday, useSchedule } from '../training/schedule'
-import { programStatus, programToday } from '../training/myProgram'
+import { programStatus, programToday, routineInWeek } from '../training/myProgram'
 import { useMyProgram } from '../training/myProgramApi'
 import { SpaceSwitch } from '../coach/SpaceSwitch'
 import { LanguageMenu } from '../../components/LanguageMenu'
@@ -172,12 +172,21 @@ function TrainingCard() {
   const plannedId = coachPlan ? planToday?.routine?.id ?? null : ownToday ?? null
   const restDay = coachPlan ? !!planToday && !planToday.routine : ownToday === null
   const plannedDone = !!plannedId && doneToday.some((s) => s.routine_id === plannedId)
-  const planned = plannedId && !plannedDone ? fromProgram?.routine ?? routines?.find((r) => r.id === plannedId) ?? null : null
+  const prescribed = routines?.find((r) => r.id === plannedId)
+  // A coach's program over several weeks: the client's copy with what this week changes.
+  const coachWeeks = plan.data?.versions.find((v) => v.state === 'current')?.program_weeks?.length ?? 1
+  const byWeek = coachPlan && coachWeeks > 1
+  const planned = plannedId && !plannedDone
+    ? fromProgram?.routine
+      ?? (prescribed && byWeek ? routineInWeek(prescribed, [{ days: [], changes: (planToday?.changes ?? []).map((c) => ({ ...c, scope: 'once' })) }], 1) : prescribed)
+      ?? null
+    : null
   const next = planned ?? (routines ? nextRoutine(routines, recent) : null)
   const onStart = async (routine: Parameters<typeof start>[0]) => {
     setStarting(true)
     try {
-      await start(routine, { planFirst: !!routine && routine === fromProgram?.routine })
+      // What the coach (or the program's week) prescribes comes before last time's results.
+      await start(routine, { planFirst: !!routine && routine === planned && (coachPlan || routine === fromProgram?.routine) })
     } finally {
       setStarting(false)
     }
@@ -213,7 +222,7 @@ function TrainingCard() {
       {next ? (
         <>
           {restDay && doneToday.length === 0 && <p className="mt-4 text-sm text-muted">{t(coachPlan ? 'today.planRestDay' : fromProgram ? 'today.programRestDay' : 'today.scheduleRestDay')}</p>}
-          <p className="mt-5 text-xs font-bold uppercase tracking-widest text-muted">{planned ? (fromProgram ? t('today.programWorkout', { week: fromProgram.week }) : t(coachPlan ? 'today.plannedWorkout' : 'today.scheduledWorkout')) : t('today.nextWorkout')}</p>
+          <p className="mt-5 text-xs font-bold uppercase tracking-widest text-muted">{planned ? (fromProgram ? t('today.programWorkout', { week: fromProgram.week }) : t(coachPlan ? 'today.plannedWorkout' : 'today.scheduledWorkout') + (byWeek ? ` · ${t('myProgram.week', { week: planToday?.week })}` : '')) : t('today.nextWorkout')}</p>
           <p className="mt-1 text-xl font-bold tracking-tight">{next.name}</p>
           <p className="truncate text-sm text-muted">{next.exercises.map((e) => e.exercise.name).join(' · ')}</p>
           <Button className="mt-3 w-full" onClick={() => void onStart(next)} disabled={starting}>

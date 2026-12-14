@@ -7,6 +7,7 @@ import { WEEKDAYS, type PlanVersion } from './plansApi'
 export function PlanWeek({ version, highlightToday = false }: { version: PlanVersion; highlightToday?: boolean }) {
   const { t } = useTranslation()
   const today = weekdayOf(new Date())
+  const weeks = version.program_weeks ?? []
   return (
     <div>
       <p className="font-semibold">{version.name}</p>
@@ -15,8 +16,9 @@ export function PlanWeek({ version, highlightToday = false }: { version: PlanVer
           ? t('coachSpace.plan.range', { from: planDate(version.valid_from), until: planDate(version.valid_until) })
           : t('coachSpace.plan.from', { from: planDate(version.valid_from) })}
       </p>
+      {weeks.length > 1 && <p className="mt-1 text-sm font-semibold">{t('coachSpace.plan.weekOf', { week: version.week, count: weeks.length })}</p>}
       {version.reason && <p className="mt-1 text-sm">„{version.reason}“</p>}
-      {version.days.length === 0 ? (
+      {version.days.length === 0 && weeks.length < 2 ? (
         <p className="mt-2 text-sm text-muted">{t('coachSpace.plan.paused')}</p>
       ) : (
         <ul className="mt-2 grid grid-cols-1 gap-1 text-sm">
@@ -33,6 +35,21 @@ export function PlanWeek({ version, highlightToday = false }: { version: PlanVer
             )
           })}
         </ul>
+      )}
+      {weeks.length > 1 && (
+        <details className="mt-2">
+          <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold">{t('coachSpace.plan.allWeeks')}</summary>
+          <ul className="flex flex-col gap-2 text-sm">
+            {weeks.map((days, i) => (
+              <li key={i}>
+                <span className="font-semibold">{t('myProgram.week', { week: i + 1 })}</span>
+                <span className="block text-muted">
+                  {days.length ? days.map((d) => `${t(`coachSpace.weekdayShort.${d.weekday}`)}: ${d.name}`).join(' · ') : t('coachSpace.templates.rest')}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
     </div>
   )

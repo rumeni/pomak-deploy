@@ -77,6 +77,8 @@ export const FIGURES = {
 }
 
 export const GROUPS: Muscle[] = ['chest','back','shoulders','biceps','triceps','core','legs','glutes']
+/** Groups without a place on the body: their exercises open right away. */
+export const WHOLE_BODY_GROUPS: Muscle[] = ['full_body','cardio']
 export function sideForGroup(muscle: Muscle): Side {
   return ['back','triceps','glutes'].includes(muscle) ? 'back' : 'front'
 }

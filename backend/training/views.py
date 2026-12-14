@@ -9,7 +9,7 @@ from django.utils.translation import get_language
 from django.utils.translation import gettext_lazy as _
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.generics import get_object_or_404
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -60,6 +60,21 @@ class ExerciseViewSet(
         return search_and_order(qs, params.get('q', ''))
 
 
+def in_current_plan(routine) -> bool:
+    """Whether the coach's plan uses this workout now or later (an old plan's copy may be deleted)."""
+    from coaching.plans import version_on
+
+    versions = list(routine.coaching_assignment.connection.plan.versions.prefetch_related('days').order_by('valid_from', 'created_at')) \
+        if hasattr(routine.coaching_assignment.connection, 'plan') else []
+    today = timezone.localdate()
+    current = version_on(versions, today)
+    return any(
+        day.routine_id == routine.pk
+        for version in versions if version is current or version.valid_from > today
+        for day in version.days.all()
+    )
+
+
 class RoutineViewSet(IdempotentCreateMixin, viewsets.ModelViewSet):
     serializer_class = RoutineSerializer
     owner_field = 'owner'
@@ -70,6 +85,8 @@ class RoutineViewSet(IdempotentCreateMixin, viewsets.ModelViewSet):
         qs = Routine.objects.filter(owner=self.request.user, archived_at__isnull=True)
         if self.action == 'update':
             qs = qs.select_for_update()
+        else:
+            qs = qs.select_related('coaching_assignment__connection')
         return (
             qs
             .prefetch_related(
@@ -85,7 +102,14 @@ class RoutineViewSet(IdempotentCreateMixin, viewsets.ModelViewSet):
     def perform_create(self, serializer):
         serializer.save(owner=self.request.user)
 
+    def perform_update(self, serializer):
+        if serializer.instance.from_coach:
+            raise PermissionDenied(_('Your coach set this workout. Make a copy if you want one of your own to change.'))
+        serializer.save()
+
     def perform_destroy(self, routine):
+        if routine.from_coach and in_current_plan(routine):
+            raise PermissionDenied(_('This workout is part of your coach\'s plan. Ask your coach to change the plan.'))
         routine.archived_at = timezone.now()
         routine.save(update_fields=['archived_at', 'updated_at'])
 

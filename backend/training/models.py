@@ -122,6 +122,13 @@ class Routine(TimeStampedModel):
     def __str__(self):
         return self.name
 
+    @property
+    def from_coach(self) -> bool:
+        """Given by the athlete's current coach, who alone decides what is in it. Once the
+        collaboration ends it is an ordinary workout of the athlete's."""
+        assignment = getattr(self, 'coaching_assignment', None)
+        return assignment is not None and assignment.connection.ended_at is None
+
 
 class RoutineExercise(TimeStampedModel):
     routine = models.ForeignKey(Routine, on_delete=models.CASCADE, related_name='exercises')
