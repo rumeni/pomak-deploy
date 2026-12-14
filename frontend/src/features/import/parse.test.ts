@@ -81,6 +81,9 @@ describe('reading workouts', () => {
   it('a table without headings: the name, then its sets and kilograms', () => {
     expect(training([{ kind: 'table', rows: [['Push', '', ''], ['Benč', '4x8', '80kg'], ['Propadanja', '3x otkaz', '']] }])).toEqual([['Push', null, ['Benč', 4, '8-8', 80, null], ['Propadanja', 3, 'otkaz', null, null]]])
   })
+  it('seconds and minutes by their marks, also as Word curls them', () => {
+    expect(readTraining(text('Stomak\nPlank 3x30"\nBočni plank 3x45”\nHollow 2x2’')).flatMap((w) => w.exercises).map((e) => [e.name, e.reps, e.seconds])).toEqual([['Plank', null, 30], ['Bočni plank', null, 45], ['Hollow', null, 120]])
+  })
   it('finds nothing in prose', () => {
     expect(readTraining(text('Ako piše leg press 4x10 sada mogu da uradim 11-13 ponavljanja i zato povećavam kilažu svake nedelje.\nZdravo 3.5 x 2'))).toEqual([])
   })

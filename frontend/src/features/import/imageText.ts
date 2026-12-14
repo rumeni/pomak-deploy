@@ -3,9 +3,10 @@ import { plain } from './words'
 /** Letters and digits a recogniser takes for one another, only where a number makes it certain. */
 export function repairText(line: string): string {
   return line
-    .replace(/[|¦_~“”„"—–-]+$/g, '').replace(/^[|¦_~“”„"]+\s*/g, '')
+    // Specks at the ends; 30" are seconds.
+    .replace(/(?<=\d)\s?[“”„]$/, '"').replace(/(?:[|¦_~“”„—–-]|(?<!\d)")+$/g, '').replace(/^[|¦_~“”„"]+\s*/g, '')
     // "Q8", "©8" at the end of a set is "@8".
-    .replace(/(^|\s)[Q©®€](?=\d)/g, '$1@')
+    .replace(/(\d\s?[xX×]\s?\S.*\s)[Q©®€](?=\d)/g, '$1@')
     // A dollar in a plan is an eight with a shadow on it.
     .replace(/\$(?=\d)/g, '8')
     .replace(/(\d)\s?m[!|1I](?![\w])/g, '$1ml')

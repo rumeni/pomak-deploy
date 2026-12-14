@@ -22,6 +22,8 @@ export interface ReadWorkout {
   group: string
 }
 
+/** Word turns the marks of 30" and 2' into curly quotes. */
+const straight = (text: string) => text.replace(/[“”„″]/g, '"').replace(/[‘’′]/g, "'")
 const number = (text: string) => Number(text.replace(',', '.'))
 const N = '\\d{1,3}(?:[.,]\\d{1,2})?'
 /** 4x6-10, 3 X 12, 3x8+8, 4x30sek, 2x otkaz, 3x10x50kg */
@@ -54,7 +56,7 @@ const isHeading = (line: string) => weekdayIn(line) !== null || HEADING.test(pla
 
 /** The exercises of one line, one for each "3x10" in it; null when there is none. */
 export function readExercises(line: string): ReadExercise[] | null {
-  const text = toLatin(line).replace(BULLET, '')
+  const text = straight(toLatin(line)).replace(BULLET, '')
   // More sets than anybody does, or "2x100g" of a food: some other multiplication.
   const real = (m: RegExpExecArray) => Number(m[1]) >= 1 && Number(m[1]) <= 20 && !/^\s*(g|gr|gram\w*|ml|dl|l)(?![a-z])/i.test(text.slice(m.index + m[0].length))
   const found = [...text.matchAll(SCHEME)].filter(real)
@@ -116,7 +118,7 @@ const columnOf = (cell: string): Column | null => COLUMNS.find(([, pattern]) => 
 
 /** Seconds of "30 s", "30-45 sek" or "2 min" (the longer one); null when it is not a time. */
 function secondsIn(text: string): number | null {
-  const m = /(\d+(?:[.,]\d+)?)\s*(sek\w*|sec\w*|s|min\w*|"|')(?![a-z])/i.exec(text)
+  const m = /(\d+(?:[.,]\d+)?)\s*(sek\w*|sec\w*|s|min\w*|"|')(?![a-z])/i.exec(straight(text))
   return m && Math.round(number(m[1]) * (/^(min|')/i.test(m[2]) ? 60 : 1))
 }
 

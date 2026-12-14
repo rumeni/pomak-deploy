@@ -84,8 +84,8 @@ it('names on the left and aligned sets on the right are one list, also without h
 })
 
 it('what is read wrong is put right only where it is certain', () => {
-  expect(['4x10 Q8', '200m! mleka', '$0g sira', 'l00g mesa', '1O0g mesa', 'PEIAK', 'CEIVRIAK', 'UKUPNU:', '| 2 jaja |', 'LL', '—', 'Ručak', 'RUČAK', 'DORUCAK', 'VECERA', 'Rućek', 'Doručsk', 'Lat mašina', 'Sreda', 'sir'].map(repair))
-    .toEqual(['4x10 @8', '200ml mleka', '80g sira', '100g mesa', '100g mesa', 'PETAK', 'ČETVRTAK', 'UKUPNO', '2 jaja', '', '', 'Ručak', 'RUČAK', 'DORUCAK', 'VECERA', 'RUČAK', 'DORUČAK', 'Lat mašina', 'Sreda', 'sir'])
+  expect(['4x10 Q8', '200m! mleka', '$0g sira', 'l00g mesa', '1O0g mesa', 'PEIAK', 'CEIVRIAK', 'UKUPNU:', '| 2 jaja |', 'Plank 3x30"', 'Plank 3x30”', 'sir "', 'Q10 100mg', 'LL', '—', 'Ručak', 'RUČAK', 'DORUCAK', 'VECERA', 'Rućek', 'Doručsk', 'Lat mašina', 'Sreda', 'sir'].map(repair))
+    .toEqual(['4x10 @8', '200ml mleka', '80g sira', '100g mesa', '100g mesa', 'PETAK', 'ČETVRTAK', 'UKUPNO', '2 jaja', 'Plank 3x30"', 'Plank 3x30"', 'sir', 'Q10 100mg', '', '', 'Ručak', 'RUČAK', 'DORUCAK', 'VECERA', 'RUČAK', 'DORUČAK', 'Lat mašina', 'Sreda', 'sir'])
 })
 
 it('each field is read on its own, and unsure numbers say what they belong to', async () => {
