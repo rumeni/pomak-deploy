@@ -78,9 +78,6 @@ def number_supersets(items):
     return items
 
 
-from training.data.kal_catalog import CATEGORIES as KAL_CATEGORIES
-
-
 class ExerciseSerializer(serializers.ModelSerializer):
     id = serializers.UUIDField(required=False)
     is_custom = serializers.SerializerMethodField()
@@ -96,7 +93,7 @@ class ExerciseSerializer(serializers.ModelSerializer):
         read_only_fields = ['slug', 'coach_name']
 
     def get_kal_categories(self, obj):
-        return KAL_CATEGORIES.get(obj.slug, []) if obj.owner_id is None else []
+        return obj.categories if obj.owner_id is None else []
 
     def get_is_custom(self, obj) -> bool:
         return obj.owner_id is not None
@@ -161,7 +158,7 @@ class RoutineExerciseSerializer(serializers.ModelSerializer):
         user = self.context['request'].user
         # A coach tailoring a client's plan may also use the client's own exercises (e.g. copies of
         # the coach's private ones); the owner of the routine being built is passed in the context.
-        if exercise.owner_id not in (None, user.pk, self.context.get('exercise_owner_id')):
+        if exercise.owner_id not in (None, user.pk, self.context.get('exercise_owner_id')) or exercise.is_draft:
             raise serializers.ValidationError(_('This exercise is not available.'))
         return exercise
 
@@ -282,7 +279,7 @@ class SessionExerciseSerializer(serializers.ModelSerializer):
         return value
 
     def validate_exercise_id(self, exercise):
-        if exercise.owner_id not in (None, self.context['request'].user.pk):
+        if exercise.owner_id not in (None, self.context['request'].user.pk) or exercise.is_draft:
             raise serializers.ValidationError(_('This exercise is not available.'))
         return exercise
 
@@ -501,7 +498,9 @@ class ProgramChangeSerializer(serializers.Serializer):
     seconds = serializers.IntegerField(min_value=-3600, max_value=3600, default=0)
 
     def validate_exercise_id(self, exercise):
-        if exercise is not None and exercise.owner_id not in (None, self.context['request'].user.pk):
+        if exercise is not None and (
+            exercise.owner_id not in (None, self.context['request'].user.pk) or exercise.is_draft
+        ):
             raise serializers.ValidationError(_('This exercise is not available.'))
         return exercise
 

@@ -14,6 +14,7 @@ from django.utils import timezone
 
 from nutrition.models import Food, MealEntry, NutritionDay, NutritionTarget, SavedMeal, PlannedMeal
 from scheduling.models import Booking, SessionPackage
+from studio.models import ContentChange
 from coaching.models import (
     CoachAssignment, CoachConnection, CoachMessage, CoachNote, CoachProfile, CoachService, ConnectionRequest, FavoriteCoach, ExerciseInstruction,
     CoachReview, MealPlanItem, ServiceAgreement, NutritionTemplate, WeeklyNutritionAssignment,
@@ -24,6 +25,7 @@ from training.models import Exercise, Routine, ScheduleDay, SessionExercise, Tra
 PROFILE_FIELDS = [
     'display_name', 'language', 'is_coach', 'tracks_training', 'tracks_nutrition', 'training_experience',
     'weekly_workouts_target', 'sex', 'birth_date', 'height_cm', 'meals', 'show_bmi_category',
+    'is_content_editor',
 ]
 SET_FIELDS = ['set_type', 'weight_kg', 'reps', 'duration_seconds', 'distance_m', 'rpe', 'completed_at']
 READINESS_EXPORT = ['sleep_hours', 'hydration', 'stress', 'motivation', 'soreness_upper', 'soreness_lower']
@@ -193,6 +195,10 @@ def collect(user) -> dict:
                 }
                 for f in foods
             ],
+            # Edits of the shared library made in Pomak Studio.
+            'studio_changes': list(ContentChange.objects.filter(editor=user).order_by('created_at').values(
+                'kind', 'name', 'action', 'created_at',
+            )),
             # Foods this user added to the shared database (they stay shared after account deletion).
             'shared_foods_added': [
                 {'name': f.name, 'barcode': f.barcode, 'verified': f.verified_at is not None, 'per_100g': {v: getattr(f, v) for v in VALUE_FIELDS}}

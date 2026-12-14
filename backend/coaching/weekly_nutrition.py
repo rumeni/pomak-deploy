@@ -34,7 +34,7 @@ class WeekWrite(serializers.Serializer):
     def validate_items(self, items):
         ids = {item['food_id'] for item in items}
         ids.update(option['food_id'] for item in items for option in item.get('alternatives', []))
-        if Food.objects.filter(pk__in=ids, owner__isnull=True, archived_at__isnull=True).count() != len(ids):
+        if Food.published().filter(pk__in=ids).count() != len(ids):
             raise serializers.ValidationError(_('Choose foods from the shared food database.'))
         counts = [0] * 7
         result = []
@@ -89,7 +89,7 @@ def week_start(day):
 def hydrate(items, request):
     ids = {item['food_id'] for item in items}
     ids.update(option['food_id'] for item in items for option in item.get('alternatives', []))
-    foods = {str(f.pk): f for f in Food.objects.filter(pk__in=ids, owner__isnull=True, archived_at__isnull=True).prefetch_related('portions')}
+    foods = {str(f.pk): f for f in Food.published().filter(pk__in=ids).prefetch_related('portions')}
     serialized = {pk: FoodSerializer(food, context={'request': request}).data for pk, food in foods.items()}
     return [{**item, 'food': serialized.get(item['food_id']),
              'alternatives': [{**option, 'food': serialized.get(option['food_id'])}

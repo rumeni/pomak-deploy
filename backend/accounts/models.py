@@ -61,6 +61,9 @@ class Profile(models.Model):
     language = models.CharField(max_length=10, choices=settings.LANGUAGES, default='sr-latn')
     # Trenerska uloga se dodaje nalogu; trener i dalje ima svoj trening i ishranu.
     is_coach = models.BooleanField(default=False)
+    # May edit the shared library (foods, exercises) for everyone in Pomak Studio. Deliberately not
+    # is_staff/is_superuser: it opens no account, no private data and no Django admin.
+    is_content_editor = models.BooleanField(default=False, db_default=False)
 
     tracks_training = models.BooleanField(default=True)
     tracks_nutrition = models.BooleanField(default=True)

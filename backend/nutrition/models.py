@@ -42,6 +42,8 @@ class Food(TimeStampedModel):
     search_name = models.CharField(max_length=1300, editable=False, db_index=True)
     state = models.CharField(max_length=10, choices=State.choices, default=State.NA)
 
+    # Prepared in Pomak Studio and not published yet: only content editors see it.
+    is_draft = models.BooleanField(default=False, db_default=False)
     # A legacy cooked entry remains addressable by saved meals and diary history.
     catalog_hidden = models.BooleanField(default=False)
     category = models.CharField(max_length=20, blank=True, default='', choices=[('meat', 'Meat'), ('fish', 'Fish and seafood'), ('deli', 'Deli meats'), ('dairy', 'Dairy'), ('grains', 'Grains'), ('vegetables', 'Vegetables'), ('fruit', 'Fruit'), ('legumes', 'Legumes'), ('nuts', 'Nuts and seeds'), ('fats', 'Oils and fats'), ('other', 'Other foods and additions')], db_index=True)
@@ -87,7 +89,12 @@ class Food(TimeStampedModel):
 
     @classmethod
     def visible_to(cls, user):
-        return cls.objects.filter(Q(owner__isnull=True) | Q(owner=user))
+        return cls.objects.filter(Q(owner__isnull=True, is_draft=False) | Q(owner=user))
+
+    @classmethod
+    def published(cls):
+        """The shared library as everyone can use it now."""
+        return cls.objects.filter(owner__isnull=True, is_draft=False, archived_at__isnull=True)
 
 
 class FoodPortion(TimeStampedModel):

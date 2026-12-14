@@ -30,9 +30,6 @@ from .serializers import (
 MAX_PREVIOUS_LOOKUP = 50
 
 
-from training.data.kal_catalog import matches as kal_category_matches
-
-
 class ExerciseViewSet(
     IdempotentCreateMixin, SharedLibraryMixin, mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.CreateModelMixin,
     mixins.UpdateModelMixin, mixins.DestroyModelMixin, viewsets.GenericViewSet,
@@ -52,9 +49,10 @@ class ExerciseViewSet(
         focus = params.get('focus', '')
         joint = params.get('joint', '')
         if focus or joint:
-            qs = qs.filter(owner__isnull=True, slug__in=kal_category_matches(muscle, focus, joint))
+            wanted = {key: value for key, value in (('muscle', muscle), ('focus', focus), ('joint', joint)) if value}
+            qs = qs.filter(owner__isnull=True, categories__contains=[wanted])
         elif muscle:
-            qs = qs.filter(Q(muscle=muscle) | Q(owner__isnull=True, slug__in=kal_category_matches(muscle)))
+            qs = qs.filter(Q(muscle=muscle) | Q(owner__isnull=True, categories__contains=[{'muscle': muscle}]))
         if equipment := params.get('equipment'):
             qs = qs.filter(equipment=equipment)
         return search_and_order(qs, params.get('q', ''))
@@ -219,7 +217,7 @@ class ProgramsView(APIView):
         profile = getattr(request.user, 'profile', None)
         sex = getattr(profile, 'sex', None) or 'male'  # no answer: the general programs
         level = getattr(profile, 'training_experience', None) or programs.B
-        exercises = {e.slug: e for e in Exercise.objects.filter(owner__isnull=True, archived_at__isnull=True, slug__in={
+        exercises = {e.slug: e for e in Exercise.published().filter(slug__in={
             item['slug'] for p in self.catalog for r in p['routines'] for item in r['exercises']
         })}
         result = []

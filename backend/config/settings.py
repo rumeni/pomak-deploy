@@ -39,6 +39,7 @@ INSTALLED_APPS = [
     'nutrition',
     'notifications',
     'scheduling',
+    'studio',
 ]
 
 MIDDLEWARE = [

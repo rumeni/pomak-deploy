@@ -52,6 +52,11 @@ import { ProgramWorkoutPage } from '../features/training/ProgramWorkoutPage'
 import { ProgressionPage } from '../features/training/ProgressionPage'
 import { SuggestedProgramsPage, SuggestedWorkoutsPage } from '../features/training/SuggestionsPages'
 import { TrainingPage } from '../features/training/TrainingPage'
+import { StudioExercisePage } from '../features/studio/StudioExercisePage'
+import { StudioFoodPage } from '../features/studio/StudioFoodPage'
+import { StudioHistoryPage } from '../features/studio/StudioHistoryPage'
+import { StudioHomePage } from '../features/studio/StudioHomePage'
+import { StudioListPage } from '../features/studio/StudioListPage'
 import { ActiveWorkoutPage } from '../features/workout/ActiveWorkoutPage'
 import { HistoryPage } from '../features/workout/HistoryPage'
 import { SessionDetailPage } from '../features/workout/SessionDetailPage'
@@ -189,6 +194,15 @@ export function App() {
       <Route path="/trening/predlozi/treninzi" element={<SuggestedWorkoutsPage />} />
       <Route path="/trening/rutine/nova" element={<RoutineEditorPage />} />
       <Route path="/trening/rutine/:id" element={<RoutineEditorPage />} />
+      {/* Content editors only; for everyone else these addresses do not exist (the server checks too). */}
+      {me.profile.is_content_editor && <>
+        <Route path="/studio" element={<StudioHomePage />} />
+        <Route path="/studio/namirnice" element={<StudioListPage key="food" kind="food" />} />
+        <Route path="/studio/namirnice/:id" element={<StudioFoodPage />} />
+        <Route path="/studio/vezbe" element={<StudioListPage key="exercise" kind="exercise" />} />
+        <Route path="/studio/vezbe/:id" element={<StudioExercisePage />} />
+        <Route path="/studio/istorija" element={<StudioHistoryPage />} />
+      </>}
       <Route path="*" element={<Navigate to={me.profile.is_coach && lastSpace(me.id) === 'coach' ? '/trener' : '/danas'} replace />} />
     </Routes>
   )

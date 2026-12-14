@@ -20,9 +20,9 @@ class ProfileSerializer(serializers.ModelSerializer):
         fields = [
             'display_name', 'language', 'is_coach', 'tracks_training', 'tracks_nutrition', 'onboarding_completed_at',
             'training_experience', 'weekly_workouts_target', 'sex', 'birth_date', 'height_cm', 'meals',
-            'show_bmi_category',
+            'show_bmi_category', 'is_content_editor',
         ]
-        read_only_fields = ['is_coach', 'onboarding_completed_at']
+        read_only_fields = ['is_coach', 'is_content_editor', 'onboarding_completed_at']
         extra_kwargs = {
             'height_cm': {'min_value': 100, 'max_value': 250},
             'weekly_workouts_target': {'min_value': 1, 'max_value': 14},

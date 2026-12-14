@@ -56,6 +56,8 @@ export function ProfilePage() {
           <p className="text-muted">{me?.email}</p>
         </Card>
 
+        {me?.profile.is_content_editor && <NavRow to="/studio">{t('studio.title')}</NavRow>}
+
         <h2 className="mt-2 text-sm font-semibold uppercase tracking-wide text-muted">{t('profile.settings')}</h2>
         <LanguageMenu variant="row" />
         <ThemeSetting />

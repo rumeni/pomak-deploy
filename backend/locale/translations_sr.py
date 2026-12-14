@@ -377,4 +377,12 @@ SR = {
     'Only this week': 'Samo ove nedelje',
     'From this week on': 'Od ove nedelje nadalje',
     'Again every week': 'Svake nedelje iznova',
+    'Only content editors can open Pomak Studio.': 'Pomak Studio mogu da otvore samo urednici sadržaja.',
+    'Choose a part of that muscle group.': 'Izaberi deo te mišićne grupe.',
+    'At most %(count)d categories.': 'Najviše %(count)d kategorija.',
+    'This exercise is already used in workouts, so how it is measured cannot change. Add a new exercise instead.': 'Ova vežba se već koristi u treninzima, pa način merenja ne može da se menja. Umesto toga dodaj novu vežbu.',
+    'Invalid number.': 'Neispravan broj.',
+    'Invalid status.': 'Neispravan status.',
+    'Someone else changed this item in the meantime. Reload it and edit again.': 'Neko drugi je u međuvremenu izmenio ovu stavku. Učitaj je ponovo, pa izmeni.',
+    'This exercise is part of suggested workouts (%(names)s), which would disappear without it.': 'Ova vežba je deo predloženih treninga (%(names)s), koji bi bez nje nestali.',
 }
