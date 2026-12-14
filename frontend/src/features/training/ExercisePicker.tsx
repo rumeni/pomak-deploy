@@ -11,6 +11,7 @@ import { ExerciseThumbButton } from './ExerciseHeading'
 import { ExerciseInfoSheet } from './ExerciseInfoSheet'
 import { MuscleMap } from './MuscleMap'
 import { filterRegion } from './muscleRegions'
+import { KalExerciseFilters } from './KalExerciseFilters'
 
 /** Izbor vežbi preko celog ekrana. Može da se izabere više vežbi odjednom. */
 /**
@@ -35,14 +36,16 @@ export function ExercisePicker({
   const [showMap, setShowMap] = useState(false)
   const mapOpenRef = useRef(false)
   const [region, setRegion] = useState('')
+  const [focus, setFocus] = useState('')
+  const [joint, setJoint] = useState('')
   const [selected, setSelected] = useState<Exercise[]>([])
   const [creating, setCreating] = useState(false)
   const [info, setInfo] = useState<Exercise | null>(null)
   const search = useDebounced(q)
-  const { data: exercises, isLoading, isError } = useExercises(search, muscle)
+  const { data: exercises, isLoading, isError } = useExercises(search, muscle, focus, joint)
 
   const visibleExercises = filterRegion(exercises, muscle, region)
-  const chooseMuscle = (value: Muscle | '') => { setMuscle(value); setRegion('') }
+  const chooseMuscle = (value: Muscle | '') => { setMuscle(value); setRegion(''); setFocus(''); setJoint('') }
 
   // Sistemsko "nazad" zatvara izbor umesto da napusti ceo ekran rutine: izbor dodaje
   // svoj zapis u istoriju, a zatvaranje (bilo kojim putem) ide preko history.back().
@@ -79,6 +82,8 @@ export function ExercisePicker({
       onApply={(value, area) => {
         setMuscle(value)
         setRegion(area)
+        setFocus('')
+        setJoint('')
         setQ('')
         close()
       }}/></Overlay>
@@ -131,6 +136,7 @@ export function ExercisePicker({
             </button>
           ))}
         </div>
+        <KalExerciseFilters muscle={muscle} focus={focus} joint={joint} setFocus={(value) => { setFocus(value); setRegion('') }} setJoint={setJoint} />
       </div>
 
       <div className="px-4">

@@ -47,6 +47,7 @@ export function FoodDetailPage() {
   const isCommunity = food.source === 'community'
   const sourceText =
     food.source === 'usda' ? t('nutrition.sourceUsda', { id: food.source_ref })
+      : food.source === 'expert' ? (t('nutrition.sourceExpert'))
       : isRecipe ? t('nutrition.sourceRecipe')
         : isCommunity ? t(food.verified ? 'nutrition.sourceCommunityVerified' : 'nutrition.sourceCommunity')
           : t('nutrition.sourceCustom')

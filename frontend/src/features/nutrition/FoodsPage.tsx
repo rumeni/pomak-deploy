@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { ScreenHeader } from '../../components/ui'
 import { useDebounced } from '../../lib/useDebounced'
 import { useFoods, type Food } from './api'
+import { FoodCategories } from './FoodCategories'
 import { MacroLine } from './MacroLine'
 
 /** Baza namirnica: pretraga, detalj i lične namirnice. */
@@ -12,8 +13,9 @@ export function FoodsPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const [q, setQ] = useState('')
+  const [category, setCategory] = useState('')
   const search = useDebounced(q)
-  const { data: foods, isLoading, isError } = useFoods(search)
+  const { data: foods, isLoading, isError } = useFoods(search, category)
 
   return (
     <div className="min-h-full pb-10">
@@ -35,6 +37,8 @@ export function FoodsPage() {
           aria-label={t('nutrition.searchAria')}
           className="min-h-12 w-full rounded-xl border border-line bg-card px-4 text-base outline-none focus:border-brand"
         />
+
+        <FoodCategories value={category} onChange={setCategory} />
 
         {isLoading && <p className="py-4 text-center text-muted">{t('common.loading')}</p>}
         {isError && <p className="py-4 text-center text-danger">{t('nutrition.loadFailed')}</p>}

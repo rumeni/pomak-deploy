@@ -110,9 +110,9 @@ class FoodSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'name', 'aliases', 'source', 'source_ref', 'state', 'kcal',
             'protein_g', 'carbs_g', 'fat_g', 'fiber_g', 'portions', 'is_custom',
-            'barcode', 'shared', 'verified', 'can_edit',
+            'barcode', 'shared', 'verified', 'can_edit', 'category', 'catalog_hidden',
         ]
-        read_only_fields = ['source']
+        read_only_fields = ['source', 'category', 'catalog_hidden']
         extra_kwargs = {
             'kcal': {'min_value': 0, 'max_value': 900},
             **{f: {'min_value': 0, 'max_value': 100} for f in (*MACRO_FIELDS, 'fiber_g')},

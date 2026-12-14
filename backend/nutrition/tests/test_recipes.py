@@ -17,7 +17,7 @@ class RecipeTests(APITestCase):
     def setUp(self):
         self.user = User.objects.create_user('a@b.rs', 'jaka-lozinka-123')
         self.client.force_authenticate(self.user)
-        self.rice = Food.objects.get(slug='rice-white-raw')  # 365 kcal, P 7.13, UH 79.95, M 0.66, V 1.30
+        self.rice = Food.objects.get(slug='rice-white-raw')  # Kal: 365 kcal, P 7.1, UH 80, M 0.7; USDA fiber 1.30
         self.oil = Food.objects.get(slug='olive-oil')  # 884 kcal, M 100
 
     def body(self, **extra):
@@ -42,7 +42,7 @@ class RecipeTests(APITestCase):
         # 200 g pirinča + 10 g ulja = 818,4 kcal u 600 g kuvanog jela
         self.assertEqual(
             [recipe[f] for f in ('kcal', 'protein_g', 'carbs_g', 'fat_g', 'fiber_g')],
-            ['136.4', '2.38', '26.65', '1.89', '0.43'],
+            ['136.4', '2.37', '26.67', '1.90', '0.43'],
         )
         self.assertEqual(recipe['portions'], [{'name': '1 porcija', 'grams': '200.00'}])
         self.assertEqual(recipe['raw_mass_g'], '210.0')

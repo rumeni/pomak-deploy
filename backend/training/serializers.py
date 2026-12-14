@@ -78,18 +78,25 @@ def number_supersets(items):
     return items
 
 
+from training.data.kal_catalog import CATEGORIES as KAL_CATEGORIES
+
+
 class ExerciseSerializer(serializers.ModelSerializer):
     id = serializers.UUIDField(required=False)
     is_custom = serializers.SerializerMethodField()
+    kal_categories = serializers.SerializerMethodField()
 
     class Meta:
         model = Exercise
         fields = [
             'id', 'slug', 'name', 'aliases', 'equipment', 'measurement', 'load_mode', 'unilateral', 'muscle',
-            'instructions', 'is_custom', 'coach_name',
+            'instructions', 'is_custom', 'coach_name', 'kal_categories',
         ]
         # coach_name: set only when a coach's private exercise is copied to this client.
         read_only_fields = ['slug', 'coach_name']
+
+    def get_kal_categories(self, obj):
+        return KAL_CATEGORIES.get(obj.slug, []) if obj.owner_id is None else []
 
     def get_is_custom(self, obj) -> bool:
         return obj.owner_id is not None

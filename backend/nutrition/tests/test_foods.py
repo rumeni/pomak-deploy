@@ -23,7 +23,9 @@ class FoodDatabaseTests(APITestCase):
 
     def test_seed_matches_usda_file_exactly(self):
         data = json.loads(DATA.read_text(encoding='utf-8'))['foods']
-        self.assertEqual(Food.objects.filter(source='usda').count(), len(data))
+        # 84 existing USDA IDs now use Kal's exact values; no original slug disappears.
+        self.assertEqual(Food.objects.filter(slug__in=[f['slug'] for f in data]).count(), len(data))
+        self.assertEqual(Food.objects.filter(source='usda').count(), len(data) - 84)
         egg = Food.objects.get(slug='egg-raw')
         self.assertEqual((egg.source_ref, float(egg.kcal), float(egg.protein_g)), ('171287', 143.0, 12.56))
         self.assertEqual([(p.name, float(p.grams)) for p in egg.portions.all()], [('1 jaje (veliko)', 50.0), ('1 jaje (srednje)', 44.0)])
@@ -31,7 +33,7 @@ class FoodDatabaseTests(APITestCase):
     def test_common_foods_come_from_usda_with_unknown_values_kept_unknown(self):
         beans = Food.objects.get(slug='red-beans-cooked')
         self.assertEqual((beans.source, beans.source_ref, float(beans.kcal)), ('usda', '175194', 127.0))
-        self.assertIn('Crveni pasulj, kuvani', self.names('crveni pasulj'))
+        self.assertNotIn('Crveni pasulj, kuvani', self.names('crveni pasulj'))
         self.assertIn('Džem/pekmez', self.names('pekmez'))
         self.assertIn('Žestoko piće 40% (rakija, vodka…)', self.names('rakija'))
         # Every value is from the USDA file; a value USDA does not have stays null, never 0.
@@ -52,14 +54,14 @@ class FoodDatabaseTests(APITestCase):
         add_missing(apps, None)  # running again adds nothing twice
         self.assertEqual(Food.objects.filter(slug='quince').count(), 1)
         self.assertEqual(Food.objects.get(slug='egg-raw').name, 'Jaje (izmenio admin)')
-        self.assertEqual(Food.objects.filter(source='usda').count(), len(json.loads(DATA.read_text(encoding='utf-8'))['foods']))
+        self.assertEqual(Food.objects.filter(source='usda').count(), len(json.loads(DATA.read_text(encoding='utf-8'))['foods']) - 84)
 
     def test_search_without_diacritics_by_alias_and_in_english(self):
         self.assertIn('Piletina, belo meso (sirovo)', self.names('piletina'))
         self.assertIn('Piletina, belo meso (sirovo)', self.names('пилетина'))
         self.assertIn('Piletina, belo meso (sirovo)', self.names('ПИЛЕТИНА'))
         self.assertIn('Šargarepa', self.names('sargarepa'))
-        self.assertIn('Leblebije (kuvane)', self.names('slanutak kuvan'))
+        self.assertNotIn('Leblebije (kuvane)', self.names('slanutak kuvan'))
         self.assertIn('Chicken breast (raw)', self.names('chicken breast', HTTP_ACCEPT_LANGUAGE='en'))
 
     def test_portion_names_follow_language(self):

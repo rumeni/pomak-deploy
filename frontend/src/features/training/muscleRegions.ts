@@ -49,8 +49,32 @@ export function muscleRegions(muscle: Muscle | ''): Record<string, string[]> {
   return {}
 }
 
+// The source emphasis labels are not anatomy (e.g. the source groups calves
+// under hamstrings and swaps the push-up incline/decline emphasis). Use the
+// anatomical map's existing explicit entries first and supplement new variants.
+const SOURCE_FOCUS: Record<string, string> = {
+  upper: 'upper_chest', middle: 'middle_chest', lower: 'lower_chest',
+  lats: 'back_width', upperBack: 'back_thickness', lowerBack: 'lower_back',
+  frontDelt: 'front_delts', sideDelt: 'side_delts', rearDelt: 'rear_delts',
+  quads: 'quads', hamstrings: 'hamstrings',
+  overhead: 'triceps_long', pressing: 'triceps_lateral_medial',
+}
+const CALF_SLUGS = ['standing-calf-raise', 'smith-calf-raise', 'calf-raise', 'seated-calf-raise', 'leg-press-calf-raise']
+
 export function filterRegion(exercises: Exercise[] | undefined, muscle: Muscle | '', region: string): Exercise[] | undefined {
   const slugs = muscleRegions(muscle)[region]
   if (!slugs) return exercises
-  return exercises?.filter(exercise => exercise.muscle === muscle && !!exercise.slug && slugs.includes(exercise.slug))
+  return exercises?.filter((exercise) => {
+    const slug = exercise.slug
+    if (!slug) return false
+    const categories = exercise.kal_categories ?? []
+    if (exercise.muscle !== muscle && !categories.some((c) => c.muscle === muscle)) return false
+    if (slugs.includes(slug)) return true
+    if (muscle === 'legs' && CALF_SLUGS.includes(slug)) return region === 'calves'
+    if (slug === 'tibialis-raise' || slug === 'incline-push-up' || slug === 'decline-push-up') return false
+    if (muscle === 'biceps' && region === 'flexion') return categories.some((c) => c.muscle === 'biceps') && slug !== 'hammer-curl'
+    if (muscle === 'glutes' && region === 'gluteMax') return ['single-leg-hip-thrust', 'machine-kickback'].includes(slug)
+    const focus = SOURCE_FOCUS[region]
+    return !!focus && categories.some((c) => c.muscle === muscle && c.focus === focus)
+  })
 }

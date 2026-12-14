@@ -1,0 +1,2942 @@
+{
+  "source": "VEŽBE.docx, 3 December 2026",
+  "rows": [
+    {
+      "row": 1,
+      "muscle": "chest",
+      "focus": "upper_chest",
+      "source_joint": "compound",
+      "slug": "incline-bench-press",
+      "source": "POTISAK SA KOSE KLUPE (INCLINE BENCH PRESS)"
+    },
+    {
+      "row": 2,
+      "muscle": "chest",
+      "focus": "upper_chest",
+      "source_joint": "compound",
+      "slug": "incline-dumbbell-press",
+      "source": "POTISAK BUČICAMA SA KOSE KLUPE (INCLINE DUMBBELL PRESS)"
+    },
+    {
+      "row": 3,
+      "muscle": "chest",
+      "focus": "upper_chest",
+      "source_joint": "compound",
+      "slug": "single-arm-incline-dumbbell-press",
+      "source": "JEDNORUČNI POTISAK BUČICAMA SA KOSE KLUPE (SINGLE ARM INCLINE DUMBBELL PRESS)"
+    },
+    {
+      "row": 4,
+      "muscle": "chest",
+      "focus": "upper_chest",
+      "source_joint": "compound",
+      "slug": "alternating-incline-dumbbell-press",
+      "source": "NAIZMENIČNI POTISAK BUČICAMA SA KOSE KLUPE (ALTERNATING INCLINE DUMBBELL PRESS)"
+    },
+    {
+      "row": 5,
+      "muscle": "chest",
+      "focus": "upper_chest",
+      "source_joint": "compound",
+      "slug": "incline-smith-press",
+      "source": "POTISAK NA SMITH MAŠINI SA KOSE KLUPE (INCLINE SMITH PRESS)"
+    },
+    {
+      "row": 6,
+      "muscle": "chest",
+      "focus": "upper_chest",
+      "source_joint": "compound",
+      "slug": "incline-chest-press-machine",
+      "source": "KOSI POTISAK NA MAŠINI (INCLINE CHEST PRESS MACHINE)"
+    },
+    {
+      "row": 7,
+      "muscle": "chest",
+      "focus": "upper_chest",
+      "source_joint": "compound",
+      "slug": "landmine-press",
+      "source": "MINA (LANDMINE PRESS)"
+    },
+    {
+      "row": 8,
+      "muscle": "chest",
+      "focus": "upper_chest",
+      "source_joint": "compound",
+      "slug": "incline-push-up",
+      "source": "SKLEKOVI SA PODIGNUTIM RUKAMA (INCLINE PUSH UPS)"
+    },
+    {
+      "row": 9,
+      "muscle": "chest",
+      "focus": "upper_chest",
+      "source_joint": "isolation",
+      "slug": "incline-dumbbell-fly",
+      "source": "RAZVLAČENJE BUČICAMA NA KOSOJ KLUPI (INCLINE DUMBBELL CHEST FLYS)"
+    },
+    {
+      "row": 10,
+      "muscle": "chest",
+      "focus": "upper_chest",
+      "source_joint": "isolation",
+      "slug": "incline-cable-fly",
+      "source": "RAZVLAČENJE SAJLAMA NA KOSOJ KLKUPI (INCLINE CABLE CHEST FLYS)"
+    },
+    {
+      "row": 11,
+      "muscle": "chest",
+      "focus": "upper_chest",
+      "source_joint": "isolation",
+      "slug": "low-cable-fly",
+      "source": "RAZVLAČENJE SAJLAMA ODOZO NA GORE (UPWARD CABLE CHEST FLYS)"
+    },
+    {
+      "row": 12,
+      "muscle": "chest",
+      "focus": "upper_chest",
+      "source_joint": "isolation",
+      "slug": "single-arm-low-cable-fly",
+      "source": "JEDNORUČNO RAZVLAČENJE SAJLAMA ODOZO NA GORE (SINGLE ARM UPWARD CABLE CHEST FLYS)"
+    },
+    {
+      "row": 13,
+      "muscle": "chest",
+      "focus": "upper_chest",
+      "source_joint": "isolation",
+      "slug": "pec-deck",
+      "source": "PEC DECK MAŠINA (PEC DECK MACHINE)"
+    },
+    {
+      "row": 14,
+      "muscle": "chest",
+      "focus": "middle_chest",
+      "source_joint": "compound",
+      "slug": "bench-press",
+      "source": "POTISAK SA RAVNE KLUPE (BENCH PRESS)"
+    },
+    {
+      "row": 15,
+      "muscle": "chest",
+      "focus": "middle_chest",
+      "source_joint": "compound",
+      "slug": "dumbbell-bench-press",
+      "source": "POTISAK BUČICAMA SA RAVNE KLUPE (DUMBBELL PRESS)"
+    },
+    {
+      "row": 16,
+      "muscle": "chest",
+      "focus": "middle_chest",
+      "source_joint": "compound",
+      "slug": "single-arm-dumbbell-bench-press",
+      "source": "JEDNORUČNI POTISAK BUČICAMA SA RAVNE KLUPE (SINGLE ARM DUMBBELL PRESS)"
+    },
+    {
+      "row": 17,
+      "muscle": "chest",
+      "focus": "middle_chest",
+      "source_joint": "compound",
+      "slug": "alternating-dumbbell-bench-press",
+      "source": "NAIZMENIČNI POTISAK BUČICAMA SA RAVNE KLUPE (ALTERNATING DUMBBELL PRESS)"
+    },
+    {
+      "row": 18,
+      "muscle": "chest",
+      "focus": "middle_chest",
+      "source_joint": "compound",
+      "slug": "smith-bench-press",
+      "source": "POTISAK NA SMITH MAŠINI (SMITH PRESS)"
+    },
+    {
+      "row": 19,
+      "muscle": "chest",
+      "focus": "middle_chest",
+      "source_joint": "compound",
+      "slug": "chest-press-machine",
+      "source": "POTISAK NA MAŠINI (CHEST PRESS MACHINE)"
+    },
+    {
+      "row": 20,
+      "muscle": "chest",
+      "focus": "middle_chest",
+      "source_joint": "compound",
+      "slug": "push-up",
+      "source": "SKLEKOVI (PUSH UPS)"
+    },
+    {
+      "row": 21,
+      "muscle": "chest",
+      "focus": "middle_chest",
+      "source_joint": "compound",
+      "slug": "dips",
+      "source": "PROPADANJA (DIPS)"
+    },
+    {
+      "row": 22,
+      "muscle": "chest",
+      "focus": "middle_chest",
+      "source_joint": "isolation",
+      "slug": "dumbbell-fly",
+      "source": "RAZVLAČENJE BUČICAMA NA RAVNOJ KLUPI (DUMBBELL CHEST FLYS)"
+    },
+    {
+      "row": 23,
+      "muscle": "chest",
+      "focus": "middle_chest",
+      "source_joint": "isolation",
+      "slug": "flat-bench-cable-fly",
+      "source": "RAZVLAČENJE SAJLAMA NA RAVNOJ KLKUPI (CABLE CHEST FLYS)"
+    },
+    {
+      "row": 24,
+      "muscle": "chest",
+      "focus": "middle_chest",
+      "source_joint": "isolation",
+      "slug": "cable-crossover",
+      "source": "RAZVLAČENJE SAJLAMA (STANDING CABLE CHEST FLYS)"
+    },
+    {
+      "row": 25,
+      "muscle": "chest",
+      "focus": "middle_chest",
+      "source_joint": "isolation",
+      "slug": "single-arm-cable-fly",
+      "source": "JEDNORUČNO RAZVLAČENJE SAJLAMA (SINGLE ARM STANDING CABLE CHEST FLYS)"
+    },
+    {
+      "row": 26,
+      "muscle": "chest",
+      "focus": "middle_chest",
+      "source_joint": "isolation",
+      "slug": "pec-deck",
+      "source": "PEC DECK MAŠINA (PEC DECK MACHINE)"
+    },
+    {
+      "row": 27,
+      "muscle": "chest",
+      "focus": "middle_chest",
+      "source_joint": "isolation",
+      "slug": "pec-deck",
+      "source": "RAZVLAČENJE NA MAŠINI (CHEST FLYS MACHINE)"
+    },
+    {
+      "row": 28,
+      "muscle": "chest",
+      "focus": "lower_chest",
+      "source_joint": "compound",
+      "slug": "decline-bench-press",
+      "source": "POTISAK SA KONTRA KOSE KLUPE (DECLINE BENCH PRESS)"
+    },
+    {
+      "row": 29,
+      "muscle": "chest",
+      "focus": "lower_chest",
+      "source_joint": "compound",
+      "slug": "decline-dumbbell-press",
+      "source": "POTISAK BUČICAMA SA KONTRA KOSE KLUPE (DECLINE DUMBBELL PRESS)"
+    },
+    {
+      "row": 30,
+      "muscle": "chest",
+      "focus": "lower_chest",
+      "source_joint": "compound",
+      "slug": "single-arm-decline-dumbbell-press",
+      "source": "JEDNORUČNI POTISAK BUČICAMA SA KONTRA KOSE KLUPE (SINGLE ARM DECLINE DUMBBELL PRESS)"
+    },
+    {
+      "row": 31,
+      "muscle": "chest",
+      "focus": "lower_chest",
+      "source_joint": "compound",
+      "slug": "alternating-decline-dumbbell-press",
+      "source": "NAIZMENIČNI POTISAK BUČICAMA SA KONTRA KOSE KLUPE (ALTERNATING DECLINE DUMBBELL PRESS)"
+    },
+    {
+      "row": 32,
+      "muscle": "chest",
+      "focus": "lower_chest",
+      "source_joint": "compound",
+      "slug": "decline-smith-press",
+      "source": "POTISAK NA SMITH MAŠINI SA KONTRA KOSE KLUPE (DECLINE SMITH PRESS)"
+    },
+    {
+      "row": 33,
+      "muscle": "chest",
+      "focus": "lower_chest",
+      "source_joint": "compound",
+      "slug": "chest-press-machine",
+      "source": "POTISAK NA MAŠINI (CHEST PRESS MACHINE)"
+    },
+    {
+      "row": 34,
+      "muscle": "chest",
+      "focus": "lower_chest",
+      "source_joint": "compound",
+      "slug": "decline-push-up",
+      "source": "SKLEKOVI SA PODIGNUTIM NOGAMA (DECLINE PUSH UPS)"
+    },
+    {
+      "row": 35,
+      "muscle": "chest",
+      "focus": "lower_chest",
+      "source_joint": "compound",
+      "slug": "dips",
+      "source": "PROPADANJA (DIPS)"
+    },
+    {
+      "row": 36,
+      "muscle": "chest",
+      "focus": "lower_chest",
+      "source_joint": "isolation",
+      "slug": "decline-dumbbell-fly",
+      "source": "RAZVLAČENJE BUČICAMA NA KONTRA KOSOJ KLUPI (DECLINE DUMBBELL CHEST FLYS)"
+    },
+    {
+      "row": 37,
+      "muscle": "chest",
+      "focus": "lower_chest",
+      "source_joint": "isolation",
+      "slug": "decline-cable-fly",
+      "source": "RAZVLAČENJE SAJLAMA NA KONTRA KOSOJ KLUPI (DECLINE CABLE CHEST FLYS)"
+    },
+    {
+      "row": 38,
+      "muscle": "chest",
+      "focus": "lower_chest",
+      "source_joint": "isolation",
+      "slug": "high-cable-fly",
+      "source": "RAZVLAČENJE SAJLAMA ODOZGO NA DOLE (DOWNWARD CABLE CHEST FLYS)"
+    },
+    {
+      "row": 39,
+      "muscle": "chest",
+      "focus": "lower_chest",
+      "source_joint": "isolation",
+      "slug": "single-arm-high-cable-fly",
+      "source": "JEDNORUČNO RAZVLAČENJE SAJLAMA ODOZGO NA DOLE (SINGLE ARM DOWNWARD CABLE CHEST FLYS)"
+    },
+    {
+      "row": 40,
+      "muscle": "chest",
+      "focus": "lower_chest",
+      "source_joint": "isolation",
+      "slug": "pec-deck",
+      "source": "RAZVLAČENJE NA MAŠINI (CHEST FLYS MACHINE)"
+    },
+    {
+      "row": 41,
+      "muscle": "back",
+      "focus": "back_width",
+      "source_joint": "compound",
+      "slug": "lat-pulldown",
+      "source": "LAT MAŠINA ŠIROKI HVAT (WIDE GRIP LAT PULLDOWN)"
+    },
+    {
+      "row": 42,
+      "muscle": "back",
+      "focus": "back_width",
+      "source_joint": "compound",
+      "slug": "close-grip-pulldown",
+      "source": "LAT MAŠINA USKI HVAT (CLOSE GRIP LAT PULLDOWN)"
+    },
+    {
+      "row": 43,
+      "muscle": "back",
+      "focus": "back_width",
+      "source_joint": "compound",
+      "slug": "machine-lat-pulldown",
+      "source": "LAT HAMER (LAT PULLDOWN MACHINE)"
+    },
+    {
+      "row": 44,
+      "muscle": "back",
+      "focus": "back_width",
+      "source_joint": "compound",
+      "slug": "pull-up",
+      "source": "ZGIBOVI (PULL UPS)"
+    },
+    {
+      "row": 45,
+      "muscle": "back",
+      "focus": "back_width",
+      "source_joint": "isolation",
+      "slug": "single-arm-machine-lat-pulldown",
+      "source": "LAT MAŠINA JEDNORUČNO (SINGLE ARM LAT PULLDOWN)"
+    },
+    {
+      "row": 46,
+      "muscle": "back",
+      "focus": "back_width",
+      "source_joint": "isolation",
+      "slug": "single-arm-cable-lat-pulldown",
+      "source": "JEDNORUČNI LAT NA SAJLAMA (SINGLE ARM CROSS MACHINE LAT PULLDOWN)"
+    },
+    {
+      "row": 47,
+      "muscle": "back",
+      "focus": "back_width",
+      "source_joint": "isolation",
+      "slug": "dumbbell-pullover",
+      "source": "PULLOVER BUČICOM (DUMBBELL PULLOVER)"
+    },
+    {
+      "row": 48,
+      "muscle": "back",
+      "focus": "back_width",
+      "source_joint": "isolation",
+      "slug": "straight-arm-pulldown",
+      "source": "PULLOVER NA SAJLI (CROS MACHINE PULLOVER)"
+    },
+    {
+      "row": 49,
+      "muscle": "back",
+      "focus": "back_thickness",
+      "source_joint": "compound",
+      "slug": "barbell-row",
+      "source": "VESLANJE ŠIPKOM U PRETKLONU (BARBELL ROW)"
+    },
+    {
+      "row": 50,
+      "muscle": "back",
+      "focus": "back_thickness",
+      "source_joint": "compound",
+      "slug": "t-bar-row",
+      "source": "VESLANJE T ŠIPKOM (T BARBELL ROW)"
+    },
+    {
+      "row": 51,
+      "muscle": "back",
+      "focus": "back_thickness",
+      "source_joint": "compound",
+      "slug": "seated-cable-row",
+      "source": "VESLANJE NA KOTURU (CABLE ROW)"
+    },
+    {
+      "row": 52,
+      "muscle": "back",
+      "focus": "back_thickness",
+      "source_joint": "compound",
+      "slug": "chest-supported-row",
+      "source": "VESLANJE BUČICAMA SA OSLONCEM NA KLUPU (CHEST SUPPORTED ROW)"
+    },
+    {
+      "row": 53,
+      "muscle": "back",
+      "focus": "back_thickness",
+      "source_joint": "compound",
+      "slug": "two-arm-dumbbell-row",
+      "source": "VESLANJE BUČICAMA (DUMBBELL ROW)"
+    },
+    {
+      "row": 54,
+      "muscle": "back",
+      "focus": "back_thickness",
+      "source_joint": "compound",
+      "slug": "dumbbell-row",
+      "source": "JEDNORUČNO VESLANJE BUČICOM (DUMBBELL BENCH ROW)"
+    },
+    {
+      "row": 55,
+      "muscle": "back",
+      "focus": "back_thickness",
+      "source_joint": "compound",
+      "slug": "kettlebell-row",
+      "source": "VESLANJE RUSKIM ZVONOM (CATLLEBELL ROW)"
+    },
+    {
+      "row": 56,
+      "muscle": "back",
+      "focus": "back_thickness",
+      "source_joint": "compound",
+      "slug": "smith-row",
+      "source": "VESLANJE NA SMIT MAŠINI (SMITH ROW)"
+    },
+    {
+      "row": 57,
+      "muscle": "back",
+      "focus": "back_thickness",
+      "source_joint": "compound",
+      "slug": "machine-row",
+      "source": "MAŠINA ZA VESLANJE (ROWING MACHINE/HAMMER)"
+    },
+    {
+      "row": 58,
+      "muscle": "back",
+      "focus": "back_thickness",
+      "source_joint": "isolation",
+      "slug": "face-pull",
+      "source": "FACE PULL"
+    },
+    {
+      "row": 59,
+      "muscle": "back",
+      "focus": "back_thickness",
+      "source_joint": "isolation",
+      "slug": "reverse-pec-deck",
+      "source": "KONTRA PEC DECK ( REVERSE PEC DECK)"
+    },
+    {
+      "row": 60,
+      "muscle": "back",
+      "focus": "back_thickness",
+      "source_joint": "isolation",
+      "slug": "reverse-cable-fly",
+      "source": "RAZVLAČENJE ZA LEĐA NA SAJLAMA (REVERSE CABLE FLY)"
+    },
+    {
+      "row": 61,
+      "muscle": "back",
+      "focus": "back_thickness",
+      "source_joint": "isolation",
+      "slug": "shrug",
+      "source": "SLEGANJE RAMENIMA (SHRUGS)"
+    },
+    {
+      "row": 62,
+      "muscle": "back",
+      "focus": "lower_back",
+      "source_joint": "compound",
+      "slug": "deadlift",
+      "source": "KONVENCIONALNO MRTVO DIZANJE (DEADLIFT)"
+    },
+    {
+      "row": 63,
+      "muscle": "back",
+      "focus": "lower_back",
+      "source_joint": "compound",
+      "slug": "sumo-deadlift",
+      "source": "SUMO MRTVO DIZANJE (SUMO DEADLIFT)"
+    },
+    {
+      "row": 64,
+      "muscle": "back",
+      "focus": "lower_back",
+      "source_joint": "compound",
+      "slug": "trap-bar-deadlift",
+      "source": "TRAP BAR MRTVO DIZANJE (TRAPBAR DEADLFT)"
+    },
+    {
+      "row": 65,
+      "muscle": "back",
+      "focus": "lower_back",
+      "source_joint": "compound",
+      "slug": "stiff-leg-deadlift",
+      "source": "MRTVO DIZANJE SA OPRUŽENIM NOGAMA (STIFF LEG DEADLIFT)"
+    },
+    {
+      "row": 66,
+      "muscle": "back",
+      "focus": "lower_back",
+      "source_joint": "compound",
+      "slug": "romanian-deadlift",
+      "source": "RUMUNSKO MRTVO DIZANJE (ROMANIAN DEADLIFT-RDL)"
+    },
+    {
+      "row": 67,
+      "muscle": "back",
+      "focus": "lower_back",
+      "source_joint": "compound",
+      "slug": "back-extension",
+      "source": "HIPEREKSTENZIJA (HYPEREXTENSION)"
+    },
+    {
+      "row": 68,
+      "muscle": "back",
+      "focus": "lower_back",
+      "source_joint": "compound",
+      "slug": "good-morning",
+      "source": "DOBRO JUTRO (GOOD MORNING)"
+    },
+    {
+      "row": 69,
+      "muscle": "back",
+      "focus": "lower_back",
+      "source_joint": "isolation",
+      "slug": "bird-dog",
+      "source": "PTIČAR (BIRD DOG)"
+    },
+    {
+      "row": 70,
+      "muscle": "back",
+      "focus": "lower_back",
+      "source_joint": "isolation",
+      "slug": "superman",
+      "source": "LEĐNJACI (BACK EXTENSIONS)"
+    },
+    {
+      "row": 71,
+      "muscle": "shoulders",
+      "focus": "front_delts",
+      "source_joint": "compound",
+      "slug": "overhead-press",
+      "source": "POTISAK ŠIPKOM IZNAD GLAVE (MILITARY PRESS)"
+    },
+    {
+      "row": 72,
+      "muscle": "shoulders",
+      "focus": "front_delts",
+      "source_joint": "compound",
+      "slug": "dumbbell-shoulder-press",
+      "source": "POTISAK BUČICAMA IZNAD GLAVE (DUMBBELL SHOULDER PRESS)"
+    },
+    {
+      "row": 73,
+      "muscle": "shoulders",
+      "focus": "front_delts",
+      "source_joint": "compound",
+      "slug": "arnold-press",
+      "source": "ARNOLDOV POTISAK (ARNOLD PRESS)"
+    },
+    {
+      "row": 74,
+      "muscle": "shoulders",
+      "focus": "front_delts",
+      "source_joint": "compound",
+      "slug": "smith-shoulder-press",
+      "source": "POTISAK IZNAD GLAVE NA SMITH MAŠINI (SMITH SHOULDER PRESS)"
+    },
+    {
+      "row": 75,
+      "muscle": "shoulders",
+      "focus": "front_delts",
+      "source_joint": "compound",
+      "slug": "landmine-press",
+      "source": "MINA (LANDMINE PRESS)"
+    },
+    {
+      "row": 76,
+      "muscle": "shoulders",
+      "focus": "front_delts",
+      "source_joint": "isolation",
+      "slug": "front-raise",
+      "source": "LETENJE BUČICAMA ISPRED TELA (FRONT DUMBBELL RAISE)"
+    },
+    {
+      "row": 77,
+      "muscle": "shoulders",
+      "focus": "front_delts",
+      "source_joint": "isolation",
+      "slug": "single-arm-front-raise",
+      "source": "JEDNORUČNO LETENJE BUČICAMA ISPRED TELA (SINGLE ARM DUMBBELL RAISE)"
+    },
+    {
+      "row": 78,
+      "muscle": "shoulders",
+      "focus": "front_delts",
+      "source_joint": "isolation",
+      "slug": "alternating-front-raise",
+      "source": "NAIZMENIČNO LETENJE BUČICAMA ISPRED TELA (ALTERNATING DUMBBELL RAISE)"
+    },
+    {
+      "row": 79,
+      "muscle": "shoulders",
+      "focus": "front_delts",
+      "source_joint": "isolation",
+      "slug": "barbell-front-raise",
+      "source": "LETENJE ŠIPKOM ISPRED TELA (BARBELL RAISE)"
+    },
+    {
+      "row": 80,
+      "muscle": "shoulders",
+      "focus": "front_delts",
+      "source_joint": "isolation",
+      "slug": "cable-front-raise",
+      "source": "LETENJE ISPRED TELA NA SAJLAMA (CABLE FRONT RAISE)"
+    },
+    {
+      "row": 81,
+      "muscle": "shoulders",
+      "focus": "side_delts",
+      "source_joint": "compound",
+      "slug": "upright-row",
+      "source": "VUČENJE DO BRADE SA ŠIPKOM (UPRIGHT BARBELL ROW)"
+    },
+    {
+      "row": 82,
+      "muscle": "shoulders",
+      "focus": "side_delts",
+      "source_joint": "compound",
+      "slug": "dumbbell-upright-row",
+      "source": "VUČENJE DO BRADE SA BUČICAMA (UPRIGHT DUMBBELL ROW)"
+    },
+    {
+      "row": 83,
+      "muscle": "shoulders",
+      "focus": "side_delts",
+      "source_joint": "compound",
+      "slug": "cable-upright-row",
+      "source": "VUČENJE DO BRADE NA SAJLAMA (UPRIGHT CABLE ROW)"
+    },
+    {
+      "row": 84,
+      "muscle": "shoulders",
+      "focus": "side_delts",
+      "source_joint": "isolation",
+      "slug": "lateral-raise",
+      "source": "LETENJE BUČICAMA SA STRANE (LATERAL RAISE)"
+    },
+    {
+      "row": 85,
+      "muscle": "shoulders",
+      "focus": "side_delts",
+      "source_joint": "isolation",
+      "slug": "single-arm-lateral-raise",
+      "source": "JEDNORUČNO LETENJE BUČICAMA SA STRANE (SINGLE ARM LATERAL RAISE)"
+    },
+    {
+      "row": 86,
+      "muscle": "shoulders",
+      "focus": "side_delts",
+      "source_joint": "isolation",
+      "slug": "bilateral-cable-lateral-raise",
+      "source": "LETENJE NA SAJLAMA (CABLE LATERAL RAISE)"
+    },
+    {
+      "row": 87,
+      "muscle": "shoulders",
+      "focus": "side_delts",
+      "source_joint": "isolation",
+      "slug": "cable-lateral-raise",
+      "source": "JEDNORUČNO LETENJE NA SAJLAMA (SINGLE ARM CABLE LATERAL RAISE)"
+    },
+    {
+      "row": 88,
+      "muscle": "shoulders",
+      "focus": "rear_delts",
+      "source_joint": "compound",
+      "slug": "wide-grip-barbell-row",
+      "source": "VESLANJE ŠIPKOM U PRETKLONU ŠIROKIM HVATOM (WIDE GRIP BARBELL ROW)"
+    },
+    {
+      "row": 89,
+      "muscle": "shoulders",
+      "focus": "rear_delts",
+      "source_joint": "compound",
+      "slug": "wide-chest-supported-row",
+      "source": "ŠIROKO VESLANJE BUČICAMA SA OSLONCEM NA KLUPU (WIDE DUMBBELL CHEST SUPPORTED ROW)"
+    },
+    {
+      "row": 90,
+      "muscle": "shoulders",
+      "focus": "rear_delts",
+      "source_joint": "isolation",
+      "slug": "reverse-pec-deck",
+      "source": "KONTRA PECK DECK (REVERSE PECK DECK)"
+    },
+    {
+      "row": 91,
+      "muscle": "shoulders",
+      "focus": "rear_delts",
+      "source_joint": "isolation",
+      "slug": "rear-delt-fly",
+      "source": "LETENJE ZA ZADNJE RAME (REVERSE FLYS)"
+    },
+    {
+      "row": 92,
+      "muscle": "shoulders",
+      "focus": "rear_delts",
+      "source_joint": "isolation",
+      "slug": "seated-reverse-fly",
+      "source": "LETENJE ZA ZADNJE RAME NA KLUPI (REVERSE SEATED FLYS)"
+    },
+    {
+      "row": 93,
+      "muscle": "shoulders",
+      "focus": "rear_delts",
+      "source_joint": "isolation",
+      "slug": "chest-supported-reverse-fly",
+      "source": "LETENJE ZA ZADNJE RAME OSLONCEM NA KLUPU (REVERSE CHEST SUPPORTED FLYS)"
+    },
+    {
+      "row": 94,
+      "muscle": "shoulders",
+      "focus": "rear_delts",
+      "source_joint": "isolation",
+      "slug": "reverse-cable-fly",
+      "source": "LETENJE ZA ZADNJE RAME NA SAJLAMA (REVERSE CABLE FLYS)"
+    },
+    {
+      "row": 95,
+      "muscle": "shoulders",
+      "focus": "rear_delts",
+      "source_joint": "isolation",
+      "slug": "face-pull",
+      "source": "FACEPULL"
+    },
+    {
+      "row": 96,
+      "muscle": "legs",
+      "focus": "quads",
+      "source_joint": "compound",
+      "slug": "back-squat",
+      "source": "ZADNJI ČUČANJ (BACK SQUAT)"
+    },
+    {
+      "row": 97,
+      "muscle": "legs",
+      "focus": "quads",
+      "source_joint": "compound",
+      "slug": "front-squat",
+      "source": "PREDNJI ČUČANJ (FRONT SQUAT)"
+    },
+    {
+      "row": 98,
+      "muscle": "legs",
+      "focus": "quads",
+      "source_joint": "compound",
+      "slug": "smith-squat",
+      "source": "ČUČANJ NA SMIT MAŠINI (SMITH SQUAT)"
+    },
+    {
+      "row": 99,
+      "muscle": "legs",
+      "focus": "quads",
+      "source_joint": "compound",
+      "slug": "hack-squat",
+      "source": "ČUČANJ NA MAŠINI (HACK SQUAT)"
+    },
+    {
+      "row": 100,
+      "muscle": "legs",
+      "focus": "quads",
+      "source_joint": "compound",
+      "slug": "goblet-squat",
+      "source": "GOBLET ČUČANJ (GOBLET SQUAT)"
+    },
+    {
+      "row": 101,
+      "muscle": "legs",
+      "focus": "quads",
+      "source_joint": "compound",
+      "slug": "dumbbell-squat",
+      "source": "ČUČANJ SA BUČICAMA (DUMBBELL SQUAT)"
+    },
+    {
+      "row": 102,
+      "muscle": "legs",
+      "focus": "quads",
+      "source_joint": "compound",
+      "slug": "split-squat",
+      "source": "ISKORAK U MESTU (SPLIT SQUAT)"
+    },
+    {
+      "row": 103,
+      "muscle": "legs",
+      "focus": "quads",
+      "source_joint": "compound",
+      "slug": "dumbbell-lunge",
+      "source": "ISKORAK U NAPRED (LUNGES)"
+    },
+    {
+      "row": 104,
+      "muscle": "legs",
+      "focus": "quads",
+      "source_joint": "compound",
+      "slug": "reverse-lunge",
+      "source": "ISKORAK U NAZAD (REVERSE LUNGES)"
+    },
+    {
+      "row": 105,
+      "muscle": "legs",
+      "focus": "quads",
+      "source_joint": "compound",
+      "slug": "step-up",
+      "source": "ISKORAK NA KLUPU (STEP UP)"
+    },
+    {
+      "row": 106,
+      "muscle": "legs",
+      "focus": "quads",
+      "source_joint": "compound",
+      "slug": "bulgarian-split-squat",
+      "source": "BUGARSKI ISKORAK (BULGARIAN SQUAT)"
+    },
+    {
+      "row": 107,
+      "muscle": "legs",
+      "focus": "quads",
+      "source_joint": "compound",
+      "slug": "sissy-squat",
+      "source": "SISI ČUČANJ (SISSY SQUAT)"
+    },
+    {
+      "row": 108,
+      "muscle": "legs",
+      "focus": "quads",
+      "source_joint": "compound",
+      "slug": "leg-press",
+      "source": "NOŽNI POTISAK (LEG PRESS)"
+    },
+    {
+      "row": 109,
+      "muscle": "legs",
+      "focus": "quads",
+      "source_joint": "compound",
+      "slug": "single-leg-press",
+      "source": "JEDNONOŽNI NOŽNI POTISAK (SINGLE LEG PRESS)"
+    },
+    {
+      "row": 110,
+      "muscle": "legs",
+      "focus": "quads",
+      "source_joint": "compound",
+      "slug": "tibialis-raise",
+      "source": "PODIZANJE NA PETE (HEEL RAISES)"
+    },
+    {
+      "row": 111,
+      "muscle": "legs",
+      "focus": "quads",
+      "source_joint": "isolation",
+      "slug": "leg-extension",
+      "source": "NOŽNA EKSTENZIJA (LEG EXTENSION)"
+    },
+    {
+      "row": 112,
+      "muscle": "legs",
+      "focus": "quads",
+      "source_joint": "isolation",
+      "slug": "single-leg-extension",
+      "source": "JEDNONOŽNA EKSTENZIJA (SINGLE LEG EXTENSION)"
+    },
+    {
+      "row": 113,
+      "muscle": "legs",
+      "focus": "hamstrings",
+      "source_joint": "compound",
+      "slug": "romanian-deadlift",
+      "source": "RUMUNSKO MRTVO DIZANJE (ROMANIAN DEADLIFT-RDL)"
+    },
+    {
+      "row": 114,
+      "muscle": "legs",
+      "focus": "hamstrings",
+      "source_joint": "compound",
+      "slug": "single-leg-romanian-deadlift",
+      "source": "JEDNONOŽNO RUMUNSKO MRTVO DIZANJE (SINGLE LEG ROMANIAN DEADLIFT-RDL)"
+    },
+    {
+      "row": 115,
+      "muscle": "legs",
+      "focus": "hamstrings",
+      "source_joint": "compound",
+      "slug": "stiff-leg-romanian-deadlift",
+      "source": "RUMUNSKO MRTVO DIZANJE SA OPRUŽENIM NOGAMA (ROMANIAN STIFF LEG DEADLIFT)"
+    },
+    {
+      "row": 116,
+      "muscle": "legs",
+      "focus": "hamstrings",
+      "source_joint": "compound",
+      "slug": "good-morning",
+      "source": "DOBRO JUTRO (GOOD MORNING)"
+    },
+    {
+      "row": 117,
+      "muscle": "legs",
+      "focus": "hamstrings",
+      "source_joint": "isolation",
+      "slug": "leg-curl",
+      "source": "NOŽNA FLEKSIJA (LEG CURL)"
+    },
+    {
+      "row": 118,
+      "muscle": "legs",
+      "focus": "hamstrings",
+      "source_joint": "isolation",
+      "slug": "single-leg-curl",
+      "source": "JEDNONOŽNA NOŽNA FLEKSIJA (SINGLE LEG CURL)"
+    },
+    {
+      "row": 119,
+      "muscle": "legs",
+      "focus": "hamstrings",
+      "source_joint": "isolation",
+      "slug": "standing-calf-raise",
+      "source": "PODIZANJE NA PRSTE (CALF RAISES)"
+    },
+    {
+      "row": 120,
+      "muscle": "legs",
+      "focus": "hamstrings",
+      "source_joint": "isolation",
+      "slug": "seated-calf-raise",
+      "source": "SEDEĆE PODIZANJE NA PRSTE (SEATED CALF RAISES)"
+    },
+    {
+      "row": 121,
+      "muscle": "legs",
+      "focus": "hamstrings",
+      "source_joint": "isolation",
+      "slug": "smith-calf-raise",
+      "source": "PODIZANJE NA PRSTE NA SMITU (SMITH CALF RAISES)"
+    },
+    {
+      "row": 122,
+      "muscle": "legs",
+      "focus": "hamstrings",
+      "source_joint": "isolation",
+      "slug": "calf-raise",
+      "source": "PODIZANJE NA PRSTE NA MAŠINI (MACHINE CALF RAISES)"
+    },
+    {
+      "row": 123,
+      "muscle": "legs",
+      "focus": "hamstrings",
+      "source_joint": "isolation",
+      "slug": "leg-press-calf-raise",
+      "source": "PLANTARNA FLEKSIJA NA NOŽNOM POTISKU (LEG PRESS CALF RAISES)"
+    },
+    {
+      "row": 124,
+      "muscle": "glutes",
+      "focus": "glutes",
+      "source_joint": "compound",
+      "slug": "glute-bridge",
+      "source": "PODIZANJE KUKOVA SA PODA (GLUTE BRIDGE)"
+    },
+    {
+      "row": 125,
+      "muscle": "glutes",
+      "focus": "glutes",
+      "source_joint": "compound",
+      "slug": "single-leg-glute-bridge",
+      "source": "JEDNONOŽNO PODIZANJE KUKOVA SA PODA (SINGLE LEG GLUTE BRIDGE)"
+    },
+    {
+      "row": 126,
+      "muscle": "glutes",
+      "focus": "glutes",
+      "source_joint": "compound",
+      "slug": "hip-thrust",
+      "source": "PODIZANJE KUKOVA SA KLUPE (HIP THRUST)"
+    },
+    {
+      "row": 127,
+      "muscle": "glutes",
+      "focus": "glutes",
+      "source_joint": "compound",
+      "slug": "single-leg-hip-thrust",
+      "source": "JEDNONOŽNO PODIZANJE KUKOVA SA KLUPE (SINGLE LEG HIP THRUST)"
+    },
+    {
+      "row": 128,
+      "muscle": "glutes",
+      "focus": "glutes",
+      "source_joint": "isolation",
+      "slug": "donkey-kick",
+      "source": "ZANOŽENJE NA PODU (KICKBACK)"
+    },
+    {
+      "row": 129,
+      "muscle": "glutes",
+      "focus": "glutes",
+      "source_joint": "isolation",
+      "slug": "cable-kickback",
+      "source": "ZANOŽENJE NA SAJLAMA (CABLE KICKBACK)"
+    },
+    {
+      "row": 130,
+      "muscle": "glutes",
+      "focus": "glutes",
+      "source_joint": "isolation",
+      "slug": "machine-kickback",
+      "source": "ZANOŽENJE NA MAŠINI (MACHINE KICKBACK)"
+    },
+    {
+      "row": 131,
+      "muscle": "glutes",
+      "focus": "glutes",
+      "source_joint": "isolation",
+      "slug": "hip-abduction",
+      "source": "ABDUKCIJA NA MAŠINI (ABDUCTOR MACHINE)"
+    },
+    {
+      "row": 132,
+      "muscle": "glutes",
+      "focus": "glutes",
+      "source_joint": "isolation",
+      "slug": "hip-adduction",
+      "source": "ADUKCIJA NA MAŠINI (ADDUCTOR MACHINE)"
+    },
+    {
+      "row": 133,
+      "muscle": "biceps",
+      "focus": "biceps_long",
+      "source_joint": "unspecified",
+      "slug": "incline-dumbbell-curl",
+      "source": "BICEPS AKCENAT NA DUGU GLAVU PREGIB BUČICAMA NA KOSOJ KLUPI (INCLINE DUMBBELL CURL)"
+    },
+    {
+      "row": 134,
+      "muscle": "biceps",
+      "focus": "biceps_long",
+      "source_joint": "unspecified",
+      "slug": "single-arm-incline-dumbbell-curl",
+      "source": "JEDNORUČNI PREGIB BUČICAMA NA KOSOJ KLUPI (SINGLE INCLINE DUMBBELL CURL)"
+    },
+    {
+      "row": 135,
+      "muscle": "biceps",
+      "focus": "biceps_long",
+      "source_joint": "unspecified",
+      "slug": "alternating-incline-dumbbell-curl",
+      "source": "NAIZMENIČNI PREGIB BUČICAMA NA KOSOJ KLUPI (ALTERNATING INCLINE DUMBBELL CURL)"
+    },
+    {
+      "row": 136,
+      "muscle": "biceps",
+      "focus": "biceps_long",
+      "source_joint": "unspecified",
+      "slug": "close-grip-barbell-curl",
+      "source": "PREGIB ŠIPKOM USKI HVAT (CLOSE GRIP BARBELL CURL)"
+    },
+    {
+      "row": 137,
+      "muscle": "biceps",
+      "focus": "biceps_long",
+      "source_joint": "unspecified",
+      "slug": "bayesian-cable-curl",
+      "source": "PREGIB NA SAJLAMA SA NADLAKTICAMA IZA TELA (CABLE CURL)"
+    },
+    {
+      "row": 138,
+      "muscle": "biceps",
+      "focus": "biceps_long",
+      "source_joint": "unspecified",
+      "slug": "machine-curl",
+      "source": "PREGIB NA MAŠINI (MACHINE PREACHER CURL)"
+    },
+    {
+      "row": 139,
+      "muscle": "biceps",
+      "focus": "biceps_short",
+      "source_joint": "unspecified",
+      "slug": "preacher-curl",
+      "source": "AKCENAT NA KRATKU GLAVU SKOTOVA KLUPA (PREACHER CURL)"
+    },
+    {
+      "row": 140,
+      "muscle": "biceps",
+      "focus": "biceps_short",
+      "source_joint": "unspecified",
+      "slug": "wide-grip-barbell-curl",
+      "source": "PREGIB ŠIPKOM ŠIROKI HVAT (WIDE GRIP BARBELL CURL)"
+    },
+    {
+      "row": 141,
+      "muscle": "biceps",
+      "focus": "biceps_short",
+      "source_joint": "unspecified",
+      "slug": "wide-grip-ez-curl",
+      "source": "PREGIB EZ ŠIPKOM ŠIROKI HVAT (EZ BAR WIDE GRIP CURL)"
+    },
+    {
+      "row": 142,
+      "muscle": "biceps",
+      "focus": "biceps_short",
+      "source_joint": "unspecified",
+      "slug": "concentration-curl",
+      "source": "KONCENTRACIJSKI PREGIB (CONCENTRATION CURL)"
+    },
+    {
+      "row": 143,
+      "muscle": "biceps",
+      "focus": "biceps_short",
+      "source_joint": "unspecified",
+      "slug": "machine-curl",
+      "source": "PREGIB NA MAŠINI (MACHINE PREACHER CURL)"
+    },
+    {
+      "row": 144,
+      "muscle": "biceps",
+      "focus": "biceps_both",
+      "source_joint": "unspecified",
+      "slug": "barbell-curl",
+      "source": "AKCENAT NA OBE GLAVE STOJEĆI PREGIB ŠIPKOM (STANDING BARBELL CURL)"
+    },
+    {
+      "row": 145,
+      "muscle": "biceps",
+      "focus": "biceps_both",
+      "source_joint": "unspecified",
+      "slug": "alternating-dumbbell-curl",
+      "source": "NAIZMENIČNI PREGIB BUČICOM (ALTERNATING DUMBBELL CURL)"
+    },
+    {
+      "row": 146,
+      "muscle": "biceps",
+      "focus": "biceps_both",
+      "source_joint": "unspecified",
+      "slug": "seated-dumbbell-curl",
+      "source": "SEDEĆI PREGIB BUČICOM (SEATED DUMBBELL CURL)"
+    },
+    {
+      "row": 147,
+      "muscle": "biceps",
+      "focus": "biceps_both",
+      "source_joint": "unspecified",
+      "slug": "cable-curl",
+      "source": "PREGIB ŠIPKOM NA SAJLAMA (CABLE CURL)"
+    },
+    {
+      "row": 148,
+      "muscle": "biceps",
+      "focus": "biceps_both",
+      "source_joint": "unspecified",
+      "slug": "hammer-curl",
+      "source": "ČEKIĆ PREGIB (HAMMER CURL)"
+    },
+    {
+      "row": 149,
+      "muscle": "triceps",
+      "focus": "triceps_long",
+      "source_joint": "unspecified",
+      "slug": "overhead-triceps-extension",
+      "source": "TRICEPS AKCENAT NA DUGU GLAVU TRICEPS EKSTENZIJA BUČICOM IZNAD GLAVE (OVERHEAD DUMBBELL TRICEPS EXTENSION)"
+    },
+    {
+      "row": 150,
+      "muscle": "triceps",
+      "focus": "triceps_long",
+      "source_joint": "unspecified",
+      "slug": "seated-overhead-triceps-extension",
+      "source": "SEDEĆA TRICEPS EKSTENZIJA BUČICOM IZNAD GLAVE (SEATED OVERHEAD DUMBBELL TRICEPS EXTENSION)"
+    },
+    {
+      "row": 151,
+      "muscle": "triceps",
+      "focus": "triceps_long",
+      "source_joint": "unspecified",
+      "slug": "single-arm-seated-overhead-extension",
+      "source": "JEDNORUČNA SEDEĆA TRICEPS EKSTENZIJA BUČICOM IZNAD GLAVE (ONE ARM SEATED OVERHEAD DUMBBELL TRICEPS EXTENSION)"
+    },
+    {
+      "row": 152,
+      "muscle": "triceps",
+      "focus": "triceps_long",
+      "source_joint": "unspecified",
+      "slug": "overhead-cable-extension",
+      "source": "STOJEĆA TRICEPS EKSTENZIJA IZNAD GLAVE NA SAJLAMA (CABLE TRICPES OVERHEAD EXTENSION)"
+    },
+    {
+      "row": 153,
+      "muscle": "triceps",
+      "focus": "triceps_long",
+      "source_joint": "unspecified",
+      "slug": "single-arm-overhead-cable-extension",
+      "source": "JEDNORUČNA STOJEĆA TRICEPS EKSTENZIJA IZNAD GLAVE NA SAJLAMA (ONE ARM CABLE TRICPES OVERHEAD EXTENSION)"
+    },
+    {
+      "row": 154,
+      "muscle": "triceps",
+      "focus": "triceps_long",
+      "source_joint": "unspecified",
+      "slug": "ez-overhead-triceps-extension",
+      "source": "TRICEPS EKSTENZIJA EZ ŠIPKOM (EZ BAR TRICEPS EXTENSION)"
+    },
+    {
+      "row": 155,
+      "muscle": "triceps",
+      "focus": "triceps_long",
+      "source_joint": "unspecified",
+      "slug": "skull-crusher",
+      "source": "POTISAK ŠIPKOM SA ČELA (LYING TRICEPS EXTENSION)"
+    },
+    {
+      "row": 156,
+      "muscle": "triceps",
+      "focus": "triceps_long",
+      "source_joint": "unspecified",
+      "slug": "dumbbell-skull-crusher",
+      "source": "POTISAK BUČICAMA SA ČELA (SKULL CRUSHERS)"
+    },
+    {
+      "row": 157,
+      "muscle": "triceps",
+      "focus": "triceps_lateral_medial",
+      "source_joint": "unspecified",
+      "slug": "rope-pushdown",
+      "source": "AKCENAT NA LATERALNU I MEDIJALNU GLAVU TRICEPS KANAP KROS (TRICEPS ROPE PUSHDOWN)"
+    },
+    {
+      "row": 158,
+      "muscle": "triceps",
+      "focus": "triceps_lateral_medial",
+      "source_joint": "unspecified",
+      "slug": "triceps-pushdown",
+      "source": "TRICEPS ŠIPKA KROS (TRICEPS BAR PUSHDOWN)"
+    },
+    {
+      "row": 159,
+      "muscle": "triceps",
+      "focus": "triceps_lateral_medial",
+      "source_joint": "unspecified",
+      "slug": "reverse-grip-pushdown",
+      "source": "TRICEPS ŠIPKA KROS PODHVAT (REVERSE GRIP TRICEPS PUSHDOWN)"
+    },
+    {
+      "row": 160,
+      "muscle": "triceps",
+      "focus": "triceps_lateral_medial",
+      "source_joint": "unspecified",
+      "slug": "dips",
+      "source": "PROPADANJA (DIPS)"
+    },
+    {
+      "row": 161,
+      "muscle": "triceps",
+      "focus": "triceps_lateral_medial",
+      "source_joint": "unspecified",
+      "slug": "close-grip-bench-press",
+      "source": "USKI POTISAK SA RAVNE KLUPE (CLOSE GRIP BENC PRESS)"
+    },
+    {
+      "row": 162,
+      "muscle": "triceps",
+      "focus": "triceps_lateral_medial",
+      "source_joint": "unspecified",
+      "slug": "diamond-push-up",
+      "source": "DIJAMANT SKLEKOVI (DIAMOND PUSH UPS)"
+    },
+    {
+      "row": 163,
+      "muscle": "core",
+      "focus": "core",
+      "source_joint": "unspecified",
+      "slug": "sit-up",
+      "source": "TRBUH KLASIČNI TRBUŠNJACI (SIT UPS)"
+    },
+    {
+      "row": 164,
+      "muscle": "core",
+      "focus": "core",
+      "source_joint": "unspecified",
+      "slug": "crunch",
+      "source": "TRBUŠNJACI DO POLA (CRUNCHES)"
+    },
+    {
+      "row": 165,
+      "muscle": "core",
+      "focus": "core",
+      "source_joint": "unspecified",
+      "slug": "cable-crunch",
+      "source": "FLEKSIJA TRUPA NA SAJLAMA (CABLE CRUNCH)"
+    },
+    {
+      "row": 166,
+      "muscle": "core",
+      "focus": "core",
+      "source_joint": "unspecified",
+      "slug": "lying-leg-raise",
+      "source": "PODIZANJE NOGU (LEG RAISES)"
+    },
+    {
+      "row": 167,
+      "muscle": "core",
+      "focus": "core",
+      "source_joint": "unspecified",
+      "slug": "hanging-leg-raise",
+      "source": "PODIZANJE NOGU NA ŠIPCI (HANGING LEG RAISESS)"
+    },
+    {
+      "row": 168,
+      "muscle": "core",
+      "focus": "core",
+      "source_joint": "unspecified",
+      "slug": "weighted-roman-chair-crunch",
+      "source": "RIMSKA KLUPA ( ROMAN BENCH)"
+    },
+    {
+      "row": 169,
+      "muscle": "core",
+      "focus": "core",
+      "source_joint": "unspecified",
+      "slug": "bicycle-crunch",
+      "source": "BICIKLA (BICYCLE CRUNCH)"
+    },
+    {
+      "row": 170,
+      "muscle": "core",
+      "focus": "core",
+      "source_joint": "unspecified",
+      "slug": "plank",
+      "source": "PLENK (PLANK)"
+    },
+    {
+      "row": 171,
+      "muscle": "core",
+      "focus": "core",
+      "source_joint": "unspecified",
+      "slug": "side-plank",
+      "source": "BOČNI PLENK (SIDE PLANK)"
+    },
+    {
+      "row": 172,
+      "muscle": "core",
+      "focus": "core",
+      "source_joint": "unspecified",
+      "slug": "russian-twist",
+      "source": "RUSKI TVIST (RUSSIAN TWIST)"
+    },
+    {
+      "row": 173,
+      "muscle": "core",
+      "focus": "core",
+      "source_joint": "unspecified",
+      "slug": "dead-bug",
+      "source": "MRTVA BUBA (DEADBUG)"
+    },
+    {
+      "row": 174,
+      "muscle": "core",
+      "focus": "core",
+      "source_joint": "unspecified",
+      "slug": "ab-wheel",
+      "source": "ROLANJE NA TOČKU (AB WHEEL ROLL)"
+    },
+    {
+      "row": 175,
+      "muscle": "core",
+      "focus": "core",
+      "source_joint": "unspecified",
+      "slug": "pallof-press",
+      "source": "PALOF POTISAK (PALLOF PRESS)"
+    },
+    {
+      "row": 176,
+      "muscle": "core",
+      "focus": "core",
+      "source_joint": "unspecified",
+      "slug": "dumbbell-side-bend",
+      "source": "LATERALNA FLEKSIJA SA BUČICOM (DUMBBELL SIDE BEND)"
+    },
+    {
+      "row": 177,
+      "muscle": "core",
+      "focus": "core",
+      "source_joint": "unspecified",
+      "slug": "cable-side-bend",
+      "source": "LATERALNA FLEKSIJA NA SAJLAMA (CABLE SIDE BEND)"
+    },
+    {
+      "row": 178,
+      "muscle": "core",
+      "focus": "core",
+      "source_joint": "unspecified",
+      "slug": "windshield-wipers",
+      "source": "BRISAČI (WINDSHIELD WIPERS)"
+    },
+    {
+      "row": 179,
+      "muscle": "core",
+      "focus": "core",
+      "source_joint": "unspecified",
+      "slug": "machine-crunch",
+      "source": "MAŠINA ZA FLEKSIJU TRUPA (CRUNCH MACHINE)"
+    },
+    {
+      "row": 180,
+      "muscle": "core",
+      "focus": "core",
+      "source_joint": "unspecified",
+      "slug": "side-crunch-machine",
+      "source": "MAŠINA ZA LATEROFLEKSIJU TRUPA (SIDE CRUNCH MACHINE)"
+    },
+    {
+      "row": 181,
+      "muscle": "core",
+      "focus": "core",
+      "source_joint": "unspecified",
+      "slug": "heel-touch",
+      "source": "DODIRIVANJE PETA (HEEL TOUCH)"
+    },
+    {
+      "row": 182,
+      "muscle": "core",
+      "focus": "core",
+      "source_joint": "unspecified",
+      "slug": "v-up",
+      "source": "SKLOPKA (STRAIGHT KNEES TOE TOUCH)"
+    },
+    {
+      "row": 183,
+      "muscle": "full_body",
+      "focus": "full_body",
+      "source_joint": "unspecified",
+      "slug": "clean-and-jerk",
+      "source": "CELO TELO NABAČAJ SA IZBAČAJEM (CLEAN AND JERK)"
+    },
+    {
+      "row": 184,
+      "muscle": "full_body",
+      "focus": "full_body",
+      "source_joint": "unspecified",
+      "slug": "snatch",
+      "source": "TRZAJ (SNATCH)"
+    },
+    {
+      "row": 185,
+      "muscle": "full_body",
+      "focus": "full_body",
+      "source_joint": "unspecified",
+      "slug": "kettlebell-swing",
+      "source": "KLATNO ( SWING)"
+    },
+    {
+      "row": 186,
+      "muscle": "full_body",
+      "focus": "full_body",
+      "source_joint": "unspecified",
+      "slug": "turkish-get-up",
+      "source": "TURSKO USTAJANJE (TUKISH GETUP)"
+    },
+    {
+      "row": 187,
+      "muscle": "full_body",
+      "focus": "full_body",
+      "source_joint": "unspecified",
+      "slug": "burpee",
+      "source": "ČUČANJ-SKLEK-SKOK (BURPEE)"
+    }
+  ],
+  "variants": [
+    {
+      "slug": "single-arm-incline-dumbbell-press",
+      "name": "Potisak jednom bučicom na kosoj klupi",
+      "name_en": "Single-arm incline dumbbell press",
+      "aliases": "Single-arm incline dumbbell press",
+      "equipment": "dumbbell",
+      "muscle": "chest",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": true,
+      "sr": [
+        "Lezi na kosu klupu; potisni jednu bučicu, a trup drži mirno.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Lie on an incline bench; press one dumbbell while keeping your torso steady.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "alternating-incline-dumbbell-press",
+      "name": "Naizmenični potisak bučicama na kosoj klupi",
+      "name_en": "Alternating incline dumbbell press",
+      "aliases": "Alternating incline dumbbell press",
+      "equipment": "dumbbell",
+      "muscle": "chest",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": true,
+      "sr": [
+        "Na kosoj klupi naizmenično spuštaj i potiskuj bučice, drugu drži stabilno.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "On an incline bench, alternate lowering and pressing each dumbbell while holding the other steady.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "incline-smith-press",
+      "name": "Kosi potisak na Smit mašini",
+      "name_en": "Incline Smith press",
+      "aliases": "Incline Smith press",
+      "equipment": "machine",
+      "muscle": "chest",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": false,
+      "sr": [
+        "Postavi kosu klupu ispod šipke i potiskuj od gornjeg dela grudi.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Position an incline bench below the bar and press from the upper chest.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "incline-chest-press-machine",
+      "name": "Kosi potisak na mašini",
+      "name_en": "Incline machine chest press",
+      "aliases": "Incline machine chest press",
+      "equipment": "machine",
+      "muscle": "chest",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": false,
+      "sr": [
+        "Namesti sedište tako da su ručke uz gornji deo grudi; potisni ih napred i nagore.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Adjust the seat so the handles align with the upper chest; press forward and up.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "incline-cable-fly",
+      "name": "Razvlačenje sajlama na kosoj klupi",
+      "name_en": "Incline bench cable fly",
+      "aliases": "Incline bench cable fly",
+      "equipment": "cable",
+      "muscle": "chest",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": false,
+      "sr": [
+        "Lezi na kosu klupu između niskih sajli; spoji ručke lukom iznad grudi.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Lie on an incline bench between low pulleys; bring the handles together in an arc above the chest.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "single-arm-low-cable-fly",
+      "name": "Jednoručno razvlačenje sajlom odozdo nagore",
+      "name_en": "Single-arm low-to-high cable fly",
+      "aliases": "Single-arm low-to-high cable fly",
+      "equipment": "cable",
+      "muscle": "chest",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": true,
+      "sr": [
+        "Sa niske sajle povuci jednu ručku lukom nagore i ka sredini grudi.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Sweep a low cable handle up and toward the midline with one arm.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "single-arm-dumbbell-bench-press",
+      "name": "Jednoručni potisak bučicom sa ravne klupe",
+      "name_en": "Single-arm dumbbell bench press",
+      "aliases": "Single-arm dumbbell bench press",
+      "equipment": "dumbbell",
+      "muscle": "chest",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": true,
+      "sr": [
+        "Na ravnoj klupi potisni jednu bučicu bez rotacije trupa.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "On a flat bench, press one dumbbell without twisting the torso.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "alternating-dumbbell-bench-press",
+      "name": "Naizmenični potisak bučicama sa ravne klupe",
+      "name_en": "Alternating dumbbell bench press",
+      "aliases": "Alternating dumbbell bench press",
+      "equipment": "dumbbell",
+      "muscle": "chest",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": true,
+      "sr": [
+        "Na ravnoj klupi naizmenično potiskuj bučice uz stabilna ramena.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "On a flat bench, alternate presses with stable shoulders.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "flat-bench-cable-fly",
+      "name": "Razvlačenje sajlama na ravnoj klupi",
+      "name_en": "Flat bench cable fly",
+      "aliases": "Flat bench cable fly",
+      "equipment": "cable",
+      "muscle": "chest",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": false,
+      "sr": [
+        "Lezi na ravnu klupu između niskih sajli; spoji ručke iznad grudi sa blago savijenim laktovima.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Lie on a flat bench between low pulleys; arc the handles together above your chest with soft elbows.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "single-arm-cable-fly",
+      "name": "Jednoručno razvlačenje sajlom stojeći",
+      "name_en": "Single-arm standing cable fly",
+      "aliases": "Single-arm standing cable fly",
+      "equipment": "cable",
+      "muscle": "chest",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": true,
+      "sr": [
+        "Stani bočno uz sajlu u visini grudi i povuci ručku ispred trupa bez uvrtanja.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Stand beside a chest-height pulley and arc the handle across your chest without twisting.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "decline-dumbbell-press",
+      "name": "Potisak bučicama sa kontra kose klupe",
+      "name_en": "Decline dumbbell press",
+      "aliases": "Decline dumbbell press",
+      "equipment": "dumbbell",
+      "muscle": "chest",
+      "measurement": "weight_reps",
+      "load_mode": "per_side",
+      "unilateral": false,
+      "sr": [
+        "Osiguraj noge na kontra kosoj klupi; potisni bučice iznad donjeg dela grudi.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Secure your legs on a decline bench; press the dumbbells above the lower chest.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "single-arm-decline-dumbbell-press",
+      "name": "Jednoručni potisak bučicom sa kontra kose klupe",
+      "name_en": "Single-arm decline dumbbell press",
+      "aliases": "Single-arm decline dumbbell press",
+      "equipment": "dumbbell",
+      "muscle": "chest",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": true,
+      "sr": [
+        "Na osiguranoj kontra kosoj klupi potiskuj jednom rukom bez rotacije.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "On a secured decline bench, press one arm without rotating.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "alternating-decline-dumbbell-press",
+      "name": "Naizmenični potisak bučicama sa kontra kose klupe",
+      "name_en": "Alternating decline dumbbell press",
+      "aliases": "Alternating decline dumbbell press",
+      "equipment": "dumbbell",
+      "muscle": "chest",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": true,
+      "sr": [
+        "Osiguraj noge i naizmenično potiskuj bučice sa donjeg dela grudi.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Secure your legs and alternate dumbbell presses from the lower chest.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "decline-smith-press",
+      "name": "Potisak na Smit mašini sa kontra kose klupe",
+      "name_en": "Decline Smith press",
+      "aliases": "Decline Smith press",
+      "equipment": "machine",
+      "muscle": "chest",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": false,
+      "sr": [
+        "Osiguraj klupu i noge, postavi graničnike i potiskuj šipku od donjeg dela grudi.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Secure the decline bench and legs, set safety stops and press the bar from the lower chest.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "decline-dumbbell-fly",
+      "name": "Razvlačenje bučicama na kontra kosoj klupi",
+      "name_en": "Decline dumbbell fly",
+      "aliases": "Decline dumbbell fly",
+      "equipment": "dumbbell",
+      "muscle": "chest",
+      "measurement": "weight_reps",
+      "load_mode": "per_side",
+      "unilateral": false,
+      "sr": [
+        "Na kontra kosoj klupi spoji bučice lukom uz blago savijene laktove.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "On a decline bench, arc the dumbbells together with softly bent elbows.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "decline-cable-fly",
+      "name": "Razvlačenje sajlama na kontra kosoj klupi",
+      "name_en": "Decline bench cable fly",
+      "aliases": "Decline bench cable fly",
+      "equipment": "cable",
+      "muscle": "chest",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": false,
+      "sr": [
+        "Postavi osiguranu kontra kosu klupu između sajli; spoji ručke lukom iznad grudi.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Set a secured decline bench between pulleys; arc the handles together above the chest.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "single-arm-high-cable-fly",
+      "name": "Jednoručno razvlačenje sajlom odozgo nadole",
+      "name_en": "Single-arm high-to-low cable fly",
+      "aliases": "Single-arm high-to-low cable fly",
+      "equipment": "cable",
+      "muscle": "chest",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": true,
+      "sr": [
+        "Sa visoke sajle povuci ručku dijagonalno nadole ispred grudi.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Sweep a high cable handle diagonally down and across the chest.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "machine-lat-pulldown",
+      "name": "Lat Hamer mašina",
+      "name_en": "Lever lat pulldown machine",
+      "aliases": "Lever lat pulldown machine",
+      "equipment": "machine",
+      "muscle": "back",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": false,
+      "sr": [
+        "Namesti sedište i oslonac; povuci ručke ka gornjem delu grudi, pa ih kontrolisano vrati.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Adjust the seat and support; pull the handles toward your upper chest and return slowly.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "single-arm-machine-lat-pulldown",
+      "name": "Jednoručni lat na mašini",
+      "name_en": "Single-arm machine lat pulldown",
+      "aliases": "Single-arm machine lat pulldown",
+      "equipment": "machine",
+      "muscle": "back",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": true,
+      "sr": [
+        "Povuci jednu ručku prema rebrima dok trup ostaje miran.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Pull one machine handle toward your ribs while keeping the torso steady.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "single-arm-cable-lat-pulldown",
+      "name": "Jednoručni lat na sajli",
+      "name_en": "Single-arm cable lat pulldown",
+      "aliases": "Single-arm cable lat pulldown",
+      "equipment": "cable",
+      "muscle": "back",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": true,
+      "sr": [
+        "Sa visoke sajle povuci lakat nadole ka boku, bez naginjanja.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "From a high pulley, draw your elbow down toward your side without leaning.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "two-arm-dumbbell-row",
+      "name": "Veslanje sa dve bučice",
+      "name_en": "Two-arm dumbbell row",
+      "aliases": "Two-arm dumbbell row",
+      "equipment": "dumbbell",
+      "muscle": "back",
+      "measurement": "weight_reps",
+      "load_mode": "per_side",
+      "unilateral": false,
+      "sr": [
+        "Savij se u kukovima uz neutralna leđa i povuci obe bučice ka rebrima.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Hinge with a neutral back and row both dumbbells toward the ribs.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "kettlebell-row",
+      "name": "Veslanje girjom",
+      "name_en": "Kettlebell row",
+      "aliases": "Kettlebell row",
+      "equipment": "kettlebell",
+      "muscle": "back",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": true,
+      "sr": [
+        "Uz stabilan pretklon povuci girju jednom rukom ka kuku.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "With a stable hip hinge, row one kettlebell toward the hip.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "smith-row",
+      "name": "Veslanje na Smit mašini",
+      "name_en": "Smith machine row",
+      "aliases": "Smith machine row",
+      "equipment": "machine",
+      "muscle": "back",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": false,
+      "sr": [
+        "U pretklonu povuci vođenu šipku ka donjem delu stomaka.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Hinge and pull the guided bar toward the lower abdomen.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "reverse-cable-fly",
+      "name": "Obrnuto razvlačenje na sajlama",
+      "name_en": "Reverse cable fly",
+      "aliases": "Reverse cable fly",
+      "equipment": "cable",
+      "muscle": "back",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": false,
+      "sr": [
+        "Uhvati ukrštene sajle i razvuci ruke u stranu uz stabilan trup.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Hold crossed cables and open the arms out to the sides with a steady torso.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "stiff-leg-deadlift",
+      "name": "Mrtvo dizanje sa opruženim nogama",
+      "name_en": "Stiff-leg deadlift",
+      "aliases": "Stiff-leg deadlift",
+      "equipment": "barbell",
+      "muscle": "back",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": false,
+      "sr": [
+        "Podiži šipku opružanjem kukova uz blago savijena, gotovo fiksna kolena i neutralna leđa.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Lift the bar by extending the hips with nearly fixed, softly bent knees and a neutral back.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "bird-dog",
+      "name": "Ptičar (bird dog)",
+      "name_en": "Bird dog",
+      "aliases": "Bird dog",
+      "equipment": "bodyweight",
+      "muscle": "back",
+      "measurement": "bodyweight_reps",
+      "load_mode": "total",
+      "unilateral": true,
+      "sr": [
+        "Iz četvoronožnog položaja ispruži suprotnu ruku i nogu, bez rotacije karlice.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "From all fours, extend opposite arm and leg without rotating the pelvis.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "smith-shoulder-press",
+      "name": "Potisak iznad glave na Smit mašini",
+      "name_en": "Smith shoulder press",
+      "aliases": "Smith shoulder press",
+      "equipment": "machine",
+      "muscle": "shoulders",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": false,
+      "sr": [
+        "Na uspravnoj klupi potisni vođenu šipku iznad glave, ispred lica.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "From an upright bench, press the guided bar overhead in front of your face.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "single-arm-front-raise",
+      "name": "Jednoručno predručenje bučicom",
+      "name_en": "Single-arm dumbbell front raise",
+      "aliases": "Single-arm dumbbell front raise",
+      "equipment": "dumbbell",
+      "muscle": "shoulders",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": true,
+      "sr": [
+        "Podigni jednu bučicu ispred tela do visine ramena bez zamaha.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Raise one dumbbell in front of the body to shoulder height without swinging.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "alternating-front-raise",
+      "name": "Naizmenično predručenje bučicama",
+      "name_en": "Alternating dumbbell front raise",
+      "aliases": "Alternating dumbbell front raise",
+      "equipment": "dumbbell",
+      "muscle": "shoulders",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": true,
+      "sr": [
+        "Naizmenično podiži bučice ispred tela do visine ramena.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Alternate lifting dumbbells in front of the body to shoulder height.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "barbell-front-raise",
+      "name": "Predručenje šipkom",
+      "name_en": "Barbell front raise",
+      "aliases": "Barbell front raise",
+      "equipment": "barbell",
+      "muscle": "shoulders",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": false,
+      "sr": [
+        "Podigni šipku ispred tela do visine ramena, bez zamaha kukovima.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Raise the bar in front to shoulder height without using hip momentum.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "cable-front-raise",
+      "name": "Predručenje na sajli",
+      "name_en": "Cable front raise",
+      "aliases": "Cable front raise",
+      "equipment": "cable",
+      "muscle": "shoulders",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": false,
+      "sr": [
+        "Sa niske sajle podigni ručku ili šipku ispred tela do visine ramena.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Raise a low pulley handle or bar in front to shoulder height.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "dumbbell-upright-row",
+      "name": "Veslanje do brade bučicama",
+      "name_en": "Dumbbell upright row",
+      "aliases": "Dumbbell upright row",
+      "equipment": "dumbbell",
+      "muscle": "shoulders",
+      "measurement": "weight_reps",
+      "load_mode": "per_side",
+      "unilateral": false,
+      "sr": [
+        "Povuci bučice uz telo vodeći laktovima samo do udobne visine.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Draw dumbbells up close to the body, leading with elbows only to a comfortable height.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "cable-upright-row",
+      "name": "Veslanje do brade na sajli",
+      "name_en": "Cable upright row",
+      "aliases": "Cable upright row",
+      "equipment": "cable",
+      "muscle": "shoulders",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": false,
+      "sr": [
+        "Povuci ručku niske sajle uz telo do udobne visine.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Pull a low cable attachment close to the body to a comfortable height.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "single-arm-lateral-raise",
+      "name": "Jednoručno odručenje bučicom",
+      "name_en": "Single-arm dumbbell lateral raise",
+      "aliases": "Single-arm dumbbell lateral raise",
+      "equipment": "dumbbell",
+      "muscle": "shoulders",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": true,
+      "sr": [
+        "Podigni jednu bučicu bočno uz blago savijen lakat; trup ne naginji.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Raise one dumbbell sideways with a soft elbow; do not lean.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "bilateral-cable-lateral-raise",
+      "name": "Obostrano odručenje na sajlama",
+      "name_en": "Bilateral cable lateral raise",
+      "aliases": "Bilateral cable lateral raise",
+      "equipment": "cable",
+      "muscle": "shoulders",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": false,
+      "sr": [
+        "Uhvati dve niske sajle i podigni obe ruke bočno do udobne visine.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Hold two low cable handles and raise both arms sideways to a comfortable height.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "wide-grip-barbell-row",
+      "name": "Veslanje šipkom u pretklonu širokim hvatom",
+      "name_en": "Wide-grip barbell row",
+      "aliases": "Wide-grip barbell row",
+      "equipment": "barbell",
+      "muscle": "shoulders",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": false,
+      "sr": [
+        "U stabilnom pretklonu povuci šipku širokim hvatom prema gornjem delu stomaka.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "With a stable hinge, row the bar using a wide grip toward the upper abdomen.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "wide-chest-supported-row",
+      "name": "Široko veslanje bučicama sa osloncem grudima",
+      "name_en": "Wide chest-supported dumbbell row",
+      "aliases": "Wide chest-supported dumbbell row",
+      "equipment": "dumbbell",
+      "muscle": "shoulders",
+      "measurement": "weight_reps",
+      "load_mode": "per_side",
+      "unilateral": false,
+      "sr": [
+        "Osloni grudi na kosu klupu; povuci bučice vodeći laktovima šire od trupa.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Support your chest on an incline bench; row dumbbells with elbows wider than the torso.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "seated-reverse-fly",
+      "name": "Odručenje za zadnje rame sedeći",
+      "name_en": "Seated reverse fly",
+      "aliases": "Seated reverse fly",
+      "equipment": "dumbbell",
+      "muscle": "shoulders",
+      "measurement": "weight_reps",
+      "load_mode": "per_side",
+      "unilateral": false,
+      "sr": [
+        "Sedi na klupu, nagni trup napred i odruči bučice bez zamaha.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Sit on a bench, hinge forward and raise dumbbells out to the sides without swinging.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "chest-supported-reverse-fly",
+      "name": "Odručenje za zadnje rame sa osloncem grudima",
+      "name_en": "Chest-supported reverse fly",
+      "aliases": "Chest-supported reverse fly",
+      "equipment": "dumbbell",
+      "muscle": "shoulders",
+      "measurement": "weight_reps",
+      "load_mode": "per_side",
+      "unilateral": false,
+      "sr": [
+        "Osloni grudi na kosu klupu i razvuci bučice u stranu uz blago savijene laktove.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Support your chest on an incline bench and arc the dumbbells outward with soft elbows.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "dumbbell-squat",
+      "name": "Čučanj sa dve bučice",
+      "name_en": "Dumbbell squat",
+      "aliases": "Dumbbell squat",
+      "equipment": "dumbbell",
+      "muscle": "legs",
+      "measurement": "weight_reps",
+      "load_mode": "per_side",
+      "unilateral": false,
+      "sr": [
+        "Drži bučice uz telo, spusti se u čučanj i ustani kroz celo stopalo.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Hold dumbbells at your sides, squat and stand through the whole foot.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "sissy-squat",
+      "name": "Sisi čučanj",
+      "name_en": "Sissy squat",
+      "aliases": "Sissy squat",
+      "equipment": "bodyweight",
+      "muscle": "legs",
+      "measurement": "weighted_bodyweight",
+      "load_mode": "total",
+      "unilateral": false,
+      "sr": [
+        "Uz čvrst oslonac i mali udoban opseg savij kolena dok kukovi ostaju opruženi.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "With stable support and a small comfortable range, bend the knees while keeping the hips extended.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "single-leg-press",
+      "name": "Jednonožni nožni potisak",
+      "name_en": "Single-leg press",
+      "aliases": "Single-leg press",
+      "equipment": "machine",
+      "muscle": "legs",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": true,
+      "sr": [
+        "Jedno stopalo postavi na platformu; potisni bez uvrtanja karlice.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Place one foot on the platform; press without rotating the pelvis.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "tibialis-raise",
+      "name": "Podizanje na pete (prednja potkolenica)",
+      "name_en": "Tibialis raise",
+      "aliases": "Tibialis raise",
+      "equipment": "bodyweight",
+      "muscle": "legs",
+      "measurement": "bodyweight_reps",
+      "load_mode": "total",
+      "unilateral": false,
+      "sr": [
+        "Drži pete na podu i podigni prednji deo stopala ka potkolenicama.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Keep heels on the floor and lift the forefeet toward the shins.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "single-leg-extension",
+      "name": "Jednonožna ekstenzija",
+      "name_en": "Single-leg extension",
+      "aliases": "Single-leg extension",
+      "equipment": "machine",
+      "muscle": "legs",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": true,
+      "sr": [
+        "Namesti jastučić iznad skočnog zgloba i opruži jedno koleno.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Set the pad above the ankle and extend one knee.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "single-leg-romanian-deadlift",
+      "name": "Jednonožno rumunsko mrtvo dizanje",
+      "name_en": "Single-leg Romanian deadlift",
+      "aliases": "Single-leg Romanian deadlift",
+      "equipment": "dumbbell",
+      "muscle": "legs",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": true,
+      "sr": [
+        "Na jednoj nozi savij se u kuku dok drugu nogu pružaš nazad; karlica ostaje ravna.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Hinge over one leg while extending the other behind you; keep the pelvis level.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "stiff-leg-romanian-deadlift",
+      "name": "Rumunsko mrtvo dizanje sa gotovo opruženim nogama",
+      "name_en": "Stiff-leg Romanian deadlift",
+      "aliases": "Stiff-leg Romanian deadlift",
+      "equipment": "barbell",
+      "muscle": "legs",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": false,
+      "sr": [
+        "Iz stojećeg položaja pomeraj kukove unazad uz skoro fiksna kolena i kontrolisano vrati šipku.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "From standing, hinge the hips back with nearly fixed knees and return the bar under control.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "single-leg-curl",
+      "name": "Jednonožna nožna fleksija",
+      "name_en": "Single-leg curl",
+      "aliases": "Single-leg curl",
+      "equipment": "machine",
+      "muscle": "legs",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": true,
+      "sr": [
+        "Savij jedno koleno protiv otpora sprave i polako opruži.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Flex one knee against the machine resistance and slowly extend.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "standing-calf-raise",
+      "name": "Podizanje na prste stojeći",
+      "name_en": "Standing calf raise",
+      "aliases": "Standing calf raise",
+      "equipment": "bodyweight",
+      "muscle": "legs",
+      "measurement": "weighted_bodyweight",
+      "load_mode": "total",
+      "unilateral": false,
+      "sr": [
+        "Stojeći podigni pete, zadrži ravnotežu i polako ih spusti.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Standing, raise your heels, keep balance and lower slowly.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "single-leg-hip-thrust",
+      "name": "Jednonožni hip thrust",
+      "name_en": "Single-leg hip thrust",
+      "aliases": "Single-leg hip thrust",
+      "equipment": "bodyweight",
+      "muscle": "glutes",
+      "measurement": "weighted_bodyweight",
+      "load_mode": "total",
+      "unilateral": true,
+      "sr": [
+        "Osloni gornja leđa na stabilnu klupu, jedno stopalo na pod i podigni kukove bez uvrtanja.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Support upper back on a stable bench, plant one foot and lift hips without twisting.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "machine-kickback",
+      "name": "Zanoženje na mašini",
+      "name_en": "Machine glute kickback",
+      "aliases": "Machine glute kickback",
+      "equipment": "machine",
+      "muscle": "glutes",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": true,
+      "sr": [
+        "Namesti oslonce i potisni radnu nogu unazad opružanjem kuka.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Set the supports and push the working leg back by extending the hip.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "single-arm-incline-dumbbell-curl",
+      "name": "Jednoručni pregib bučicom na kosoj klupi",
+      "name_en": "Single-arm incline dumbbell curl",
+      "aliases": "Single-arm incline dumbbell curl",
+      "equipment": "dumbbell",
+      "muscle": "biceps",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": true,
+      "sr": [
+        "Na kosoj klupi savij jedan lakat bez pomeranja nadlaktice.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "On an incline bench, curl one arm without moving the upper arm.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "alternating-incline-dumbbell-curl",
+      "name": "Naizmenični pregib bučicama na kosoj klupi",
+      "name_en": "Alternating incline dumbbell curl",
+      "aliases": "Alternating incline dumbbell curl",
+      "equipment": "dumbbell",
+      "muscle": "biceps",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": true,
+      "sr": [
+        "Na kosoj klupi naizmenično savijaj laktove uz mirne nadlaktice.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "On an incline bench, alternate curls while keeping upper arms still.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "close-grip-barbell-curl",
+      "name": "Pregib šipkom uskim hvatom",
+      "name_en": "Close-grip barbell curl",
+      "aliases": "Close-grip barbell curl",
+      "equipment": "barbell",
+      "muscle": "biceps",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": false,
+      "sr": [
+        "Uhvati šipku u udobnom uskom hvatu i savij laktove bez zamaha.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Hold a comfortable narrow grip and curl without swinging.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "bayesian-cable-curl",
+      "name": "Pregib na sajli sa nadlakticom iza tela",
+      "name_en": "Bayesian cable curl",
+      "aliases": "Bayesian cable curl",
+      "equipment": "cable",
+      "muscle": "biceps",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": true,
+      "sr": [
+        "Stani ispred niske sajle; sa nadlakticom blago iza trupa savij lakat.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Stand in front of a low pulley; curl with the upper arm slightly behind the torso.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "wide-grip-barbell-curl",
+      "name": "Pregib šipkom širokim hvatom",
+      "name_en": "Wide-grip barbell curl",
+      "aliases": "Wide-grip barbell curl",
+      "equipment": "barbell",
+      "muscle": "biceps",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": false,
+      "sr": [
+        "Uhvati šipku u udobnom širokom hvatu i savij laktove uz miran trup.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Use a comfortable wide grip and curl with a steady torso.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "wide-grip-ez-curl",
+      "name": "Pregib EZ šipkom širokim hvatom",
+      "name_en": "Wide-grip EZ-bar curl",
+      "aliases": "Wide-grip EZ-bar curl",
+      "equipment": "barbell",
+      "muscle": "biceps",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": false,
+      "sr": [
+        "Drži spoljne krivine EZ šipke i savij laktove bez zamaha.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Grip the outer bends of the EZ bar and curl without swinging.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "alternating-dumbbell-curl",
+      "name": "Naizmenični pregib bučicama",
+      "name_en": "Alternating dumbbell curl",
+      "aliases": "Alternating dumbbell curl",
+      "equipment": "dumbbell",
+      "muscle": "biceps",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": true,
+      "sr": [
+        "Naizmenično savijaj laktove dok nadlaktice ostaju uz trup.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Alternate curls while keeping upper arms near the torso.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "seated-dumbbell-curl",
+      "name": "Sedeći pregib bučicama",
+      "name_en": "Seated dumbbell curl",
+      "aliases": "Seated dumbbell curl",
+      "equipment": "dumbbell",
+      "muscle": "biceps",
+      "measurement": "weight_reps",
+      "load_mode": "per_side",
+      "unilateral": false,
+      "sr": [
+        "Sedi uspravno i savij oba lakta bez zamaha ili podizanja ramena.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Sit upright and curl both dumbbells without swinging or shrugging.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "seated-overhead-triceps-extension",
+      "name": "Sedeća triceps ekstenzija bučicom iznad glave",
+      "name_en": "Seated overhead dumbbell triceps extension",
+      "aliases": "Seated overhead dumbbell triceps extension",
+      "equipment": "dumbbell",
+      "muscle": "triceps",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": false,
+      "sr": [
+        "Sedi stabilno, drži jednu bučicu obema rukama i opružaj laktove iznad glave.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Sit securely, hold one dumbbell with both hands and extend the elbows overhead.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "single-arm-seated-overhead-extension",
+      "name": "Jednoručna sedeća triceps ekstenzija iznad glave",
+      "name_en": "Single-arm seated overhead dumbbell extension",
+      "aliases": "Single-arm seated overhead dumbbell extension",
+      "equipment": "dumbbell",
+      "muscle": "triceps",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": true,
+      "sr": [
+        "Sedi stabilno i opružaj jedan lakat iznad glave uz mirnu nadlakticu.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Sit securely and extend one elbow overhead while keeping the upper arm steady.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "single-arm-overhead-cable-extension",
+      "name": "Jednoručna triceps ekstenzija iznad glave na sajli",
+      "name_en": "Single-arm overhead cable triceps extension",
+      "aliases": "Single-arm overhead cable triceps extension",
+      "equipment": "cable",
+      "muscle": "triceps",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": true,
+      "sr": [
+        "Okreni se od sajle i opruži jedan lakat iznad glave.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Face away from the cable and extend one elbow overhead.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "ez-overhead-triceps-extension",
+      "name": "Triceps ekstenzija EZ šipkom iznad glave",
+      "name_en": "Overhead EZ-bar triceps extension",
+      "aliases": "Overhead EZ-bar triceps extension",
+      "equipment": "barbell",
+      "muscle": "triceps",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": false,
+      "sr": [
+        "Drži EZ šipku iznad glave i savijaj pa opružaj laktove uz stabilne nadlaktice.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Hold an EZ bar overhead and bend then extend the elbows with steady upper arms.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "reverse-grip-pushdown",
+      "name": "Triceps potisak na sajli podhvatom",
+      "name_en": "Reverse-grip triceps pushdown",
+      "aliases": "Reverse-grip triceps pushdown",
+      "equipment": "cable",
+      "muscle": "triceps",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": false,
+      "sr": [
+        "Uhvati ravnu šipku podhvatom; opruži laktove dok nadlaktice ostaju uz trup.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Hold a straight bar underhand; extend elbows with upper arms by your sides.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "dumbbell-side-bend",
+      "name": "Lateralna fleksija trupa bučicom",
+      "name_en": "Dumbbell side bend",
+      "aliases": "Dumbbell side bend",
+      "equipment": "dumbbell",
+      "muscle": "core",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": true,
+      "sr": [
+        "Drži jednu bučicu uz telo i kontrolisano savij trup bočno bez rotacije.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Hold one dumbbell at your side and bend sideways with control, without rotating.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "cable-side-bend",
+      "name": "Lateralna fleksija trupa na sajli",
+      "name_en": "Cable side bend",
+      "aliases": "Cable side bend",
+      "equipment": "cable",
+      "muscle": "core",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": true,
+      "sr": [
+        "Stani bočno uz nisku sajlu i savij trup u stranu bez uvrtanja.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Stand beside a low pulley and bend sideways without twisting.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "windshield-wipers",
+      "name": "Brisači (ležeći)",
+      "name_en": "Lying windshield wipers",
+      "aliases": "Lying windshield wipers",
+      "equipment": "bodyweight",
+      "muscle": "core",
+      "measurement": "bodyweight_reps",
+      "load_mode": "total",
+      "unilateral": false,
+      "sr": [
+        "Lezi na leđa, podigni noge i kontrolisano ih pomeraj levo-desno uz stabilna ramena.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Lie on your back, raise the legs and lower them side to side under control with shoulders stable.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "machine-crunch",
+      "name": "Trbušnjaci na mašini",
+      "name_en": "Machine crunch",
+      "aliases": "Machine crunch",
+      "equipment": "machine",
+      "muscle": "core",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": false,
+      "sr": [
+        "Namesti spravu i savij trup prema karlici uz kontrolisan povratak.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Adjust the machine and curl the torso toward the pelvis, returning under control.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "side-crunch-machine",
+      "name": "Lateralna fleksija trupa na mašini",
+      "name_en": "Side crunch machine",
+      "aliases": "Side crunch machine",
+      "equipment": "machine",
+      "muscle": "core",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": true,
+      "sr": [
+        "Namesti oslonac, savij trup bočno bez rotiranja i ponovi na drugoj strani.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Adjust the support, flex the torso sideways without twisting and repeat on the other side.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "heel-touch",
+      "name": "Dodirivanje peta",
+      "name_en": "Heel touches",
+      "aliases": "Heel touches",
+      "equipment": "bodyweight",
+      "muscle": "core",
+      "measurement": "bodyweight_reps",
+      "load_mode": "total",
+      "unilateral": false,
+      "sr": [
+        "Lezi sa savijenim kolenima, blago podigni ramena i naizmenično poseži prema petama.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Lie with knees bent, lift shoulders slightly and alternate reaching toward the heels.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "v-up",
+      "name": "Sklopka sa opruženim nogama",
+      "name_en": "Straight-leg V-up",
+      "aliases": "Straight-leg V-up",
+      "equipment": "bodyweight",
+      "muscle": "core",
+      "measurement": "bodyweight_reps",
+      "load_mode": "total",
+      "unilateral": false,
+      "sr": [
+        "Ležeći istovremeno podigni trup i noge prema sredini i kontrolisano se spusti.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "From lying, raise torso and legs toward the middle together and lower under control.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "clean-and-jerk",
+      "name": "Nabačaj sa izbačajem",
+      "name_en": "Clean and jerk",
+      "aliases": "Clean and jerk",
+      "equipment": "barbell",
+      "muscle": "full_body",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": false,
+      "sr": [
+        "Nabačaj šipku na prednja ramena, zatim izvedi izbačaj iznad glave uz stabilan prijem.",
+        "Savet: tehnički zahtevnu vežbu uči sa trenerom i laganom šipkom."
+      ],
+      "en": [
+        "Clean the bar to the front rack, then jerk it overhead with a stable catch.",
+        "Tip: learn this technical lift with a coach and light bar."
+      ]
+    },
+    {
+      "slug": "snatch",
+      "name": "Trzaj",
+      "name_en": "Snatch",
+      "aliases": "Snatch",
+      "equipment": "barbell",
+      "muscle": "full_body",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": false,
+      "sr": [
+        "Podigni šipku sa poda jednim eksplozivnim pokretom i primi je stabilno iznad glave.",
+        "Savet: tehnički zahtevnu vežbu uči sa trenerom i laganom šipkom."
+      ],
+      "en": [
+        "Lift the bar from the floor in one explosive motion and receive it stably overhead.",
+        "Tip: learn this technical lift with a coach and light bar."
+      ]
+    },
+    {
+      "slug": "single-arm-chest-press-machine",
+      "name": "Jednoručni potisak za grudi na mašini",
+      "name_en": "Single-arm machine chest press",
+      "aliases": "Single-arm machine chest press",
+      "equipment": "machine",
+      "muscle": "chest",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": true,
+      "sr": [
+        "Namesti sedište i potisni jednu nezavisnu ručku bez rotacije trupa.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Adjust the seat and press one independent handle without torso rotation.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "narrow-goblet-squat",
+      "name": "Uski goblet čučanj",
+      "name_en": "Narrow-stance goblet squat",
+      "aliases": "Narrow-stance goblet squat",
+      "equipment": "dumbbell",
+      "muscle": "legs",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": false,
+      "sr": [
+        "Drži jednu bučicu uz grudi, stopala u udobnom uskom stavu i spusti se kontrolisano.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Hold one dumbbell at your chest, take a comfortable narrow stance and squat under control.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    },
+    {
+      "slug": "wide-stance-leg-press",
+      "name": "Nožni potisak širokim stavom",
+      "name_en": "Wide-stance leg press",
+      "aliases": "Wide-stance leg press",
+      "equipment": "machine",
+      "muscle": "legs",
+      "measurement": "weight_reps",
+      "load_mode": "total",
+      "unilateral": false,
+      "sr": [
+        "Postavi stopala šire na platformu, prati smer prstiju kolenima i potisni.",
+        "Savet: koristi udoban opseg pokreta i kontrolisano ponavljanje."
+      ],
+      "en": [
+        "Place feet wider on the platform, track knees over toes and press.",
+        "Tip: use a comfortable range of motion and controlled repetitions."
+      ]
+    }
+  ],
+  "interpretations": {
+    "pec-deck": "Both machine fly labels are equivalent; preserve each source category without duplicates.",
+    "superman": "Generic floor back extensions interpreted as existing Superman; distinct from bench hyperextension.",
+    "tibialis-raise": "Serbian 'podizanje na pete' interpreted as toe lift/dorsiflexion, not calf raise.",
+    "weighted-roman-chair-crunch": "Generic Roman bench in abdominal section mapped to existing weighted Roman-chair crunch, load optional in workout.",
+    "v-up": "Sklopka interpreted as straight-leg V-up.",
+    "ez-overhead-triceps-extension": "EZ bar extension in long-head section interpreted as overhead extension; distinct from lying skull crusher.",
+    "single-arm-machine-lat-pulldown": "Source lists under isolation; biomechanically multi-joint, source classification kept separately.",
+    "single-arm-cable-lat-pulldown": "Same source/biomechanics distinction.",
+    "incline-push-up": "Source chest emphasis preserved, not an anatomical claim; consult Kal.",
+    "decline-push-up": "Source chest emphasis preserved, not an anatomical claim; consult Kal.",
+    "standing-calf-raise": "Source groups calves with hamstrings, preserved as written; anatomical distinction remains.",
+    "machine-curl": "Existing machine curl instructions specify upper arms resting on pad, so this is the same machine preacher curl; reuse it."
+  }
+}

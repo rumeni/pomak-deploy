@@ -19,6 +19,15 @@ export function usePrograms(enabled = true) {
   })
 }
 
+/** Twelve independent expert workout templates, separate from six programs. */
+export function useSuggestedWorkouts() {
+  return useQuery({
+    queryKey: ['suggested-workouts', i18n.language],
+    queryFn: async () => (await api.get<Program[]>('/training/suggested-workouts/')).data,
+    staleTime: 60 * 60_000,
+  })
+}
+
 /**
  * A suggested workout among the athlete's own, if it was added before: by the ID of its first
  * import, which survives a new name and another app language, else (later copies) by name.
@@ -29,9 +38,10 @@ export function ownCopy(program: Program, index: number, routines: Routine[] | u
 }
 
 /** The first-import IDs of every suggested workout: program key -> IDs in the program's order. */
-export function useFirstImportIds() {
+export function useFirstImportIds(catalog?: Program[]) {
   const { me } = useAuth()
-  const { data: programs } = usePrograms()
+  const { data: programData } = usePrograms(catalog === undefined)
+  const programs = catalog ?? programData
   return useQuery({
     queryKey: ['first-import-ids', me?.id, programs?.map((p) => p.key)],
     queryFn: async () => Object.fromEntries(await Promise.all(
@@ -43,8 +53,8 @@ export function useFirstImportIds() {
 }
 
 /** `ownCopy` for the screens, for every suggested workout. */
-export function useOwnCopies(routines: Routine[] | undefined) {
-  const ids = useFirstImportIds()
+export function useOwnCopies(routines: Routine[] | undefined, catalog?: Program[]) {
+  const ids = useFirstImportIds(catalog)
   return (program: Program, index: number) => ownCopy(program, index, routines, ids.data?.[program.key]?.[index])
 }
 

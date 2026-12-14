@@ -6,6 +6,7 @@ import { api } from '../../lib/api'
 import { db, type DiaryOpRow } from '../../lib/db'
 import { uuid } from '../../lib/uuid'
 import type { Food } from '../nutrition/api'
+import { upgradeLegacyFood } from '../nutrition/kalLegacyValues'
 import { requestSync } from '../workout/sync'
 import { applyOps, type DisplayDay, type EntryDraft } from './model'
 import type { DayStatus, DiaryDay, DiaryEntry, EntryWrite } from './types'
@@ -133,13 +134,20 @@ export function useDiaryDay(ownerId: string | undefined, date: string): { day: D
   return { day, offline: remote.isError }
 }
 
+/** Stable USDA provenance also identifies hidden rows in pre-upgrade offline caches. */
+export function isSelectableRecentFood(food: Food): boolean {
+  return !food.catalog_hidden && !(food.source === 'usda' &&
+    (food.state === 'cooked' || ['171890', '173227', '170317', '170118'].includes(food.source_ref)))
+}
+
 /** Keep local recency order while preferring the server's latest food values. */
 export function mergeRecentFoods(local: Food[], remote: Food[]): Food[] {
   const fresh = new Map(remote.map((food) => [food.id, food]))
   const seen = new Set<string>()
-  return [...local.slice(0, 5), ...remote]
+  return [...local.filter(isSelectableRecentFood).slice(0, 5), ...remote]
     .map((food) => fresh.get(food.id) ?? food)
-    .filter((food) => !seen.has(food.id) && seen.add(food.id))
+    .filter((food) => isSelectableRecentFood(food) && !seen.has(food.id) && seen.add(food.id))
+    .map(upgradeLegacyFood)
 }
 
 /** Nedavne namirnice: sa servera kad ima interneta, inače one sačuvane na telefonu. */
@@ -157,5 +165,5 @@ export function useRecentFoods(ownerId: string | undefined): Food[] | undefined 
   if (remote.data) {
     return mergeRecentFoods(local ?? [], remote.data)
   }
-  return local
+  return local?.filter(isSelectableRecentFood).map(upgradeLegacyFood)
 }

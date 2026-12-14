@@ -6,8 +6,8 @@ export type ProgramLevel = 'beginner' | 'intermediate' | 'advanced'
 /** A suggested program: routines in the same shape as the athlete's own (exercise objects included). */
 export interface Program {
   key: string
-  sex: 'male' | 'female'
-  level: ProgramLevel
+  sex: 'male' | 'female' | 'all'
+  level: ProgramLevel | 'all'
   days: number
   name: string
   description: string

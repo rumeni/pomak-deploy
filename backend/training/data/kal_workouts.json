@@ -1,0 +1,845 @@
+{
+  "source": "PRIMER TRENINGA.docx, 6 December 2026",
+  "workouts": [
+    {
+      "key": "full-body",
+      "title": {
+        "sr": "Celo telo",
+        "en": "Full body"
+      },
+      "source_heading": "CELO TELO",
+      "exercises": [
+        {
+          "source": "1. POTISAK SA RAVNE KLUPE 4x6-10",
+          "slug": "bench-press",
+          "sets": 4,
+          "low": 6,
+          "high": 10,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "2. RAZVLAČENJE BUČICAMA 3x10-12",
+          "slug": "dumbbell-fly",
+          "sets": 3,
+          "low": 10,
+          "high": 12,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "3. POTISAK BUČICAMA IZNAD GLAVE SEDEĆI 2x8-10",
+          "slug": "dumbbell-shoulder-press",
+          "sets": 2,
+          "low": 8,
+          "high": 10,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "4. TRICEPS EKSTENZIJA KANAPOM NA SAJLAMA 4x10-12",
+          "slug": "rope-pushdown",
+          "sets": 4,
+          "low": 10,
+          "high": 12,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "5. LAT MAŠINA ŠIROKI HVAT 4x8-12",
+          "slug": "lat-pulldown",
+          "sets": 4,
+          "low": 8,
+          "high": 12,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "6. VESLANJE MAŠINA 3x8-12",
+          "slug": "machine-row",
+          "sets": 3,
+          "low": 8,
+          "high": 12,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "7. BICEPS PREGIB BUČICAMA 4x8-12",
+          "slug": "dumbbell-curl",
+          "sets": 4,
+          "low": 8,
+          "high": 12,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "8. NOŽNA EKSTENZIJA 3x10-12",
+          "slug": "leg-extension",
+          "sets": 3,
+          "low": 10,
+          "high": 12,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "9. NOŽNA FLEKSIJA 3x10-12",
+          "slug": "leg-curl",
+          "sets": 3,
+          "low": 10,
+          "high": 12,
+          "failure": false,
+          "per_side": false
+        }
+      ]
+    },
+    {
+      "key": "push",
+      "title": {
+        "sr": "Push",
+        "en": "Push"
+      },
+      "source_heading": "PUSH",
+      "exercises": [
+        {
+          "source": "1. POTISAK ŠIPKOM IZNAD GLAVE 4x6-10",
+          "slug": "overhead-press",
+          "sets": 4,
+          "low": 6,
+          "high": 10,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "2. PROPADANJA 3x10-12",
+          "slug": "dips",
+          "sets": 3,
+          "low": 10,
+          "high": 12,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "3. USKI POTISAK SA RAVNE KLUPE 3x10-14",
+          "slug": "close-grip-bench-press",
+          "sets": 3,
+          "low": 10,
+          "high": 14,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "4. NOŽNI POTISAK 3x12-16",
+          "slug": "leg-press",
+          "sets": 3,
+          "low": 12,
+          "high": 16,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "5. RAZVLAČENJE SAJLAMA ODOZGO 4x10-12",
+          "slug": "high-cable-fly",
+          "sets": 4,
+          "low": 10,
+          "high": 12,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "6. ARNOLDOV POTISAK 3x8-12",
+          "slug": "arnold-press",
+          "sets": 3,
+          "low": 8,
+          "high": 12,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "7. LETENJE BUČICAMA ISPRED TELA 4x10-12",
+          "slug": "front-raise",
+          "sets": 4,
+          "low": 10,
+          "high": 12,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "8. TRICEPS ŠIPKA KROS 4x10-12",
+          "slug": "triceps-pushdown",
+          "sets": 4,
+          "low": 10,
+          "high": 12,
+          "failure": false,
+          "per_side": false
+        }
+      ]
+    },
+    {
+      "key": "pull",
+      "title": {
+        "sr": "Pull",
+        "en": "Pull"
+      },
+      "source_heading": "PULL",
+      "exercises": [
+        {
+          "source": "1. MRTVO DIZANJE 4x6-10",
+          "slug": "deadlift",
+          "sets": 4,
+          "low": 6,
+          "high": 10,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "2. GOOD MORNING 3x10-12",
+          "slug": "good-morning",
+          "sets": 3,
+          "low": 10,
+          "high": 12,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "3. VESLANJE MAŠINA 3x10-14",
+          "slug": "machine-row",
+          "sets": 3,
+          "low": 10,
+          "high": 14,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "4. CHEST SUPPORTED ROW 3x12-16",
+          "slug": "chest-supported-row",
+          "sets": 3,
+          "low": 12,
+          "high": 16,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "5. LAT USKI PODHVAT 4x10-12",
+          "slug": "underhand-close-pulldown",
+          "sets": 4,
+          "low": 10,
+          "high": 12,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "6. BICEPS PREGIB EZ ŠIPKOM 3x10-12",
+          "slug": "ez-bar-curl",
+          "sets": 3,
+          "low": 10,
+          "high": 12,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "7. BICEPS ČEKIĆ PREGIB BUČICAMA 4x10-12",
+          "slug": "hammer-curl",
+          "sets": 4,
+          "low": 10,
+          "high": 12,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "8. LETENJE BUČICAMA ZA ZADNJE RAME BUČICAMA 4x10-12",
+          "slug": "rear-delt-fly",
+          "sets": 4,
+          "low": 10,
+          "high": 12,
+          "failure": false,
+          "per_side": false
+        }
+      ]
+    },
+    {
+      "key": "legs",
+      "title": {
+        "sr": "Legs",
+        "en": "Legs"
+      },
+      "source_heading": "LEGS",
+      "exercises": [
+        {
+          "source": "1. ZADNJI ČUČANJ SA ŠIPKOM 4x6-10",
+          "slug": "back-squat",
+          "sets": 4,
+          "low": 6,
+          "high": 10,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "2. GLUTE BRIDGE 4x10-12",
+          "slug": "glute-bridge",
+          "sets": 4,
+          "low": 10,
+          "high": 12,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "3. ISKORAK U NAPRED 3x8-12",
+          "slug": "dumbbell-lunge",
+          "sets": 3,
+          "low": 8,
+          "high": 12,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "4. NOŽNA FLEKSIJA 2x10-12",
+          "slug": "leg-curl",
+          "sets": 2,
+          "low": 10,
+          "high": 12,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "5. NOŽNA EKSTENZIJA 2x10-12",
+          "slug": "leg-extension",
+          "sets": 2,
+          "low": 10,
+          "high": 12,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "5. ABDUKTOR 3x10-14",
+          "slug": "hip-abduction",
+          "sets": 3,
+          "low": 10,
+          "high": 14,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "6. ADUKTOR 3x10-14",
+          "slug": "hip-adduction",
+          "sets": 3,
+          "low": 10,
+          "high": 14,
+          "failure": false,
+          "per_side": false
+        }
+      ]
+    },
+    {
+      "key": "upper",
+      "title": {
+        "sr": "Upper",
+        "en": "Upper"
+      },
+      "source_heading": "UPPER",
+      "exercises": [
+        {
+          "source": "1. POTISAK ŠIPKOM SA KOSE KLUPE 4x6-10",
+          "slug": "incline-bench-press",
+          "sets": 4,
+          "low": 6,
+          "high": 10,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "2. JEDNORUČNI POTISAK NA MAŠINI 3x8-10",
+          "slug": "single-arm-chest-press-machine",
+          "sets": 3,
+          "low": 8,
+          "high": 10,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "3. POTISAK IZNAD GLAVE NA MAŠINI 3X10-14",
+          "slug": "machine-shoulder-press",
+          "sets": 3,
+          "low": 10,
+          "high": 14,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "4. LETENJE SA STRANE BUČICAMA 3x12-16",
+          "slug": "lateral-raise",
+          "sets": 3,
+          "low": 12,
+          "high": 16,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "5. LAT ŠIROKI HVAT 4x8-12",
+          "slug": "lat-pulldown",
+          "sets": 4,
+          "low": 8,
+          "high": 12,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "6. VESLANJE NA KOTURU 3x8-12",
+          "slug": "seated-cable-row",
+          "sets": 3,
+          "low": 8,
+          "high": 12,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "7. BICEPS PREGIB ŠIPKOM NA SAJLAMA 4x10-12",
+          "slug": "cable-curl",
+          "sets": 4,
+          "low": 10,
+          "high": 12,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "8. TRICEPS EKSTENZIJA ŠIPKOM NA SAJLAMA 4x10-12",
+          "slug": "triceps-pushdown",
+          "sets": 4,
+          "low": 10,
+          "high": 12,
+          "failure": false,
+          "per_side": false
+        }
+      ]
+    },
+    {
+      "key": "lower",
+      "title": {
+        "sr": "Lower",
+        "en": "Lower"
+      },
+      "source_heading": "LOWER",
+      "exercises": [
+        {
+          "source": "1. ZADNJI ČUČANJ NA SMIT MAŠINI 4x6-10",
+          "slug": "smith-squat",
+          "sets": 4,
+          "low": 6,
+          "high": 10,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "2. RUMUNSKO MRTVO DIZANJE BUČICAMA 3x8-12",
+          "slug": "dumbbell-romanian-deadlift",
+          "sets": 3,
+          "low": 8,
+          "high": 12,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "3. GLUTE BRIDGE 3x10-14",
+          "slug": "glute-bridge",
+          "sets": 3,
+          "low": 10,
+          "high": 14,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "4. USKI GOBLET ČUČANJ 3x12-16",
+          "slug": "narrow-goblet-squat",
+          "sets": 3,
+          "low": 12,
+          "high": 16,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "5. SPLIT SQUAT 3x8+8",
+          "slug": "split-squat",
+          "sets": 3,
+          "low": 8,
+          "high": 8,
+          "failure": false,
+          "per_side": true
+        },
+        {
+          "source": "6. ABDUKTOR 2x10-14",
+          "slug": "hip-abduction",
+          "sets": 2,
+          "low": 10,
+          "high": 14,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "7.ADUKTOR 2x10-14",
+          "slug": "hip-adduction",
+          "sets": 2,
+          "low": 10,
+          "high": 14,
+          "failure": false,
+          "per_side": false
+        }
+      ]
+    },
+    {
+      "key": "chest",
+      "title": {
+        "sr": "Grudi",
+        "en": "Chest"
+      },
+      "source_heading": "GRUDI",
+      "exercises": [
+        {
+          "source": "1. POTISAK SA RAVNE KLUPE 4x6-10",
+          "slug": "bench-press",
+          "sets": 4,
+          "low": 6,
+          "high": 10,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "2. RAZVLAČENJE BUČICAMA NA KOSOJ KLUPI 3x8-12",
+          "slug": "incline-dumbbell-fly",
+          "sets": 3,
+          "low": 8,
+          "high": 12,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "3. JEDNORUČNI POTISAK NA MAŠINI 3x10-14",
+          "slug": "single-arm-chest-press-machine",
+          "sets": 3,
+          "low": 10,
+          "high": 14,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "4. PROPADANJA 3x8-12",
+          "slug": "dips",
+          "sets": 3,
+          "low": 8,
+          "high": 12,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "5. SKLEKOVI 4Xotkaz",
+          "slug": "push-up",
+          "sets": 4,
+          "low": null,
+          "high": null,
+          "failure": true,
+          "per_side": false
+        }
+      ]
+    },
+    {
+      "key": "back",
+      "title": {
+        "sr": "Leđa",
+        "en": "Back"
+      },
+      "source_heading": "LEĐA",
+      "exercises": [
+        {
+          "source": "1. ZGIBOVI 4x8-12",
+          "slug": "pull-up",
+          "sets": 4,
+          "low": 8,
+          "high": 12,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "2. LAT MAŠINA USKI HVAT 3x10-12",
+          "slug": "close-grip-pulldown",
+          "sets": 3,
+          "low": 10,
+          "high": 12,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "3. VESLANJE MAŠINA 3x8-12",
+          "slug": "machine-row",
+          "sets": 3,
+          "low": 8,
+          "high": 12,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "4. CHEST SUPPORTED ROW 3x10-12",
+          "slug": "chest-supported-row",
+          "sets": 3,
+          "low": 10,
+          "high": 12,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "5. HIPEREKSTENZIJA 4x8-12",
+          "slug": "back-extension",
+          "sets": 4,
+          "low": 8,
+          "high": 12,
+          "failure": false,
+          "per_side": false
+        }
+      ]
+    },
+    {
+      "key": "shoulders",
+      "title": {
+        "sr": "Ramena",
+        "en": "Shoulders"
+      },
+      "source_heading": "RAMENA",
+      "exercises": [
+        {
+          "source": "1. POTISAK ŠIPKOM IZNAD GLAVE 4x6-10",
+          "slug": "overhead-press",
+          "sets": 4,
+          "low": 6,
+          "high": 10,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "2. LETENJE BUČICAMA SA STRANE 3x10-16",
+          "slug": "lateral-raise",
+          "sets": 3,
+          "low": 10,
+          "high": 16,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "3. LANDMINE 3x8-12",
+          "slug": "landmine-press",
+          "sets": 3,
+          "low": 8,
+          "high": 12,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "4. LETENJE ŠIPKOM ISPRED TELA 3x10-16",
+          "slug": "barbell-front-raise",
+          "sets": 3,
+          "low": 10,
+          "high": 16,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "5. FACEPULL 4x10-14",
+          "slug": "face-pull",
+          "sets": 4,
+          "low": 10,
+          "high": 14,
+          "failure": false,
+          "per_side": false
+        }
+      ]
+    },
+    {
+      "key": "arms",
+      "title": {
+        "sr": "Ruke",
+        "en": "Arms"
+      },
+      "source_heading": "RUKE",
+      "exercises": [
+        {
+          "source": "1. BICEPS PREGIB EZ ŠIPKOM 4x8-12",
+          "slug": "ez-bar-curl",
+          "sets": 4,
+          "low": 8,
+          "high": 12,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "2. CABLE CURL 3x10-14",
+          "slug": "cable-curl",
+          "sets": 3,
+          "low": 10,
+          "high": 14,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "3. KONCENTRACIJSKI PREGIB 3x10-12",
+          "slug": "concentration-curl",
+          "sets": 3,
+          "low": 10,
+          "high": 12,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "4. POTISAK SA ČELA 4x8-12",
+          "slug": "skull-crusher",
+          "sets": 4,
+          "low": 8,
+          "high": 12,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "5. TRICEPS EKSTENZIJA BUČICOM IZNAD GLAVE 3x10-14",
+          "slug": "overhead-triceps-extension",
+          "sets": 3,
+          "low": 10,
+          "high": 14,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "6. TRICEPS KANAP KROS 3x10-12",
+          "slug": "rope-pushdown",
+          "sets": 3,
+          "low": 10,
+          "high": 12,
+          "failure": false,
+          "per_side": false
+        }
+      ]
+    },
+    {
+      "key": "quads-glutes",
+      "title": {
+        "sr": "Prednja loža + gluteus",
+        "en": "Quads + glutes"
+      },
+      "source_heading": "PREDNJA LOŽA+GLUTEUS",
+      "exercises": [
+        {
+          "source": "1. ZADNJI ČUČANJ SA ŠIPKOM 4x6-10",
+          "slug": "back-squat",
+          "sets": 4,
+          "low": 6,
+          "high": 10,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "2. GLUTE BRIDGE 3x10-14",
+          "slug": "glute-bridge",
+          "sets": 3,
+          "low": 10,
+          "high": 14,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "3. NOŽNI POTISAK 3x8-12",
+          "slug": "leg-press",
+          "sets": 3,
+          "low": 8,
+          "high": 12,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "4. SPLIT SQUAT 2x8-12",
+          "slug": "split-squat",
+          "sets": 2,
+          "low": 8,
+          "high": 12,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "5. NOŽNA EKSTENZIJA 3x10-12",
+          "slug": "leg-extension",
+          "sets": 3,
+          "low": 10,
+          "high": 12,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "6. ABDUKTOR 3x10-16",
+          "slug": "hip-abduction",
+          "sets": 3,
+          "low": 10,
+          "high": 16,
+          "failure": false,
+          "per_side": false
+        }
+      ]
+    },
+    {
+      "key": "hamstrings-glutes",
+      "title": {
+        "sr": "Zadnja loža + gluteus",
+        "en": "Hamstrings + glutes"
+      },
+      "source_heading": "ZADNJA LOŽA+GLUTEUS",
+      "exercises": [
+        {
+          "source": "1. SUMO MRTVO DIZANJE 4x6-10",
+          "slug": "sumo-deadlift",
+          "sets": 4,
+          "low": 6,
+          "high": 10,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "2. HIP THRUST 3x10-14",
+          "slug": "hip-thrust",
+          "sets": 3,
+          "low": 10,
+          "high": 14,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "3. NOŽNI POTISAK ŠIROKI STAV 3x8-12",
+          "slug": "wide-stance-leg-press",
+          "sets": 3,
+          "low": 8,
+          "high": 12,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "4. SPLIT SQUAT 2x8-12",
+          "slug": "split-squat",
+          "sets": 2,
+          "low": 8,
+          "high": 12,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "5. NOŽNA FLEKSIJA 3x10-12",
+          "slug": "leg-curl",
+          "sets": 3,
+          "low": 10,
+          "high": 12,
+          "failure": false,
+          "per_side": false
+        },
+        {
+          "source": "6. ABDUKTOR 3x10-16",
+          "slug": "hip-abduction",
+          "sets": 3,
+          "low": 10,
+          "high": 16,
+          "failure": false,
+          "per_side": false
+        }
+      ]
+    }
+  ]
+}

@@ -2503,3 +2503,7 @@ INSTRUCTIONS = {
 from training.data.kal_variants import VARIANTS as KAL_VARIANTS
 
 INSTRUCTIONS.update({v['slug']: {'sr': v['sr'], 'en': v['en']} for v in KAL_VARIANTS})
+
+from training.data.kal_catalog import VARIANTS as KAL_FULL_VARIANTS
+
+INSTRUCTIONS.update({v['slug']: {'sr': v['sr'], 'en': v['en']} for v in KAL_FULL_VARIANTS})

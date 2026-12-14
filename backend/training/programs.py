@@ -4,6 +4,9 @@ New versioned keys deliberately leave all existing imported workouts and history
 Rest and RPE defaults follow the expert's 10 Dec clarification; both remain editable.
 See docs/KAL_PROGRAM_ALIGNMENT.md for exercise mappings and open questions.
 """
+import json
+from pathlib import Path
+
 B, I, A = 'beginner', 'intermediate', 'advanced'
 
 
@@ -17,6 +20,9 @@ MULTI_JOINT = {
     'back-squat', 'smith-squat', 'goblet-squat', 'sumo-goblet-squat', 'leg-press',
     'dumbbell-lunge', 'reverse-lunge', 'split-squat', 'bulgarian-split-squat',
     'deadlift', 'sumo-deadlift', 'romanian-deadlift', 'dumbbell-romanian-deadlift',
+    'good-morning', 'two-arm-dumbbell-row', 'single-arm-chest-press-machine',
+    'machine-shoulder-press', 'arnold-press', 'narrow-goblet-squat',
+    'wide-stance-leg-press', 'landmine-press', 'back-extension',
 }
 SINGLE_JOINT_OR_CORE = {
     'dumbbell-fly', 'high-cable-fly', 'low-cable-fly', 'cable-crossover',
@@ -26,7 +32,8 @@ SINGLE_JOINT_OR_CORE = {
     'ez-bar-curl', 'straight-arm-pulldown', 'leg-extension', 'leg-curl',
     'hip-thrust', 'glute-bridge', 'hip-abduction', 'hip-adduction', 'cable-hip-abduction',
     'smith-calf-raise', 'calf-raise', 'plank', 'crunch', 'lying-leg-raise',
-    'hanging-leg-raise', 'weighted-roman-chair-crunch',
+    'hanging-leg-raise', 'weighted-roman-chair-crunch', 'incline-dumbbell-fly',
+    'barbell-front-raise', 'concentration-curl', 'skull-crusher',
 }
 
 
@@ -128,7 +135,7 @@ PROGRAMS = [
         ],
     },
     {
-        'key': "kal-202612r2-upper-lower-male", 'sex': "male", 'level': "intermediate", 'days': 4,
+        'key': "kal-202612r3-upper-lower-male", 'sex': "male", 'level': "intermediate", 'days': 4,
         'name': {'sr': "Upper/Lower – 4 dana", 'en': "Upper/Lower – 4 days"},
         'description': {'sr': "Dva treninga gornjeg i dva treninga donjeg dela tela.", 'en': "Two upper-body and two lower-body workouts per week."},
         'routines': [
@@ -155,7 +162,7 @@ PROGRAMS = [
                 ex("incline-dumbbell-press", 3, 8, 10),
                 ex("high-cable-fly", 3, 10, 12),
                 ex("weighted-pull-up", 3, 8, 12),
-                ex("dumbbell-row", 3, 8, 12),
+                ex("two-arm-dumbbell-row", 3, 8, 12),
                 ex("lateral-raise", 4, 10, 14),
                 ex("dumbbell-curl", 3, 10, 14),
                 ex("triceps-pushdown", 3, 10, 14),
@@ -283,3 +290,33 @@ PROGRAMS = [
 ]
 
 LEVEL_ORDER = {B: 0, I: 1, A: 2}
+
+
+# Separate standalone catalogue: no inferred sex or experience level.
+# Exact source order, sets, ranges, per-side reps and technical failure.
+STANDALONE_SOURCE = json.loads(
+    (Path(__file__).parent / 'data' / 'kal_workouts.json').read_text(encoding='utf-8')
+)['workouts']
+
+
+def standalone_exercise(workout, row):
+    return ex(
+        row['slug'], row['sets'], row['low'], row['high'],
+        failure=row['failure'],
+        generic_attachment=workout['key'] == 'arms' and row['slug'] == 'cable-curl',
+    )
+
+
+SUGGESTED_WORKOUTS = [
+    {
+        'key': 'kal-202612-standalone-' + workout['key'],
+        'sex': 'all', 'level': 'all', 'days': 1,
+        'name': {'sr': 'Kalov predlog treninga', 'en': 'Kal suggested workout'},
+        'description': {'sr': 'Pojedinačni trening', 'en': 'Standalone workout'},
+        'routines': [{
+            'name': workout['title'],
+            'exercises': [standalone_exercise(workout, row) for row in workout['exercises']],
+        }],
+    }
+    for workout in STANDALONE_SOURCE
+]

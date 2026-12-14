@@ -7,7 +7,7 @@ import { FormError } from '../../components/ui'
 import { errorMessage } from '../../lib/api'
 import type { Routine } from './api'
 import type { Program } from './programs'
-import { useAddSuggested, useOwnCopies, usePrograms } from './usePrograms'
+import { useAddSuggested, useOwnCopies, usePrograms, useSuggestedWorkouts } from './usePrograms'
 
 const row = 'flex min-h-14 w-full flex-col justify-center rounded-xl bg-card px-3 py-2 text-left ring-1 ring-line active:bg-brand-soft disabled:opacity-50'
 
@@ -27,13 +27,14 @@ export function AddWorkoutSheet({ day, routines, except, returnTo, saving, error
 }) {
   const { t } = useTranslation()
   const programs = usePrograms()
+  const standalone = useSuggestedWorkouts()
   const add = useAddSuggested()
-  const ownCopy = useOwnCopies(routines)
+  const catalog = [...(standalone.data ?? []), ...(programs.data ?? [])]
+  const ownCopy = useOwnCopies(routines, catalog)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState<string | null>(null)
   const [showAll, setShowAll] = useState(false)
-  const recommended = programs.data?.filter((p) => p.recommended) ?? []
-  const shown = showAll || !recommended.length ? programs.data ?? [] : recommended
+  const shown = [...(standalone.data ?? []), ...(showAll ? programs.data ?? [] : [])]
   // A suggestion added before is already in the first list.
   const suggestions = shown.flatMap((program) => program.routines.map((routine, index) => ({ program, routine, index })))
     .filter(({ program, index }) => !ownCopy(program, index))
@@ -70,8 +71,10 @@ export function AddWorkoutSheet({ day, routines, except, returnTo, saving, error
             <span className="text-sm text-muted">{program.name} · {t('training.exercises', { count: routine.exercises.length })}</span>
           </button>
         ))}
-        {recommended.length > 0 && !showAll && (
-          <button type="button" onClick={() => setShowAll(true)} className="min-h-11 rounded-xl text-sm font-semibold text-brand-dark active:bg-brand-soft">{t('trainingHub.showAllWorkouts')}</button>
+        {standalone.isLoading && <p className="text-sm text-muted">{t('common.loading')}</p>}
+        {standalone.isError && <p className="text-sm text-danger">{t('training.loadFailed')}</p>}
+        {!showAll && (
+          <button type="button" onClick={() => setShowAll(true)} className="min-h-11 rounded-xl text-sm font-semibold text-brand-dark active:bg-brand-soft">{t('trainingHub.showProgramWorkouts')}</button>
         )}
         <Link to="/trening/rutine/nova" state={{ from: returnTo }} className="app-button mt-2 flex min-h-12 items-center justify-center bg-brand font-semibold text-white">+ {t('myProgram.createWorkout')}</Link>
       </div>

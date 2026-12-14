@@ -9,6 +9,7 @@ import { formatDecimal, toISODate } from '../../lib/format'
 import { uuid } from '../../lib/uuid'
 import { useDebounced } from '../../lib/useDebounced'
 import { useFoods, type Food } from '../nutrition/api'
+import { FoodCategories } from '../nutrition/FoodCategories'
 import { MacroLine } from '../nutrition/MacroLine'
 import { useDeleteSavedMeal, useSavedMeals, type SavedMeal } from './api'
 import { mealLabel, mealSettings } from './meals'
@@ -25,8 +26,10 @@ export function AddEntryPage() {
   const date = params.get('datum') ?? toISODate(new Date())
   const meal = (MEALS.includes(params.get('obrok') as MealKey) ? params.get('obrok') : 'snack') as MealKey
   const [q, setQ] = useState('')
+  const [category, setCategory] = useState('')
   const search = useDebounced(q)
-  const results = useFoods(search)
+  const browsing = Boolean(search || category)
+  const results = useFoods(search, category)
   const recent = useRecentFoods(me?.id)
   const savedMeals = useSavedMeals()
   const deleteSaved = useDeleteSavedMeal()
@@ -110,7 +113,7 @@ export function AddEntryPage() {
     if (window.confirm(t('diary.deleteSavedMealConfirm', { name: saved.name }))) deleteSaved.mutate(saved.id)
   }
 
-  const list = search ? results.data : recent
+  const list = browsing ? results.data : recent
   return (
     <div className="min-h-full pb-10">
       <ScreenHeader title={t('diary.addTitle', { meal: label })} onBack={() => navigate(-1)} />
@@ -123,7 +126,8 @@ export function AddEntryPage() {
           aria-label={t('nutrition.searchAria')}
           className="min-h-12 w-full rounded-xl border border-line bg-card px-4 text-base outline-none focus:border-brand"
         />
-        {!search && (
+        <FoodCategories value={category} onChange={setCategory} />
+        {!browsing && (
           <div className="grid grid-cols-2 gap-2">
             <Link to={`${newFoodLink('')}&skeniraj=1`} className="flex min-h-12 items-center justify-center rounded-xl bg-brand-soft px-2 text-center text-sm font-semibold text-brand-dark">{t('diary.scanPackage')}</Link>
             <Link to={newFoodLink('')} className="flex min-h-12 items-center justify-center rounded-xl bg-card px-2 text-center text-sm font-semibold ring-1 ring-line">{t('diary.newFood')}</Link>
@@ -131,7 +135,7 @@ export function AddEntryPage() {
           </div>
         )}
 
-        {!search && !!savedMeals.data?.length && (
+        {!browsing && !!savedMeals.data?.length && (
           <>
             <h2 className="mt-2 text-lg font-semibold">{t('diary.savedMeals')}</h2>
             <ul className="flex flex-col rounded-2xl bg-card shadow-sm ring-1 ring-line/60">
@@ -156,13 +160,13 @@ export function AddEntryPage() {
             </ul>
           </>
         )}
-        {!search && <FormError message={addMealError ?? (deleteSaved.error ? errorMessage(deleteSaved.error) : null)} />}
-        {!search && savedMeals.isError && <p className="text-sm text-muted">{t('diary.savedMealsOffline')}</p>}
+        {!browsing && <FormError message={addMealError ?? (deleteSaved.error ? errorMessage(deleteSaved.error) : null)} />}
+        {!browsing && savedMeals.isError && <p className="text-sm text-muted">{t('diary.savedMealsOffline')}</p>}
 
-        {!search && <h2 className="mt-2 text-lg font-semibold">{t('diary.recent')}</h2>}
-        {!search && recent?.length === 0 && <p className="text-muted">{t('diary.noRecent')}</p>}
-        {search && results.isError && <p className="text-sm text-muted">{t('diary.offlineSearch')}</p>}
-        {search && results.data?.length === 0 && (
+        {!browsing && <h2 className="mt-2 text-lg font-semibold">{t('diary.recent')}</h2>}
+        {!browsing && recent?.length === 0 && <p className="text-muted">{t('diary.noRecent')}</p>}
+        {browsing && results.isError && <p className="text-sm text-muted">{t('diary.offlineSearch')}</p>}
+        {browsing && results.data?.length === 0 && (
           // Nothing found: offer to add it to the food database, with the typed name.
           <div className="flex flex-col gap-2 rounded-2xl bg-card p-4 shadow-sm ring-1 ring-line/60">
             <p className="font-semibold">{t('diary.notFoundTitle', { q: search })}</p>
@@ -192,7 +196,7 @@ export function AddEntryPage() {
                     {t('nutrition.per100')}
                   </span>
                 </button>
-                {!search && recentGrams(food) !== null && (
+                {!browsing && recentGrams(food) !== null && (
                   <button type="button" disabled={addingMeal} onClick={() => void repeatPortion(food)}
                     aria-label={t('diary.repeatPortionAria', { name: food.name, grams: formatDecimal(recentGrams(food)!) })}
                     className="mr-2 min-h-11 shrink-0 rounded-xl bg-brand-soft px-3 py-2 text-sm font-semibold text-brand-dark disabled:opacity-50">
@@ -203,14 +207,14 @@ export function AddEntryPage() {
             ))}
           </ul>
         )}
-        {search && !!results.data?.length && (
+        {browsing && !!results.data?.length && (
           <Link to={newFoodLink(search)} className="flex min-h-12 items-center justify-center rounded-xl text-sm font-semibold text-brand-dark active:bg-brand-soft">
             {t('diary.notInList', { name: search })}
           </Link>
         )}
 
         {/* Keep manual entry reachable when searching, too. */}
-        {search && <Link
+        {browsing && <Link
           to={`/ishrana/rucni?datum=${date}&obrok=${meal}`}
           replace
           className="mt-2 flex min-h-11 flex-col items-center justify-center rounded-xl px-4 py-2 text-center text-sm text-muted ring-1 ring-line active:bg-line"
