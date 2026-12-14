@@ -17,6 +17,12 @@ const UNITS = /\b(x|kg|g|gr|ml|dl|l|s|sek|sec|min|rpe|rir|kom|komad|komada|do|ot
 /** "4x8", "150g", "80 kg": how much, without saying of what. */
 export const isAmount = (text: string): boolean => /\d/.test(text) && !/[a-z]/.test(plain(text).replace(/\d+/g, ' ').replace(UNITS, ' '))
 
+/** An amount with the name it belongs to, from the other fields of its row: the nearest one on its left, else on its right. */
+export function withName(text: string, row: string[], at: number): string {
+  const name = isAmount(text) && [...row.slice(0, at).reverse(), ...row.slice(at + 1)].find((c) => /\p{L}{2}/u.test(c) && !isAmount(c))
+  return name ? `${linesOf(name).join(' ')}: ${text}` : text
+}
+
 /** "Benč | 4x8 | 80kg" without headings is one line: amounts join the name on their left, line by line. */
 export function joinAmounts(row: string[]): string[] {
   const joined: string[] = []

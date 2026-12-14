@@ -39,9 +39,9 @@ function gutters(lines: SeenWord[][], space: number): number[] {
 
 /**
  * A picture without drawn lines: a table when its columns are kept apart by empty strips, otherwise
- * lines of text. `write` makes the text of a line or of a field. Lines close to each other are one field of a table; a larger gap starts the next row.
+ * lines of text. `write` makes the text of a line, or of a field: then it also gets its whole row as it was seen. Lines close to each other are one field of a table; a larger gap starts the next row.
  */
-export function layout(words: SeenWord[], isHeading: (cells: string[]) => boolean = () => false, write = (line: SeenWord[]) => line.map((w) => w.text).join(' ')): Block[] {
+export function layout(words: SeenWord[], isHeading: (cells: string[]) => boolean = () => false, write: (line: SeenWord[], row?: string[], at?: number) => string = asSeen): Block[] {
   const real = (w: SeenWord) => /[\p{L}\p{N}]/u.test(w.text)
   const lines = wordLines(words.filter(real))
   if (!lines.length) return []
@@ -71,7 +71,7 @@ export function layout(words: SeenWord[], isHeading: (cells: string[]) => boolea
   if (!best || best.to - best.from < lines.length * 0.5) return asText(lines)
   const { from, to, at } = best
   const part = lines.slice(from, to)
-  const cells = part.map((line) => [...at, Infinity].map((end, i) => line.filter((w) => middleX(w) < end && middleX(w) > (at[i - 1] ?? -Infinity)))).map((line) => line.map((cell) => (cell.length ? write(cell) : '')))
+  const cells = part.map((line) => [...at, Infinity].map((end, i) => line.filter((w) => middleX(w) < end && middleX(w) > (at[i - 1] ?? -Infinity)))).map((line) => { const row = line.map(asSeen); return line.map((cell, k) => (cell.length ? write(cell, row, k) : '')) })
   const tops = part.map((l) => median(l.map((w) => middle(w.box))))
   // The usual step from line to line inside a field: among the smaller ones.
   const steps = tops.slice(1).map((t, i) => t - tops[i]).sort((a, b) => a - b)
@@ -88,6 +88,17 @@ export function layout(words: SeenWord[], isHeading: (cells: string[]) => boolea
   // Days, meals or workouts down the side: each of them begins a row, and lines without one belong to it.
   const isName = (cell: string) => !!cell && (isTrainingName(cell) || mealLabel(cell) !== null)
   const side = cells.filter((c) => isName(c[0])).length >= 2
+  // In a list a long name goes on in the line below: closer to it than the next row, or with a small letter.
+  const head = cells.findIndex(isHeading), list = amounts || head >= 0
+  const full = cells.map((c, i) => i > head && c.some(isAmount))
+  const step = median(tops.slice(1).map((t, i) => t - tops[i]).filter((_, i) => full[i + 1]))
+  const capital = cells.filter((c, i) => full[i] && /^\p{Lu}/u.test(c.find((x) => /^\p{L}{2}/u.test(x)) ?? '')).length > full.filter(Boolean).length / 2
+  const goesOn = (line: string[], i: number): boolean => {
+    if (!list || i - 1 <= head || full[i] || !rows[rows.length - 1].some(isAmount)) return false
+    if (!line.every((c, k) => !c || (rows[rows.length - 1][k] && !isAmount(rows[rows.length - 1][k])))) return false
+    const gap = tops[i] - tops[i - 1]
+    return gap < step * 0.8 || (capital && gap < step * 1.2 && line.every((c) => !c || /^[\p{Ll}(]/u.test(c)))
+  }
   const begins = (line: string[], i: number): boolean => {
     if (listed || i === 0) return true
     const gap = tops[i] - tops[i - 1] > pitch * 1.5
@@ -96,10 +107,12 @@ export function layout(words: SeenWord[], isHeading: (cells: string[]) => boolea
   }
   const rows: string[][] = []
   cells.forEach((line, i) => {
-    if (begins(line, i)) rows.push([...line])
+    if (goesOn(line, i)) rows[rows.length - 1] = rows[rows.length - 1].map((c, k) => [c, line[k]].filter(Boolean).join(' '))
+    else if (begins(line, i)) rows.push([...line])
     else rows[rows.length - 1] = rows[rows.length - 1].map((c, k) => [c, line[k]].filter(Boolean).join('\n'))
   })
   return [...asText(lines.slice(0, from)), { kind: 'table', rows }, ...asText(lines.slice(to))]
 }
 
+const asSeen = (line: SeenWord[]) => line.map((w) => w.text).join(' ')
 const middleX = (w: SeenWord) => w.box.x + w.box.width / 2

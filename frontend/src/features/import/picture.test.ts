@@ -105,6 +105,21 @@ it('names on the left and aligned sets on the right are one list, also without h
   expect(readNutrition(layout(foods))[0].meals.map((m) => [m.name, ...m.foods.map((f) => [f.name, f.grams ?? f.count])])).toEqual([['Ručak', ['Piletina', 150], ['Pirinač', 80], ['Jaja', 2]]])
 })
 
+it('a long name that goes on in the line below stays one name', () => {
+  const list = (ys: number[], ...rows: string[][]) => layout(rows.flatMap((r, i) => r.flatMap((t, k) => (t ? [word(t, 10 + k * 250, ys[i])] : []))), (c) => c.includes('Serije') || c.includes('Količina'))
+  const names = (blocks: ReturnType<typeof layout>) => readTraining(blocks).map((w) => [w.name, ...w.exercises.map((e) => `${e.name} ${e.sets}x${e.reps?.[0]}`)])
+  const head = ['Vežba', 'Serije', 'Ponavljanja']
+  // Evenly spaced: a small letter says it.
+  expect(names(list([10, 40, 70, 100, 130], head, ['Bugarski', '4', '10'], ['iskorak', '', ''], ['Benč', '3', '8'], ['Lat', '3', '12']))).toEqual([['', 'Bugarski iskorak 4x10', 'Benč 3x8', 'Lat 3x12']])
+  // With more room between the rows, and without headings.
+  expect(names(list([10, 60, 85, 135, 185], head, ['Potisak', '4', '10'], ['Arnold', '', ''], ['Benč', '3', '8'], ['Lat', '3', '12']))).toEqual([['', 'Potisak Arnold 4x10', 'Benč 3x8', 'Lat 3x12']])
+  expect(names(list([10, 40, 70, 100], ['Bugarski', '4x10'], ['iskorak', ''], ['Benč', '3x8'], ['Lat', '3x12']))).toEqual([['', 'Bugarski iskorak 4x10', 'Benč 3x8', 'Lat 3x12']])
+  // A workout between the exercises is not a part of the one above it.
+  expect(names(list([10, 40, 70, 100, 130], head, ['Benč', '3', '8'], ['Leđa', '', ''], ['Lat', '3', '12'], ['Zgibovi', '4', '8']))).toEqual([['', 'Benč 3x8'], ['Leđa', 'Lat 3x12', 'Zgibovi 4x8']])
+  const foods = list([10, 40, 70, 100, 130], ['Količina', 'Namirnica'], ['150g', 'Pileći'], ['', 'file'], ['80g', 'Pirinač'], ['', 'Salata'])
+  expect(readNutrition(foods)[0].meals.flatMap((m) => m.foods.map((f) => f.name))).toEqual(['Pileći file', 'Pirinač', 'Salata'])
+})
+
 it('a sign between two words stays, a speck alone does not', () => {
   const sign = (text: string, x: number, y: number): SeenWord => ({ text, confidence: 90, box: { x, y, width: 10, height: 10 } })
   expect(layout([word('200ml', 10, 10), word('mleka', 70, 10), sign('+', 130, 15), word('voda', 150, 10), sign('—', 400, 15), sign('|', 60, 14), word('Benč', 10, 50), word('3x8', 60, 50), sign('-', 94, 55), word('10', 110, 50), sign('+', 300, 200)]))
@@ -122,4 +137,14 @@ it('each field is read on its own, and unsure numbers say what they belong to', 
   const answers = ['Push', 'Vežba', 'Kg', 'Benč', '80']
   const read = await pictureBlocks(image, async () => { const text = answers.shift()!; return [word(text, 0, 0, text === '80' ? 55 : 95)] })
   expect(read).toEqual({ blocks: [{ kind: 'text', text: 'Push' }, { kind: 'table', rows: [['Vežba', 'Kg'], ['Benč', '80']] }], doubtful: ['Benč: 80'] })
+  // The name can also stand on the right of its amount, with lines around them or without.
+  const amounts = ['Količina', 'Namirnica', '80', 'Piletina']
+  const drawn = table([50, 250, 450], [60, 120, 180])
+  for (const [x, y] of [[80, 85], [280, 85], [80, 145], [280, 145]]) drawn.fill(x, y, 40, 14)
+  const left = [...amounts]
+  expect((await pictureBlocks(drawn.image, async () => { const text = left.shift()!; return [word(text, 0, 0, text === '80' ? 55 : 95)] })).doubtful).toEqual(['Piletina: 80'])
+  const plain = canvas(600, 200)
+  plain.fill(10, 10, 40, 14)
+  const seen = [...amounts, '150g', 'Pirinač'].map((t, i) => word(t, 10 + (i % 2) * 250, 10 + Math.floor(i / 2) * 30, t === '80' ? 55 : 95))
+  expect((await pictureBlocks(plain.image, async () => seen)).doubtful).toEqual(['Piletina: 80'])
 })
