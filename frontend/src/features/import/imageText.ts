@@ -44,5 +44,6 @@ export function repairHeading(line: string): string {
 /** One line as it was most likely written; '' for a speck that was taken for letters. */
 export function repair(line: string): string {
   const text = repairHeading(repairText(line))
-  return /\d|[aeiour]/.test(plain(text)) || /^(kg|km)$/i.test(text) ? text : ''
+  // A piece of a line is read as one letter, again and again: "LL". "Fly" and "GHD" are names.
+  return /\d|[aeiour]/.test(plain(text)) || new Set(plain(text).replace(/ /g, '')).size > 1 ? text : ''
 }
