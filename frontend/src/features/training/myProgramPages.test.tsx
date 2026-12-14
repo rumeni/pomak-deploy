@@ -86,6 +86,8 @@ async function tap(text: string) {
   await settle()
 }
 
+const values = () => [...document.querySelectorAll<HTMLInputElement>('[role=dialog] input')].map((i) => i.value)
+
 beforeAll(async () => { await i18n.changeLanguage('sr') })
 beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -116,11 +118,12 @@ describe('My program', () => {
     expect(path()).toBe('/trening/program/nedelja/2')
 
     await tap('+ Dodaj izmenu')
-    await tap('Povećaj: Ponavljanja')
-    await tap('Povećaj: Ponavljanja')
-    expect(document.body.textContent).toContain('3 × 10 · 50 kg → 3 × 12 · 50 kg')
+    expect(values()).toEqual(['10', '50', '3', '']) // as in week 1
+    await tap('Povećaj: Potisak, rep')
+    await tap('Povećaj: Potisak, rep')
+    expect(values()).toEqual(['12', '50', '3', ''])
     await tap('Sačuvaj')
-    expect(server.program?.weeks[1].changes).toEqual([{ exercise_id: 'bench', scope: 'onward', reps: 2, weight_kg: '0.00', sets: 0, seconds: 0 }])
+    expect(server.program?.weeks[1].changes).toEqual([{ exercise_id: 'bench', scope: 'onward', reps: 2, weight_kg: '0.00', sets: 0, seconds: 0, rpe: '0.0' }])
     expect(host.textContent).toContain('Potisak: +2 pon.')
 
     await tap('Upper')
@@ -197,11 +200,38 @@ describe('changes', () => {
     expect(path()).toBe('/trening/program/nedelja/3')
   })
 
+  it('a workout of the week opens into its exercises, and every number can be stepped or typed', async () => {
+    const lower: Routine = { ...upper, id: 'lower', name: 'Lower', exercises: [...upper.exercises, { ...upper.exercises[0], exercise: { ...bench, id: 'squat', name: 'Čučanj' }, sets: [{ ...set, rpe: '7.5' }] }] }
+    server.routines = [upper, lower]
+    server.program!.weeks[2].days.push({ weekday: 3, routine_id: 'lower' })
+    await open('/trening/program/nedelja/3')
+    await tap('+ Dodaj izmenu')
+    expect(values()).toEqual([]) // closed until a workout is tapped
+    await act(async () => { [...document.querySelectorAll<HTMLElement>('[role=dialog] [aria-expanded]')].find((b) => b.textContent!.startsWith('Lower'))!.click() })
+    expect(values()).toEqual(['12', '50', '3', '', '10', '50', '1', '7,5'])
+    expect(document.body.textContent).toContain('Menja se zajedno i u treningu: Upper')
+    await tap('Povećaj: Čučanj, kg')
+    await tap('Povećaj: Čučanj, set')
+    await tap('Povećaj: Čučanj, RPE')
+    const weight = document.querySelector<HTMLInputElement>('[aria-label="Potisak: kg"]')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(weight, '57,5')
+      weight.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    expect(values()).toEqual(['12', '57,5', '3', '', '10', '50,5', '2', '8,5'])
+    await tap('Sačuvaj')
+    expect(server.program?.weeks[2].changes).toEqual([
+      { exercise_id: 'squat', scope: 'onward', reps: 0, weight_kg: '0.50', sets: 1, seconds: 0, rpe: '1.0' },
+      { exercise_id: 'bench', scope: 'onward', reps: 0, weight_kg: '7.50', sets: 0, seconds: 0, rpe: '0.0' },
+    ])
+    expect(host.textContent).toContain('Čučanj: +1 ser. · +0,5 kg · +1 RPE')
+  })
+
   it('shows why a save was refused and keeps the sheet open', async () => {
     server.fail = true
     await open('/trening/program/nedelja/3')
     await tap('+ Dodaj izmenu')
-    await tap('Povećaj: Težina (kg)')
+    await tap('Povećaj: Potisak, kg')
     await tap('Sačuvaj')
     expect(document.querySelector('[role=dialog]')?.textContent).toContain('Program je promenjen na drugom uređaju.')
     expect(server.puts).toBe(0)

@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import type { Exercise, Routine, RoutineSet } from './api'
 import {
-  addWeek, changeTotals, describeAmounts, describeSets, newProgram, programStatus, programToday, removeWeek, routineInWeek, setChange, setDay,
-  spreadOverWeek, weekExercises, type MyProgram, type ProgramChange,
+  addWeek, applyEdits, changeTotals, describeAmounts, describeSets, editValue, newProgram, plannedRange, programStatus, programToday, removeWeek, routineInWeek, setChange, setDay,
+  spreadOverWeek, stepped, weekExercises, type MyProgram, type ProgramChange,
 } from './myProgram'
 
 const set = (extra: Partial<RoutineSet> = {}): RoutineSet => ({ set_type: 'working', reps_min: 10, reps_max: 10, weight_kg: '50.00', duration_seconds: null, distance_m: null, rpe: null, ...extra })
@@ -11,7 +11,7 @@ const exercise = (id: string, extra: Partial<Exercise> = {}): Exercise => ({ id,
 const routine = (id: string, items: Routine['exercises']): Routine => ({ id, name: id, notes: '', exercises: items, created_at: '', updated_at: '' })
 const item = (id: string, sets: RoutineSet[], extra: Partial<Exercise> = {}) => ({ exercise: exercise(id, extra), rest_seconds: 90, notes: '', sets })
 const change = (extra: Partial<ProgramChange>): ProgramChange => ({ exercise_id: 'bench', scope: 'onward', reps: 0, weight_kg: '0.00', sets: 0, seconds: 0, ...extra })
-const units = { reps: 'pon.', sets: 'ser.', kg: 'kg', seconds: 's' }
+const units = { reps: 'pon.', sets: 'ser.', kg: 'kg', seconds: 's', rpe: 'RPE' }
 
 const upper = routine('upper', [item('bench', [set({ set_type: 'warmup', weight_kg: '20.00' }), set(), set(), set()]), item('row', [set({ weight_kg: '40.00' })])])
 const program = (...weeks: ProgramChange[][]): MyProgram => ({
@@ -120,6 +120,52 @@ describe('editing', () => {
     expect(spreadOverWeek([], 4)).toEqual([])
   })
   it('describes a change', () => {
-    expect(describeAmounts(change({ reps: -4, weight_kg: '2.50' }), units)).toBe('−4 pon. · +2,5 kg')
+    expect(describeAmounts(change({ reps: -4, weight_kg: '2.50', rpe: '1.0' }), units)).toBe('−4 pon. · +2,5 kg · +1 RPE')
+  })
+})
+
+describe('the table of a week\'s numbers', () => {
+  const [item0] = upper.exercises
+  const inWeek = (p: MyProgram, week: number) => routineInWeek(upper, p.weeks, week).exercises[0]
+
+  it('steps by 1, kilograms by 0.5, and stops at the limits', () => {
+    expect((['reps', 'weight', 'sets'] as const).map((f) => [stepped(item0, f, 1), stepped(item0, f, -1)])).toEqual([[11, 9], [50.5, 49.5], [4, 2]])
+    const light = item('x', [set({ weight_kg: '0.00', reps_min: 1, reps_max: 1, rpe: '10.0' })])
+    expect([stepped(light, 'weight', -1), stepped(light, 'reps', -1), stepped(light, 'sets', -1), stepped(light, 'rpe', 1)]).toEqual([null, null, null, null])
+    const open = item('x', [set({ weight_kg: null })])
+    expect([stepped(open, 'weight', 1), stepped(open, 'rpe', 1), stepped(open, 'rpe', -1)]).toEqual([0.5, 6, null])
+  })
+
+  it('stores the typed number as the difference, on top of the weeks before, in one change', () => {
+    const p = program([], [change({ reps: 2 })], [change({ exercise_id: null, reps: 1 })])
+    const edits = editValue(p, 3, item0, editValue(p, 3, item0, {}, 'reps', 8), 'weight', 52.5)
+    const next = applyEdits(p, 3, edits, 'onward')
+    expect(describeSets(inWeek(next, 3), units)).toBe('3 × 8 · 52,5 kg')
+    expect(next.weeks[2].changes[1]).toEqual({ exercise_id: 'bench', scope: 'onward', reps: -5, weight_kg: '2.50', sets: 0, seconds: 0, rpe: '0.0' })
+    expect(next.weeks[1]).toBe(p.weeks[1])
+    // Another edit joins the same change; back to where it was, the change is gone.
+    const back = applyEdits(next, 3, editValue(next, 3, item0, editValue(next, 3, item0, {}, 'reps', 13), 'weight', 50), 'onward')
+    expect(back.weeks).toEqual(p.weeks)
+    // With another duration it is a change of its own.
+    expect(applyEdits(next, 3, editValue(next, 3, item0, {}, 'sets', 2), 'once').weeks[2].changes).toHaveLength(3)
+  })
+
+  it('fills in a value that the plan left open, only for that exercise', () => {
+    const open = routine('open', [item('bench', [set({ weight_kg: null }), set({ weight_kg: null })])])
+    const p = program([], [], [])
+    const edits = editValue(p, 2, open.exercises[0], editValue(p, 2, open.exercises[0], {}, 'weight', 20), 'rpe', 7)
+    const next = applyEdits(p, 2, edits, 'onward')
+    const text = (q: MyProgram, week: number) => describeSets(routineInWeek(open, q.weeks, week).exercises[0], units)
+    expect([1, 2, 3].map((w) => text(next, w))).toEqual(['2 × 10', '2 × 10 · 20 kg @ 7', '2 × 10 · 20 kg @ 7'])
+    expect(text(applyEdits(next, 3, editValue(next, 3, open.exercises[0], {}, 'weight', 22.5), 'onward'), 3)).toBe('2 × 10 · 22,5 kg @ 7')
+    expect(text(program([], [change({ exercise_id: null, weight_kg: '2.50' })]), 2)).toBe('2 × 10')
+  })
+
+  it('moves sets that differ together', () => {
+    const pyramid = routine('p', [item('bench', [set({ weight_kg: '50.00' }), set({ weight_kg: '60.00' })])])
+    expect(plannedRange(pyramid.exercises[0], 'weight')).toEqual({ low: 50, high: 60 })
+    const p = program([], [])
+    const next = applyEdits(p, 2, editValue(p, 2, pyramid.exercises[0], {}, 'weight', 50.5), 'onward')
+    expect(routineInWeek(pyramid, next.weeks, 2).exercises[0].sets.map((s) => s.weight_kg)).toEqual(['50.50', '60.50'])
   })
 })

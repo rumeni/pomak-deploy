@@ -144,7 +144,7 @@ def collect(user) -> dict:
             {
                 'name': p.name, 'starts_on': p.starts_on, 'weeks': p.weeks,
                 'days': list(p.days.values('week', 'weekday', 'routine__name')),
-                'changes': list(p.changes.values('week', 'exercise__name', 'scope', 'reps', 'weight_kg', 'sets', 'seconds')),
+                'changes': list(p.changes.values('week', 'exercise__name', 'scope', 'reps', 'weight_kg', 'sets', 'seconds', 'rpe')),
             }
             for p in TrainingProgram.objects.filter(owner=user)
         ],

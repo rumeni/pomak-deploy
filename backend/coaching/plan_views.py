@@ -116,7 +116,8 @@ def template_weeks(template, days):
         if day.routine.archived_at is None:
             weeks[day.week - 1]['days'].append({'weekday': day.weekday, 'routine_id': str(day.routine_id)})
     for change in template.changes:
-        weeks[change['week'] - 1]['changes'].append({key: value for key, value in change.items() if key != 'week'})
+        # Saved before RPE could change: no change of it.
+        weeks[change['week'] - 1]['changes'].append({'rpe': '0.0', **{key: value for key, value in change.items() if key != 'week'}})
     for _week in range(template.program_weeks, template.weeks or 0):
         weeks.append({'days': weeks[template.program_weeks - 1]['days'], 'changes': []})
     return weeks
@@ -155,7 +156,8 @@ def write_template(request, template, data):
         template.program_weeks = len(weeks)
         template.changes = [
             {'week': number, 'exercise_id': str(c['exercise_id'].pk) if c['exercise_id'] else None, 'scope': c['scope'],
-             'reps': c['reps'], 'weight_kg': f"{c['weight_kg']:.2f}", 'sets': c['sets'], 'seconds': c['seconds']}
+             'reps': c['reps'], 'weight_kg': f"{c['weight_kg']:.2f}", 'sets': c['sets'], 'seconds': c['seconds'],
+             'rpe': f"{c['rpe']:.1f}"}
             for number, week in enumerate(weeks, start=1) for c in week['changes']
         ]
         days = [(number, d['weekday'], d['routine_id']) for number, week in enumerate(weeks, start=1) for d in week['days']]
@@ -172,7 +174,7 @@ def requested_weeks(weeks) -> list[dict]:
         'days': sorted(({'weekday': d['weekday'], 'routine_id': str(d['routine_id'].pk)} for d in week['days']), key=lambda d: d['weekday']),
         'changes': [{
             'exercise_id': str(c['exercise_id'].pk) if c['exercise_id'] else None, 'scope': c['scope'], 'reps': c['reps'],
-            'weight_kg': f"{c['weight_kg']:.2f}", 'sets': c['sets'], 'seconds': c['seconds'],
+            'weight_kg': f"{c['weight_kg']:.2f}", 'sets': c['sets'], 'seconds': c['seconds'], 'rpe': f"{c['rpe']:.1f}",
         } for c in week['changes']],
     } for week in weeks]
 

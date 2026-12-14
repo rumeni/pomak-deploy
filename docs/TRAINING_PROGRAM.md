@@ -10,14 +10,17 @@ započinje sa kartice Danas.
 
 - Program ima naziv, ponedeljak kad počinje i 1–52 nedelje. Svaka nedelja ima trening ili odmor za svaki dan.
 - **Nedelja 1 je početni plan.** Serije, ponavljanja i težine upisuju se u samom treningu.
-- Od nedelje 2 upisuje se samo **šta se menja**: vežba (ili sve vežbe), ponavljanja, kilogrami, serije, sekunde.
+- Od nedelje 2 upisuje se samo **šta se menja**: vežba (ili sve vežbe), ponavljanja, kilogrami, serije, sekunde, RPE.
+  - „Dodaj izmenu“ otvara treninge te nedelje. Dodir na trening otvara njegove vežbe sa poljima rep, kg, set i RPE, u kojima su
+    trenutne vrednosti. Dugmad + i − menjaju za 1, a kilograme za 0,5; broj može i da se ukuca. Čuva se samo razlika.
+  - Izmena pripada vežbi: ako je ista vežba u dva treninga te nedelje, menja se u oba, i ekran to piše.
   - *Od ove nedelje nadalje*: promena ostaje.
   - *Svake nedelje iznova*: dodaje se ponovo svake nedelje.
   - *Samo ove nedelje*: sledeće nedelje se vraća kako je bilo.
 - Izmene se sabiraju. Primer: 3 × 10 sa 50 kg; nedelja 2: +2 ponavljanja → 3 × 12 sa 50 kg; nedelja 3: −4 ponavljanja i
   +2,5 kg → 3 × 8 sa 52,5 kg.
-- Menjaju se samo radne serije. Granice: bar 1 serija, 1 ponavljanje i 0 kg, najviše 20 serija po vežbi.
-- Vežba bez upisane težine nema na šta da doda kilograme; ekran to kaže.
+- Menjaju se samo radne serije. Granice: bar 1 serija, 1 ponavljanje, 0 kg i RPE 1, najviše 20 serija po vežbi i RPE 10.
+- Vrednost koja u planu nije upisana (kilaža, RPE) popunjava se izmenom te vežbe; izmena za „sve vežbe“ je ne dira.
 - **Posle poslednje nedelje ona se ponavlja** dok se ne doda nova. Program od jedne nedelje je zato isto što i raniji „Moj
   raspored“. Nedelja dodata dok se poslednja ponavlja počinje narednog ponedeljka.
 
@@ -35,7 +38,7 @@ započinje sa kartice Danas.
 Redosled: plan trenera → Moj program (sa brojevima te nedelje) → raniji raspored → sledeći trening. U treningu započetom iz
 programa prvo se nude brojevi iz plana nedelje, a ne rezultat od prošlog puta.
 
-Migracija: `training/0021_my_program` (samo nove tabele).
+Migracije: `training/0021_my_program` (samo nove tabele), `training/0023_program_change_rpe` (nova kolona).
 
 ## Brisanje bez otvaranja treninga
 

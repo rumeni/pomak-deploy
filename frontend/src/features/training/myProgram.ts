@@ -12,6 +12,7 @@ import { bothSides, formatDuration } from './labels'
 
 export const MAX_PROGRAM_WEEKS = 52
 const MAX_SETS = 20
+const round = (value: number) => Math.round(value * 100) / 100
 
 /** `once`: that week only. `onward`: it stays. `weekly`: added again every week from then on. */
 export type ChangeScope = 'once' | 'onward' | 'weekly'
@@ -25,6 +26,8 @@ export interface ProgramChange {
   weight_kg: string
   sets: number
   seconds: number
+  /** Missing on changes from before RPE could change. */
+  rpe?: string
 }
 
 export interface ProgramDay { weekday: Weekday; routine_id: string }
@@ -61,21 +64,24 @@ export function programStatus(program: MyProgram, today: string): { state: 'upco
   return { state: 'repeating', week: program.weeks.length }
 }
 
-type Totals = Record<'reps' | 'weight' | 'sets' | 'seconds', number>
+export type Field = 'reps' | 'weight' | 'sets' | 'seconds' | 'rpe'
+type Totals = Record<Field, number>
+const NOTHING: Totals = { reps: 0, weight: 0, sets: 0, seconds: 0, rpe: 0 }
+const amounts = (c: ProgramChange): Totals => ({ reps: c.reps, weight: Number(c.weight_kg), sets: c.sets, seconds: c.seconds, rpe: Number(c.rpe ?? 0) })
+const FIELDS = Object.keys(NOTHING) as Field[]
+const isNothing = (t: Totals) => FIELDS.every((f) => !t[f])
 
-/** Everything that has changed for an exercise by week `week`, added up. */
-export function changeTotals(weeks: ProgramWeek[], week: number, exerciseId: string): Totals {
-  const total: Totals = { reps: 0, weight: 0, sets: 0, seconds: 0 }
+/** Everything that has changed for an exercise by week `week`, added up. `own`: without changes of every exercise. */
+export function changeTotals(weeks: ProgramWeek[], week: number, exerciseId: string, own = false): Totals {
+  const total = { ...NOTHING }
   weeks.slice(0, week).forEach(({ changes }, index) => {
     const from = index + 1
     for (const c of changes) {
-      if (c.exercise_id !== null && c.exercise_id !== exerciseId) continue
+      if (c.exercise_id === null ? own : c.exercise_id !== exerciseId) continue
       if (c.scope === 'once' && from !== week) continue
       const times = c.scope === 'weekly' ? week - from + 1 : 1
-      total.reps += c.reps * times
-      total.weight += Number(c.weight_kg) * times
-      total.sets += c.sets * times
-      total.seconds += c.seconds * times
+      const amount = amounts(c)
+      for (const f of FIELDS) total[f] = round(total[f] + amount[f] * times)
     }
   })
   return total
@@ -83,16 +89,30 @@ export function changeTotals(weeks: ProgramWeek[], week: number, exerciseId: str
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
 
-function changedExercise(item: RoutineExercise, t: Totals): RoutineExercise {
-  if (!t.reps && !t.weight && !t.sets && !t.seconds) return item
-  const reps = (value: number | null) => (value === null ? null : clamp(value + t.reps, 1, 1000))
-  // Warm-ups stay as they are; a value the plan leaves open has nothing to add to.
+const LIMITS: Record<Field, [number, number]> = { reps: [1, 1000], weight: [0, 1000], sets: [1, MAX_SETS], seconds: [1, 86_400], rpe: [1, 10] }
+
+/**
+ * An exercise with what has changed. Warm-ups stay as they are. A value the plan leaves open has
+ * nothing to add to, but a change made for this very exercise (`own`) sets it.
+ */
+function changedExercise(item: RoutineExercise, t: Totals, own: Totals): RoutineExercise {
+  if (isNothing(t)) return item
+  const change = (field: Field) => {
+    const open = plannedRange(item, field) === null && own[field] > 0 ? own[field] : null
+    return (value: number | null) => {
+      const next = value === null ? open : value + t[field]
+      return next === null ? null : clamp(round(next), ...LIMITS[field])
+    }
+  }
+  const [reps, weight, seconds, rpe] = [change('reps'), change('weight'), change('seconds'), change('rpe')]
+  const number = (value: string | null | undefined) => (value === null || value === undefined ? null : Number(value))
   let sets: RoutineSet[] = item.sets.map((s) => (s.set_type !== 'working' ? s : {
     ...s,
     reps_min: reps(s.reps_min),
     reps_max: reps(s.reps_max),
-    weight_kg: s.weight_kg === null ? null : clamp(Number(s.weight_kg) + t.weight, 0, 1000).toFixed(2),
-    duration_seconds: s.duration_seconds === null ? null : clamp(s.duration_seconds + t.seconds, 1, 86_400),
+    weight_kg: weight(number(s.weight_kg))?.toFixed(2) ?? null,
+    duration_seconds: seconds(s.duration_seconds),
+    rpe: rpe(number(s.rpe))?.toFixed(1) ?? null,
   }))
   const working = sets.filter((s) => s.set_type === 'working')
   if (t.sets > 0 && working.length) {
@@ -107,7 +127,7 @@ function changedExercise(item: RoutineExercise, t: Totals): RoutineExercise {
 
 /** The routine as it is trained in week `week` of the program. */
 export function routineInWeek(routine: Routine, weeks: ProgramWeek[], week: number): Routine {
-  return { ...routine, exercises: routine.exercises.map((item) => changedExercise(item, changeTotals(weeks, week, item.exercise.id))) }
+  return { ...routine, exercises: routine.exercises.map((item) => changedExercise(item, changeTotals(weeks, week, item.exercise.id), changeTotals(weeks, week, item.exercise.id, true))) }
 }
 
 /** Today's workout: null on a rest day, undefined before the program starts or while it has no workouts. */
@@ -162,6 +182,68 @@ export function setChange(program: MyProgram, week: number, change: ProgramChang
   }))
 }
 
+/* ---------- The table of a week's numbers: they are typed as they should be, stored as what changes ---------- */
+
+/** What the working sets of an exercise have now: one number, or from-to when they differ. null: left open. */
+export function plannedRange(item: RoutineExercise, field: Field): { low: number; high: number } | null {
+  const working = item.sets.filter((s) => s.set_type === 'working')
+  if (field === 'sets') return { low: working.length, high: working.length }
+  const key = { weight: 'weight_kg', seconds: 'duration_seconds', rpe: 'rpe' } as const
+  const values = working.flatMap((s) => (field === 'reps' ? [s.reps_min, s.reps_max] : [s[key[field]]]))
+    .flatMap((v) => (v === null || v === undefined ? [] : [Number(v)]))
+  return values.length ? { low: Math.min(...values), high: Math.max(...values) } : null
+}
+
+/** What can change for an exercise, in the order of the table. */
+export function changeableFields({ measurement }: RoutineExercise['exercise']): Field[] {
+  if (measurement === 'duration' || measurement === 'distance_duration') return ['seconds', 'sets', 'rpe']
+  return measurement === 'bodyweight_reps' ? ['reps', 'sets', 'rpe'] : ['reps', 'weight', 'sets', 'rpe']
+}
+
+export const STEPS: Record<Field, number> = { reps: 1, weight: 0.5, sets: 1, seconds: 5, rpe: 1 }
+/** Where a value that was left open starts; RPE means something only for a hard set. */
+const OPEN_START: Partial<Record<Field, number>> = { rpe: 6 }
+
+/** The value after one tap on + (`by` 1) or −; null when it cannot go further that way. */
+export function stepped(item: RoutineExercise, field: Field, by: 1 | -1): number | null {
+  const now = plannedRange(item, field)
+  if (now === null) return by > 0 ? OPEN_START[field] ?? STEPS[field] : null
+  const [min, max] = LIMITS[field]
+  if (by > 0 ? now.high >= max || (field === 'sets' && item.sets.length >= MAX_SETS) : now.low <= min) return null
+  return clamp(round(now.low + by * STEPS[field]), min, max)
+}
+
+/** New numbers for one exercise of the week, by field: how much they differ from what the week has now. */
+export type WeekEdits = Record<string, Partial<Record<Field, number>>>
+
+/** Sets the (lowest) value of an exercise in week `week`. `item` is the exercise as in the starting plan. */
+export function editValue(program: MyProgram, week: number, item: RoutineExercise, edits: WeekEdits, field: Field, value: number): WeekEdits {
+  const id = item.exercise.id
+  const start = plannedRange(item, field)
+  const [min, max] = LIMITS[field]
+  const precise = field === 'weight' ? round(value) : field === 'rpe' ? Math.round(value * 2) / 2 : Math.round(value)
+  const already = changeTotals(program.weeks, week, id, start === null)[field]
+  return { ...edits, [id]: { ...edits[id], [field]: round(clamp(precise, min, max) - (start?.low ?? 0) - already) } }
+}
+
+/** The program with the edits as changes of week `week`, joined with what that week already changes. */
+export function applyEdits(program: MyProgram, week: number, edits: WeekEdits, scope: ChangeScope): MyProgram {
+  return replaceWeek(program, week, (w) => {
+    const changes = [...w.changes]
+    for (const [exerciseId, edit] of Object.entries(edits)) {
+      if (FIELDS.every((f) => !edit[f])) continue
+      const index = changes.findIndex((c) => c.exercise_id === exerciseId && c.scope === scope)
+      const total = index < 0 ? { ...NOTHING } : amounts(changes[index])
+      for (const f of FIELDS) total[f] = round(total[f] + (edit[f] ?? 0))
+      const change: ProgramChange = {
+        exercise_id: exerciseId, scope, reps: total.reps, weight_kg: total.weight.toFixed(2), sets: total.sets, seconds: total.seconds, rpe: total.rpe.toFixed(1),
+      }
+      changes.splice(index < 0 ? changes.length : index, index < 0 ? 0 : 1, ...(isNothing(total) ? [] : [change]))
+    }
+    return { ...w, changes }
+  })
+}
+
 /** The exercises trained in a week, each once, in the order of the days. */
 export function weekExercises(week: ProgramWeek, routines: Routine[]): RoutineExercise[] {
   const seen = new Map<string, RoutineExercise>()
@@ -182,7 +264,7 @@ export function spreadOverWeek(routineIds: string[], daysPerWeek: number): Progr
 
 /* ---------- Texts ---------- */
 
-type Units = { reps: string; sets: string; kg: string; seconds: string }
+type Units = { reps: string; sets: string; kg: string; seconds: string; rpe: string }
 
 /** "3 × 8–10 · 50 kg @ 7,5"; sets that differ are listed one after another. */
 export function describeSets(item: RoutineExercise, units: Pick<Units, 'kg'>): string {
@@ -208,6 +290,6 @@ const signed = (value: number) => `${value > 0 ? '+' : '−'}${formatDecimal(Mat
 
 /** "+2 pon. · +2,5 kg" */
 export function describeAmounts(change: ProgramChange, units: Units): string {
-  const parts: [number, string][] = [[change.sets, units.sets], [change.reps, units.reps], [Number(change.weight_kg), units.kg], [change.seconds, units.seconds]]
+  const parts: [number, string][] = [[change.sets, units.sets], [change.reps, units.reps], [Number(change.weight_kg), units.kg], [change.seconds, units.seconds], [Number(change.rpe ?? 0), units.rpe]]
   return parts.filter(([value]) => value !== 0).map(([value, unit]) => `${signed(value)} ${unit}`).join(' · ')
 }

@@ -5,19 +5,16 @@ import { BottomSheet } from '../../components/BottomSheet'
 import { Button, ChoiceCards, FormError, SelectField } from '../../components/ui'
 import { formatDecimal, parseDecimal } from '../../lib/format'
 import type { Routine } from './api'
-import { describeSets, routineInWeek, SCOPES, setChange, weekExercises, type ChangeScope, type MyProgram, type ProgramChange } from './myProgram'
+import { describeSets, routineInWeek, SCOPES, setChange, STEPS, weekExercises, type ChangeScope, type MyProgram, type ProgramChange } from './myProgram'
 
 const ALL = 'all'
 
-/** What changes from a week on: an exercise (or all), how much, and for how long. Shows the result first. */
-export function ChangeSheet({ program, week, routines, index, exerciseId, saving, error, onSave, onClose }: {
+/** A change already made: how much, for how long, or not at all. New ones are made in the table (WeekNumbersSheet). */
+export function ChangeSheet({ program, week, routines, index, saving, error, onSave, onClose }: {
   program: MyProgram
   week: number
   routines: Routine[]
-  /** The change being edited; a new one without it. */
-  index?: number
-  /** The exercise a new change starts with. */
-  exerciseId?: string
+  index: number
   saving: boolean
   error: string | null
   onSave: (next: MyProgram) => void
@@ -25,12 +22,12 @@ export function ChangeSheet({ program, week, routines, index, exerciseId, saving
 }) {
   const { t } = useTranslation()
   const exercises = weekExercises(program.weeks[week - 1], routines)
-  const initial = index === undefined ? undefined : program.weeks[week - 1].changes[index]
-  const [target, setTarget] = useState(initial ? initial.exercise_id ?? ALL : exerciseId ?? exercises[0]?.exercise.id ?? ALL)
+  const initial = program.weeks[week - 1].changes[index]
+  const [target, setTarget] = useState(initial?.exercise_id ?? ALL)
   const [scope, setScope] = useState<ChangeScope>(initial?.scope ?? 'onward')
   const [values, setValues] = useState({
     reps: showSigned(initial?.reps ?? 0), weight: showSigned(Number(initial?.weight_kg ?? 0)),
-    sets: showSigned(initial?.sets ?? 0), seconds: showSigned(initial?.seconds ?? 0),
+    sets: showSigned(initial?.sets ?? 0), seconds: showSigned(initial?.seconds ?? 0), rpe: showSigned(Number(initial?.rpe ?? 0)),
   })
   const [invalid, setInvalid] = useState<string | null>(null)
   const chosen = exercises.find((e) => e.exercise.id === target)
@@ -47,16 +44,17 @@ export function ChangeSheet({ program, week, routines, index, exerciseId, saving
 
   const draft = (): ProgramChange | null => {
     const read = (text: string) => signedNumber(text)
-    const [reps, weight, sets, seconds] = [read(values.reps), read(values.weight), read(values.sets), read(values.seconds)]
-    if (reps === null || weight === null || sets === null || seconds === null) return null
+    const [reps, weight, sets, seconds, rpe] = [read(values.reps), read(values.weight), read(values.sets), read(values.seconds), read(values.rpe)]
+    if (reps === null || weight === null || sets === null || seconds === null || rpe === null) return null
+    if (!Number.isInteger(rpe * 2) || Math.abs(rpe) > 10) return null
     if (![reps, sets, seconds].every(Number.isInteger) || Math.abs(reps) > 100 || Math.abs(sets) > 20 || Math.abs(seconds) > 3600 || Math.abs(weight) > 500) return null
     return {
       exercise_id: all ? null : target, scope,
-      reps: uses('reps') ? reps : 0, weight_kg: (uses('weight') ? weight : 0).toFixed(2), sets, seconds: uses('seconds') ? seconds : 0,
+      reps: uses('reps') ? reps : 0, weight_kg: (uses('weight') ? weight : 0).toFixed(2), sets, seconds: uses('seconds') ? seconds : 0, rpe: rpe.toFixed(1),
     }
   }
   const change = draft()
-  const empty = !change || (!change.reps && !Number(change.weight_kg) && !change.sets && !change.seconds)
+  const empty = !change || (!change.reps && !Number(change.weight_kg) && !change.sets && !change.seconds && !Number(change.rpe))
   const units = { kg: t('myProgram.unitKg') }
   const without = setChange(program, week, null, index)
   const next = change && !empty ? setChange(program, week, change, index) : without
@@ -64,8 +62,6 @@ export function ChangeSheet({ program, week, routines, index, exerciseId, saving
     const describe = (p: MyProgram) => describeSets(routineInWeek({ exercises: [item] } as Routine, p.weeks, week).exercises[0], units)
     return { id: item.exercise.id, name: item.exercise.name, before: describe(without), after: describe(next) }
   })
-  // "+2.5 kg" on an exercise without a planned weight has nothing to add to.
-  const noWeight = !!change && Number(change.weight_kg) !== 0 && !!chosen && chosen.sets.every((s) => s.weight_kg === null)
 
   const onSubmit = () => {
     if (!change) return setInvalid(t('myProgram.change.invalid'))
@@ -73,10 +69,9 @@ export function ChangeSheet({ program, week, routines, index, exerciseId, saving
     setInvalid(null)
     onSave(next)
   }
-  const step = chosen?.exercise.load_mode === 'per_side' ? 1 : 2.5
 
   return (
-    <BottomSheet label={t('myProgram.change.title')} kicker={t('myProgram.week', { week })} title={t(index === undefined ? 'myProgram.change.title' : 'myProgram.change.editTitle')} onClose={onClose}>
+    <BottomSheet label={t('myProgram.change.title')} kicker={t('myProgram.week', { week })} title={t('myProgram.change.editTitle')} onClose={onClose}>
       <div className="mt-3 flex flex-col gap-4 pb-2">
         <SelectField label={t('myProgram.change.exercise')} name="change-exercise" value={target} onChange={(e) => setTarget(e.target.value)}>
           {elsewhere && <option value={elsewhere.id}>{elsewhere.name}</option>}
@@ -86,9 +81,10 @@ export function ChangeSheet({ program, week, routines, index, exerciseId, saving
 
         <div className="grid grid-cols-2 gap-3">
           {uses('reps') && <Stepper label={t('myProgram.change.reps')} value={values.reps} step={1} onChange={(reps) => setValues((v) => ({ ...v, reps }))} />}
-          {uses('weight') && <Stepper label={t('myProgram.change.weight')} value={values.weight} step={step} onChange={(weight) => setValues((v) => ({ ...v, weight }))} />}
+          {uses('weight') && <Stepper label={t('myProgram.change.weight')} value={values.weight} step={STEPS.weight} onChange={(weight) => setValues((v) => ({ ...v, weight }))} />}
           {uses('seconds') && <Stepper label={t('myProgram.change.seconds')} value={values.seconds} step={5} onChange={(seconds) => setValues((v) => ({ ...v, seconds }))} />}
           <Stepper label={t('myProgram.change.sets')} value={values.sets} step={1} onChange={(sets) => setValues((v) => ({ ...v, sets }))} />
+          <Stepper label="RPE" value={values.rpe} step={STEPS.rpe} onChange={(rpe) => setValues((v) => ({ ...v, rpe }))} />
         </div>
 
         {preview.length > 0 && !empty && (
@@ -102,7 +98,6 @@ export function ChangeSheet({ program, week, routines, index, exerciseId, saving
             ))}
           </div>
         )}
-        {noWeight && <p className="text-sm text-muted">{t('myProgram.change.noWeight')}</p>}
 
         <ChoiceCards
           name="change-scope"
@@ -114,9 +109,7 @@ export function ChangeSheet({ program, week, routines, index, exerciseId, saving
 
         <FormError message={invalid ?? error} />
         <Button onClick={onSubmit} disabled={saving}>{saving ? t('common.saving') : t('common.save')}</Button>
-        {index !== undefined && (
-          <Button variant="ghost" className="text-danger" disabled={saving} onClick={() => onSave(setChange(program, week, null, index))}>{t('myProgram.change.remove')}</Button>
-        )}
+        <Button variant="ghost" className="text-danger" disabled={saving} onClick={() => onSave(setChange(program, week, null, index))}>{t('myProgram.change.remove')}</Button>
       </div>
     </BottomSheet>
   )

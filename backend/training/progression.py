@@ -8,6 +8,7 @@ in a week applies only then (`once`), from then on (`onward`), or is added again
 from decimal import Decimal
 
 MAX_SETS = 20
+AMOUNTS = ('reps', 'weight_kg', 'sets', 'seconds', 'rpe')
 
 
 def changes_in_week(changes, week) -> list[dict]:
@@ -20,6 +21,7 @@ def changes_in_week(changes, week) -> list[dict]:
         result.append({
             'exercise_id': change['exercise_id'], 'reps': change['reps'] * times, 'sets': change['sets'] * times,
             'seconds': change['seconds'] * times, 'weight_kg': str(Decimal(change['weight_kg']) * times),
+            'rpe': str(Decimal(change.get('rpe', '0.0')) * times),
         })
     return result
 
@@ -29,24 +31,49 @@ def _clamp(value, low, high):
 
 
 def changed_sets(sets, exercise_id, week_changes) -> list[dict]:
-    """Planned sets (dicts) of one exercise with a week's changes. Warm-ups stay as they are, and a
-    value the plan leaves open has nothing to add to."""
+    """Planned sets (dicts) of one exercise with a week's changes. Warm-ups stay as they are. A value
+    the plan leaves open has nothing to add to, but a change made for this very exercise sets it."""
     mine = [c for c in week_changes if c['exercise_id'] in (None, str(exercise_id))]
-    reps, more_sets, seconds = (sum(c[field] for c in mine) for field in ('reps', 'sets', 'seconds'))
-    weight = sum((Decimal(c['weight_kg']) for c in mine), Decimal(0))
-    if not (reps or more_sets or seconds or weight):
+    if not any(Decimal(c.get(field, 0)) for c in mine for field in AMOUNTS):
         return sets
+
+    def total(field, rows=mine):
+        return sum((Decimal(c.get(field, 0)) for c in rows), Decimal(0))
+
+    own = [c for c in mine if c['exercise_id'] is not None]
+
+    def given(*fields):
+        """Whether any working set has a value in `fields`."""
+        return any(s.get(f) is not None for s in sets if s['set_type'] == 'working' for f in fields)
+
+    def opened(field, *planned_fields):
+        """What an open value becomes, or None."""
+        value = total(field, own)
+        return value if value > 0 and not given(*planned_fields) else None
+
+    def value_of(planned, field, change, low, high, start):
+        value = start if planned.get(field) is None else Decimal(planned[field]) + change
+        return None if value is None else _clamp(value, Decimal(low), Decimal(high))
+
+    more_sets = int(total('sets'))
+    reps, weight, seconds, rpe = total('reps'), total('weight_kg'), total('seconds'), total('rpe')
+    new_reps, new_weight = opened('reps', 'reps_min', 'reps_max'), opened('weight_kg', 'weight_kg')
+    new_seconds, new_rpe = opened('seconds', 'duration_seconds'), opened('rpe', 'rpe')
 
     def changed(planned):
         if planned['set_type'] != 'working':
             return planned
-        low, high, kg, duration = (planned[f] for f in ('reps_min', 'reps_max', 'weight_kg', 'duration_seconds'))
+        low, high = (value_of(planned, f, reps, 1, 1000, new_reps) for f in ('reps_min', 'reps_max'))
+        kg = value_of(planned, 'weight_kg', weight, 0, 1000, new_weight)
+        duration = value_of(planned, 'duration_seconds', seconds, 1, 86_400, new_seconds)
+        effort = value_of(planned, 'rpe', rpe, 1, 10, new_rpe)
         return {
             **planned,
-            'reps_min': None if low is None else _clamp(low + reps, 1, 1000),
-            'reps_max': None if high is None else _clamp(high + reps, 1, 1000),
-            'weight_kg': None if kg is None else f'{_clamp(Decimal(kg) + weight, Decimal(0), Decimal(1000)):.2f}',
-            'duration_seconds': None if duration is None else _clamp(duration + seconds, 1, 86_400),
+            'reps_min': None if low is None else int(low),
+            'reps_max': None if high is None else int(high),
+            'weight_kg': None if kg is None else f'{kg:.2f}',
+            'duration_seconds': None if duration is None else int(duration),
+            'rpe': None if effort is None else f'{effort:.1f}',
         }
 
     result = [changed(s) for s in sets]

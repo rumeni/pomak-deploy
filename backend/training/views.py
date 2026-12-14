@@ -399,6 +399,7 @@ class MyProgramView(APIView):
             weeks[change.week - 1]['changes'].append({
                 'exercise_id': str(change.exercise_id) if change.exercise_id else None, 'scope': change.scope,
                 'reps': change.reps, 'weight_kg': str(change.weight_kg), 'sets': change.sets, 'seconds': change.seconds,
+                'rpe': str(change.rpe),
             })
         return {'name': program.name, 'starts_on': program.starts_on.isoformat(), 'weeks': weeks}
 
@@ -418,7 +419,7 @@ class MyProgramView(APIView):
                 ),
                 'changes': [{
                     'exercise_id': str(c['exercise_id'].pk) if c['exercise_id'] else None, 'scope': c['scope'], 'reps': c['reps'],
-                    'weight_kg': f"{c['weight_kg']:.2f}", 'sets': c['sets'], 'seconds': c['seconds'],
+                    'weight_kg': f"{c['weight_kg']:.2f}", 'sets': c['sets'], 'seconds': c['seconds'], 'rpe': f"{c['rpe']:.1f}",
                 } for c in week['changes']],
             } for week in data['weeks']],
         }

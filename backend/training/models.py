@@ -317,6 +317,7 @@ class ProgramChange(TimeStampedModel):
     weight_kg = models.DecimalField(max_digits=6, decimal_places=2, default=0)
     sets = models.SmallIntegerField(default=0)
     seconds = models.SmallIntegerField(default=0)
+    rpe = models.DecimalField(max_digits=3, decimal_places=1, default=0, db_default=0)
 
     class Meta:
         ordering = ['week', 'position']
