@@ -17,7 +17,7 @@ const { refreshCoachLists } = await import('./access')
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-const PLAN = ['my-meal-plan', 'sr-Latn']
+const PLAN = ['my-coach-plan', 'sr-Latn']
 let qc: QueryClient
 let container: HTMLDivElement
 let root: Root
@@ -32,7 +32,7 @@ function Probe({ onReady }: { onReady: (m: Mutations) => void }) {
 
 beforeEach(() => {
   qc = new QueryClient()
-  qc.setQueryData(PLAN, { coach_name: 'Nina', updated_at: 'x', items: [{ meal: 'lunch' }] })
+  qc.setQueryData(PLAN, { connected: true, coach_name: 'Nina', plan: { items: [{ meal: 'lunch' }] } })
   container = document.createElement('div')
   root = createRoot(container)
   act(() => root.render(<QueryClientProvider client={qc}><Probe onReady={(m) => { probe.current = m }} /></QueryClientProvider>))
@@ -55,6 +55,6 @@ describe('the coach\'s meal plan panel after an access change', () => {
   it('is reloaded together with the client\'s other data', async () => {
     const spy = vi.spyOn(qc, 'invalidateQueries')
     await refreshCoachLists(qc, 'ana')
-    expect(spy).toHaveBeenCalledWith({ queryKey: ['coach-client-meal-plan', 'ana'] })
+    expect(spy).toHaveBeenCalledWith({ queryKey: ['coach-client-nutrition-plan', 'ana'] })
   })
 })

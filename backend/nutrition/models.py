@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.core.validators import MaxValueValidator
 from django.db import models
 from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
@@ -194,6 +195,8 @@ class SavedMeal(TimeStampedModel):
 
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='saved_meals')
     name = models.CharField(max_length=100)
+    # Deleted by its owner; kept so that the deletion can be undone together with its place in the plan.
+    archived_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ['name']
@@ -217,8 +220,24 @@ class SavedMealItem(TimeStampedModel):
         ordering = ['position']
 
 
+class WeekPlanSlot(TimeStampedModel):
+    """What its owner plans to eat for a meal on a weekday, every week until it is changed. Planning
+    writes nothing in the diary."""
+
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='week_plan')
+    # 0 = Monday ... 6 = Sunday.
+    weekday = models.PositiveSmallIntegerField(validators=[MaxValueValidator(6)])
+    meal = models.CharField(max_length=20, choices=Meal.choices)
+    saved_meal = models.ForeignKey(SavedMeal, on_delete=models.CASCADE, related_name='week_slots')
+
+    class Meta:
+        ordering = ['weekday', 'meal']
+        constraints = [models.UniqueConstraint(fields=['owner', 'weekday', 'meal'], name='week_plan_one_meal_per_slot')]
+
+
 class PlannedMeal(TimeStampedModel):
-    """Personal calendar slot pointing to an existing saved meal, not a diary entry."""
+    """The earlier plan by calendar date. Copied into WeekPlanSlot (migration 0016) and not used any
+    more; the rows stay as they were."""
 
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='planned_meals')
     date = models.DateField()

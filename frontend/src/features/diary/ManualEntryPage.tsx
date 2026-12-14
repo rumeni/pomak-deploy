@@ -12,6 +12,7 @@ import { findManualEntryForEdit } from './manualEntryLookup'
 import { parseManualValue, type ManualValueField } from './manualEntryValidation'
 import { deleteEntry, saveEntry, useDiaryDay } from './store'
 import { mealLabel, mealSettings, selectableMeals } from './meals'
+import { mealUrl } from './mealUrl'
 import { MEALS, type DiaryEntry, type MealKey } from './types'
 
 /** Ručni unos poznatih vrednosti za celu pojedenu količinu (?datum=&obrok= ili ?stavka=&datum=). */
@@ -64,7 +65,7 @@ function ManualForm({ date, meal: initialMeal, entry }: { date: string; meal: Me
     ['fiber_g', `${t('nutrition.fiber')} (g)`],
   ]
 
-  const back = (message: string) => navigate(`/ishrana?datum=${date}`, { replace: true, state: { diaryFeedback: { ownerId: me?.id, date, message, kind: 'queued' } } })
+  const back = (message: string) => navigate(mealUrl(date, meal), { replace: true, state: { diaryFeedback: { ownerId: me?.id, date, message, kind: 'queued' } } })
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault()

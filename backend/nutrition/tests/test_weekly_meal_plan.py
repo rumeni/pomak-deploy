@@ -1,7 +1,7 @@
 from rest_framework.test import APITestCase
 
 from accounts.models import User
-from nutrition.models import MealEntry, PlannedMeal, SavedMeal
+from nutrition.models import Food, MealEntry, SavedMeal, WeekPlanSlot
 
 
 class WeeklyMealPlanTests(APITestCase):
@@ -26,8 +26,9 @@ class WeeklyMealPlanTests(APITestCase):
         self.assertEqual(self.put().status_code, 200)
         self.assertEqual(self.put(date='2026-12-13', meal='dinner').status_code, 200)
         self.assertEqual(self.put(date='2026-12-14').status_code, 200)
-        self.assertEqual(PlannedMeal.objects.count(), 3)
-        self.assertEqual(len(self.week().data), 2)
+        # The same Monday breakfast, whichever week an older app names.
+        self.assertEqual(WeekPlanSlot.objects.count(), 2)
+        self.assertEqual([s['date'] for s in self.week('2026-12-21').data], ['2026-12-21', '2026-12-27'])
         self.assertEqual(MealEntry.objects.count(), 0)
         self.assertEqual(self.week('2026-12-08').status_code, 400)
         self.assertEqual(self.put(date='not-a-date').status_code, 400)
@@ -37,7 +38,7 @@ class WeeklyMealPlanTests(APITestCase):
         self.put()
         replacement = SavedMeal.objects.create(owner=self.user, name='Lunch')
         self.assertEqual(self.put(replacement).data['saved_meal_id'], str(replacement.pk))
-        self.assertEqual(PlannedMeal.objects.count(), 1)
+        self.assertEqual(WeekPlanSlot.objects.count(), 1)
         self.assertEqual(self.client.delete(self.slot()).status_code, 204)
         self.assertEqual(self.client.delete(self.slot()).status_code, 204)
         self.put(replacement)
@@ -55,3 +56,76 @@ class WeeklyMealPlanTests(APITestCase):
         self.assertEqual(self.put(self.foreign).status_code, 200)
         self.client.force_authenticate(self.user)
         self.assertEqual(self.week().data[0]['saved_meal_id'], str(self.saved.pk))
+
+
+class WeekPlanTests(APITestCase):
+    URL = '/api/nutrition/meal-plan/'
+
+    def setUp(self):
+        self.user = User.objects.create_user('week@example.com', 'strong-password-123')
+        self.other = User.objects.create_user('other-week@example.com', 'strong-password-123')
+        self.client.force_authenticate(self.user)
+        self.food = Food.objects.create(source='expert', name='Probni ovas', kcal='380', protein_g='13', carbs_g='60', fat_g='7')
+        self.oats, self.rice = self.meal('Ovsena'), self.meal('Pirinač')
+
+    def meal(self, name):
+        response = self.client.post('/api/nutrition/saved-meals/', self.body(name), format='json')
+        self.assertEqual(response.status_code, 201, response.data)
+        return response.data
+
+    def body(self, name, grams='60'):
+        return {'name': name, 'items': [{'food_id': str(self.food.pk), 'grams': grams, 'portion_name': ''}]}
+
+    def plan(self, weekday, meal, saved):
+        return self.client.put(f'{self.URL}days/{weekday}/{meal}/', {'saved_meal_id': saved['id']}, format='json')
+
+    def slots(self):
+        return [(s['weekday'], s['meal'], s['saved_meal_id']) for s in self.client.get(self.URL).data]
+
+    def test_days_of_the_week(self):
+        self.assertEqual(self.plan(0, 'breakfast', self.oats).status_code, 200)
+        self.assertEqual(self.plan(0, 'breakfast', self.rice).status_code, 200)
+        self.assertEqual(self.plan(6, 'dinner', self.oats).status_code, 200)
+        self.assertEqual(self.slots(), [(0, 'breakfast', self.rice['id']), (6, 'dinner', self.oats['id'])])
+        self.assertEqual(self.client.delete(f'{self.URL}days/6/dinner/').status_code, 204)
+        self.assertEqual(len(self.slots()), 1)
+        self.assertEqual(self.plan(7, 'dinner', self.oats).status_code, 400)
+        self.assertEqual(self.plan(1, 'brunch', self.oats).status_code, 400)
+        self.assertFalse(MealEntry.objects.exists())
+        self.client.force_authenticate(self.other)
+        self.assertEqual(self.slots(), [])
+        self.assertEqual(self.plan(0, 'lunch', self.oats).status_code, 400)
+
+    def test_deleting_a_meal_can_be_undone_with_its_place_in_the_plan(self):
+        self.plan(0, 'breakfast', self.oats)
+        url = f"/api/nutrition/saved-meals/{self.oats['id']}/"
+        self.assertEqual(self.client.delete(url).status_code, 204)
+        self.assertEqual(self.slots(), [])
+        self.assertEqual(len(self.client.get('/api/nutrition/saved-meals/').data), 1)
+        self.client.force_authenticate(self.other)
+        self.assertEqual(self.client.post(f'{url}restore/').status_code, 404)
+        self.client.force_authenticate(self.user)
+        self.assertEqual(self.client.post(f'{url}restore/').data['name'], 'Ovsena')
+        self.assertEqual(len(self.slots()), 1)
+
+    def test_editing_a_meal_is_guarded_by_its_revision(self):
+        url = f"/api/nutrition/saved-meals/{self.oats['id']}/"
+        body = {**self.body('Veća ovsena', '90'), 'revision': self.oats['updated_at']}
+        response = self.client.put(url, body, format='json')
+        self.assertEqual((response.status_code, response.data['items'][0]['grams']), (200, '90.0'))
+        self.assertEqual(self.client.put(url, body, format='json').status_code, 200)  # the same request again
+        self.assertEqual(self.client.put(url, {**body, 'name': 'Druga'}, format='json').status_code, 409)
+        # A food withdrawn since stays in the meal, but cannot be put into another one.
+        Food.objects.filter(pk=self.food.pk).update(archived_at='2026-12-14T00:00:00Z')
+        body = {**self.body('Ovsena 2'), 'revision': self.client.get(url).data['updated_at']}
+        self.assertEqual(self.client.put(url, body, format='json').status_code, 200)
+        self.assertEqual(self.client.post('/api/nutrition/saved-meals/', self.body('Nova'), format='json').status_code, 400)
+        self.client.force_authenticate(self.other)
+        self.assertEqual(self.client.put(url, body, format='json').status_code, 404)
+
+    def test_the_week_in_use_becomes_the_plan(self):
+        from datetime import date
+        from importlib import import_module
+        chosen = import_module('nutrition.migrations.0016_fill_week_plan').chosen_week
+        a, b, c = date(2026, 11, 30), date(2026, 12, 14), date(2026, 12, 21)
+        self.assertEqual([chosen({a, b, c}, b), chosen({a, c}, b), chosen({a}, b)], [b, c, a])

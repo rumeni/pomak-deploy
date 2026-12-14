@@ -428,11 +428,14 @@ class NutritionTemplate(TimeStampedModel):
 
 
 class WeeklyNutritionAssignment(TimeStampedModel):
-    """Independent copy of a week's prescriptions, scoped to one collaboration."""
+    """The nutrition plan a coach sent in one collaboration: a week that repeats until he sends another,
+    which takes its place. `week_start` is only when it was sent for; older data may hold several."""
 
     connection = models.ForeignKey(CoachConnection, on_delete=models.CASCADE, related_name='weekly_nutrition_assignments')
     week_start = models.DateField()
     revision = models.UUIDField()
+    # When the client opened it, or closed the message about it. Empty: the message is still shown.
+    seen_at = models.DateTimeField(null=True, blank=True)
     items = models.JSONField(default=list)
 
     class Meta:

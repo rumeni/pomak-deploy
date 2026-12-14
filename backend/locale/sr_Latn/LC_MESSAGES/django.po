@@ -1305,3 +1305,9 @@ msgstr "Ovaj trening je odredio tvoj trener. Ako želiš svoj koji možeš da me
 
 msgid "This workout is part of your coach's plan. Ask your coach to change the plan."
 msgstr "Ovaj trening je deo plana tvog trenera. Dogovori se sa trenerom da promeni plan."
+
+msgid "Your coach added a meal plan!"
+msgstr "Trener je dodao plan ishrane!"
+
+msgid "Your coach decides your meal plan. Ask your coach if you want it changed."
+msgstr "Plan ishrane određuje tvoj trener. Ako želiš promene, dogovori se sa trenerom."

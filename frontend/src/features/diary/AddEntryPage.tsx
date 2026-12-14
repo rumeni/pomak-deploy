@@ -14,6 +14,7 @@ import { MacroLine } from '../nutrition/MacroLine'
 import { useDeleteSavedMeal, useSavedMeals, type SavedMeal } from './api'
 import { mealLabel, mealSettings } from './meals'
 import { entryFromFood, entryFromSavedItem, recentGrams, sameRecentPortion } from './model'
+import { mealUrl } from './mealUrl'
 import { rememberFood, saveDrafts, saveEntry, useRecentFoods } from './store'
 import { MEALS, type MealKey } from './types'
 
@@ -67,7 +68,7 @@ export function AddEntryPage() {
       await saveDrafts(me.id, drafts)
       // The diary is already durable; a failed recent-food cache must not invite a second import.
       await Promise.allSettled(saved.items.filter((item) => item.food).map((item) => rememberFood(me.id, item.food!)))
-      navigate(`/ishrana?datum=${date}`, { replace: true, state: { diaryFeedback: { ownerId: me.id, date, message: t('feedback.mealAdded'), kind: 'queued' } } })
+      navigate(mealUrl(date, meal), { replace: true, state: { diaryFeedback: { ownerId: me.id, date, message: t('feedback.mealAdded'), kind: 'queued' } } })
     } catch (error) {
       setAddMealError(errorMessage(error))
     } finally {
@@ -100,7 +101,7 @@ export function AddEntryPage() {
       // The diary write is durable. A cache failure must not offer a duplicate retry.
       await Promise.allSettled([rememberFood(me.id, fresh)])
       if (scopeRef.current !== scope) return
-      navigate(`/ishrana?datum=${date}`, { replace: true, state: { diaryFeedback: { ownerId: me.id, date, message: t('feedback.entryAdded'), kind: 'queued' } } })
+      navigate(mealUrl(date, meal), { replace: true, state: { diaryFeedback: { ownerId: me.id, date, message: t('feedback.entryAdded'), kind: 'queued' } } })
     } catch {
       if (scopeRef.current === scope) setAddMealError(t('diary.repeatUnavailable'))
     } finally {
@@ -213,6 +214,7 @@ export function AddEntryPage() {
           </Link>
         )}
 
+        {!browsing && <Link to="/ishrana/namirnice" className="flex min-h-11 items-center justify-center text-sm font-semibold text-brand-dark">{t('nutritionHub.foodsAndRecipes')}</Link>}
         {/* Keep manual entry reachable when searching, too. */}
         {browsing && <Link
           to={`/ishrana/rucni?datum=${date}&obrok=${meal}`}

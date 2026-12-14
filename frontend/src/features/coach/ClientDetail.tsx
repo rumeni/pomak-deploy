@@ -22,9 +22,10 @@ import { PlanPanel } from './PlanPanel'
 import { PackagesPanel } from '../schedule/PackagesPanel'
 import { ServiceAgreements } from './ServiceAgreements'
 import { ClientStats, ClientTargetPanel, WorkoutLinks } from './ClientTabs'
-import { MealPlanPanel } from './MealPlanPanel'
+import { HubLink } from '../../components/HubLink'
 import { coachRoutineAvailability } from './routineEligibility'
 import { readinessReasons } from './workspace'
+import { NUTRITION_PLAN_ICON } from '../diary/planIcon'
 import { SupersetBadge } from '../training/SupersetFrame'
 import { supersetLabels } from '../training/supersets'
 import { ProgressPhotos } from '../progress/ProgressPhotos'
@@ -136,8 +137,8 @@ export function ClientDetail({ clientId }: { clientId: string }) {
       {tab === 'progress' && <ProgressTab clientId={clientId} data={data} />}
       {tab === 'nutrition' && (
         <>
+          <HubLink to={`/trener/klijenti/${clientId}/ishrana`} icon={NUTRITION_PLAN_ICON} title={t('diary.weekPlanTitle')} text={t('coachSpace.weekNutrition.linkText')} accent />
           <ClientTargetPanel clientId={clientId} />
-          <MealPlanPanel clientId={clientId} />
           <Card title={t('coach.nutrition')}>
             {data.nutrition_days === null ? <p className="text-muted">{t('coach.notShared')}</p>
               : data.nutrition_days.length === 0 ? <p className="text-muted">{t('coach.noNutrition')}</p>

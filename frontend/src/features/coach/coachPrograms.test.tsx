@@ -117,7 +117,7 @@ it('a new program has Nedelja 1 at once, then week 2 with more weight, as in the
   await tap('Isti treninzi kao u nedelji 1')
   expect(path()).toBe(`/trener/programi/sablon/${id}/nedelja/2`)
   await tap('+ Dodaj izmenu')
-  await tap('Povećaj: Težina (kg)')
+  for (let i = 0; i < 5; i++) await tap('Povećaj: Potisak, kg')
   await tap('Sačuvaj')
   expect(server.templates).toHaveLength(1)
   expect(server.templates[0]).toMatchObject({

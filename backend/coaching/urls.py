@@ -66,7 +66,10 @@ urlpatterns = [
     path('clients/<uuid:client_id>/meal-plan/', review_views.ClientMealPlanView.as_view(), name='coach-client-meal-plan'),
     path('nutrition-templates/', weekly_nutrition.NutritionTemplatesView.as_view()),
     path('nutrition-templates/<uuid:pk>/', weekly_nutrition.NutritionTemplateView.as_view()),
-    path('clients/<uuid:client_id>/nutrition-weeks/<str:day>/', weekly_nutrition.ClientWeeklyNutritionView.as_view()),
+    path('clients/<uuid:client_id>/nutrition-plan/', weekly_nutrition.ClientNutritionPlanView.as_view()),
+    path('clients/<uuid:client_id>/nutrition-weeks/<str:day>/', weekly_nutrition.ClientNutritionPlanView.as_view()),
+    path('nutrition-plan/', weekly_nutrition.MyNutritionPlanView.as_view()),
+    path('nutrition-plan/seen/', weekly_nutrition.MyNutritionPlanSeenView.as_view()),
     path('nutrition-weeks/<str:day>/', weekly_nutrition.MyWeeklyNutritionView.as_view()),
     path('meal-plan/', review_views.MyMealPlanView.as_view(), name='coach-my-meal-plan'),
 ]

@@ -14,9 +14,9 @@ export function mealSettings(saved: { key: string; name: string; enabled: boolea
   })
 }
 
-/** Obroci za prikaz dana: uključeni + isključeni koji tog dana ipak imaju unos (ništa se ne sakriva). */
-export function visibleMeals(settings: MealSetting[], entries: DiaryEntry[]): MealSetting[] {
-  const used = new Set(entries.map((e) => e.meal))
+/** Obroci za prikaz dana: uključeni + isključeni koji tog dana ipak imaju unos ili su u planu (ništa se ne sakriva). */
+export function visibleMeals(settings: MealSetting[], entries: Pick<DiaryEntry, 'meal'>[], planned: MealKey[] = []): MealSetting[] {
+  const used = new Set([...entries.map((e) => e.meal), ...planned])
   return settings.filter((m) => m.enabled || used.has(m.key))
 }
 

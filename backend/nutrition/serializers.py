@@ -4,6 +4,7 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.utils import timezone
 from django.contrib.auth import get_user_model
 from django.utils.translation import gettext_lazy as _
@@ -12,6 +13,7 @@ from rest_framework.exceptions import APIException
 
 from core.i18n import localized_name
 from core.text import FOOD_PREMIGRATION_KEY_LIMIT, search_key_fits
+from core.views import AlreadySavedConflict, _matches_saved_payload
 
 from . import recipes, targets
 from .models import Food, FoodPortion, Meal, MealEntry, NutritionDay, NutritionTarget, RecipeIngredient, SavedMeal, SavedMealItem
@@ -402,11 +404,13 @@ class SavedMealItemSerializer(serializers.ModelSerializer):
 class SavedMealSerializer(serializers.ModelSerializer):
     id = serializers.UUIDField(required=False)
     items = SavedMealItemSerializer(many=True)
+    # `updated_at` the app loaded: an edit of an older copy is refused.
+    revision = serializers.DateTimeField(write_only=True, required=False)
 
     class Meta:
         model = SavedMeal
-        fields = ['id', 'name', 'items', 'created_at']
-        read_only_fields = ['created_at']
+        fields = ['id', 'name', 'items', 'revision', 'created_at', 'updated_at']
+        read_only_fields = ['created_at', 'updated_at']
 
     def validate_name(self, value):
         value = value.strip()
@@ -421,10 +425,9 @@ class SavedMealSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(_('At most %(count)d items.') % {'count': MAX_SAVED_MEAL_ITEMS})
         return value
 
-    @transaction.atomic
-    def create(self, validated_data):
-        items = validated_data.pop('items')
-
+    def _available(self, items, kept=()):
+        """The items with their foods locked and checked. `kept`: foods already in the meal, which may
+        have been withdrawn since."""
         # Validation above is deliberately outside this transaction in DRF and may
         # have read a stale Food row. Lock ALL referenced foods in deterministic
         # UUID order, just as an author update/archive locks the Food row, then
@@ -447,16 +450,36 @@ class SavedMealSerializer(serializers.ModelSerializer):
             locked = {
                 food.pk: food for food in
                 Food.visible_to(self.context['request'].user)
-                .filter(pk__in=ids, archived_at__isnull=True)
+                .filter(pk__in=ids).filter(Q(archived_at__isnull=True) | Q(pk__in=kept))
                 .order_by('pk').select_for_update()
             }
             if len(locked) != len(ids):
                 raise serializers.ValidationError({'items': _('This food is not available.')})
             active.update(locked)
-        for item in items:
-            if item.get('food'):
-                item['food'] = active[item['food'].pk]
+        return [{**item, 'food': active[item['food'].pk]} if item.get('food') else item for item in items]
 
+    @transaction.atomic
+    def update(self, meal, validated_data):
+        validated_data.pop('id', None)
+        revision = validated_data.pop('revision', None)
+        if revision is not None and revision != meal.updated_at:
+            incoming = {key: value for key, value in self.initial_data.items() if key not in ('id', 'revision')}
+            if _matches_saved_payload(incoming, self.to_representation(meal)):
+                return meal  # A repeat after a lost response.
+            raise AlreadySavedConflict()
+        kept = set(meal.items.exclude(food__isnull=True).values_list('food_id', flat=True))
+        items = self._available(validated_data['items'], kept)
+        meal.name = validated_data['name']
+        meal.save()
+        meal.items.all().delete()
+        SavedMealItem.objects.bulk_create([SavedMealItem(saved_meal=meal, position=i, **item) for i, item in enumerate(items)])
+        meal._prefetched_objects_cache = {}
+        return meal
+
+    @transaction.atomic
+    def create(self, validated_data):
+        validated_data.pop('revision', None)
+        items = self._available(validated_data.pop('items'))
         meal = SavedMeal.objects.create(**validated_data)
         SavedMealItem.objects.bulk_create([SavedMealItem(saved_meal=meal, position=i, **item) for i, item in enumerate(items)])
         return meal

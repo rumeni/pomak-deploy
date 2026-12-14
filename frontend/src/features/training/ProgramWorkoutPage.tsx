@@ -8,10 +8,10 @@ import { useBackTo } from '../../lib/backNavigation'
 import type { Weekday } from '../coach/plansApi'
 import { useStartWorkout } from '../workout/useStartWorkout'
 import { AddWorkoutSheet } from './AddWorkoutSheet'
-import { ChangeSheet } from './ChangeSheet'
 import { routineInWeek, setDay } from './myProgram'
 import { RoutineFeedback } from './RoutineFeedback'
 import { useProgramEditor, type ProgramEditor } from './useProgramEditor'
+import { WeekNumbersSheet } from './WeekNumbersSheet'
 import { WorkoutSummary } from './WorkoutSummary'
 
 type Sheet = { kind: 'edit' } | { kind: 'replace' } | { kind: 'change'; exerciseId?: string }
@@ -103,10 +103,7 @@ export function DayWorkout({ editor }: { editor: ProgramEditor }) {
         />
       )}
       {sheet?.kind === 'change' && (
-        <ChangeSheet
-          program={program} week={week} routines={routines} exerciseId={sheet.exerciseId ?? routine.exercises[0]?.exercise.id}
-          saving={saving} error={editor.error} onClose={close} onSave={(next) => editor.save(next, close)}
-        />
+        <WeekNumbersSheet editor={editor} program={program} routines={routines} week={week} openAt={{ routineId: routine.id, exerciseId: sheet.exerciseId }} onClose={close} />
       )}
     </div>
   )

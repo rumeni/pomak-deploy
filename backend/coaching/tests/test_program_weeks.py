@@ -47,6 +47,19 @@ class ProgressionTests(SimpleTestCase):
         self.assertEqual([s['set_type'] for s in changed_sets(rows, 'e1', fewer)], ['warmup', 'working'])
         self.assertIs(changed_sets(rows, 'e2', fewer), rows)
 
+    def test_rpe_goes_up_and_an_open_value_is_set_only_by_a_change_of_that_exercise(self):
+        rpe = {**change(2, 'weekly'), 'rpe': '1.0'}
+        rows = [self.planned(rpe='7.5')]
+        self.assertEqual([changed_sets(rows, 'e1', changes_in_week([rpe], week))[0]['rpe'] for week in (1, 2, 3, 9)], ['7.5', '8.5', '9.5', '10.0'])
+        empty = [self.planned(weight_kg=None, rpe=None)]
+        own = changed_sets(empty, 'e1', [{**change(2, 'onward', weight='20'), 'rpe': '7.0'}])[0]
+        self.assertEqual((own['weight_kg'], own['rpe'], own['reps_min']), ('20.00', '7.0', 8))
+        everyone = changed_sets(empty, 'e1', [{**change(2, 'onward', exercise_id=None, weight='20'), 'rpe': '7.0'}])[0]
+        self.assertEqual((everyone['weight_kg'], everyone['rpe']), (None, None))
+        # One set has a weight, so the others were left open on purpose.
+        mixed = changed_sets([self.planned(), self.planned(weight_kg=None)], 'e1', [change(2, 'onward', weight='2.5')])
+        self.assertEqual([s['weight_kg'] for s in mixed], ['52.50', None])
+
 
 class ProgramWeeksTests(PlanTestCase):
     def week(self, days, changes=()):
@@ -54,7 +67,7 @@ class ProgramWeeksTests(PlanTestCase):
 
     def change(self, exercise, scope='onward', **values):
         return {'exercise_id': str(exercise.pk) if exercise else None, 'scope': scope, 'reps': 0, 'weight_kg': '0.00', 'sets': 0,
-                'seconds': 0, **values}
+                'seconds': 0, 'rpe': '0.0', **values}
 
     def body(self, program_weeks, **extra):
         return {'id': str(uuid.uuid4()), 'name': 'Snaga', 'notes': '', 'weeks': None, 'program_weeks': program_weeks, **extra}
@@ -144,7 +157,7 @@ class ProgramWeeksTests(PlanTestCase):
             self.assertEqual((current['week'], len(current['program_weeks'])), (week, 3))
         plan = self.plan_on(self.ana, start + timedelta(days=7))
         self.assertEqual(plan['today']['changes'], [
-            {'exercise_id': str(self.bench.pk), 'reps': 0, 'sets': 0, 'seconds': 0, 'weight_kg': '2.50'}])
+            {'exercise_id': str(self.bench.pk), 'reps': 0, 'sets': 0, 'seconds': 0, 'weight_kg': '2.50', 'rpe': '0.0'}])
         self.assertEqual([d['weekday'] for d in plan['versions'][0]['days']], [0, 3])
         # Thursday is trained only in week 2, also in the weekly review.
         self.assertEqual([_plan(self.ana, start + timedelta(days=d))['planned'] for d in (0, 7, 14)], [1, 2, 1])

@@ -729,6 +729,9 @@ klijenta iz T1.
 
 ## T7: plan ishrane od trenera
 
+> Zamenjeno 14.12.2026: trener šalje jedan nedeljni plan u istoj tabeli koju vidi klijent, vidi
+> [NUTRITION_HUB.md](NUTRITION_HUB.md). Dnevni plan opisan ispod ostaje samo zbog starijih aplikacija.
+
 - **Šta:** dnevni plan po obrocima (doručak, ručak, večera, užina), sa namirnicama iz zajedničke baze i
   količinom. Važi za svaki dan dok traje saradnja.
 - **Dozvola:** ista kao za kalorijski cilj (`coach_sets_nutrition`). Bez nje trener ne vidi i ne menja plan,

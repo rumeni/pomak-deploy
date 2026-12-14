@@ -15,6 +15,7 @@ import { PlanEditorPage } from '../features/coach/PlanEditorPage'
 import { TemplateEditorPage } from '../features/coach/TemplateEditorPage'
 import { TemplateWeekPage } from '../features/coach/TemplateWeekPages'
 import { WorkoutReviewPage } from '../features/coach/WorkoutReviewPage'
+import { ClientNutritionPlanPage } from '../features/coach/ClientNutritionPlanPage'
 import { ClientWeekPage } from '../features/coach/ClientWeekPage'
 import { WeekPage } from '../features/progress/WeekPage'
 import { BookSessionPage } from '../features/schedule/BookSessionPage'
@@ -60,6 +61,11 @@ import { SessionEditPage } from '../features/workout/SessionEditPage'
 import { Button } from '../components/ui'
 import { AddEntryPage } from '../features/diary/AddEntryPage'
 import { DiaryPage } from '../features/diary/DiaryPage'
+import { GroceryPage } from '../features/diary/GroceryPage'
+import { MealPage } from '../features/diary/MealPage'
+import { MyMealsPage } from '../features/diary/MyMealsPage'
+import { SavedMealPage } from '../features/diary/SavedMealPage'
+import { WeekPlanPage } from '../features/diary/WeekPlanPage'
 import { EntryPage } from '../features/diary/EntryPage'
 import { ManualEntryPage } from '../features/diary/ManualEntryPage'
 import { MealSettingsPage } from '../features/diary/MealSettingsPage'
@@ -153,6 +159,7 @@ export function App() {
       <Route path="/trener/programi/dodela" element={<CoachOnly><AssignTemplatePage /></CoachOnly>} />
       <Route path="/trener/klijenti/:id/plan" element={<CoachOnly><PlanEditorPage /></CoachOnly>} />
       <Route path="/trener/klijenti/:id/trening/:workoutId" element={<CoachOnly><WorkoutReviewPage /></CoachOnly>} />
+      <Route path="/trener/klijenti/:id/ishrana" element={<CoachOnly><ClientNutritionPlanPage /></CoachOnly>} />
       <Route path="/trener/klijenti/:id/nedelja" element={<CoachOnly><ClientWeekPage /></CoachOnly>} />
       <Route path="/napredak/nedelja" element={<WeekPage />} />
       <Route path="/trener/kalendar/podesavanja" element={<CoachOnly><ScheduleSettingsPage /></CoachOnly>} />
@@ -169,6 +176,12 @@ export function App() {
       <Route path="/profil/lozinka" element={<ChangePasswordPage />} />
       <Route path="/profil/obroci" element={<MealSettingsPage />} />
       <Route path="/profil/obrisi-nalog" element={<DeleteAccountPage />} />
+      <Route path="/ishrana/obrok" element={<MealPage />} />
+      <Route path="/ishrana/plan" element={<WeekPlanPage />} />
+      <Route path="/ishrana/obroci" element={<MyMealsPage />} />
+      <Route path="/ishrana/obroci/novi" element={<SavedMealPage />} />
+      <Route path="/ishrana/obroci/:id" element={<SavedMealPage />} />
+      <Route path="/ishrana/kupovina" element={<GroceryPage />} />
       <Route path="/ishrana/dodaj" element={<AddEntryPage />} />
       <Route path="/ishrana/stavka" element={<EntryPage />} />
       <Route path="/ishrana/rucni" element={<ManualEntryPage />} />
