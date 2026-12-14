@@ -40,6 +40,18 @@ describe('the table in a picture', () => {
     const [grid, ...more] = findGrids(c.image)
     expect([more.length, grid.rows, grid.cells.map((x) => [x.row, x.column])]).toEqual([0, 2, [[0, 0], [1, 0], [1, 1]]])
   })
+  it('keeps the outer fields of a picture cropped along the table, or inside them', () => {
+    const size = (xs: number[], ys: number[], width: number, height: number) => findGrids(table(xs, ys, 255, 0, [width, height]).image).map((g) => [g.rows, g.columns])
+    expect(size([0, 200, 400, 598], [0, 60, 200, 298], 600, 300)).toEqual([[3, 3]])
+    expect(size([2, 200, 400, 596], [3, 60, 200, 295], 600, 300)).toEqual([[3, 3]])
+    // No outer lines at all: they were cut away.
+    const c = canvas(600, 300)
+    for (const y of [60, 200]) c.fill(0, y, 600, 2)
+    for (const x of [200, 400]) c.fill(x, 0, 2, 300)
+    expect(findGrids(c.image).map((g) => [g.rows, g.columns, g.cells.length])).toEqual([[3, 3, 9]])
+    // The edge of the picture is not a row of a table that ends before it.
+    expect(size([20, 200, 400, 580], [80, 140, 200], 600, 300)).toEqual([[2, 3]])
+  })
   it('finds two tables one under the other, and none in text', () => {
     const c = canvas(700, 500)
     for (const top of [40, 280]) { for (const y of [top, top + 60, top + 120]) c.fill(50, y, 602, 2); for (const x of [50, 350, 650]) c.fill(x, top, 2, 122) }

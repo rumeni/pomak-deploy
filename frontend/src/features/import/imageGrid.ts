@@ -41,12 +41,14 @@ function lines(image: Grey, horizontal: boolean): Line[] {
   // Wider than a speck on a line, narrower than the space between letters.
   const gap = 2
   const found: Line[] = []
-  for (let a = REACH; a < across - REACH; a++) {
+  // Beyond the edge of a cropped picture there is more of its background.
+  const paper = background(image, { x: 0, y: 0, width, height })
+  for (let a = 0; a < across; a++) {
     let start = -1, last = -1
     const close = () => { if (start >= 0 && last - start >= shortest) found.push({ at: a, from: start, to: last }); start = -1 }
     for (let i = 0; i < length; i++) {
       const p = a * over + i * along
-      const here = data[p], before = here - data[p - REACH * over], after = here - data[p + REACH * over]
+      const here = data[p], before = here - (a >= REACH ? data[p - REACH * over] : paper), after = here - (a + REACH < across ? data[p + REACH * over] : paper)
       if ((before > CONTRAST && after > CONTRAST) || (before < -CONTRAST && after < -CONTRAST)) { if (start < 0) start = i; last = i }
       else if (start >= 0 && i - last > gap) close()
     }
@@ -55,9 +57,15 @@ function lines(image: Grey, horizontal: boolean): Line[] {
   return found
 }
 
+interface Joined {
+  at: number
+  parts: Line[]
+  /** Not drawn: the edge of the picture. */
+  edge?: boolean
+}
 /** Pieces of one line, seen in neighbouring pixel rows or broken by letters, as one. */
-function joined(pieces: Line[], near: number): { at: number; parts: Line[] }[] {
-  const groups: { at: number; parts: Line[] }[] = []
+function joined(pieces: Line[], near: number): Joined[] {
+  const groups: Joined[] = []
   for (const piece of [...pieces].sort((a, b) => a.at - b.at)) {
     const last = groups[groups.length - 1]
     if (last && piece.at - last.parts[last.parts.length - 1].at <= near) last.parts.push(piece)
@@ -96,9 +104,15 @@ function span(parts: Line[], gap: number): { from: number; to: number } {
  */
 export function findGrids(image: Grey): Grid[] {
   const near = Math.max(3, Math.round(Math.min(image.width, image.height) / 250))
-  const horizontal = joined(lines(image, true), near).map((g) => ({ ...g, ...span(g.parts, near * 4) })).filter((h) => h.to - h.from > image.width * 0.15)
-  const vertical = joined(lines(image, false), near)
   const alike = near * 4 + Math.round(image.width * 0.01)
+  // A picture cropped along the table, or inside its outer fields, ends where the table does: its edges are lines too.
+  const framed = (found: Joined[], at: number, to: number): Joined[] => [
+    ...(found.some((l) => l.at <= alike) ? [] : [{ at: 0, parts: [{ at: 0, from: 0, to }], edge: true }]), ...found,
+    ...(found.some((l) => l.at >= at - alike) ? [] : [{ at, parts: [{ at, from: 0, to }], edge: true }]),
+  ]
+  const horizontal = framed(joined(lines(image, true), near).filter((h) => { const s = span(h.parts, near * 4); return s.to - s.from > image.width * 0.15 }), image.height - 1, image.width - 1)
+    .map((g) => ({ ...g, ...span(g.parts, near * 4) }))
+  const vertical = framed(joined(lines(image, false), near), image.width - 1, image.height - 1)
   const groups: (typeof horizontal)[] = []
   for (const line of horizontal) {
     const group = groups.find((g) => Math.abs(g[0].from - line.from) <= alike && Math.abs(g[0].to - line.to) <= alike)
@@ -112,13 +126,15 @@ export function findGrids(image: Grey): Grid[] {
     const close = () => { const grid = rows.length > 1 && gridOf(rows, vertical, near); if (grid) grids.push(grid); rows = [] }
     for (const line of group) {
       const above = rows[rows.length - 1]
-      if (above && !vertical.some((v) => v.at > line.from - alike && v.at < line.to + alike && covered(v.parts, above.at, line.at) > 0.8)) close()
+      // The edge of the picture joins nothing by itself.
+      const joins = (v: Joined) => !(v.edge && (line.edge || above.edge)) && v.at > line.from - alike && v.at < line.to + alike && covered(v.parts, above.at, line.at) > 0.8
+      if (above && !vertical.some(joins)) close()
       rows.push(line)
     }
     close()
   }
-  return grids.sort((a, b) => b.box.width * b.box.height - a.box.width * a.box.height)
-    .filter((g, i, all) => g.cells.length > 1 && !all.slice(0, i).some((big) => g.box.y < big.box.y + big.box.height && big.box.y < g.box.y + g.box.height && g.box.x < big.box.x + big.box.width && big.box.x < g.box.x + g.box.width))
+  return grids.filter((g) => g.cells.length > 1).sort((a, b) => b.box.width * b.box.height - a.box.width * a.box.height)
+    .filter((g, i, all) => !all.slice(0, i).some((big) => g.box.y < big.box.y + big.box.height && big.box.y < g.box.y + g.box.height && g.box.x < big.box.x + big.box.width && big.box.x < g.box.x + g.box.width))
     .sort((a, b) => a.box.y - b.box.y)
 }
 
