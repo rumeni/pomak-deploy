@@ -198,6 +198,19 @@ it('writes a planned meal in the diary with one tap', async () => {
   ])
 })
 
+it('a fifth planned meal is in the diary of its day, also when the profile has four meals', async () => {
+  server.plan = [{ weekday: 1, meal: 'meal5', saved_meal_id: 'a' }]
+  await open('/ishrana?datum=2026-12-14') // a Monday
+  expect(find('Dodaj: Obrok 5')).toBeUndefined()
+  act(() => root.unmount())
+  await open('/ishrana?datum=2026-12-15')
+  await tap('Obrok 5')
+  expect(where()).toBe('/ishrana/obrok?datum=2026-12-15&obrok=meal5')
+  expect(find('Obrok 5')).toBeTruthy()
+  await tap('Upiši iz plana')
+  expect(drafts).toHaveBeenCalledOnce()
+})
+
 it('opens every screen without a coach, whichever was first to ask about his plan', async () => {
   server.plan = [{ weekday: 1, meal: 'breakfast', saved_meal_id: 'a' }]
   server.entries = [oats, milk].map((f, i) => ({ id: String(i), meal: 'breakfast', food_id: f.id, name: f.name, kcal: '100.0', protein_g: null, carbs_g: null, fat_g: null, grams: '50.0' }))

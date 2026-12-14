@@ -16,6 +16,7 @@ import { useDiaryFeedback } from './feedback'
 import { coachGroceries, personalGroceries } from './groceryList'
 import { mealLabel, mealSettings, visibleMeals } from './meals'
 import { mealUrl } from './mealUrl'
+import { usePlannedMeals } from './plannedMeals'
 import { roundParts, totals, type DayTotals as Totals, type DisplayDay, type MacroTotal } from './model'
 import { discardRejectedDayOps, useDiaryDay } from './store'
 import { RemainingLine } from './TargetSuggestions'
@@ -98,7 +99,7 @@ export function DiaryPage() {
  */
 function MealTiles({ date, day, settings }: { date: string; day: DisplayDay; settings: MealSetting[] }) {
   const { t } = useTranslation()
-  const meals = visibleMeals(settings, day.entries)
+  const meals = visibleMeals(settings, day.entries, usePlannedMeals(date))
   const kcal = roundParts(meals.map((m) => day.entries.filter((e) => e.meal === m.key).reduce((sum, e) => sum + Number(e.kcal), 0)))
   return (
     <ul className="mt-4 grid gap-2" style={{ gridTemplateColumns: `repeat(${meals.length <= 4 ? Math.max(meals.length, 1) : 3}, minmax(0, 1fr))` }}>

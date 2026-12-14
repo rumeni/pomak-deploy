@@ -309,7 +309,11 @@ class ClientMealPlanView(APIView):
 
 
 class MyMealPlanView(APIView):
-    """The client's meal plan from his current coach, or null (no coach, or not allowed to guide nutrition)."""
+    """The client's meal plan from his current coach, or null (no coach, or not allowed to guide nutrition).
+
+    Only a plan made as "the same every day". One sent as a week is not repeated here: the apps that
+    still ask for this also read the weekly address, and would show the same meals twice.
+    """
 
     def get(self, request):
         connection = CoachConnection.objects.filter(

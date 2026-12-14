@@ -21,6 +21,7 @@ import { useDiaryFeedback } from './feedback'
 import { mealForTime, mealLabel, mealSettings, visibleMeals } from './meals'
 import { copyEntry, savedItemFromEntry, totals, type DisplayDay } from './model'
 import { MAX_SAVED_MEAL_ITEMS, MAX_SAVED_MEAL_NAME_LENGTH, savedMealConflict, savedMealDraftIssue, withRetryMealId } from './savedMealValidation'
+import { usePlannedMeals } from './plannedMeals'
 import { loadDayEntries, saveDrafts, useDiaryDay } from './store'
 import { TargetSuggestions } from './TargetSuggestions'
 import { MEALS, type DiaryEntry, type MealKey } from './types'
@@ -40,6 +41,7 @@ export function MealPage() {
   const { day, offline } = useDiaryDay(me?.id, date)
   const { notice, publish, dismiss } = useDiaryFeedback(me?.id, date)
   const back = useBackTo(`/ishrana?datum=${date}`)
+  const planned = usePlannedMeals(date)
   if (!me || !day) return <LoadingScreen />
 
   return (
@@ -47,7 +49,7 @@ export function MealPage() {
       <ScreenHeader title={`${mealLabel(meal, settings, t)} · ${dayLabel(date, today, t)}`} onBack={back} />
       <div className="mx-auto flex max-w-xl flex-col gap-3 p-4">
         <nav aria-label={t('diary.meal')} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
-          {visibleMeals(settings, day.entries).map((m) => (
+          {visibleMeals(settings, day.entries, planned).map((m) => (
             <button
               key={m.key} type="button" aria-pressed={m.key === meal} onClick={() => { dismiss(); setParams({ datum: date, obrok: m.key }, { replace: true }) }}
               className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold ${m.key === meal ? 'bg-brand text-white' : 'bg-card text-ink ring-1 ring-line'}`}

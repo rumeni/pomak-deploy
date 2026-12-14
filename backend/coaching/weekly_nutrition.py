@@ -254,10 +254,12 @@ class ClientNutritionPlanView(APIView):
         # Only the new one stays.
         WeeklyNutritionAssignment.objects.filter(connection=connection).delete()
         connection.meal_plan_items.all().delete()
+        # A plan taken away stays as an empty one: its revision answers a repeated request and refuses
+        # an edit that was started before.
+        WeeklyNutritionAssignment.objects.create(
+            connection=connection, week_start=this_monday(), items=data['items'], revision=data['request_id'],
+        )
         if data['items']:
-            WeeklyNutritionAssignment.objects.create(
-                connection=connection, week_start=this_monday(), items=data['items'], revision=data['request_id'],
-            )
             notify(connection.client, title='POMAK', body=_('Your coach added a meal plan!'), url='/ishrana/plan', tag=f'nutrition-{connection.pk}')
         return Response(assignment_data(connection, request))
 
@@ -303,7 +305,7 @@ class MyWeeklyNutritionView(APIView):
         week_start(day)
         connection = my_connection(request.user)
         plan = current_plan(connection) if connection and connection.coach_sets_nutrition else None
-        if plan is None:
+        if plan is None or not plan.items:
             return Response(None)
         return Response({'coach_name': display_name(connection.coach), 'connection_id': str(connection.pk),
                          'updated_at': plan.updated_at, 'items': hydrate(plan.items, request)})

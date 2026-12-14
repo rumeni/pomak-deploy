@@ -157,6 +157,20 @@ class CoachPlanTests(WeeklyNutritionTestCase):
         self.assertEqual((plan['new'], [i['weekday'] for i in plan['items']]), (True, [3]))
         self.send([], expected=plan['revision'])
         self.assertIsNone(self.mine_now()['plan'])
+        self.assertIsNone(self.client.get('/api/coach/nutrition-weeks/2026-12-14/').data)
+
+    def test_taking_a_plan_away_can_be_repeated_and_stops_an_older_edit(self):
+        first = self.send([self.item])
+        self.client.force_authenticate(self.coach)
+        url = f'/api/coach/clients/{self.athlete.pk}/nutrition-plan/'
+        body = {'connection_id': str(self.connection.pk), 'items': [], 'expected_revision': first['revision'], 'request_id': str(uuid.uuid4())}
+        for _attempt in range(2):
+            response = self.client.put(url, body, format='json')
+            self.assertEqual((response.status_code, response.data['assigned'], response.data['revision']), (200, False, body['request_id']))
+        # An editor opened before the first plan knows of no revision.
+        stale = {**body, 'items': [self.item], 'expected_revision': None, 'request_id': str(uuid.uuid4())}
+        self.assertEqual(self.client.put(url, stale, format='json').status_code, 409)
+        self.send([self.item], expected=body['request_id'])
 
     def test_a_coachs_own_food_is_sent_with_its_values(self):
         manual = {'weekday': 1, 'meal': 'dinner', 'meal_name': 'Obrok 1', 'name': 'Domaći namaz', 'grams': '30', 'kcal': '120', 'protein_g': '4'}
