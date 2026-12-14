@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { useCloseOnBack } from '../lib/backNavigation'
 import { useFocusTrap } from '../lib/focusTrap'
 
 /**
@@ -28,6 +29,8 @@ export function BottomSheet({
   const { t } = useTranslation()
   const dialog = useRef<HTMLElement>(null)
   useFocusTrap(dialog, () => (dialog.current && initialFocus ? initialFocus(dialog.current) : null))
+
+  useCloseOnBack(onClose)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()

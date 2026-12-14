@@ -1,0 +1,86 @@
+import { useEffect, useRef } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+
+/**
+ * Going back, on the screen and with the phone's button.
+ *
+ * Screens reached through an editor or a saved form can leave the same page twice in the
+ * history. The trail below knows which page each entry is, so "up" returns to the parent's own
+ * entry instead of adding another, and the phone's button never seems to do nothing.
+ */
+const trail: string[] = []
+const overlays: { current: () => void }[] = []
+
+const currentIndex = (): number | null => {
+  const index: unknown = window.history.state?.idx
+  // Not a number after an entry the router did not make (an opened invite link, a picker).
+  return typeof index === 'number' && Number.isInteger(index) ? index : null
+}
+
+/** Mounted once inside the router: remembers the page of every history entry. */
+export function HistoryTrail() {
+  const { pathname, key } = useLocation()
+  useEffect(() => {
+    const index = currentIndex()
+    if (index !== null) trail[index] = pathname
+  }, [pathname, key])
+  return null
+}
+
+/** How far back the nearest earlier entry of `path` is (negative), or null. */
+export function stepsBackTo(path: string, entries: readonly string[], index: number | null): number | null {
+  if (index === null) return null
+  for (let i = index - 1; i >= 0; i--) if (entries[i] === path) return i - index
+  return null
+}
+
+/** How far back the previous different page is (negative), or null when there is none. */
+export function stepsToPreviousPage(entries: readonly string[], index: number | null): number | null {
+  // An entry this module does not know (a picker's own, or from before a reload): one step.
+  if (index === null || entries[index] === undefined) return -1
+  for (let i = index - 1; i >= 0; i--) if (entries[i] !== entries[index]) return i - index
+  return null
+}
+
+/** Back to the parent page: its own entry in the history, or in place of this one. */
+export function useBackTo(parent: string): () => void {
+  const navigate = useNavigate()
+  return () => {
+    const steps = stepsBackTo(parent, trail, currentIndex())
+    if (steps === null) navigate(parent, { replace: true })
+    else navigate(steps)
+  }
+}
+
+/**
+ * Returns to the page a form was opened from, with a result for it. The page's own history entry
+ * is used, so the form is gone from the history and the page is not in it twice.
+ */
+export function useReturnTo(): (to: string, state: unknown) => void {
+  const navigate = useNavigate()
+  return (to, state) => {
+    const steps = stepsBackTo(to.split('?')[0], trail, currentIndex())
+    if (steps === null) return navigate(to, { replace: true, state })
+    window.addEventListener('popstate', () => navigate(to, { replace: true, state }), { once: true })
+    navigate(steps)
+  }
+}
+
+/** While mounted, the phone's back button closes this sheet instead of leaving the page under it. */
+export function useCloseOnBack(onClose: () => void): void {
+  const latest = useRef(onClose)
+  useEffect(() => { latest.current = onClose }, [onClose])
+  useEffect(() => {
+    overlays.push(latest)
+    return () => { overlays.splice(overlays.indexOf(latest), 1) }
+  }, [])
+}
+
+/** The phone's back button: the open sheet, then the previous page, then out of the app. */
+export function handleBackButton(canGoBack: boolean, exitApp: () => void): void {
+  const overlay = overlays[overlays.length - 1]
+  if (overlay) return overlay.current()
+  const steps = canGoBack ? stepsToPreviousPage(trail, currentIndex()) : null
+  if (steps === null) exitApp()
+  else window.history.go(steps)
+}

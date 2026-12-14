@@ -4,6 +4,7 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { Button, EmptyState, FormError, LoadingScreen, ScreenHeader } from '../../components/ui'
 import { errorMessage } from '../../lib/api'
+import { useReturnTo } from '../../lib/backNavigation'
 import { useUnsavedWarning } from '../../lib/useUnsavedWarning'
 import { useDeleteRoutine, useDuplicateRoutine, useRoutine, useSaveRoutine, type Exercise } from './api'
 import {
@@ -46,6 +47,7 @@ export function RoutineEditorPage() {
 function Editor({ initial }: { initial: RoutineDraft }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const goBackTo = useReturnTo()
   const { me } = useAuth()
   const location = useLocation()
   // Opened from the coach space (Programs) or a training screen: go back there.
@@ -87,11 +89,8 @@ function Editor({ initial }: { initial: RoutineDraft }) {
     try {
       const body = draftToPayload(draft)
       save.mutate({ isNew: draft.isNew, body }, {
-        onSuccess: (saved) => navigate(returnTo, {
-          replace: true,
-          // A workout made for a day of the program is put on that day there.
-          state: { ...routineFeedbackState(me?.id, returnTo, body.name), ...(draft.isNew ? { createdRoutineId: saved.id } : {}) },
-        }),
+        // A workout made for a day of the program is put on that day there.
+        onSuccess: (saved) => goBackTo(returnTo, { ...routineFeedbackState(me?.id, returnTo, body.name), ...(draft.isNew ? { createdRoutineId: saved.id } : {}) }),
       })
     } catch (e) {
       if (e instanceof DraftError) setError(t(`routine.errors.${e.key}`, e.params))
@@ -101,7 +100,7 @@ function Editor({ initial }: { initial: RoutineDraft }) {
 
   const onDelete = () => {
     if (!window.confirm(t('routine.confirmDelete', { name: draft.name }))) return
-    remove.mutate(draft.id, { onSuccess: () => navigate(returnTo, { replace: true }) })
+    remove.mutate(draft.id, { onSuccess: () => goBackTo(returnTo, null) })
   }
 
   const onDuplicate = () =>

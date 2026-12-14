@@ -1,21 +1,32 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 
+import { ActionFeedback } from '../../components/ActionFeedback'
 import { Button, EmptyState, ScreenHeader } from '../../components/ui'
+import { errorMessage } from '../../lib/api'
+import { useBackTo } from '../../lib/backNavigation'
+import { useLongPress } from '../../lib/useLongPress'
 import { useStartWorkout } from '../workout/useStartWorkout'
-import { useRoutines, type Routine } from './api'
+import { useDeleteRoutine, useRestoreRoutine, useRoutines, type Routine } from './api'
+import { MoreButton } from './MoreButton'
 import { RoutineFeedback } from './RoutineFeedback'
+import { WorkoutOptions } from './WorkoutOptions'
 
 const HERE = '/trening/moji'
 
 /** The athlete's own workouts: start, edit or make a new one. */
 export function MyWorkoutsPage() {
   const { t } = useTranslation()
-  const navigate = useNavigate()
+  const back = useBackTo('/trening')
   const { data: routines, isLoading, isError } = useRoutines()
   const start = useStartWorkout()
   const [starting, setStarting] = useState<string | null>(null)
+  const [options, setOptions] = useState<Routine | null>(null)
+  const [deleted, setDeleted] = useState<Routine | null>(null)
+  const remove = useDeleteRoutine()
+  const restore = useRestoreRoutine()
+  const forget = useCallback(() => setDeleted(null), [])
 
   const onStart = async (routine: Routine) => {
     setStarting(routine.id)
@@ -30,7 +41,7 @@ export function MyWorkoutsPage() {
     <div className="min-h-full pb-10">
       <ScreenHeader
         title={t('trainingHub.workouts')}
-        onBack={() => navigate('/trening', { replace: true })}
+        onBack={back}
         action={!!routines?.length && (
           <Link to="/trening/rutine/nova" state={{ from: HERE }} className="flex min-h-11 items-center rounded-xl px-3 font-semibold text-brand-dark active:bg-brand-soft">
             {t('training.new')}
@@ -53,27 +64,45 @@ export function MyWorkoutsPage() {
           />
         )}
         {routines?.map((routine) => (
-          <RoutineCard key={routine.id} routine={routine} starting={starting === routine.id} onStart={() => void onStart(routine)} />
+          <RoutineCard key={routine.id} routine={routine} starting={starting === routine.id} onStart={() => void onStart(routine)} onHold={() => { remove.reset(); setOptions(routine) }} />
         ))}
+        {!!routines?.length && <p className="hidden text-center text-sm text-muted [@media(pointer:coarse)]:block">{t('workoutOptions.holdHint')}</p>}
       </div>
+
+      {options && (
+        <WorkoutOptions
+          title={options.name} editTo={`/trening/rutine/${options.id}`} from={HERE} removeLabel={t('routine.delete')}
+          busy={remove.isPending} error={remove.isError ? errorMessage(remove.error) : null} onClose={() => setOptions(null)}
+          onRemove={() => remove.mutate(options.id, { onSuccess: () => { restore.reset(); setDeleted(options); setOptions(null) } })}
+        />
+      )}
+      {deleted && (
+        <ActionFeedback
+          floating kind={restore.isError ? 'error' : 'info'} message={restore.isError ? errorMessage(restore.error) : t('workoutOptions.deleted')} detail={deleted.name}
+          action={{ label: t('workoutOptions.undo'), disabled: restore.isPending, onClick: () => restore.mutate(deleted.id, { onSuccess: forget }) }}
+          onDismiss={forget}
+        />
+      )}
     </div>
   )
 }
 
-function RoutineCard({ routine, starting, onStart }: { routine: Routine; starting: boolean; onStart: () => void }) {
+function RoutineCard({ routine, starting, onStart, onHold }: { routine: Routine; starting: boolean; onStart: () => void; onHold: () => void }) {
   const { t } = useTranslation()
+  const hold = useLongPress(onHold)
   const names = routine.exercises.map((e) => e.exercise.name)
   const sets = routine.exercises.reduce((sum, e) => sum + e.sets.filter((s) => s.set_type === 'working').length, 0)
 
   return (
-    <article className="app-card flex items-center gap-3 !p-3">
-      <Link to={`/trening/rutine/${routine.id}`} state={{ from: HERE }} className="min-w-0 flex-1 rounded-xl p-2 active:bg-brand-soft">
+    <article className="app-card flex items-center gap-1 !p-3">
+      <Link to={`/trening/rutine/${routine.id}`} state={{ from: HERE }} draggable={false} {...hold} className="min-w-0 flex-1 rounded-xl p-2 active:bg-brand-soft">
         <h2 className="text-lg font-bold tracking-tight">{routine.name}</h2>
         <p className="text-sm text-muted">
           {t('training.exercises', { count: names.length })} · {t('training.workingSets', { count: sets })}
         </p>
         <p className="mt-1 line-clamp-2 text-sm">{names.join(', ')}</p>
       </Link>
+      <MoreButton name={routine.name} onClick={onHold} />
       <Button className="shrink-0 px-4" onClick={onStart} disabled={starting}>
         {t('workout.start')}
       </Button>

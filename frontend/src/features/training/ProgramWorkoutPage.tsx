@@ -4,6 +4,7 @@ import { Navigate, useNavigate, useParams } from 'react-router-dom'
 
 import { BottomSheet } from '../../components/BottomSheet'
 import { Button, FormError, LoadingScreen, ScreenHeader } from '../../components/ui'
+import { useBackTo } from '../../lib/backNavigation'
 import type { Weekday } from '../coach/plansApi'
 import { useStartWorkout } from '../workout/useStartWorkout'
 import { AddWorkoutSheet } from './AddWorkoutSheet'
@@ -30,7 +31,7 @@ export function ProgramWorkoutPage() {
 
   const weekUrl = `/trening/program/nedelja/${week}`
   const here = `${weekUrl}/${weekday}`
-  const back = () => navigate(weekUrl, { replace: true })
+  const back = useBackTo(weekUrl)
   if (editor.failed) return <><ScreenHeader title={t('trainingHub.program')} onBack={back} /><p className="p-6 text-center text-danger">{t('training.loadFailed')}</p></>
   if (!program || !routines) return <LoadingScreen />
   const routineId = program.weeks[week - 1]?.days.find((d) => d.weekday === weekday)?.routine_id

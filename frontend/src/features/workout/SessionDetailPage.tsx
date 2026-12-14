@@ -6,6 +6,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 
 import { Button, FormError, LoadingScreen, ScreenHeader } from '../../components/ui'
 import { errorMessage } from '../../lib/api'
+import { useBackTo } from '../../lib/backNavigation'
 import { WorkoutCoachComments } from '../coach/WorkoutCoachComments'
 import { useAuth } from '../../lib/auth'
 import { db } from '../../lib/db'
@@ -43,7 +44,7 @@ export function SessionDetailPage() {
   const [discardError, setDiscardError] = useState<string | null>(null)
 
   const session: SessionView | null = local ? fromOutbox(local) : serverCopy ? fromServer(serverCopy) : null
-  const back = () => navigate('/trening/istorija', { replace: true })
+  const back = useBackTo('/trening/istorija')
 
   if (local === undefined || (local === null && remote.isLoading && !serverCopy && remote.fetchStatus !== 'paused')) {
     return <LoadingScreen />

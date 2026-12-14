@@ -8,6 +8,7 @@ import { RouteErrorBoundary } from './components/ErrorBoundary'
 import './i18n'
 import './index.css'
 import { AuthProvider } from './lib/auth'
+import { HistoryTrail } from './lib/backNavigation'
 import { setupNative } from './lib/native'
 import { initializeTheme } from './lib/theme'
 
@@ -22,6 +23,7 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
+        <HistoryTrail />
         <AuthProvider>
           <RouteErrorBoundary>
             <App />

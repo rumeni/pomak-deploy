@@ -207,6 +207,18 @@ describe('changes', () => {
     expect(server.puts).toBe(0)
   })
 
+  it('holding a workout takes it off the day without opening it, and undo puts it back', async () => {
+    await open('/trening/program/nedelja/2')
+    await act(async () => { find('Upper')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })) })
+    expect(path()).toBe('/trening/program/nedelja/2')
+    await tap('Ukloni trening iz ovog dana')
+    expect(server.program?.weeks.map((w) => w.days.length)).toEqual([1, 0, 1])
+    expect(host.textContent).toContain('Uklonjeno: Ponedeljak')
+    await tap('Vrati')
+    expect(server.program?.weeks.map((w) => w.days.length)).toEqual([1, 1, 1])
+    expect(host.textContent).not.toContain('Uklonjeno')
+  })
+
   it('a week or a day that is not in the program leads back', async () => {
     await open('/trening/program/nedelja/9')
     expect(path()).toBe('/trening/program')

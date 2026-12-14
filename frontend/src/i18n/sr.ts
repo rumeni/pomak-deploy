@@ -2060,6 +2060,15 @@ export const sr = {
     historyUnsent: 'Još nije poslato: {{count}}',
     addWorkout: 'Dodaj',
   },
+  workoutOptions: {
+    editAllWeeks: 'Izmena treninga važi za sve nedelje programa.',
+    more: 'Opcije: {{name}}',
+    holdHint: 'Zadrži prst na treningu da ga obrišeš ili izmeniš.',
+    holdHintDay: 'Zadrži prst na treningu da ga ukloniš iz dana.',
+    deleted: 'Trening je obrisan',
+    removedFromDay: 'Uklonjeno: {{day}}',
+    undo: 'Vrati',
+  },
   myProgram: {
     defaultName: 'Moj program',
     name: 'Naziv programa',
