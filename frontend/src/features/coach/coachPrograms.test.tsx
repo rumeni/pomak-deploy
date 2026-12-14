@@ -143,6 +143,21 @@ it('the program can end after its last week', async () => {
   expect(server.templates[0].weeks).toBe(2)
 })
 
+it('a second edit made before the first is saved does not undo it', async () => {
+  server.templates = [{ id: 'p1', name: 'Snaga', notes: '', weeks: null, days: [], program_weeks: [{ days: [], changes: [] }], updated_at: 'r0' }]
+  await open('/trener/programi/sablon/p1')
+  const notes = host.querySelector('textarea')!
+  await act(async () => {
+    find('Program se završava')!.click()
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(notes, 'Beleška')
+    notes.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await act(async () => { notes.dispatchEvent(new FocusEvent('focusout', { bubbles: true })) })
+  await settle()
+  expect(server.writes).toHaveLength(2)
+  expect(server.templates[0]).toMatchObject({ notes: 'Beleška', weeks: 1 })
+})
+
 it('holding a program or a workout deletes it without opening it, and undo brings it back', async () => {
   server.templates = [{ id: 'p1', name: 'Snaga', notes: '', weeks: null, days: [], program_weeks: [{ days: [], changes: [] }], updated_at: 'r0' }]
   await open('/trener/programi')

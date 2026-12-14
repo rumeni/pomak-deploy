@@ -20,6 +20,14 @@ export interface ProgramTemplate {
   updated_at: string
 }
 
+/** What a coach edits in a program. `ends`: over after its last week, which repeats otherwise. */
+export interface TemplateContent {
+  name: string
+  notes: string
+  program_weeks: ProgramWeek[]
+  ends: boolean
+}
+
 export interface TemplateInput {
   name: string
   notes: string
@@ -124,17 +132,30 @@ export function useTemplates() {
   })
 }
 
+/**
+ * Saves an edit of a program: only what it changes, on top of what is saved by the time it is sent.
+ * Quick edits one after another are sent in order and never undo each other.
+ */
 export function useSaveTemplate() {
   const qc = useQueryClient()
   return useMutation({
     networkMode: 'always',
-    // One after another: two quick edits must not both claim to change the same saved version.
     scope: { id: 'coach-template' },
-    mutationFn: async ({ id, body }: { id: string; body: TemplateInput }) => {
+    mutationFn: async ({ id, edit, madeOn }: {
+      id: string
+      edit: Partial<TemplateContent>
+      /** The program as it was on the screen; a new one starts from this. */
+      madeOn: TemplateContent & { revision?: string | null }
+    }) => {
       const saved = qc.getQueryData<ProgramTemplate[]>(TEMPLATES)?.find((x) => x.id === id)
-      return (saved
-        ? await api.put<ProgramTemplate>(`/coach/templates/${id}/`, { ...body, revision: saved.updated_at })
-        : await api.post<ProgramTemplate>('/coach/templates/', { ...body, id })).data
+      const now: TemplateContent = saved ? { name: saved.name, notes: saved.notes, program_weeks: saved.program_weeks, ends: !!saved.weeks } : madeOn
+      const { name, notes, program_weeks, ends } = { ...now, ...edit }
+      const body: TemplateInput = { name, notes, program_weeks, weeks: ends ? program_weeks.length : null }
+      if (!saved) return (await api.post<ProgramTemplate>('/coach/templates/', { ...body, id })).data
+      // The weeks are one whole: edited on an older copy of them, they are refused (409), not merged.
+      const stale = !!edit.program_weeks && JSON.stringify(now.program_weeks) !== JSON.stringify(madeOn.program_weeks)
+      const revision = stale ? madeOn.revision ?? '2000-01-01T00:00:00Z' : saved.updated_at
+      return (await api.put<ProgramTemplate>(`/coach/templates/${id}/`, { ...body, revision })).data
     },
     onSuccess: (template) => qc.setQueryData<ProgramTemplate[]>(TEMPLATES, (list = []) =>
       (list.some((x) => x.id === template.id) ? list.map((x) => (x.id === template.id ? template : x)) : [...list, template])),

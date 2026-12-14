@@ -45,18 +45,24 @@ export function useTemplateEditor(id: string): TemplateEditor {
   const realId = isNew ? newId : id
   const base = `${PROGRAMS}/sablon/${realId}`
 
-  const saveWith: TemplateEditor['saveWith'] = (next, details, onSaved) => save.mutate({
-    id: realId,
-    body: {
-      name: next.name, notes: details.notes ?? notes, program_weeks: next.weeks,
-      weeks: details.ends ?? ends ? next.weeks.length : null,
-    },
-  }, {
-    onSuccess: () => {
-      if (isNew) navigate(base, { replace: true })
-      onSaved?.()
-    },
-  })
+  const saveWith: TemplateEditor['saveWith'] = (next, details, onSaved) => {
+    if (!program) return
+    save.mutate({
+      id: realId,
+      madeOn: { name: program.name, notes, program_weeks: program.weeks, ends, revision: program.revision },
+      edit: {
+        ...(next.name !== program.name && { name: next.name }),
+        ...(next.weeks !== program.weeks && { program_weeks: next.weeks }),
+        ...(details.notes !== undefined && details.notes !== notes && { notes: details.notes }),
+        ...(details.ends !== undefined && { ends: details.ends }),
+      },
+    }, {
+      onSuccess: () => {
+        if (isNew) navigate(base, { replace: true })
+        onSaved?.()
+      },
+    })
+  }
   return {
     program, isNew, id: realId, notes, ends, base, saveWith,
     missing: !isNew && templates.isSuccess && !template,
