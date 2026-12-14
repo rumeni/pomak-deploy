@@ -5,7 +5,7 @@ import { BottomSheet } from '../../components/BottomSheet'
 import { Button, ChoiceCards, FormError, SelectField } from '../../components/ui'
 import { formatDecimal, parseDecimal } from '../../lib/format'
 import type { Routine } from './api'
-import { describeSets, routineInWeek, SCOPES, setChange, STEPS, weekExercises, type ChangeScope, type MyProgram, type ProgramChange } from './myProgram'
+import { CHANGE_LIMITS, describeSets, routineInWeek, SCOPES, setChange, STEPS, weekExercises, type ChangeScope, type Field, type MyProgram, type ProgramChange } from './myProgram'
 
 const ALL = 'all'
 
@@ -46,8 +46,9 @@ export function ChangeSheet({ program, week, routines, index, saving, error, onS
     const read = (text: string) => signedNumber(text)
     const [reps, weight, sets, seconds, rpe] = [read(values.reps), read(values.weight), read(values.sets), read(values.seconds), read(values.rpe)]
     if (reps === null || weight === null || sets === null || seconds === null || rpe === null) return null
-    if (!Number.isInteger(rpe * 2) || Math.abs(rpe) > 10) return null
-    if (![reps, sets, seconds].every(Number.isInteger) || Math.abs(reps) > 100 || Math.abs(sets) > 20 || Math.abs(seconds) > 3600 || Math.abs(weight) > 500) return null
+    if (!Number.isInteger(rpe * 2)) return null
+    if (![reps, sets, seconds].every(Number.isInteger)) return null
+    if (Object.entries({ reps, weight, sets, seconds, rpe }).some(([field, value]) => Math.abs(value) > CHANGE_LIMITS[field as Field])) return null
     return {
       exercise_id: all ? null : target, scope,
       reps: uses('reps') ? reps : 0, weight_kg: (uses('weight') ? weight : 0).toFixed(2), sets, seconds: uses('seconds') ? seconds : 0, rpe: rpe.toFixed(1),

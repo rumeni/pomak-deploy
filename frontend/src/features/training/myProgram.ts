@@ -89,6 +89,8 @@ export function changeTotals(weeks: ProgramWeek[], week: number, exerciseId: str
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
 
+/** The most one change can add or take away, as on the server. */
+export const CHANGE_LIMITS: Totals = { reps: 1000, weight: 1000, sets: MAX_SETS, seconds: 21_600, rpe: 10 }
 const LIMITS: Record<Field, [number, number]> = { reps: [1, 1000], weight: [0, 1000], sets: [1, MAX_SETS], seconds: [1, 86_400], rpe: [1, 10] }
 
 /**
@@ -234,7 +236,7 @@ export function applyEdits(program: MyProgram, week: number, edits: WeekEdits, s
       if (FIELDS.every((f) => !edit[f])) continue
       const index = changes.findIndex((c) => c.exercise_id === exerciseId && c.scope === scope)
       const total = index < 0 ? { ...NOTHING } : amounts(changes[index])
-      for (const f of FIELDS) total[f] = round(total[f] + (edit[f] ?? 0))
+      for (const f of FIELDS) total[f] = clamp(round(total[f] + (edit[f] ?? 0)), -CHANGE_LIMITS[f], CHANGE_LIMITS[f])
       const change: ProgramChange = {
         exercise_id: exerciseId, scope, reps: total.reps, weight_kg: total.weight.toFixed(2), sets: total.sets, seconds: total.seconds, rpe: total.rpe.toFixed(1),
       }

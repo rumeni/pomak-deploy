@@ -161,6 +161,16 @@ describe('the table of a week\'s numbers', () => {
     expect(text(program([], [change({ exercise_id: null, weight_kg: '2.50' })]), 2)).toBe('2 × 10')
   })
 
+  it('shows only what the server will take', () => {
+    const timed = routine('t', [item('bench', [set({ reps_min: null, reps_max: null, weight_kg: null })], { measurement: 'duration' })])
+    const typed = (value: number) => {
+      const p = program([], [])
+      const next = applyEdits(p, 2, editValue(p, 2, timed.exercises[0], {}, 'seconds', value), 'onward')
+      return [next.weeks[1].changes[0].seconds, routineInWeek(timed, next.weeks, 2).exercises[0].sets[0].duration_seconds]
+    }
+    expect([typed(5400), typed(80_000)]).toEqual([[5400, 5400], [21_600, 21_600]])
+  })
+
   it('moves sets that differ together', () => {
     const pyramid = routine('p', [item('bench', [set({ weight_kg: '50.00' }), set({ weight_kg: '60.00' })])])
     expect(plannedRange(pyramid.exercises[0], 'weight')).toEqual({ low: 50, high: 60 })

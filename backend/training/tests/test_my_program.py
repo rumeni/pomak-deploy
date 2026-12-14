@@ -56,6 +56,15 @@ class MyProgramTests(APITestCase):
         self.assertEqual(self.put(self.payload(name='Bez revizije')).status_code, 409)
         self.assertEqual(TrainingProgram.objects.get().name, 'Novi naziv')
 
+    def test_a_change_can_set_the_longest_workout_or_the_heaviest_weight(self):
+        body = self.payload()
+        body['weeks'][1]['changes'] = [self.change(reps=1000, weight_kg='1000.00', seconds=21600, sets=-20, rpe='10.0')]
+        saved = self.put(body)
+        self.assertEqual(saved.status_code, 200, saved.data)
+        self.assertEqual(saved.data['program']['weeks'][1]['changes'], body['weeks'][1]['changes'])
+        body['weeks'][1]['changes'] = [self.change(seconds=21601)]
+        self.assertEqual(self.put({**body, 'revision': saved.data['program']['revision']}).status_code, 400)
+
     def test_shorter_program_leaves_nothing_behind(self):
         revision = self.put(self.payload()).data['program']['revision']
         body = self.payload(revision=revision)
