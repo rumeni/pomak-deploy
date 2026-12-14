@@ -1,6 +1,9 @@
+import uuid
+
 from rest_framework.test import APITestCase
 
 from accounts.models import User
+from coaching.models import CoachConnection
 from nutrition.models import Food, MealEntry, SavedMeal, WeekPlanSlot
 
 
@@ -129,3 +132,63 @@ class WeekPlanTests(APITestCase):
         chosen = import_module('nutrition.migrations.0016_fill_week_plan').chosen_week
         a, b, c = date(2026, 11, 30), date(2026, 12, 14), date(2026, 12, 21)
         self.assertEqual([chosen({a, b, c}, b), chosen({a, c}, b), chosen({a}, b)], [b, c, a])
+
+
+class ImportedPlanTests(APITestCase):
+    URL = '/api/nutrition/meal-plan/import/'
+
+    def setUp(self):
+        self.user = User.objects.create_user('importer@example.com', 'strong-password-123')
+        self.food = Food.objects.filter(owner__isnull=True, archived_at__isnull=True).first()
+        self.client.force_authenticate(self.user)
+
+    def body(self):
+        ids = [str(uuid.uuid4()), str(uuid.uuid4())]
+        return {
+            'meals': [
+                {'id': ids[0], 'name': 'Obrok 1', 'items': [{'food_id': str(self.food.pk), 'grams': '100', 'portion_name': ''}]},
+                {'id': ids[1], 'name': 'Obrok 2', 'items': [{'name': 'Salata po želji', 'kcal': '0'}]},
+            ],
+            'slots': [{'weekday': 0, 'meal': 'breakfast', 'saved_meal_id': ids[0]}, {'weekday': 3, 'meal': 'breakfast', 'saved_meal_id': ids[0]},
+                      {'weekday': 3, 'meal': 'lunch', 'saved_meal_id': ids[1]}],
+        }
+
+    def post(self, body):
+        return self.client.post(self.URL, body, format='json')
+
+    def test_replaces_the_week_once(self):
+        old = SavedMeal.objects.create(owner=self.user, name='Staro')
+        WeekPlanSlot.objects.create(owner=self.user, weekday=6, meal='dinner', saved_meal=old)
+        body = self.body()
+        for _attempt in range(2):
+            response = self.post(body)
+            self.assertEqual(response.status_code, 200, response.data)
+            self.assertCountEqual(response.data, body['slots'])
+        self.assertEqual(SavedMeal.objects.filter(owner=self.user).count(), 3)
+        meals = {m['name']: m for m in self.client.get('/api/nutrition/saved-meals/').data}
+        self.assertEqual((meals['Obrok 1']['items'][0]['food']['id'], meals['Obrok 2']['items'][0]['kcal']), (str(self.food.pk), '0.0'))
+
+    def test_all_or_nothing(self):
+        body = self.body()
+        body['meals'][1]['items'] = [{'food_id': str(uuid.uuid4()), 'grams': '100'}]
+        self.assertEqual(self.post(body).status_code, 400)
+        missing = self.body()
+        missing['slots'][0]['saved_meal_id'] = str(uuid.uuid4())
+        self.assertEqual(self.post(missing).status_code, 400)
+        twice = self.body()
+        twice['slots'][2]['meal'] = 'breakfast'
+        self.assertEqual(self.post(twice).status_code, 400)
+        taken = self.body()
+        foreign = SavedMeal.objects.create(owner=User.objects.create_user('x@example.com', 'strong-password-123'), name='Tuđe')
+        taken['meals'][0]['id'] = taken['slots'][0]['saved_meal_id'] = taken['slots'][1]['saved_meal_id'] = str(foreign.pk)
+        self.assertEqual(self.post(taken).status_code, 400)
+        self.assertFalse(SavedMeal.objects.filter(owner=self.user).exists() or WeekPlanSlot.objects.exists())
+
+    def test_not_while_a_coach_decides_the_plan(self):
+        coach = User.objects.create_user('c@example.com', 'strong-password-123')
+        CoachConnection.objects.create(coach=coach, client=self.user)
+        self.assertEqual(self.post(self.body()).status_code, 403)
+
+    def test_the_whole_catalogue_can_be_asked_for(self):
+        self.assertEqual(len(self.client.get('/api/nutrition/foods/').data), 50)
+        self.assertEqual(len(self.client.get('/api/nutrition/foods/?all=1').data), Food.objects.filter(owner__isnull=True, archived_at__isnull=True, catalog_hidden=False).count())

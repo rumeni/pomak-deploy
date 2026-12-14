@@ -18,6 +18,8 @@ import { MEALS, type MealKey } from '../diary/types'
 import { usePlaceName } from '../diary/usePlaceName'
 import { itemsTotals, MIN_PLAN_ROWS, planItems, tableRows } from '../diary/weeklyPlan'
 import { MealCell, WeekTable } from '../diary/WeekTable'
+import { ImportNutrition } from '../import/ImportNutrition'
+import { toPlanItems } from '../import/resolveNutrition'
 import { WorkoutOptions } from '../training/WorkoutOptions'
 import { isCollaborationChanged } from './access'
 import { useCoachClient } from './api'
@@ -70,6 +72,7 @@ function PlanEditor({ clientId, data, title, onLeave }: { clientId: string; data
   const [done, setDone] = useState<{ text: string; detail?: string; undo?: WeeklyItem[] } | null>(null)
   const forget = useCallback(() => setDone(null), [setDone])
   const [error, setError] = useState<string | null>(null)
+  const [importing, setImporting] = useState(false)
 
   const sentNotice = (sent: WeeklyItem[]) => (sent.length
     ? { text: t('coachSpace.weekNutrition.sent'), detail: t('coachSpace.weekNutrition.sentDetail') }
@@ -124,10 +127,20 @@ function PlanEditor({ clientId, data, title, onLeave }: { clientId: string; data
   const reached = send.variables?.request_id === data.revision
   const shownError = error ?? (send.isError && !reached ? (isCollaborationChanged(send.error) ? t('coachSpace.collaborationChanged') : errorMessage(send.error)) : null)
 
+  if (importing) {
+    return (
+      <ImportNutrition onBack={() => setImporting(false)} doneLabel={t('importPlan.nutrition.toTable')} onDone={(week) => {
+        if (items.length && !window.confirm(t('coachSpace.weekNutrition.loadConfirm'))) return
+        change(toPlanItems(week))
+        setImporting(false)
+      }} />
+    )
+  }
   return (
     <div className="min-h-full pb-10">
       <ScreenHeader title={title} onBack={leave} />
       <fieldset disabled={send.isPending} className="mx-auto flex min-w-0 max-w-7xl flex-col gap-3 py-4">
+        <div className="mx-auto w-full max-w-xl px-4"><Button variant="secondary" className="w-full" onClick={() => setImporting(true)}>{t('importPlan.nutrition.title')}</Button></div>
         <WeekTable today={null} rows={rows} totals={(weekday) => itemsTotals(planItems(items, weekday))}
           cell={(weekday, meal) => {
             const here = { weekday, meal }

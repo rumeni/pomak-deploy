@@ -4,10 +4,12 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 
 import { ActionFeedback } from '../../components/ActionFeedback'
+import { HubLink } from '../../components/HubLink'
 import { Button, Card, FormError } from '../../components/ui'
 import { errorMessage } from '../../lib/api'
 import { useLongPress } from '../../lib/useLongPress'
 import { useDeleteRoutine, useRestoreRoutine, useRoutines } from '../training/api'
+import { IMPORT_ICON } from '../import/icon'
 import { MoreButton } from '../training/MoreButton'
 import { WorkoutOptions } from '../training/WorkoutOptions'
 import { useArchiveTemplate, useRestoreTemplate, useTemplates } from './plansApi'
@@ -40,6 +42,7 @@ export function CoachProgramsPage() {
       <CoachHeader title={t('coachSpace.programs.title')} />
       <div className="flex flex-col gap-3 px-4 pb-8">
         <RoutineFeedback scope="/trener/programi" />
+        <HubLink to="/trener/programi/unos" icon={IMPORT_ICON} title={t('importPlan.training.title')} text={t('importPlan.files')} accent />
         <section className="flex flex-col gap-2" aria-labelledby="templates-title">
           <div className="flex items-center justify-between gap-2">
             <h2 id="templates-title" className="text-lg font-bold">{t('coachSpace.templates.title')}</h2>

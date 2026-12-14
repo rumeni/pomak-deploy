@@ -19,7 +19,7 @@ beforeAll(async () => { await i18n.changeLanguage('sr') })
 
 it('leads to the program, own workouts, suggestions and the history, in this order', () => {
   const links = [...html().matchAll(/href="([^"]+)"/g)].map((m) => m[1])
-  expect(links).toEqual(['/trening/program', '/trening/moji', '/trening/predlozi/programi', '/trening/predlozi/treninzi', '/trening/istorija'])
+  expect(links).toEqual(['/trening/program', '/trening/moji', '/trening/predlozi/programi', '/trening/predlozi/treninzi', '/trening/unos', '/trening/istorija'])
   expect(html()).toContain('Svi odrađeni treninzi.')
   expect(html()).not.toContain('Slobodan trening')
 })

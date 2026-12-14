@@ -66,6 +66,8 @@ import { MealPage } from '../features/diary/MealPage'
 import { MyMealsPage } from '../features/diary/MyMealsPage'
 import { SavedMealPage } from '../features/diary/SavedMealPage'
 import { WeekPlanPage } from '../features/diary/WeekPlanPage'
+import { ImportNutritionPage } from '../features/import/ImportNutrition'
+import { ImportTrainingPage } from '../features/import/ImportTraining'
 import { EntryPage } from '../features/diary/EntryPage'
 import { ManualEntryPage } from '../features/diary/ManualEntryPage'
 import { MealSettingsPage } from '../features/diary/MealSettingsPage'
@@ -178,6 +180,9 @@ export function App() {
       <Route path="/profil/obrisi-nalog" element={<DeleteAccountPage />} />
       <Route path="/ishrana/obrok" element={<MealPage />} />
       <Route path="/ishrana/plan" element={<WeekPlanPage />} />
+      <Route path="/ishrana/unos" element={<ImportNutritionPage />} />
+      <Route path="/trening/unos" element={<ImportTrainingPage />} />
+      <Route path="/trener/programi/unos" element={<CoachOnly><ImportTrainingPage coach /></CoachOnly>} />
       <Route path="/ishrana/obroci" element={<MyMealsPage />} />
       <Route path="/ishrana/obroci/novi" element={<SavedMealPage />} />
       <Route path="/ishrana/obroci/:id" element={<SavedMealPage />} />

@@ -14,6 +14,7 @@ import { NUTRITION_PLAN_ICON } from './planIcon'
 import { useCoachPlan } from './coachPlan'
 import { useDiaryFeedback } from './feedback'
 import { coachGroceries, personalGroceries } from './groceryList'
+import { IMPORT_ICON } from '../import/icon'
 import { mealLabel, mealSettings, visibleMeals } from './meals'
 import { mealUrl } from './mealUrl'
 import { usePlannedMeals } from './plannedMeals'
@@ -44,7 +45,8 @@ export function DiaryPage() {
   const meals = useSavedMeals()
 
   const go = (n: number) => { dismiss(); setParams({ datum: addDays(date, n) }, { replace: true }) }
-  const coachPlan = useCoachPlan().data?.plan
+  const coach = useCoachPlan().data
+  const coachPlan = coach?.plan
   const planned = (coachPlan ? itemsTotals(planItems(coachPlan.items, weekdayOfDate(today))) : dayTotals(plan.data, meals.data, weekdayOfDate(today))).kcal
   const groceries = (coachPlan ? coachGroceries(coachPlan.items, {}) : personalGroceries(plan.data ?? [], meals.data ?? [])).rows.length
 
@@ -88,6 +90,7 @@ export function DiaryPage() {
           text={meals.data?.length ? t('nutritionHub.mealsCount', { count: meals.data.length }) : t('nutritionHub.mealsText')} />
         <HubLink to="/ishrana/kupovina" icon={ICONS.groceries} title={t('diary.groceryTitle')}
           text={groceries ? t('nutritionHub.groceriesCount', { count: groceries }) : t('nutritionHub.groceriesText')} />
+        {!coach?.connected && <HubLink to="/ishrana/unos" icon={IMPORT_ICON} title={t('importPlan.nutrition.title')} text={t('importPlan.files')} />}
       </div>
     </>
   )
