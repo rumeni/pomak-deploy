@@ -1,4 +1,4 @@
-import { linesOf, type Block } from './document'
+import { joinAmounts, linesOf, type Block } from './document'
 import { plain, toLatin } from './words'
 
 export interface ReadExercise {
@@ -234,6 +234,13 @@ function readTable(rows: string[][], reader: Reader) {
       if (!readExercises(name) && columns.every((c, i) => !c || c === 'name' || c === 'workout' || !row[i]?.trim())) reader.start(name)
       else reader.add(fromCells(linesOf(name).join(' '), cells))
     }
+    return
+  }
+  // "Benč | 4x8" without headings: lines of one workout.
+  const whole = rows.map((r) => joinAmounts(r).filter((c) => c.trim()))
+  if (whole.every((r) => r.length <= 1) && whole.some((r, i) => hasSets(r[0]) && rows[i].filter((c) => c.trim()).length > 1)) {
+    const lines = whole.flatMap((r) => linesOf(r[0] ?? ''))
+    lines.forEach((line, i) => reader.line(line, lines[i + 1]))
     return
   }
   const width = Math.max(...rows.map((r) => r.length))

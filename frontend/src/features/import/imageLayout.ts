@@ -1,4 +1,4 @@
-import type { Block } from './document'
+import { isAmount, type Block } from './document'
 import type { Box } from './imageGrid'
 
 /** A word the recogniser saw, where it stands and how sure it is (0–100). */
@@ -62,7 +62,9 @@ export function layout(words: SeenWord[], isHeading: (cells: string[]) => boolea
   const steps = tops.slice(1).map((t, i) => t - tops[i]).sort((a, b) => a - b)
   const pitch = steps[Math.floor(steps.length / 4)]
   // Under "Vežba | Set | Rep" every line is a row of its own.
-  const listed = cells.some(isHeading)
+  // So it is where a column only says how much of what stands on its left: "Benč | 4x8".
+  const amounts = at.some((_, k) => { const filled = cells.map((c) => c[k + 1]).filter(Boolean); return filled.length >= 2 && filled.filter(isAmount).length >= filled.length * 0.6 })
+  const listed = amounts || cells.some(isHeading)
   const rows: string[][] = []
   cells.forEach((line, i) => {
     // The first line is the heading of the columns.

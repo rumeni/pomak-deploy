@@ -1,4 +1,4 @@
-import { linesOf, type Block } from './document'
+import { joinAmounts, linesOf, type Block } from './document'
 import { readExercises, weekdayIn } from './parseTraining'
 import { plain, stem, toLatin, words } from './words'
 
@@ -180,7 +180,7 @@ function readTable(rows: string[][], plan: Plan, openDay: number | null) {
     return
   }
   // "Doručak | 3 jaja …", or just foods.
-  for (const row of rows) {
+  for (const row of rows.map(joinAmounts)) {
     const label = mealLabel(linesOf(row[0] ?? '')[0] ?? '')
     const day = plan.day(openDay)
     if (label) day.meals.push({ name: label, foods: row.slice(1).flatMap(foodsOf) })

@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { cut, findGrids, toGrey, toPgm, type Grey } from './imageGrid'
 import { layout, type SeenWord } from './imageLayout'
 import { repair } from './imageText'
+import { readNutrition } from './parseNutrition'
+import { readTraining } from './parseTraining'
 import { pictureBlocks } from './pictureBlocks'
 
 /** A picture to draw on: `paper` and `ink` are brightnesses. */
@@ -67,9 +69,17 @@ describe('a picture without lines', () => {
   })
 })
 
+it('names on the left and aligned sets on the right are one list, also without headings', () => {
+  const rows: [string, string, string][] = [['Benč', '4x8', '80kg'], ['Čučanj', '3x10', '100kg'], ['Lat', '3x12', '55kg'], ['Plank', '3x30s', '']]
+  const words = rows.flatMap(([name, sets, kg], i) => [word(name, 10, 10 + i * 30), word(sets, 300, 10 + i * 30), ...(kg ? [word(kg, 500, 10 + i * 30)] : [])])
+  expect(readTraining(layout(words)).flatMap((w) => w.exercises).map((e) => [e.name, e.sets, e.reps?.[0] ?? e.seconds, e.weight])).toEqual([['Benč', 4, 8, 80], ['Čučanj', 3, 10, 100], ['Lat', 3, 12, 55], ['Plank', 3, 30, null]])
+  const foods = [['Ručak', ''], ['Piletina', '150g'], ['Pirinač', '80g'], ['Jaja', '2 kom']].flatMap(([name, amount], i) => [word(name, 10, 10 + i * 30), ...(amount ? [word(amount, 300, 10 + i * 30)] : [])])
+  expect(readNutrition(layout(foods))[0].meals.map((m) => [m.name, ...m.foods.map((f) => [f.name, f.grams ?? f.count])])).toEqual([['Ručak', ['Piletina', 150], ['Pirinač', 80], ['Jaja', 2]]])
+})
+
 it('what is read wrong is put right only where it is certain', () => {
-  expect(['4x10 Q8', '200m! mleka', '$0g sira', 'l00g mesa', '1O0g mesa', 'PEIAK', 'CEIVRIAK', 'UKUPNU:', '| 2 jaja |', 'LL', '—', 'Lat mašina', 'Sreda', 'sir'].map(repair))
-    .toEqual(['4x10 @8', '200ml mleka', '80g sira', '100g mesa', '100g mesa', 'PETAK', 'ČETVRTAK', 'UKUPNO', '2 jaja', '', '', 'Lat mašina', 'Sreda', 'sir'])
+  expect(['4x10 Q8', '200m! mleka', '$0g sira', 'l00g mesa', '1O0g mesa', 'PEIAK', 'CEIVRIAK', 'UKUPNU:', '| 2 jaja |', 'LL', '—', 'Ručak', 'RUČAK', 'DORUCAK', 'VECERA', 'Rućek', 'Doručsk', 'Lat mašina', 'Sreda', 'sir'].map(repair))
+    .toEqual(['4x10 @8', '200ml mleka', '80g sira', '100g mesa', '100g mesa', 'PETAK', 'ČETVRTAK', 'UKUPNO', '2 jaja', '', '', 'Ručak', 'RUČAK', 'DORUCAK', 'VECERA', 'RUČAK', 'DORUČAK', 'Lat mašina', 'Sreda', 'sir'])
 })
 
 it('each field is read on its own, and unsure numbers say what they belong to', async () => {

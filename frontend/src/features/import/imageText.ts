@@ -15,8 +15,8 @@ export function repairText(line: string): string {
     .trim()
 }
 
-const WORDS = ['ponedeljak', 'utorak', 'sreda', 'cetvrtak', 'petak', 'subota', 'nedelja', 'ukupno', 'dorucak', 'vecera']
-const SHOWN = ['PONEDELJAK', 'UTORAK', 'SREDA', 'ČETVRTAK', 'PETAK', 'SUBOTA', 'NEDELJA', 'UKUPNO', 'DORUČAK', 'VEČERA']
+const WORDS = ['ponedeljak', 'utorak', 'sreda', 'cetvrtak', 'petak', 'subota', 'nedelja', 'ukupno', 'dorucak', 'rucak', 'vecera', 'uzina']
+const SHOWN = ['PONEDELJAK', 'UTORAK', 'SREDA', 'ČETVRTAK', 'PETAK', 'SUBOTA', 'NEDELJA', 'UKUPNO', 'DORUČAK', 'RUČAK', 'VEČERA', 'UŽINA']
 
 /** How many letters have to change to make one word of the other. */
 function distance(a: string, b: string): number {
@@ -33,8 +33,11 @@ function distance(a: string, b: string): number {
 export function repairHeading(line: string): string {
   const word = plain(line)
   if (!/^[a-z0-9]{4,12}$/.test(word)) return line
-  const at = WORDS.findIndex((w) => distance(word, w) <= (w.length > 6 ? 2 : 1))
-  return at < 0 || WORDS[at] === word ? line : SHOWN[at]
+  // Read right: "Ručak" is not "Doručak" with two letters missing.
+  if (WORDS.includes(word)) return line
+  const away = WORDS.map((w) => distance(word, w))
+  const at = away.indexOf(Math.min(...away))
+  return away[at] <= (WORDS[at].length > 6 ? 2 : 1) ? SHOWN[at] : line
 }
 
 /** One line as it was most likely written; '' for a speck that was taken for letters. */
