@@ -179,10 +179,11 @@ class RoutineSerializer(serializers.ModelSerializer):
     id = serializers.UUIDField(required=False)
     revision = serializers.DateTimeField(required=False, write_only=True)
     exercises = RoutineExerciseSerializer(many=True)
+    from_coach = serializers.BooleanField(read_only=True)
 
     class Meta:
         model = Routine
-        fields = ['id', 'name', 'notes', 'program_key', 'revision', 'exercises', 'created_at', 'updated_at']
+        fields = ['id', 'name', 'notes', 'program_key', 'revision', 'from_coach', 'exercises', 'created_at', 'updated_at']
         read_only_fields = ['created_at', 'updated_at']
 
     def validate_name(self, value):

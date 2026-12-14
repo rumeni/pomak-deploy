@@ -379,4 +379,6 @@ SR = {
     'Again every week': 'Svake nedelje iznova',
     'The program cannot end before its last week.': 'Program ne može da se završi pre svoje poslednje nedelje.',
     'This program has several weeks. Update the app to change it.': 'Ovaj program ima više nedelja. Ažuriraj aplikaciju da bi ga izmenio.',
+    'Your coach set this workout. Make a copy if you want one of your own to change.': 'Ovaj trening je odredio tvoj trener. Ako želiš svoj koji možeš da menjaš, napravi kopiju.',
+    "This workout is part of your coach's plan. Ask your coach to change the plan.": 'Ovaj trening je deo plana tvog trenera. Dogovori se sa trenerom da promeni plan.',
 }

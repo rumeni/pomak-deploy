@@ -6,7 +6,7 @@ import { Button, EmptyState, FormError, LoadingScreen, ScreenHeader } from '../.
 import { errorMessage } from '../../lib/api'
 import { useAskBeforeBack, useCloseOnBack, useReturnTo } from '../../lib/backNavigation'
 import { useUnsavedWarning } from '../../lib/useUnsavedWarning'
-import { useDeleteRoutine, useDuplicateRoutine, useRoutine, useSaveRoutine, type Exercise } from './api'
+import { useDeleteRoutine, useDuplicateRoutine, useRoutine, useSaveRoutine, type Exercise, type Routine } from './api'
 import {
   DraftError,
   MAX_ROUTINE_EXERCISES,
@@ -25,6 +25,7 @@ import { routineFeedbackState } from './routineFeedbackState'
 import { commonWorkingTarget, resizeSharedSets, updateSharedTarget } from './studioSets'
 import { ExercisePicker } from './ExercisePicker'
 import { REST_OPTIONS, formatDuration } from './labels'
+import { WorkoutSummary } from './WorkoutSummary'
 import { ExerciseHeading } from './ExerciseHeading'
 import { formatRpe, parseRpe, rpeChoices } from '../workout/rpe'
 import { SupersetFrame } from './SupersetFrame'
@@ -40,8 +41,33 @@ export function RoutineEditorPage() {
   if (id && isLoading) return <LoadingScreen />
   if (id && (isError || !routine)) return <p className="p-6 text-center text-danger">{t('routine.notFound')}</p>
 
+  if (routine?.from_coach) return <CoachWorkout routine={routine} />
+
   // key: posle učitavanja rutine nacrt kreće iznova od podataka sa servera.
   return <Editor key={routine?.id ?? 'new'} initial={routine ? routineToDraft(routine) : newRoutineDraft()} />
+}
+
+/** A workout the coach set: shown as it is; the athlete can make a copy of his own to change. */
+function CoachWorkout({ routine }: { routine: Routine }) {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const duplicate = useDuplicateRoutine()
+  return (
+    <div className="min-h-full pb-10">
+      <ScreenHeader title={routine.name} onBack={() => navigate(-1)} />
+      <div className="mx-auto flex max-w-xl flex-col gap-3 p-4">
+        <p className="rounded-xl bg-brand-soft p-3 text-sm text-brand-dark">{t('routine.fromCoachNote')}</p>
+        {routine.notes && <p className="whitespace-pre-line text-sm">{routine.notes}</p>}
+        <section className="app-card !py-2"><WorkoutSummary exercises={routine.exercises} /></section>
+        <FormError message={duplicate.isError ? errorMessage(duplicate.error) : null} />
+        <Button
+          variant="secondary" disabled={duplicate.isPending}
+          onClick={() => duplicate.mutate(routine.id, { onSuccess: (copy) => navigate(`/trening/rutine/${copy.id}`, { replace: true, state: location.state }) })}
+        >{t('routine.ownCopy')}</Button>
+      </div>
+    </div>
+  )
 }
 
 function Editor({ initial }: { initial: RoutineDraft }) {

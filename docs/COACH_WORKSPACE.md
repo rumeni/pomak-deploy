@@ -65,6 +65,8 @@ specifikacije, važi ovaj dokument. Tok saradnje (pozivnica, deljenje, prekid) i
   izračunaju i zamrznu u planu (`ClientPlanDay.week`, `prescription`; pravila u `training/progression.py` su ista kao u
   `myProgram.ts`). Nedelje teku od datuma početka, pa početak u sredu ne preskače nijedan trening.
 - Na „Danas“ klijent započinje svoju kopiju sa izmenama te nedelje (`today.changes`).
+- **Klijent ne menja trening koji mu je dao trener** dok saradnja traje: može da ga trenira i da napravi svoju kopiju. Trening iz
+  važećeg ili budućeg plana ne može ni da obriše. Posle prekida saradnje trening je običan njegov trening.
 - **Izmena plana jednog klijenta** uvodi jednu nedelju koja se ponavlja; treninzi zadržavaju dostignute težine.
 - Program napravljen pre ove izmene (isti dani svake nedelje) prikazuje se ispisan po nedeljama. Stara aplikacija ne može da
   sačuva program sa više nedelja, da ga ne bi svela na jednu.

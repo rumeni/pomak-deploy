@@ -68,6 +68,8 @@ export interface Routine {
   name: string
   notes: string
   program_key?: string
+  /** Set by the athlete's current coach: it can be trained and copied, not changed. */
+  from_coach?: boolean
   exercises: RoutineExercise[]
   created_at: string
   updated_at: string

@@ -5,8 +5,9 @@ from datetime import timedelta
 from unittest import mock
 
 from django.test import SimpleTestCase
+from django.utils import timezone
 
-from coaching.models import ClientPlanVersion, ProgramTemplate
+from coaching.models import ClientPlanVersion, CoachConnection, ProgramTemplate
 from coaching.plans import prescription_of
 from progress.weekly import _plan
 from training.models import Routine
@@ -213,3 +214,24 @@ class ProgramWeeksTests(PlanTestCase):
         # What he starts and what the plan says are the same numbers.
         self.assertEqual(prescription_of(day.routine), day.prescription)
         self.assertEqual((day.routine.name, day.routine.exercises.get().sets.get().weight_kg), ('Upper A', 65))
+
+    def test_the_client_cannot_change_a_workout_his_coach_set(self):
+        saved = self.program([self.week([(0, self.upper)])])
+        self.assign(saved['id'], [self.ana], self.today)
+        routine = Routine.objects.get(owner=self.ana)
+        url = f'/api/training/routines/{routine.pk}/'
+        self.as_user(self.ana)
+        shown = self.client.get(url).data
+        self.assertIs(shown['from_coach'], True)
+        body = {'name': 'Mine', 'notes': '', 'exercises': [{'exercise_id': str(self.bench.pk), 'sets': [{'set_type': 'working', 'reps_min': 1}]}]}
+        self.assertEqual(self.client.put(url, body, format='json').status_code, 403)
+        self.assertEqual(self.client.delete(url).status_code, 403)
+        # A copy is his own.
+        copy = self.client.post(f'{url}duplicate/').data
+        self.assertIs(copy['from_coach'], False)
+        self.assertEqual(self.client.put(f"/api/training/routines/{copy['id']}/", body, format='json').status_code, 200)
+        # So is the workout itself once they no longer work together.
+        CoachConnection.objects.filter(client=self.ana).update(ended_at=timezone.now())
+        self.assertIs(self.client.get(url).data['from_coach'], False)
+        self.assertEqual(self.client.put(url, body, format='json').status_code, 200)
+        self.assertEqual(self.client.delete(url).status_code, 204)
