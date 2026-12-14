@@ -3,8 +3,10 @@ import { strToU8, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 
 import { csvBlocks, htmlBlocks, textBlocks, type Block } from './document'
-import { readFoods, readNutrition } from './parseNutrition'
-import { readTraining } from './parseTraining'
+import type { Food } from '../nutrition/api'
+import { nutritionLines, readFoods, readNutrition } from './parseNutrition'
+import { readTraining, trainingLines } from './parseTraining'
+import { gramsOfOne } from './resolveNutrition'
 import { readPlanFile, ReadError } from './readFile'
 import { catalog, confidence, stem, words } from './words'
 
@@ -59,6 +61,10 @@ describe('reading workouts', () => {
     expect(readTraining([...day('Ponedeljak', 'Benč'), ...day('Sreda', 'Čučanj')]).map((w) => [w.name, w.weekday, w.group])).toEqual([['Ponedeljak', 0, ''], ['Sreda', 2, '']])
     expect(readTraining([...day('Push', 'Benč'), ...day('Pull', 'Zgibovi')]).map((w) => [w.name, w.group])).toEqual([['Push', ''], ['Pull', '']])
   })
+  it('a multiplied weight of a food is no exercise', () => {
+    const lines = ['Doručak: 2x100g piletine', '3 x 200 ml mleka', 'Benč 4x6-10 80kg']
+    expect([trainingLines(lines), nutritionLines(lines)]).toEqual([1, 2])
+  })
   it('tells kilograms after @ from RPE', () => {
     expect(training(text('Push\nBenč 3x8 @80kg\nČučanj 3x5 @100 kg @8,5\nLat 3x10 @9\nVeslanje 3x5 @102,5\nIskorak 3x8 @75%'))[0].slice(2).map((e) => (e as unknown[]).slice(3)))
       .toEqual([[80, null], [100, 8.5], [null, 9], [102.5, null], [null, null]])
@@ -99,6 +105,19 @@ describe('reading a nutrition plan', () => {
     expect(readFoods('2x100g piletine, 50-60 g pirinča, šaka badema').map((f) => [f.name, f.grams, f.count, f.unit])).toEqual([['piletine', 200, null, ''], ['pirinča', 55, null, ''], ['badema', null, 1, 'saka']])
     expect(readFoods('1,5 merice whey, 0,5 banana').map((f) => [f.name, f.count, f.unit])).toEqual([['whey', 1.5, 'merica'], ['banana', 0.5, '']])
     expect(readFoods('Piletina, belo meso 150g').map((f) => f.name)).toHaveLength(1)
+  })
+})
+
+describe('one piece of a food', () => {
+  const food = (name: string, aliases: string, ...portions: [string, string][]) => ({ id: name, name, aliases, portions: portions.map(([n, grams]) => ({ name: n, grams })) }) as unknown as Food
+  const none = { names: {}, grams: {} }
+  it('comes only from a portion that is the food itself, or of the named measure', () => {
+    const almonds = food('Bademi', 'badem', ['1 šaka (23 badema)', '28.35'])
+    expect([gramsOfOne(almonds, '', none), gramsOfOne(almonds, 'saka', none)]).toEqual([null, 28.4])
+    expect(gramsOfOne(food('Jaje (sirovo)', 'jaja', ['1 jaje (veliko)', '50.00']), '', none)).toBe(50)
+    expect(gramsOfOne(food('Crni luk', 'luk', ['1 glavica luka (srednja)', '110.00']), '', none)).toBe(110)
+    const whey = food('Protein u prahu', 'whey', ['3 merice', '86.00'])
+    expect([gramsOfOne(whey, 'merica', none), gramsOfOne(whey, '', none), gramsOfOne(whey, '', { names: {}, grams: { 'Protein u prahu|': 30 } })]).toEqual([28.7, null, 30])
   })
 })
 

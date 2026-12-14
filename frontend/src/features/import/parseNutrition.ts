@@ -1,5 +1,5 @@
 import { linesOf, type Block } from './document'
-import { weekdayIn } from './parseTraining'
+import { readExercises, weekdayIn } from './parseTraining'
 import { plain, stem, toLatin, words } from './words'
 
 /** One food of a meal as written: "100g piletine", "2 velike tortilje", "Salata po želji". */
@@ -208,4 +208,4 @@ export function readNutrition(blocks: Block[]): ReadDay[] {
 }
 
 /** How many lines have a weighed food: whether this is a nutrition plan at all. */
-export const nutritionLines = (lines: string[]): number => lines.filter((l) => WEIGHT.test(toLatin(l)) && !/\dx|x\d/i.test(l)).length
+export const nutritionLines = (lines: string[]): number => lines.filter((l) => WEIGHT.test(toLatin(l)) && !readExercises(l)).length

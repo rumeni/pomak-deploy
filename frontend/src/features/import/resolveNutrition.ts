@@ -5,7 +5,7 @@ import { MEALS, type MealKey } from '../diary/types'
 import type { Food, FoodPortion } from '../nutrition/api'
 import { nameKey, type Memory } from './memory'
 import type { ReadDay, ReadFood } from './parseNutrition'
-import { confidence, plain, stem, type Catalog, type Confidence } from './words'
+import { confidence, stem, words, type Catalog, type Confidence } from './words'
 
 /** A written food and what it was recognised as. Counted and weighed ones are asked about apart ("2 jaja", "100 g jaja"). */
 export interface FoundFood {
@@ -46,11 +46,17 @@ export function findFoods(days: ReadDay[], list: Catalog<Food>, byId: Map<string
 /** "1 šaka (23 badema)" is one; "3 merice" of 86 g are 28.7 g each. */
 const oneOf = (portion: FoodPortion): number => Number(portion.grams) / (Number(/^\d+(?:[.,]\d+)?/.exec(portion.name)?.[0].replace(',', '.')) || 1)
 
+/** A piece of the food itself ("1 jaje", "1 glavica luka"), not a measure of many ("1 šaka (23 badema)"). */
+const isPiece = (portion: string, food: Food): boolean => {
+  const own = new Set(words(`${food.name} ${food.aliases}`))
+  return words(portion.replace(/\([^)]*\)/g, '')).some((w) => own.has(w) || w === stem('komad'))
+}
+
 /** Grams of one piece of a food, from what was confirmed before or from the food's portions. null: to be asked. */
 export function gramsOfOne(food: Food, unit: string, memory: Memory): number | null {
   const known = memory.grams[`${food.id}|${unit}`]
   if (known) return known
-  const named = unit ? food.portions.find((p) => plain(p.name).split(' ').some((w) => stem(w) === stem(unit))) : food.portions[0]
+  const named = unit ? food.portions.find((p) => words(p.name).includes(stem(unit))) : food.portions.find((p) => isPiece(p.name, food))
   return named ? Math.round(oneOf(named) * 10) / 10 : null
 }
 

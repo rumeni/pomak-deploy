@@ -55,8 +55,8 @@ const isHeading = (line: string) => weekdayIn(line) !== null || HEADING.test(pla
 /** The exercises of one line, one for each "3x10" in it; null when there is none. */
 export function readExercises(line: string): ReadExercise[] | null {
   const text = toLatin(line).replace(BULLET, '')
-  // More sets than anybody does: some other multiplication.
-  const real = (m: RegExpMatchArray) => Number(m[1]) >= 1 && Number(m[1]) <= 20
+  // More sets than anybody does, or "2x100g" of a food: some other multiplication.
+  const real = (m: RegExpExecArray) => Number(m[1]) >= 1 && Number(m[1]) <= 20 && !/^\s*(g|gr|gram\w*|ml|dl|l)(?![a-z])/i.test(text.slice(m.index + m[0].length))
   const found = [...text.matchAll(SCHEME)].filter(real)
   const matches = found.length ? found : [...text.matchAll(SPOKEN)].filter(real)
   if (!matches.length) return null
