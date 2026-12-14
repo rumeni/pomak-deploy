@@ -93,6 +93,12 @@ it('names on the left and aligned sets on the right are one list, also without h
   expect(readNutrition(layout(foods))[0].meals.map((m) => [m.name, ...m.foods.map((f) => [f.name, f.grams ?? f.count])])).toEqual([['Ručak', ['Piletina', 150], ['Pirinač', 80], ['Jaja', 2]]])
 })
 
+it('a sign between two words stays, a speck alone does not', () => {
+  const sign = (text: string, x: number, y: number): SeenWord => ({ text, confidence: 90, box: { x, y, width: 10, height: 10 } })
+  expect(layout([word('200ml', 10, 10), word('mleka', 70, 10), sign('+', 130, 15), word('voda', 150, 10), sign('—', 400, 15), sign('|', 60, 14), word('Benč', 10, 50), word('3x8', 60, 50), sign('-', 94, 55), word('10', 110, 50), sign('+', 300, 200)]))
+    .toEqual([{ kind: 'text', text: '200ml mleka + voda' }, { kind: 'text', text: 'Benč 3x8 - 10' }])
+})
+
 it('what is read wrong is put right only where it is certain', () => {
   expect(['4x10 Q8', '200m! mleka', '$0g sira', 'l00g mesa', '1O0g mesa', 'PEIAK', 'CEIVRIAK', 'UKUPNU:', '| 2 jaja |', 'Plank 3x30"', 'Plank 3x30”', 'sir "', 'Q10 100mg', 'LL', '—', 'Ručak', 'RUČAK', 'DORUCAK', 'VECERA', 'Rućek', 'Doručsk', 'Lat mašina', 'Sreda', 'sir'].map(repair))
     .toEqual(['4x10 @8', '200ml mleka', '80g sira', '100g mesa', '100g mesa', 'PETAK', 'ČETVRTAK', 'UKUPNO', '2 jaja', 'Plank 3x30"', 'Plank 3x30"', 'sir', 'Q10 100mg', '', '', 'Ručak', 'RUČAK', 'DORUCAK', 'VECERA', 'RUČAK', 'DORUČAK', 'Lat mašina', 'Sreda', 'sir'])

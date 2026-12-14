@@ -42,9 +42,19 @@ function gutters(lines: SeenWord[][], space: number): number[] {
  * lines of text. `write` makes the text of a line or of a field. Lines close to each other are one field of a table; a larger gap starts the next row.
  */
 export function layout(words: SeenWord[], isHeading: (cells: string[]) => boolean = () => false, write = (line: SeenWord[]) => line.map((w) => w.text).join(' ')): Block[] {
-  const lines = wordLines(words.filter((w) => /[\p{L}\p{N}]/u.test(w.text)))
+  const real = (w: SeenWord) => /[\p{L}\p{N}]/u.test(w.text)
+  const lines = wordLines(words.filter(real))
   if (!lines.length) return []
   const height = median(lines.flat().map((w) => w.box.height))
+  // "mleka + voda", "8 - 10": a sign counts when it stands between two words of a line; alone it is a speck.
+  for (const sign of words.filter((w) => !real(w) && /^([+@&/=:"'x×–—-]|[xX]\s?)$/.test(w.text.trim()))) {
+    for (const line of lines) {
+      const first = line[0].box, level = median(line.map((w) => middle(w.box)))
+      const at = line.findIndex((w) => w.box.x >= right(sign.box))
+      if (Math.abs(middle(sign.box) - level) > height * 0.7 || sign.box.x < first.x || at < 1) continue
+      if (sign.box.x - right(line[at - 1].box) < height * 1.6 && line[at].box.x - right(sign.box) < height * 1.6) { line.splice(at, 0, sign); break }
+    }
+  }
   const asText = (l: SeenWord[][]): Block[] => l.map((line): Block => ({ kind: 'text', text: write(line) })).filter((b) => b.kind === 'table' || b.text)
   // A title or a note across the columns must not hide them: the longest run of lines with columns counts.
   let best: { from: number; to: number; at: number[] } | null = null
