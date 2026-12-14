@@ -206,6 +206,17 @@ export function textRows(image: Grey, box: Box): { from: number; to: number }[] 
   return rows
 }
 
+/** A part made wider for as long as there is ink beside it: the text under a table can be longer than the table. */
+export function widened(image: Grey, box: Box, gap: number): Box {
+  const paper = background(image, box)
+  const ink = (x: number) => { for (let y = box.y; y < box.y + box.height; y++) if (Math.abs(image.data[y * image.width + x] - paper) > 60) return true; return false }
+  let from = box.x, to = box.x + box.width
+  for (let x = from - 1; x >= 0 && from - x <= gap; x--) if (ink(x)) from = x
+  for (let x = to; x < image.width && x - to < gap; x++) if (ink(x)) to = x + 1
+  from = Math.max(0, from - 6); to = Math.min(image.width, to + 6)
+  return { ...box, x: from, width: to - from }
+}
+
 /** PGM, the simplest picture format there is; the recogniser reads it directly. */
 export function toPgm({ width, height, data }: Grey): Uint8Array {
   const head = new TextEncoder().encode(`P5\n${width} ${height}\n255\n`)

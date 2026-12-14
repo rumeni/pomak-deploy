@@ -34,7 +34,7 @@ Ne čita: PDF, stare `.doc` i `.xls`, progresiju po nedeljama.
 
 - Slova čita Tesseract, koji je već deo aplikacije (isti kao za deklaracije namirnica), na samom uređaju i besplatno.
 - Tabela se nalazi po svojim linijama, pa se svako polje čita posebno i dani se ne mešaju. Linije programa oko tabele (ceo ekran
-  sa Wordom) se preskaču. Bez linija se kolone nalaze po praznom prostoru između njih, a inače je to običan tekst.
+  sa Wordom) se preskaču. Tekst iznad, između i ispod tabela se čita kad su u njemu vežbe sa serijama ili namirnice. Bez linija se kolone nalaze po praznom prostoru između njih, a inače je to običan tekst.
 - Svetla i tamna pozadina, i više tabela jedna ispod druge. Fotografija treba da bude uspravna, oštra i bez jake senke; rukopis se ne čita.
 - Česte greške se ispravljaju samo gde je smisao siguran („200m!“ → „200ml“, „PEIAK“ → „PETAK“). Redovi sa brojevima koje je bilo
   teško pročitati se izdvajaju, a slika stoji pored rezultata da se uporedi.

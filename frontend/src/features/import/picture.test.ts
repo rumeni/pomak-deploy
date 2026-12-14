@@ -151,6 +151,23 @@ it('foods beside a merged day stay apart, and lines beside a merged meal stay it
   expect(await read('Obrok', 'Ponedeljak', 'Utorak', 'Ručak', '150g piletine', '200g lososa', '80g pirinča', '100g krompira')).toEqual([[0, ['Ručak', 'piletine 150', 'pirinča 80']], [1, ['Ručak', 'lososa 200', 'krompira 100']]])
 })
 
+it('text under, over and between the tables is read when it is a part of the plan', async () => {
+  const read = async (under: number, ...answers: string[]) => {
+    const { image, fill } = table([50, 250, 450], [60, 120, 180], 255, 0, [700, 700])
+    for (const [x, y] of [[80, 85], [280, 85], [80, 145], [280, 145]]) fill(x, y, 40, 14)
+    // A line under the table, longer than it.
+    for (let x = 60; x < 560; x += 20) fill(x, under, 14, 14)
+    const seen: number[] = []
+    const { blocks, doubtful } = await pictureBlocks(image, async (part) => { seen.push(part.width); return [word(answers.shift()!, 0, 0, 70)] })
+    return { blocks: blocks.slice(1), doubtful: doubtful.slice(1), wide: seen[4] > seen[0] * 2 }
+  }
+  const cells = ['Vežba', 'Serije', 'Benč', '4x8']
+  expect(await read(205, ...cells, 'Plank 3x30s')).toEqual({ blocks: [{ kind: 'text', text: 'Plank 3x30s' }], doubtful: ['Plank 3x30s'], wide: true })
+  // The bar of a program, and something far from the table.
+  expect(await read(205, ...cells, 'Page 1 of 3 450 words')).toEqual({ blocks: [], doubtful: [], wide: true })
+  expect((await read(600, ...cells)).blocks).toEqual([])
+})
+
 it('each field is read on its own, and unsure numbers say what they belong to', async () => {
   const { image, fill } = table([50, 250, 450], [60, 120, 180])
   for (const [x, y] of [[80, 85], [280, 85], [80, 145], [280, 145], [80, 25]]) fill(x, y, 40, 14)
