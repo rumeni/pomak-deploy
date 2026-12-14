@@ -104,11 +104,17 @@ it('asks before leaving with exercises that were not added', async () => {
   await tap('Kardio') // no place on the body: straight to its exercises
   await choose('Trčanje')
   await browserBack()
-  window.confirm = vi.fn(() => false)
+  const ask = vi.fn(() => false)
+  window.confirm = ask
   await tap('Nazad')
+  await browserBack() // the browser's button asks as well, and comes back to the map
+  expect(ask).toHaveBeenCalledTimes(2)
   expect(closed).not.toHaveBeenCalled()
-  window.confirm = () => true
+  expect(button('Dodaj (1)')).toBeTruthy()
+  expect(position()).toBe(1)
+  ask.mockReturnValue(true)
   await tap('Nazad')
+  expect(ask).toHaveBeenCalledTimes(3) // once, not again when the history moves
   expect(closed).toHaveBeenCalledTimes(1)
   expect(added).not.toHaveBeenCalled()
 })

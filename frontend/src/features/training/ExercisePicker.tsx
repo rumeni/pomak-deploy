@@ -44,16 +44,19 @@ export function ExercisePicker({
 
   // Every step is its own entry in the history, so the phone's and the browser's back button, the
   // arrow on the screen and "whole body" all do the same: one step back.
-  const onCloseRef = useRef(onClose)
+  const mayDiscard = () => !selected.length || window.confirm(t('picker.discardConfirm', { count: selected.length }))
+  const leaving = useRef(false) // already decided: added, or given up
+  const latest = useRef({ onClose, mayDiscard })
   useEffect(() => {
-    onCloseRef.current = onClose
-  }, [onClose])
+    latest.current = { onClose, mayDiscard }
+  })
   useEffect(() => {
     window.history.pushState({ picker: ['body'] }, '')
     const onPop = (event: PopStateEvent) => {
       const there = (event.state as { picker?: Step[] } | null)?.picker
       if (there) setSteps(there)
-      else onCloseRef.current()
+      else if (leaving.current || latest.current.mayDiscard()) latest.current.onClose()
+      else window.history.go(1) // back onto the map, with everything still chosen
     }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
@@ -64,12 +67,16 @@ export function ExercisePicker({
     setSteps(there)
   }
   const back = () => {
-    if (step === 'body' && selected.length && !window.confirm(t('picker.discardConfirm', { count: selected.length }))) return
+    if (step === 'body') {
+      if (!mayDiscard()) return
+      leaving.current = true
+    }
     window.history.back()
   }
   useCloseOnBack(back)
   const finish = (save: (exercises: Exercise[]) => void) => {
     save(selected)
+    leaving.current = true
     window.history.go(-steps.length)
   }
 
