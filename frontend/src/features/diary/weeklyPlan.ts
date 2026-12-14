@@ -1,4 +1,4 @@
-import { addDays, formatDecimal, fromISODate } from '../../lib/format'
+import { addDays, fromISODate } from '../../lib/format'
 import type { Weekday } from '../coach/plansApi'
 import type { WeeklyItem } from '../coach/weeklyNutrition'
 import type { SavedMeal } from './api'
@@ -57,21 +57,22 @@ export const MIN_PLAN_ROWS = 3
 const rowsKey = (ownerId: string) => `pomak.plan-rows.${ownerId}`
 
 /** How many rows to show: every planned meal, and an empty row added on this device. */
-export function planRows(ownerId: string, slots: PlanSlot[] | undefined, chosen: number | null): number {
+export function planRows(ownerId: string, slots: PlanSlot[] | undefined, chosen: number | null): MealKey[] {
   let kept = 0
   try { kept = Number(localStorage.getItem(rowsKey(ownerId))) || 0 } catch { /* private mode */ }
-  const used = Math.max(0, ...(slots ?? []).map((s) => MEALS.indexOf(s.meal) + 1))
-  return Math.min(MEALS.length, Math.max(MIN_PLAN_ROWS, used, chosen ?? kept))
+  return tableRows(slots ?? [], chosen ?? kept)
+}
+/** The rows of a table: at least three, every meal that is used, and as many as asked for. */
+export function tableRows(planned: { meal: MealKey }[], wanted = 0): MealKey[] {
+  return MEALS.slice(0, Math.max(MIN_PLAN_ROWS, wanted, ...planned.map((p) => MEALS.indexOf(p.meal) + 1)))
 }
 export function savePlanRows(ownerId: string, count: number): void {
   try { localStorage.setItem(rowsKey(ownerId), String(count)) } catch { /* shown until the screen is left */ }
 }
 
-/** A day of the coach's weekly plan (one meal of it, or all), with its total. */
-export function coachDay(items: WeeklyItem[], weekday: Weekday, meal?: MealKey): { foods: { name: string; amount: string }[]; totals: DayTotals } {
-  const day = items.filter((item) => item.weekday === weekday && (!meal || item.meal === meal))
-  return {
-    foods: day.map((item) => ({ name: item.food?.name ?? '?', amount: item.portion_name || `${formatDecimal(Number(item.grams))}\u00a0g` })),
-    totals: totals(entriesOf({ items: day })),
-  }
-}
+/** Items of a coach's plan added up as the diary would add them up. */
+export const itemsTotals = (items: WeeklyItem[]): DayTotals => totals(entriesOf({ items }))
+
+/** One field of a coach's plan, or (without `meal`) a whole day of it. */
+export const planItems = (items: WeeklyItem[], weekday: Weekday, meal?: MealKey): WeeklyItem[] =>
+  items.filter((item) => item.weekday === weekday && (!meal || item.meal === meal))

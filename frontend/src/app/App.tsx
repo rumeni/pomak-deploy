@@ -15,6 +15,7 @@ import { PlanEditorPage } from '../features/coach/PlanEditorPage'
 import { TemplateEditorPage } from '../features/coach/TemplateEditorPage'
 import { TemplateWeekPage } from '../features/coach/TemplateWeekPages'
 import { WorkoutReviewPage } from '../features/coach/WorkoutReviewPage'
+import { ClientNutritionPlanPage } from '../features/coach/ClientNutritionPlanPage'
 import { ClientWeekPage } from '../features/coach/ClientWeekPage'
 import { WeekPage } from '../features/progress/WeekPage'
 import { BookSessionPage } from '../features/schedule/BookSessionPage'
@@ -158,6 +159,7 @@ export function App() {
       <Route path="/trener/programi/dodela" element={<CoachOnly><AssignTemplatePage /></CoachOnly>} />
       <Route path="/trener/klijenti/:id/plan" element={<CoachOnly><PlanEditorPage /></CoachOnly>} />
       <Route path="/trener/klijenti/:id/trening/:workoutId" element={<CoachOnly><WorkoutReviewPage /></CoachOnly>} />
+      <Route path="/trener/klijenti/:id/ishrana" element={<CoachOnly><ClientNutritionPlanPage /></CoachOnly>} />
       <Route path="/trener/klijenti/:id/nedelja" element={<CoachOnly><ClientWeekPage /></CoachOnly>} />
       <Route path="/napredak/nedelja" element={<WeekPage />} />
       <Route path="/trener/kalendar/podesavanja" element={<CoachOnly><ScheduleSettingsPage /></CoachOnly>} />

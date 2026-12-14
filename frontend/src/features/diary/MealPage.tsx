@@ -13,6 +13,7 @@ import { uuid } from '../../lib/uuid'
 import { fmtValue } from '../nutrition/macroFormat'
 import { MacroLine } from '../nutrition/MacroLine'
 import { useCreateSavedMeal, useLogSavedMeal, useSavedMeals, useWeekPlan, type SavedMeal } from './api'
+import { useCoachPlan } from './coachPlan'
 import { CoachPlanRow } from './CoachPlanRow'
 import { dayLabel } from './dayLabel'
 import { DayStatusLine } from './DayStatusLine'
@@ -25,7 +26,6 @@ import { TargetSuggestions } from './TargetSuggestions'
 import { MEALS, type DiaryEntry, type MealKey } from './types'
 import { useLogError } from './useLogError'
 import { mealTotals, plannedMeal, weekdayOfDate } from './weeklyPlan'
-import { WeeklyCoachNutrition } from './WeeklyCoachNutrition'
 
 /** One meal of a day (?datum=&obrok=): what was eaten, what was planned, and adding to it. */
 export function MealPage() {
@@ -74,6 +74,8 @@ function Meal({ me, date, meal, label, day, onNotice }: {
 }) {
   const { t } = useTranslation()
   const createSaved = useCreateSavedMeal()
+  // The coach's plan, when there is one, takes the place of one's own.
+  const coach = useCoachPlan()
   const [saveError, setSaveError] = useState<string | null>(null)
   const copying = useRef(false)
   const [copyPending, setCopyPending] = useState(false)
@@ -145,9 +147,8 @@ function Meal({ me, date, meal, label, day, onNotice }: {
         </p>
       </Card>
 
-      <PlannedRow ownerId={me.id} date={date} meal={meal} entries={entries} onNotice={onNotice} />
-      <CoachPlanRow date={date} meal={meal} onNotice={onNotice} />
-      {!me.profile.is_coach && <WeeklyCoachNutrition ownerId={me.id} date={date} settings={mealSettings(me.profile.meals)} only={meal} />}
+      {!coach.isLoading && !coach.data?.plan && <PlannedRow ownerId={me.id} date={date} meal={meal} entries={entries} onNotice={onNotice} />}
+      <CoachPlanRow ownerId={me.id} date={date} meal={meal} entries={entries} onNotice={onNotice} />
 
       <section className="rounded-2xl bg-card shadow-sm ring-1 ring-line/60">
         <ul className="px-4">

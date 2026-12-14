@@ -7,10 +7,9 @@ import { useAuth } from '../../lib/auth'
 import { useBackTo } from '../../lib/backNavigation'
 import { formatDecimal, toISODate } from '../../lib/format'
 import { useSavedMeals, useWeekPlan } from './api'
-import { useCoachWeek } from './coachWeek'
-import { alphabetical, coachGroceries, groceryAmount, groceryChoiceScope, isBought, loadBought, personalGroceries, saveBought, type Bought, type GroceryRow } from './groceryList'
-import { mealLabel, mealSettings } from './meals'
-import { PlanTabs } from './PlanTabs'
+import { useCoachPlan } from './coachPlan'
+import { alphabetical, coachGroceries, groceryAmount, isBought, loadBought, personalGroceries, saveBought, type Bought, type GroceryRow } from './groceryList'
+import { MEALS } from './types'
 import { mondayOf } from './weeklyPlan'
 
 /** What the weekly plan needs: each food once, with its amounts from the whole week added up. */
@@ -22,14 +21,15 @@ export function GroceryPage() {
   const monday = mondayOf(today)
   const plan = useWeekPlan()
   const meals = useSavedMeals()
-  const coach = useCoachWeek(me?.id, monday, !!me && !me.profile.is_coach)
-  const [source, setSource] = useState<'mine' | 'coach'>('mine')
-
-  const mine = source === 'mine'
-  const failed = mine ? (plan.isError && !plan.data) || (meals.isError && !meals.data) : coach.isError
-  const ready = mine ? !!plan.data && !!meals.data : !!coach.data
-  const coachItems = coach.data?.items ?? []
-  const scope = coach.data ? groceryChoiceScope(coach.data) : ''
+  const coach = useCoachPlan()
+  // The coach's plan, when there is one, is the plan.
+  const coachPlan = coach.data?.plan
+  const mine = !coachPlan
+  const failed = mine && ((plan.isError && !plan.data) || (meals.isError && !meals.data))
+  const ready = !mine || (!coach.isLoading && !!plan.data && !!meals.data)
+  const coachItems = coachPlan?.items ?? []
+  // Choices do not carry over to another version of the plan.
+  const scope = coachPlan?.revision ?? ''
   const [choices, setChoices] = useState<Record<string, string>>({})
   const list = mine
     ? personalGroceries(plan.data ?? [], meals.data ?? [])
@@ -37,7 +37,7 @@ export function GroceryPage() {
 
   // Ticks stay on this device for the week and for this list; next Monday the list starts again.
   const prefix = `pomak.grocery.${me?.id}.`
-  const storageKey = `${prefix}${monday}.${source}`
+  const storageKey = `${prefix}${monday}.${mine ? 'mine' : 'coach'}`
   const [ticks, setTicks] = useState<Record<string, Bought>>({})
   const bought = ticks[storageKey] ?? loadBought(storageKey)
   const update = (next: Bought) => { setTicks((old) => ({ ...old, [storageKey]: next })); saveBought(storageKey, prefix, monday, next) }
@@ -55,14 +55,10 @@ export function GroceryPage() {
     <div className="min-h-full pb-10">
       <ScreenHeader title={t('diary.groceryTitle')} onBack={back} />
       <div className="mx-auto flex max-w-xl flex-col gap-3 p-4">
-        {!!coach.data && (
-          <PlanTabs label={t('diary.weekPlanTitle')} value={source} onChange={setSource}
-            options={[{ value: 'mine', label: t('diary.groceryPersonal') }, { value: 'coach', label: t('diary.groceryCoach') }]} />
-        )}
         {failed ? (
           <div className="flex flex-col items-center gap-2 py-4 text-center">
             <p className="text-danger">{t('errors.loadFailed')}</p>
-            <Button variant="secondary" size="sm" onClick={() => { void plan.refetch(); void meals.refetch(); void coach.refetch() }}>{t('common.retry')}</Button>
+            <Button variant="secondary" size="sm" onClick={() => { void plan.refetch(); void meals.refetch() }}>{t('common.retry')}</Button>
           </div>
         ) : !ready ? <p className="py-4 text-center text-muted">{t('common.loading')}</p> : (
           <>
@@ -74,9 +70,9 @@ export function GroceryPage() {
                   const key = `${scope}:${index}`
                   return (
                     <label key={key} className="mt-2 block text-sm">
-                      {t(`mySchedule.dayAria.${item.weekday}`)} · {mealLabel(item.meal, mealSettings(me?.profile.meals), t)}
-                      <select value={choices[key] ?? item.food_id} onChange={(e) => setChoices((old) => ({ ...old, [key]: e.target.value }))} className="mt-1 min-h-11 w-full rounded-lg border border-line bg-card px-2">
-                        {[{ food_id: item.food_id, food: item.food, grams: item.grams }, ...item.alternatives!].map((o) => (
+                      {t(`mySchedule.dayAria.${item.weekday}`)} · {item.meal_name || t('nutritionHub.mealNumber', { number: MEALS.indexOf(item.meal) + 1 })}
+                      <select value={choices[key] ?? item.food_id ?? ''} onChange={(e) => setChoices((old) => ({ ...old, [key]: e.target.value }))} className="mt-1 min-h-11 w-full rounded-lg border border-line bg-card px-2">
+                        {[{ food_id: item.food_id ?? '', food: item.food, grams: item.grams }, ...item.alternatives!].map((o) => (
                           <option key={o.food_id} value={o.food_id} disabled={!o.food}>{o.food?.name ?? t('coachSpace.weekNutrition.unavailable')} · {formatDecimal(Number(o.grams))} g</option>
                         ))}
                       </select>

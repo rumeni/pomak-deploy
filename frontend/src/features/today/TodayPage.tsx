@@ -13,6 +13,7 @@ import { errorMessage } from '../../lib/api'
 import { formatDecimal, formatLongDate, formatShortDate, fromISODate, getFormatLocale, parseDecimal, toISODate } from '../../lib/format'
 import { uuid } from '../../lib/uuid'
 import { totals } from '../diary/model'
+import { CoachPlanNotice } from '../diary/CoachPlanNotice'
 import { useDiaryDay } from '../diary/store'
 import { useAddMeasurement, useMeasurements } from '../progress/api'
 import { mondayOf } from '../progress/week'
@@ -63,6 +64,7 @@ export function TodayPage() {
         }
       />
       <div className="today-main">
+        <CoachPlanNotice />
         <TodayHero ownerId={me?.id} tracksTraining={!!profile?.tracks_training} tracksNutrition={!!profile?.tracks_nutrition} />
         <div className="mt-4"><ActiveWorkoutBanner /></div>
         {profile?.tracks_training && <div className="mt-4"><WeeklyGoalCard ownerId={me?.id} /></div>}

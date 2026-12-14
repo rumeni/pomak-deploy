@@ -6,14 +6,17 @@ import { useFoods, type Food } from './api'
 import { FoodCategories } from './FoodCategories'
 import { MacroLine } from './MacroLine'
 
-/** Finds one food for a recipe or a meal. A recipe cannot contain another recipe; a meal can. */
-export function FoodSearch({ onPick, onClose, withRecipes = false }: { onPick: (food: Food) => void; onClose: () => void; withRecipes?: boolean }) {
+/**
+ * Finds one food for a recipe or a meal. A recipe cannot contain another recipe; a meal can.
+ * `sharedExcept`: only foods that everybody has, without these.
+ */
+export function FoodSearch({ onPick, onClose, withRecipes = false, sharedExcept }: { onPick: (food: Food) => void; onClose: () => void; withRecipes?: boolean; sharedExcept?: string[] }) {
   const { t } = useTranslation()
   const [q, setQ] = useState('')
   const [category, setCategory] = useState('')
   const search = useDebounced(q)
   const { data, isLoading, isError } = useFoods(search, category)
-  const foods = withRecipes ? data : data?.filter((f) => f.source !== 'recipe')
+  const foods = data?.filter((f) => (withRecipes || f.source !== 'recipe') && (!sharedExcept || (!f.is_custom && !sharedExcept.includes(f.id))))
 
   return (
     <div className="flex flex-col gap-2 rounded-2xl bg-card p-3 shadow-sm ring-1 ring-line/60">

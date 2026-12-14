@@ -10,19 +10,21 @@ import { errorMessage } from '../../lib/api'
 import { addDays, formatDecimal, toISODate } from '../../lib/format'
 import { useSavedMeals, useWeekPlan } from './api'
 import { dayLabel } from './dayLabel'
+import { NUTRITION_PLAN_ICON } from './planIcon'
+import { useCoachPlan } from './coachPlan'
 import { useDiaryFeedback } from './feedback'
-import { personalGroceries } from './groceryList'
+import { coachGroceries, personalGroceries } from './groceryList'
 import { mealLabel, mealSettings, visibleMeals } from './meals'
 import { mealUrl } from './mealUrl'
 import { roundParts, totals, type DayTotals as Totals, type DisplayDay, type MacroTotal } from './model'
 import { discardRejectedDayOps, useDiaryDay } from './store'
 import { RemainingLine } from './TargetSuggestions'
 import type { DayTarget, MealSetting } from './types'
-import { dayTotals, weekdayOfDate } from './weeklyPlan'
+import { dayTotals, itemsTotals, planItems, weekdayOfDate } from './weeklyPlan'
 
 const ICONS = {
   // a calendar, an apple, a shopping cart
-  plan: 'M7 3v4M17 3v4M4 9h16M5 5h14v15H5zM8 13h.01M12 13h.01M16 13h.01M8 16.5h.01M12 16.5h.01',
+  plan: NUTRITION_PLAN_ICON,
   meals: 'M12 7.5C11 6.7 9.6 6 8 6 5.3 6 3.5 8 3.5 11c0 4.5 2.8 10 5.3 10 1.2 0 2-.8 3.2-.8s2 .8 3.2.8c2.5 0 5.3-5.5 5.3-10 0-3-1.8-5-4.5-5-1.6 0-3 .7-4 1.5zM12 7.5c0-2.2.8-4 3-4.8',
   groceries: 'M4 5h2l2 11h10l2-8H7M10 20h.01M17 20h.01',
 }
@@ -41,8 +43,9 @@ export function DiaryPage() {
   const meals = useSavedMeals()
 
   const go = (n: number) => { dismiss(); setParams({ datum: addDays(date, n) }, { replace: true }) }
-  const planned = dayTotals(plan.data, meals.data, weekdayOfDate(today)).kcal
-  const groceries = plan.data && meals.data ? personalGroceries(plan.data, meals.data).rows.length : 0
+  const coachPlan = useCoachPlan().data?.plan
+  const planned = (coachPlan ? itemsTotals(planItems(coachPlan.items, weekdayOfDate(today))) : dayTotals(plan.data, meals.data, weekdayOfDate(today))).kcal
+  const groceries = (coachPlan ? coachGroceries(coachPlan.items, {}) : personalGroceries(plan.data ?? [], meals.data ?? [])).rows.length
 
   return (
     <>
@@ -79,7 +82,7 @@ export function DiaryPage() {
         </Card>
 
         <HubLink to="/ishrana/plan" icon={ICONS.plan} title={t('diary.weekPlanTitle')} accent
-          text={planned ? t('nutritionHub.planToday', { kcal: formatDecimal(planned) }) : t('nutritionHub.planText')} />
+          text={planned ? t(coachPlan ? 'nutritionHub.coachPlanToday' : 'nutritionHub.planToday', { kcal: formatDecimal(planned) }) : t(coachPlan ? 'nutritionHub.coachPlanText' : 'nutritionHub.planText')} />
         <HubLink to="/ishrana/obroci" icon={ICONS.meals} title={t('nutritionHub.meals')}
           text={meals.data?.length ? t('nutritionHub.mealsCount', { count: meals.data.length }) : t('nutritionHub.mealsText')} />
         <HubLink to="/ishrana/kupovina" icon={ICONS.groceries} title={t('diary.groceryTitle')}

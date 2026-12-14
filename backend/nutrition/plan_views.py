@@ -1,13 +1,15 @@
 """The personal weekly meal plan: a saved meal for a meal of a weekday, the same every week.
 
-Nothing here writes to the diary, and a coach has no access to it.
+Nothing here writes to the diary, and a coach has no access to it. While the person has a coach, the
+coach's plan is shown instead (coaching.weekly_nutrition) and this one cannot be changed; it is back as
+it was when the collaboration ends.
 """
 import datetime
 
 from django.db import transaction
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers, status
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -32,7 +34,15 @@ def check_meal(meal):
         raise ValidationError({'meal': _('Invalid meal.')})
 
 
+def check_not_guided(user):
+    from coaching.models import CoachConnection
+
+    if CoachConnection.objects.filter(client=user, ended_at__isnull=True).exists():
+        raise PermissionDenied(_('Your coach decides your meal plan. Ask your coach if you want it changed.'))
+
+
 def set_slot(request, weekday, meal):
+    check_not_guided(request.user)
     serializer = PlannedMealWrite(data=request.data)
     serializer.is_valid(raise_exception=True)
     with transaction.atomic():
@@ -48,6 +58,7 @@ def set_slot(request, weekday, meal):
 
 
 def clear_slot(request, weekday, meal):
+    check_not_guided(request.user)
     WeekPlanSlot.objects.filter(owner=request.user, weekday=weekday, meal=meal).delete()
 
 

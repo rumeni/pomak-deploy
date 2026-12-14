@@ -8,7 +8,7 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import type { SavedMeal } from './api'
 import type { PlanSlot } from './weeklyPlan'
 
-const server = vi.hoisted(() => ({ meals: [] as (SavedMeal & { deleted?: boolean })[], plan: [] as PlanSlot[], foods: [] as unknown[], entries: [] as unknown[] }))
+const server = vi.hoisted(() => ({ meals: [] as (SavedMeal & { deleted?: boolean })[], plan: [] as PlanSlot[], foods: [] as unknown[], entries: [] as unknown[], coach: '' as unknown, seen: [] as string[] }))
 const drafts = vi.hoisted(() => vi.fn())
 vi.mock('../../lib/api', () => ({
   api: {
@@ -16,6 +16,7 @@ vi.mock('../../lib/api', () => ({
       const meals = server.meals.filter((m) => !m.deleted)
       if (url.endsWith('/saved-meals/')) return { data: meals }
       if (url.endsWith('/meal-plan/')) return { data: server.plan.filter((s) => meals.some((m) => m.id === s.saved_meal_id)) }
+      if (url.endsWith('/coach/nutrition-plan/')) return { data: server.coach }
       if (url.endsWith('/foods/')) return { data: server.foods }
       return { data: '' } // no coach
     }),
@@ -23,7 +24,8 @@ vi.mock('../../lib/api', () => ({
       const [weekday, meal] = url.split('/days/')[1].split('/')
       server.plan = [...server.plan.filter((s) => !(s.weekday === Number(weekday) && s.meal === meal)), { weekday: Number(weekday), meal, saved_meal_id: body.saved_meal_id } as PlanSlot]
     }),
-    post: vi.fn(async (url: string, body: { id: string; name: string; items: { food_id: string; grams: string }[] }) => {
+    post: vi.fn(async (url: string, body: { id: string; name: string; items: { food_id: string; grams: string }[]; revision: string }) => {
+      if (url.endsWith('/seen/')) { server.seen.push(body.revision); (server.coach as { plan: { new: boolean } }).plan.new = false; return { data: '' } }
       if (url.endsWith('/restore/')) { server.meals.find((m) => url.includes(m.id))!.deleted = false; return { data: {} } }
       const meal = { id: body.id, name: body.name, items: body.items.map((i) => ({ ...empty, food: server.foods.find((f) => (f as { id: string }).id === i.food_id), grams: i.grams })) } as SavedMeal
       server.meals.push(meal)
@@ -42,9 +44,9 @@ vi.mock('./store', () => ({
   useDiaryDay: () => ({ offline: false, day: { status: null, entries: server.entries, target: { kcal: 2000 }, pendingIds: new Set(), errors: new Map() } }),
   saveDrafts: drafts, rememberFood: vi.fn(), loadDayEntries: vi.fn(), setDayStatus: vi.fn(), discardRejectedDayOps: vi.fn(), useRecentFoods: () => [],
 }))
-vi.mock('../coach/mealPlanApi', () => ({ useMyMealPlan: () => ({}) }))
 
 import i18n from '../../i18n'
+import { CoachPlanNotice } from './CoachPlanNotice'
 import { DiaryPage } from './DiaryPage'
 import { GroceryPage } from './GroceryPage'
 import { MealPage } from './MealPage'
@@ -88,6 +90,7 @@ const open = async (url: string) => {
       <MemoryRouter initialEntries={[url]}>
         <Where />
         <Routes>
+          <Route path="/" element={<CoachPlanNotice />} />
           <Route path="/ishrana" element={<DiaryPage />} />
           <Route path="/ishrana/obrok" element={<MealPage />} />
           <Route path="/ishrana/plan" element={<WeekPlanPage />} />
@@ -107,7 +110,7 @@ beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   localStorage.clear()
   drafts.mockReset()
-  Object.assign(server, { meals: [meal('a', 'Ovsena kaša', [[oats, '60.0'], [milk, '200.0']])], plan: [], foods: [oats, milk], entries: [] })
+  Object.assign(server, { meals: [meal('a', 'Ovsena kaša', [[oats, '60.0'], [milk, '200.0']])], plan: [], foods: [oats, milk], entries: [], coach: '', seen: [] })
   host = document.createElement('div')
   document.body.appendChild(host)
 })
@@ -245,4 +248,47 @@ it('the shopping list adds up the week, keeps ticks, and asks again when more is
   server.plan.push({ weekday: 5, meal: 'dinner', saved_meal_id: 'a' })
   await open('/ishrana/kupovina')
   expect([box('Ovas').checked, host.textContent!.includes('Ovas240 g')]).toEqual([false, true])
+})
+
+const coachPlan = (fields = {}) => ({
+  connected: true, allowed: true, coach_name: 'Ana', ...fields,
+  plan: { revision: 'r1', updated_at: null, new: true, items: [0, 3].map((weekday) => ({ ...empty, weekday, meal: 'lunch', meal_name: 'Trenerova kaša', food_id: 'oats', food: oats, grams: '100.0', alternatives: [] })), ...fields },
+})
+
+it("the coach's plan is announced, then shown in place of one's own, only to look at", async () => {
+  server.plan = [{ weekday: 0, meal: 'breakfast', saved_meal_id: 'a' }]
+  server.coach = coachPlan()
+  await open('/')
+  expect(host.textContent).toContain('Trener je dodao plan ishrane!')
+  await tap('Otvori')
+  expect(server.seen).toEqual(['r1'])
+  expect(bodyRows()).toHaveLength(3)
+  expect(bodyRows()[1].textContent).toContain('Trenerova kašaOvas 100\u00a0g')
+  expect(total(3)).toContain('380 kcal')
+  expect(host.textContent).not.toContain('Ovsena kaša')
+  expect(host.querySelectorAll('table button')).toHaveLength(0)
+  expect(find('+ Proširi plan')).toBeUndefined()
+  act(() => root.unmount())
+
+  await open('/ishrana/kupovina')
+  expect(host.textContent).toContain('Ovas200 g')
+  expect(host.textContent).not.toContain('Mleko')
+})
+
+it('the message about it can be closed', async () => {
+  server.coach = coachPlan()
+  await open('/')
+  await tap('Zatvori')
+  expect(server.seen).toEqual(['r1'])
+  expect(host.textContent).not.toContain('Trener je dodao')
+})
+
+it("with a coach who has not sent a plan one's own cannot be changed", async () => {
+  server.plan = [{ weekday: 0, meal: 'breakfast', saved_meal_id: 'a' }]
+  server.coach = { ...coachPlan(), plan: null, allowed: false }
+  await open('/ishrana/plan')
+  expect(host.textContent).toContain('Plan ishrane određuje tvoj trener Ana.')
+  expect(find('Dozvoli treneru')).toBeTruthy()
+  expect(host.textContent).toContain('Ovsena kaša')
+  expect([host.querySelectorAll('table button').length, find('+ Proširi plan')]).toEqual([0, undefined])
 })

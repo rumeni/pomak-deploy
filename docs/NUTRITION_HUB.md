@@ -11,8 +11,20 @@ Glavni ekran `/ishrana` (raspored je odredio vlasnik aplikacije, 14.12.2026):
 4. **Lista za kupovinu** (`/ishrana/kupovina`): iste namirnice iz plana sabrane u jednu listu sa gramažama.
 
 Na ekranu jednog obroka (`/ishrana/obrok`) su upis iz plana (svog i trenerovog), kopiranje od juče i status dana, od kog
-zavisi nedeljni prosek. Baza namirnica i recepti otvaraju se iz „Dodaj“. Plan trenera je dodatna kartica iznad tabele i vidi
-je samo klijent kome ga je trener poslao.
+zavisi nedeljni prosek. Baza namirnica i recepti otvaraju se iz „Dodaj“.
+
+## Plan koji šalje trener
+
+- Trener otvara klijenta → Ishrana → **Nedeljni plan ishrane** (`/trener/klijenti/:id/ishrana`): ista tabela. U polja stavlja
+  svoje obroke ili pravi nove, menja ih samo za tog klijenta i pritiska **Pošalji klijentu**. Nacrt se čuva tek slanjem.
+- Klijent isti plan vidi u svom „Nedeljni plan ishrane“, umesto svog, i ne može da ga menja. Iz njega se pune i upis obroka i
+  lista za kupovinu. Na ekranu „Danas“ stoji „Trener je dodao plan ishrane!“ dok ga ne otvori ili ne zatvori poruku; stiže i
+  push obaveštenje.
+- Postoji samo jedan plan: slanje novog briše stari (i stare planove po datumu ili „za svaki dan“). Prazan plan ga uklanja.
+- Dok je klijent povezan sa trenerom, ne može da menja ni svoj plan (server vraća 403), i pre nego što trener pošalje prvi.
+  Njegov plan ostaje sačuvan i ponovo je dostupan kad se saradnja završi.
+- Za slanje je potrebna dozvola klijenta (`coach_sets_nutrition`). Trenerove sopstvene namirnice i recepti šalju se sa svojim
+  vrednostima, jer ih klijent nema u bazi.
 
 ## Pravila
 
@@ -28,3 +40,6 @@ je samo klijent kome ga je trener poslao.
   starijih aplikacija.
 - Migracija `0016` prenosi plan iz tekuće nedelje (ili prve sledeće, odnosno poslednje). Stari `PlannedMeal` redovi ostaju.
 - Brisanje sačuvanog obroka ga arhivira, pa „Vrati“ vraća i njegova mesta u planu. Izmenu štiti `revision`.
+- Plan trenera: `WeeklyNutritionAssignment`, najviše jedan po saradnji. `GET/PUT /api/coach/clients/<id>/nutrition-plan/` (trener),
+  `GET /api/coach/nutrition-plan/` i `POST …/seen/` (klijent). Adrese sa datumom (`nutrition-weeks/<ponedeljak>/`) i dnevni
+  `meal-plan/` rade nad istim planom, zbog starijih aplikacija.

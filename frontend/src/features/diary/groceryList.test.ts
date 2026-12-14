@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Food } from '../nutrition/api'
 import type { WeeklyItem } from '../coach/weeklyNutrition'
 import type { SavedMealItem } from './model'
-import { coachGroceries, groceryAmount, groceryChoiceScope, isBought, personalGroceries } from './groceryList'
+import { coachGroceries, groceryAmount, isBought, personalGroceries } from './groceryList'
 
 const raw: Food = { id: 'raw', name: 'Rice', aliases: '', source: 'usda', source_ref: '', state: 'raw',
   kcal: '360', protein_g: null, carbs_g: null, fat_g: null, fiber_g: null, portions: [], is_custom: false }
@@ -42,10 +42,12 @@ describe('weekly grocery list', () => {
     expect(coachGroceries([{ ...weekly, food: null }], { '0': cooked.id }).rows[0].grams).toBe(250)
   })
 
-  it('separates assignment revisions and invalidates checks when the amount changes', () => {
-    const week = { coach_name: 'Coach', connection_id: 'a', updated_at: '1', items: [weekly] }
-    expect(groceryChoiceScope(week)).not.toBe(groceryChoiceScope({ ...week, updated_at: '2' }))
-    expect(groceryChoiceScope(week)).not.toBe(groceryChoiceScope({ ...week, connection_id: 'b' }))
+  it("adds up the coach's own food by its name", () => {
+    const own = { ...weekly, food: null, food_id: null, alternatives: [], name: 'Namaz', kcal: '120' }
+    expect(coachGroceries([own, { ...own, grams: '50' }], {})).toMatchObject({ omitted: 0, rows: [{ name: 'Namaz', grams: 150 }] })
+  })
+
+  it('asks again when more is needed than was bought', () => {
     const row = coachGroceries([weekly], {}).rows[0]
     expect(isBought({ raw: 100 }, row)).toBe(true)
     expect(isBought({ raw: 100 }, { ...row, grams: 101 })).toBe(false) // more is needed now

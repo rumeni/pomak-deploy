@@ -297,6 +297,8 @@ class ClientMealPlanView(APIView):
         connection = active_connection_for(request, client_id, lock=True, expected=serializer.validated_data['connection_id'])
         if not connection.coach_sets_nutrition:
             raise ValidationError({'detail': _('The client has not let you guide his nutrition.')})
+        # An app from before weekly plans: what it sends is the new plan, and only that one stays.
+        connection.weekly_nutrition_assignments.all().delete()
         connection.meal_plan_items.all().delete()
         MealPlanItem.objects.bulk_create([
             MealPlanItem(connection=connection, meal=item['meal'], position=i, food=item['food'],
