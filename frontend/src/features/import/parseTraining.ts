@@ -111,6 +111,12 @@ const COLUMNS: [Column, RegExp][] = [
 ]
 const columnOf = (cell: string): Column | null => COLUMNS.find(([, pattern]) => pattern.test(plain(cell)))?.[0] ?? null
 
+/** Seconds of "30 s", "30-45 sek" or "2 min" (the longer one); null when it is not a time. */
+function secondsIn(text: string): number | null {
+  const m = /(\d+(?:[.,]\d+)?)\s*(sek\w*|sec\w*|s|min\w*|"|')(?![a-z])/i.exec(text)
+  return m && Math.round(number(m[1]) * (/^(min|')/i.test(m[2]) ? 60 : 1))
+}
+
 /** An exercise from the cells of a row under "rep | kg | set | rpe". */
 function fromCells(name: string, cells: Partial<Record<Column, string>>): ReadExercise {
   const exercise = bare(name)
@@ -124,14 +130,15 @@ function fromCells(name: string, cells: Partial<Record<Column, string>>): ReadEx
   const reps = cells.reps ?? ''
   const combined = readExercises(`x ${reps}`)?.[0]
   if (combined) Object.assign(exercise, { sets: combined.sets, reps: combined.reps, seconds: combined.seconds, toFailure: combined.toFailure })
-  else if (/sek|sec|\ds\b/i.test(reps)) exercise.seconds = range(reps)?.[1] ?? null
+  else if (secondsIn(reps) !== null) exercise.seconds = secondsIn(reps)
   else if (/otkaz|max|amrap/i.test(reps)) exercise.toFailure = true
   else exercise.reps = range(reps) ?? exercise.reps
   exercise.sets = one(cells.sets) ?? exercise.sets
   exercise.weight = one(cells.weight) ?? exercise.weight
   exercise.rpe = one(cells.rpe) ?? exercise.rpe
   const rest = one(cells.rest)
-  if (rest !== null) exercise.rest = rest <= 10 ? rest * 60 : rest
+  // A small number without a unit is in minutes.
+  if (rest !== null) exercise.rest = secondsIn(cells.rest ?? '') ?? (rest <= 10 ? rest * 60 : rest)
   return exercise
 }
 

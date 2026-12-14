@@ -48,11 +48,12 @@ export function readFood(line: string): ReadFood | null {
     text = `${text.slice(0, weight.index)} ${text.slice(weight.index + weight[0].length)}`
   }
   // "2 kriške hleba", "hleb 2 kriške", "dva jaja"
-  const tokens = text.replace(/[(),]/g, ' ').split(' ').filter(Boolean)
+  // A comma between digits is a decimal one: "1,5 merice".
+  const tokens = text.replace(/[()]|,(?!\d)|(?<!\d),/g, ' ').split(' ').filter(Boolean)
   const kept: string[] = []
   tokens.forEach((token, i) => {
     const clean = plain(token)
-    const value = /^\d/.test(token) && /^\d+(?:[.,]\d+)?(?:[-–]\d+)?x?$|^\d+\/\d+$/i.test(token) ? range(token.replace(/x$/i, '')) : i === 0 ? NUMBERS[clean] : undefined
+    const value = /^\d/.test(token) && /^\d+(?:[.,]\d+)?(?:[-–]\d+(?:[.,]\d+)?)?x?$|^\d+\/\d+$/i.test(token) ? range(token.replace(/x$/i, '')) : i === 0 ? NUMBERS[clean] : undefined
     const unitWord = UNIT_STEMS.get(stem(clean))
     if (value !== undefined && count === null) count = value
     else if (unitWord && !unit && (count !== null || i === 0 || /^\d/.test(tokens[i - 1] ?? ''))) unit = SAME_UNIT[unitWord] ?? unitWord

@@ -54,6 +54,11 @@ describe('reading workouts', () => {
     expect(training([{ kind: 'table', rows: [['Vežba', 'Rep', 'Kg', 'Set', 'RPE'], ['benč', '5', '80', '5', '8'], ['mrtvo', '8-10', '100', '3', '']] }])[0].slice(2)).toEqual(rows)
     expect(training(text('trening 1\n       rep   kg    set   rpe\nbenč   5     80    5     8\nmrtvo  8-10  100   3'))).toEqual([['trening 1', null, ...rows]])
   })
+  it('times in a column of their own, with or without a space', () => {
+    const rows = ['30 s', '45sek', '2 min', '30-60 sec', '12'].map((reps, i) => ['Plank', '3', reps, ['10 s', '2', '90', '1,5 min', ''][i]])
+    const read = readTraining([{ kind: 'table', rows: [['Vežba', 'Serije', 'Ponavljanja', 'Pauza'], ...rows] }])[0].exercises
+    expect(read.map((e) => [e.reps?.[0] ?? null, e.seconds, e.rest])).toEqual([[null, 30, 10], [null, 45, 120], [null, 120, 90], [null, 60, 90], [12, null, null]])
+  })
   it('finds nothing in prose', () => {
     expect(readTraining(text('Ako piše leg press 4x10 sada mogu da uradim 11-13 ponavljanja i zato povećavam kilažu svake nedelje.\nZdravo 3.5 x 2'))).toEqual([])
   })
@@ -83,6 +88,7 @@ describe('reading a nutrition plan', () => {
   })
   it('amounts', () => {
     expect(readFoods('2x100g piletine, 50-60 g pirinča, šaka badema').map((f) => [f.name, f.grams, f.count, f.unit])).toEqual([['piletine', 200, null, ''], ['pirinča', 55, null, ''], ['badema', null, 1, 'saka']])
+    expect(readFoods('1,5 merice whey, 0,5 banana').map((f) => [f.name, f.count, f.unit])).toEqual([['whey', 1.5, 'merica'], ['banana', 0.5, '']])
     expect(readFoods('Piletina, belo meso 150g').map((f) => f.name)).toHaveLength(1)
   })
 })
