@@ -143,7 +143,15 @@ function readTable(rows: string[][], plan: Plan, openDay: number | null) {
   }
   const daysIn = (cells: string[]) => cells.map((c) => dayOnly(c))
   // "Ponedeljak | Utorak | …" on top, a meal in each row.
-  const top = rows.findIndex((r) => daysIn(r).filter((d) => d !== null).length >= 2)
+  let top = rows.findIndex((r) => daysIn(r).filter((d) => d !== null).length >= 2)
+  if (top < 0) {
+    // Only one day: over its meals, or a heading over "Doručak | 3 jaja".
+    const one = rows.slice(0, 2).findIndex((r) => daysIn(r).some((d) => d !== null))
+    const at = one < 0 ? -1 : daysIn(rows[one]).findIndex((d) => d !== null)
+    const under = one < 0 ? '' : rows.slice(one + 1).map((r) => r[at] ?? '').find((c) => c.trim()) ?? ''
+    if (under && rows[one].length > 1 && mealLabel(linesOf(under)[0])) return readTable(rows.slice(one + 1), plan, daysIn(rows[one])[at])
+    if (under && foodsOf(under).some((f) => f.grams !== null || f.count !== null)) top = one
+  }
   if (top >= 0) {
     const columns = daysIn(rows[top])
     for (const row of rows.slice(top + 1)) {
@@ -157,7 +165,7 @@ function readTable(rows: string[][], plan: Plan, openDay: number | null) {
     return
   }
   // Days down the side, meals on top.
-  if (rows.filter((r) => dayOnly(r[0] ?? '') !== null).length >= 2) {
+  if (rows.filter((r) => dayOnly(r[0] ?? '') !== null).length >= (rows[0].some((c) => mealLabel(c)) ? 1 : 2)) {
     const labels = dayOnly(rows[0][0] ?? '') === null ? rows[0] : []
     for (const row of rows.slice(labels.length ? 1 : 0)) {
       const weekday = dayOnly(row[0] ?? '')

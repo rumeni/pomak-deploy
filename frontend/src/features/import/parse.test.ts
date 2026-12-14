@@ -74,6 +74,10 @@ describe('reading workouts', () => {
     const read = readTraining([{ kind: 'table', rows: [['Vežba', 'Serije', 'Ponavljanja', 'Pauza'], ...rows] }])[0].exercises
     expect(read.map((e) => [e.reps?.[0] ?? null, e.seconds, e.rest])).toEqual([[null, 30, 10], [null, 45, 120], [null, 120, 90], [null, 60, 90], [12, null, null]])
   })
+  it('a rest in the unit of its heading', () => {
+    const rest = (heading: string, value: string) => readTraining([{ kind: 'table', rows: [['Vežba', 'Serije', 'Ponavljanja', heading], ['Benč', '3', '8', value]] }])[0].exercises[0].rest
+    expect([rest('Pauza (s)', '5'), rest('Pauza (min)', '3'), rest('Odmor min', '1,5'), rest('Pauza (min)', '90 s'), rest('Pauza', '90'), rest('Pauza', '2')]).toEqual([5, 180, 90, 90, 90, 120])
+  })
   it('finds nothing in prose', () => {
     expect(readTraining(text('Ako piše leg press 4x10 sada mogu da uradim 11-13 ponavljanja i zato povećavam kilažu svake nedelje.\nZdravo 3.5 x 2'))).toEqual([])
   })
@@ -103,6 +107,13 @@ describe('reading a nutrition plan', () => {
   it('a long list of foods on one line is not prose', () => {
     const line = '3 jaja, 50g ovsenih pahuljica, 1 banana, 30g whey proteina, 200ml mleka, 10g badema, 100g borovnica, 20g meda'
     expect(readNutrition(text(`Doručak\n${line}\nOvaj plan ishrane važi najmanje mesec dana i posle toga ga menjamo prema rezultatima koje vidimo na vagi`))[0].meals[0].foods).toHaveLength(8)
+  })
+  it('a table with only one day', () => {
+    const table = (...rows: string[][]): Block[] => [{ kind: 'table', rows }]
+    expect(short(table(['Obrok', 'Ponedeljak'], ['Doručak', '3 jaja'], ['Ručak', '150g piletine']))).toEqual([[0, ['Doručak', ['jaja', '3']], ['Ručak', ['piletine', 150]]]])
+    expect(short(table(['SREDA'], ['3 jaja\n50g sira'], ['150g piletine']))).toEqual([[2, ['', ['jaja', '3'], ['sira', 50]], ['', ['piletine', 150]]]])
+    expect(short(table(['Dan', 'Doručak', 'Ručak'], ['Petak', '3 jaja', '150g piletine']))).toEqual([[4, ['Doručak', ['jaja', '3']], ['Ručak', ['piletine', 150]]]])
+    expect(short(table(['Utorak', ''], ['Doručak', '3 jaja'], ['Ručak', '150g piletine']))).toEqual([[1, ['Doručak', ['jaja', '3']], ['Ručak', ['piletine', 150]]]])
   })
   it('a row for each food', () => {
     expect(short(csvBlocks('Dan;Obrok;Namirnica;Količina (g)\nPonedeljak;Doručak;Jaje;120\n;;Hleb;60\nUtorak;Ručak;"Piletina, belo meso";150\n'))).toEqual([

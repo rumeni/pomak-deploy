@@ -108,7 +108,7 @@ const bare = (line: string): ReadExercise => ({ raw: line.trim(), name: cleanNam
 type Column = 'name' | 'sets' | 'reps' | 'weight' | 'rpe' | 'rest' | 'workout'
 const COLUMNS: [Column, RegExp][] = [
   ['name', /^(vezb[ae]|naziv( vezbe)?|exercises?|ime vezbe)$/], ['sets', /^(br(oj)? )?(sets?|serij[ae]|ser|setovi)$/], ['reps', /^(br(oj)? )?(reps?|ponavljanj[ae]|pon|ponav)$/],
-  ['weight', /^(kg|kilaz[ae]|tezin[ae]( kg)?|opterecenje|weight|kilogrami)$/], ['rpe', /^rpe$/], ['rest', /^(pauz[ae]|odmor|rest)( (s|sek|min))?$/], ['workout', /^(trening|dan|day|workout)$/],
+  ['weight', /^(kg|kilaz[ae]|tezin[ae]( kg)?|opterecenje|weight|kilogrami)$/], ['rpe', /^rpe$/], ['rest', /^(pauz[ae]|odmor|rest)( (s|sek\w*|sec\w*|min\w*))?$/], ['workout', /^(trening|dan|day|workout)$/],
 ]
 const columnOf = (cell: string): Column | null => COLUMNS.find(([, pattern]) => pattern.test(plain(cell)))?.[0] ?? null
 
@@ -117,6 +117,9 @@ function secondsIn(text: string): number | null {
   const m = /(\d+(?:[.,]\d+)?)\s*(sek\w*|sec\w*|s|min\w*|"|')(?![a-z])/i.exec(text)
   return m && Math.round(number(m[1]) * (/^(min|')/i.test(m[2]) ? 60 : 1))
 }
+
+/** A rest with the unit that stands in its heading: "Pauza (min)" over "3". */
+const withUnit = (heading: string, cell: string): string => (/^\s*\d+(?:[.,]\d+)?\s*$/.test(cell) ? `${cell} ${/ (s|sek|sec|min)/.exec(plain(heading))?.[1] ?? ''}` : cell)
 
 /** An exercise from the cells of a row under "rep | kg | set | rpe". */
 function fromCells(name: string, cells: Partial<Record<Column, string>>): ReadExercise {
@@ -222,7 +225,7 @@ function readTable(rows: string[][], reader: Reader) {
     let workout = ''
     for (const row of rows.slice(head + 1)) {
       const cells: Partial<Record<Column, string>> = {}
-      columns.forEach((c, i) => { if (c && c !== 'name') cells[c] = row[i] ?? '' })
+      columns.forEach((c, i) => { if (c && c !== 'name') cells[c] = c === 'rest' ? withUnit(rows[head][i], row[i] ?? '') : row[i] ?? '' })
       if (cells.workout?.trim() && cells.workout !== workout) { workout = cells.workout; reader.start(workout) }
       const name = (row[Math.max(nameAt, 0)] ?? '').trim()
       if (!name || row.map(columnOf).filter(Boolean).length >= 2) continue
