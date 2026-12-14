@@ -36,6 +36,8 @@ from .serializers import (
 )
 
 SEARCH_LIMIT = 50
+# The whole catalogue at once (?all=1), for recognising the foods of an imported plan on the device.
+CATALOG_LIMIT = 3000
 
 
 class CommunityFoodInUse(APIException):
@@ -73,7 +75,8 @@ class FoodViewSet(
         return search_and_order(qs, query)
 
     def list(self, request, *args, **kwargs):
-        return Response(self.get_serializer(self.get_queryset()[:SEARCH_LIMIT], many=True).data)
+        limit = CATALOG_LIMIT if request.query_params.get('all') == '1' else SEARCH_LIMIT
+        return Response(self.get_serializer(self.get_queryset()[:limit], many=True).data)
 
     def created_by_user(self, record, user) -> bool:
         # A shared community food has no owner; its author may still retry its creation.

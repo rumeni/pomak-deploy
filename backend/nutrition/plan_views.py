@@ -13,7 +13,8 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Meal, SavedMeal, WeekPlanSlot
+from .models import Food, Meal, SavedMeal, WeekPlanSlot
+from .serializers import SavedMealSerializer
 from .views import parse_day
 
 
@@ -64,6 +65,59 @@ def clear_slot(request, weekday, meal):
 
 class WeekPlanView(APIView):
     def get(self, request):
+        return Response([slot_data(slot) for slot in week_plan(request.user)])
+
+
+class ImportedSlot(serializers.Serializer):
+    weekday = serializers.IntegerField(min_value=0, max_value=6)
+    meal = serializers.ChoiceField(choices=Meal.choices)
+    saved_meal_id = serializers.UUIDField()
+
+
+class ImportedPlan(serializers.Serializer):
+    # At most one for each field of the week.
+    meals = SavedMealSerializer(many=True, min_length=1, max_length=7 * len(Meal.values))
+    slots = ImportedSlot(many=True, min_length=1, max_length=7 * len(Meal.values))
+
+    def validate(self, attrs):
+        ids = [meal.get('id') for meal in attrs['meals']]
+        if None in ids or len(set(ids)) != len(ids) or {slot['saved_meal_id'] for slot in attrs['slots']} != set(ids):
+            raise serializers.ValidationError({'slots': _('This saved meal is not available.')})
+        places = [(slot['weekday'], slot['meal']) for slot in attrs['slots']]
+        if len(set(places)) != len(places):
+            raise serializers.ValidationError({'slots': _('Invalid meal.')})
+        return attrs
+
+
+class WeekPlanImportView(APIView):
+    """A whole week read from a file: its meals are saved among one's own and the week takes the place
+    of the one there was, all or nothing. A repeated request does not save the meals twice."""
+
+    @transaction.atomic
+    def post(self, request):
+        check_not_guided(request.user)
+        serializer = ImportedPlan(data=request.data, context={'request': request})
+        serializer.is_valid(raise_exception=True)
+        meals, slots = serializer.validated_data['meals'], serializer.validated_data['slots']
+        # One import of this person at a time, so that a repeated one finds what the first one saved.
+        type(request.user).objects.select_for_update().get(pk=request.user.pk)
+        owners = set(SavedMeal.objects.filter(pk__in=[meal['id'] for meal in meals]).values_list('pk', 'owner_id', 'archived_at'))
+        if owners:
+            if owners != {(meal['id'], request.user.pk, None) for meal in meals}:
+                raise ValidationError({'meals': _('This ID is already taken.')})
+        else:
+            # All foods first, plain ones before recipes: the order every other save locks them in.
+            foods = {item['food'].pk: item['food'] for meal in meals for item in meal['items'] if item.get('food')}
+            for recipes in (False, True):
+                ids = [pk for pk, food in foods.items() if (food.source == Food.Source.RECIPE) == recipes]
+                list(Food.objects.filter(pk__in=ids).order_by('pk').select_for_update().values_list('pk'))
+            for meal in meals:
+                writer = SavedMealSerializer(context={'request': request})
+                writer.create({**meal, 'owner': request.user})
+        WeekPlanSlot.objects.filter(owner=request.user).delete()
+        WeekPlanSlot.objects.bulk_create([
+            WeekPlanSlot(owner=request.user, weekday=slot['weekday'], meal=slot['meal'], saved_meal_id=slot['saved_meal_id']) for slot in slots
+        ])
         return Response([slot_data(slot) for slot in week_plan(request.user)])
 
 

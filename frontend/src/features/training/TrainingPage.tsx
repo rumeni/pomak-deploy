@@ -6,6 +6,7 @@ import { PageHeader } from '../../components/ui'
 import { useAuth } from '../../lib/auth'
 import { athleteToday } from '../progress/streakModel'
 import { ActiveWorkoutBanner } from '../workout/ActiveWorkoutBanner'
+import { IMPORT_ICON } from '../import/icon'
 import { usePendingSessions } from '../workout/outbox'
 import { useHistory } from '../workout/useHistory'
 import { useRoutines } from './api'
@@ -58,6 +59,7 @@ export function TrainingPage() {
             <HubLink to="/trening/predlozi/treninzi" icon={ICONS.suggestions} title={t('trainingHub.suggestedWorkouts')} text={t('trainingHub.suggestedWorkoutsText')} />
           </>
         )}
+        <HubLink to="/trening/unos" icon={IMPORT_ICON} title={t('importPlan.training.title')} text={t('importPlan.files')} />
         <HubLink to="/trening/istorija" icon={ICONS.history} title={t('trainingHub.history')} text={unsent ? t('trainingHub.historyUnsent', { count: unsent }) : t('trainingHub.historyText')} />
       </div>
     </>
