@@ -69,6 +69,12 @@ describe('a picture without lines', () => {
   })
 })
 
+it('evenly spaced lines under the days are meals; with larger gaps the lines between them are one meal', () => {
+  const week = (ys: number[], ...lines: [string, string][]) => readNutrition(layout(lines.flatMap(([a, b], i) => [word(a, 10, ys[i]), word(b, 300, ys[i])]))).map((d) => d.meals.map((m) => m.foods.map((f) => f.name)))
+  expect(week([10, 40, 70, 100], ['Pon', 'Uto'], ['2 jaja', '50g ovsa'], ['150g mesa', '150g ribe'], ['200g sira', '100g tune'])).toEqual([[['jaja'], ['mesa'], ['sira']], [['ovsa'], ['ribe'], ['tune']]])
+  expect(week([10, 60, 90, 150, 180], ['Pon', 'Uto'], ['2 jaja', '50g ovsa'], ['50g sira', '1 banana'], ['150g mesa', '150g ribe'], ['80g pirinča', '100g tune'])).toEqual([[['jaja', 'sira'], ['mesa', 'pirinča']], [['ovsa', 'banana'], ['ribe', 'tune']]])
+})
+
 it('names on the left and aligned sets on the right are one list, also without headings', () => {
   const rows: [string, string, string][] = [['Benč', '4x8', '80kg'], ['Čučanj', '3x10', '100kg'], ['Lat', '3x12', '55kg'], ['Plank', '3x30s', '']]
   const words = rows.flatMap(([name, sets, kg], i) => [word(name, 10, 10 + i * 30), word(sets, 300, 10 + i * 30), ...(kg ? [word(kg, 500, 10 + i * 30)] : [])])

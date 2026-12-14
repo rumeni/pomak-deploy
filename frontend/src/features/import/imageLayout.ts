@@ -1,5 +1,9 @@
 import { isAmount, type Block } from './document'
 import type { Box } from './imageGrid'
+import { weekdayIn } from './parseTraining'
+
+/** As many meals as a day in the app has. */
+const MOST_MEALS = 6
 
 /** A word the recogniser saw, where it stands and how sure it is (0–100). */
 export interface SeenWord { text: string; confidence: number; box: Box }
@@ -64,7 +68,12 @@ export function layout(words: SeenWord[], isHeading: (cells: string[]) => boolea
   // Under "Vežba | Set | Rep" every line is a row of its own.
   // So it is where a column only says how much of what stands on its left: "Benč | 4x8".
   const amounts = at.some((_, k) => { const filled = cells.map((c) => c[k + 1]).filter(Boolean); return filled.length >= 2 && filled.filter(isAmount).length >= filled.length * 0.6 })
-  const listed = amounts || cells.some(isHeading)
+  // Under the days of a week evenly spaced lines are its meals, one line each: a week with a single meal
+  // a day is not a plan. More lines than meals can only be the foods of one.
+  const under = cells.length - 1
+  const meals = cells[0].filter((c) => weekdayIn(c) !== null).length >= 2 && under > 1 && under <= MOST_MEALS
+    && tops.slice(2).every((t, i) => t - tops[i + 1] <= pitch * 1.5)
+  const listed = amounts || meals || cells.some(isHeading)
   const rows: string[][] = []
   cells.forEach((line, i) => {
     // The first line is the heading of the columns.
