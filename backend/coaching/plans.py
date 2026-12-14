@@ -235,8 +235,8 @@ def kept_workout(connection, plan, routine, valid_from):
     """A workout of the plan carried into a change of it: (client routine, prescription).
 
     What was prescribed is kept, not whatever the client has since changed in his copy. In a program
-    with progression the workout continues at the numbers it had reached by `valid_from`: they are
-    written into a copy of their own, since the changed plan starts again from its first week.
+    with progression the workout continues at the numbers prescribed by `valid_from`: they are
+    written into a new workout, since the changed plan starts again from its first week.
     """
     versions = list(plan.versions.prefetch_related('days').order_by('valid_from', 'created_at'))
     holding = [v for v in versions if any(d.routine_id == routine.pk for d in v.days.all())]
@@ -251,15 +251,23 @@ def kept_workout(connection, plan, routine, valid_from):
     exercise_ids = {item['exercise_id'] for item in day.prescription.get('exercises', [])}
     if not any(c['exercise_id'] in (None, *exercise_ids) for c in reached):
         return routine, day.prescription
-    copy = copy_routine(with_contents(routine), connection.client)
-    for item in copy.exercises.prefetch_related('sets'):
-        before = [set_values(s) for s in item.sets.all()]
-        after = changed_sets(before, item.exercise_id, reached)
-        if after != before:
-            item.sets.all().delete()
-            RoutineSet.objects.bulk_create([RoutineSet(routine_exercise=item, position=i, **s) for i, s in enumerate(after)])
-    attribute(connection, copy)
-    return copy, day.prescription
+    prescribed = routine_from(day.prescription, connection.client, notes=routine.notes)
+    attribute(connection, prescribed)
+    return prescribed, day.prescription
+
+
+def routine_from(prescription, owner, *, notes='') -> Routine:
+    """A workout of the client's exactly as prescribed. The prescription names his own exercises."""
+    routine = Routine.objects.create(owner=owner, name=prescription['name'], notes=notes)
+    for position, item in enumerate(prescription['exercises']):
+        exercise = RoutineExercise.objects.create(
+            routine=routine, exercise_id=item['exercise_id'], position=position,
+            rest_seconds=item['rest_seconds'], notes=item['notes'], superset=item.get('superset'),
+        )
+        RoutineSet.objects.bulk_create([
+            RoutineSet(routine_exercise=exercise, position=i, **planned) for i, planned in enumerate(item['sets'])
+        ])
+    return routine
 
 
 def attribute(connection, routine):

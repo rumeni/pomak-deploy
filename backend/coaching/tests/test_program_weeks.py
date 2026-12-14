@@ -7,6 +7,7 @@ from unittest import mock
 from django.test import SimpleTestCase
 
 from coaching.models import ClientPlanVersion, ProgramTemplate
+from coaching.plans import prescription_of
 from progress.weekly import _plan
 from training.models import Routine
 from training.progression import changed_sets, changes_in_week
@@ -193,3 +194,22 @@ class ProgramWeeksTests(PlanTestCase):
         self.assertEqual(days[0].prescription['exercises'][0]['sets'][0]['weight_kg'], '65.00')
         self.assertEqual(days[0].routine.exercises.get().sets.get().weight_kg, 65)
         self.assertEqual(Routine.objects.get(pk=kept).exercises.get().sets.get().weight_kg, 60)
+
+    def test_changing_the_plan_midway_starts_from_what_was_prescribed_not_from_the_clients_edits(self):
+        saved = self.program([self.week([(0, self.upper)]), self.week([(0, self.upper)], [self.change(self.bench, weight_kg='5.00')])])
+        self.assign(saved['id'], [self.ana], self.today)
+        kept = ClientPlanVersion.objects.get().days.first().routine
+        kept.name = 'Mine now'
+        kept.save()
+        kept.exercises.get().sets.update(weight_kg='80', reps_min=3)
+        self.as_user(self.coach)
+        valid_from = self.today + timedelta(days=7)
+        response = self.client.post(f'/api/coach/clients/{self.ana.pk}/plan/versions/', {
+            'connection_id': self.connection_id(self.ana), 'request_id': str(uuid.uuid4()), 'weeks': None, 'name': '',
+            'valid_from': valid_from.isoformat(), 'days': [{'weekday': 1, 'keep_routine_id': str(kept.pk)}],
+        }, format='json')
+        self.assertEqual(response.status_code, 201, response.data)
+        day = ClientPlanVersion.objects.get(valid_from=valid_from).days.get()
+        # What he starts and what the plan says are the same numbers.
+        self.assertEqual(prescription_of(day.routine), day.prescription)
+        self.assertEqual((day.routine.name, day.routine.exercises.get().sets.get().weight_kg), ('Upper A', 65))
