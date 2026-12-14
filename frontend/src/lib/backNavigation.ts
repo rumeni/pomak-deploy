@@ -51,7 +51,7 @@ export function stepsToPreviousPage(entries: readonly string[], index: number | 
 export function useBackTo(parent: string): () => void {
   const navigate = useNavigate()
   return () => {
-    const steps = stepsBackTo(parent, trail, currentIndex())
+    const steps = stepsBackTo(parent.split('?')[0], trail, currentIndex())
     if (steps === null) navigate(parent, { replace: true })
     else navigate(steps)
   }

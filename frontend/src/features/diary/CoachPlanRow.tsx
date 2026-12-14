@@ -41,7 +41,7 @@ export function CoachPlanRow({ date, meal, onNotice }: { date: string; meal: Mea
   }
 
   return (
-    <div className="mx-4 mb-2 rounded-xl bg-surface p-3 ring-1 ring-line">
+    <div className="rounded-2xl bg-card p-4 ring-1 ring-accent/50">
       <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t('diary.coachPlan', { name: plan.data.coach_name })}</p>
       <p className="mt-1 text-sm">{planSummary(items, (g) => formatDecimal(g))}</p>
       <button

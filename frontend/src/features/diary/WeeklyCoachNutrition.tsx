@@ -1,5 +1,4 @@
 import { useRef, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Card, FormError } from '../../components/ui'
 import { api, errorMessage, scopeIsCurrent, type ScopedRequestConfig } from '../../lib/api'
@@ -7,6 +6,7 @@ import { formatDecimal, fromISODate } from '../../lib/format'
 import { tokens } from '../../lib/tokens'
 import { uuid } from '../../lib/uuid'
 import { selectedWeeklyItem, type AthleteWeek, type WeeklyItem } from '../coach/weeklyNutrition'
+import { useCoachWeek } from './coachWeek'
 import { mealLabel } from './meals'
 import { planDrafts } from './mealPlan'
 import { rememberFood, saveDrafts } from './store'
@@ -17,18 +17,20 @@ function itemsFor(items: WeeklyItem[], weekday: number, meal: MealKey) {
   return items.filter(item => item.weekday === weekday && item.meal === meal)
 }
 
-export function WeeklyCoachNutrition({ ownerId, date, settings }: { ownerId: string; date: string; settings: MealSetting[] }) {
-  const { t, i18n } = useTranslation()
+/**
+ * The coach's weekly nutrition plan for a date. `only`: just that meal (nothing when it has none).
+ * `readOnly`: a day to look at; only what is eaten goes in the diary.
+ */
+export function WeeklyCoachNutrition({ ownerId, date, settings, only, readOnly = false }: {
+  ownerId: string; date: string; settings: MealSetting[]; only?: MealKey; readOnly?: boolean
+}) {
+  const { t } = useTranslation()
   const week = mondayOf(date)
   const weekday = (fromISODate(date).getDay() + 6) % 7
   const scope = { ownerId, session: tokens.session() }
   const config: ScopedRequestConfig = { __pomakScope: scope }
   const path = `/coach/nutrition-weeks/${week}/`
-  const query = useQuery({
-    queryKey: ['my-weekly-nutrition', ownerId, scope.session.id, week, i18n.language],
-    queryFn: async () => (await api.get<AthleteWeek | null>(path, config)).data,
-    retry: false, refetchInterval: 30_000, staleTime: 0,
-  })
+  const query = useCoachWeek(ownerId, week, true)
   const [pending, setPending] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -36,7 +38,8 @@ export function WeeklyCoachNutrition({ ownerId, date, settings }: { ownerId: str
   const [choices, setChoices] = useState<Record<string, string>>({})
   const data = query.isError ? null : query.data
   if (!data || !scopeIsCurrent(scope)) return null
-  const today = data.items.filter(item => item.weekday === weekday)
+  const today = data.items.filter(item => item.weekday === weekday && (!only || item.meal === only))
+  if (only && !today.length) return null
   const choiceKey = (meal: MealKey, index: number) => JSON.stringify([data.connection_id, data.updated_at, meal, index])
   const selection = (items: WeeklyItem[], meal: MealKey) => items.map((item, index) => selectedWeeklyItem(item, choices[choiceKey(meal, index)]))
   const log = async (meal: MealKey) => {
@@ -72,7 +75,7 @@ export function WeeklyCoachNutrition({ ownerId, date, settings }: { ownerId: str
     {settings.filter(m => today.some(item => item.meal === m.key)).map(m => {
       const items = itemsFor(today, weekday, m.key)
       return <section key={m.key} className="rounded-xl bg-surface p-3">
-        <h3 className="font-semibold">{mealLabel(m.key, settings, t)}</h3>
+        {!only && <h3 className="font-semibold">{mealLabel(m.key, settings, t)}</h3>}
         {items.map((item, index) => {
           const key = choiceKey(m.key, index)
           const options = [{ food_id: item.food_id, food: item.food, grams: item.grams }, ...(item.alternatives ?? [])]
@@ -85,8 +88,8 @@ export function WeeklyCoachNutrition({ ownerId, date, settings }: { ownerId: str
             </select>
           </label> : <p key={key} className="text-sm">{label(options[0])}</p>
         })}
-        <button type="button" disabled={pending || selection(items, m.key).some(item => !item)} onClick={() => void log(m.key)}
-          className="mt-2 min-h-11 w-full rounded-xl bg-brand-soft font-semibold text-brand-dark disabled:opacity-50">{t('diary.logFromPlan')}</button>
+        {!readOnly && <button type="button" disabled={pending || selection(items, m.key).some(item => !item)} onClick={() => void log(m.key)}
+          className="mt-2 min-h-11 w-full rounded-xl bg-brand-soft font-semibold text-brand-dark disabled:opacity-50">{t('diary.logFromPlan')}</button>}
       </section>
     })}
     <FormError message={error} />

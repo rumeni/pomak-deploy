@@ -46,6 +46,8 @@ vi.mock('./api', () => ({
   useSavedMeals: () => ({
     data: [{ id: 'saved1', name: 'Breakfast', items: [] }], isError: false,
   }),
+  useWeekPlan: () => ({ data: [] }),
+  useLogSavedMeal: () => ({ isError: false, isPending: false, mutate: vi.fn() }),
   useDeleteSavedMeal: () => ({
     error: new Error('Delete failed: offline'), isPending: false, mutate: vi.fn(),
   }),
@@ -71,20 +73,18 @@ vi.mock('../coach/Avatar', () => ({ Avatar: () => null }))
 vi.mock('../coach/MyPlanCard', () => ({ MyPlanCard: () => null }))
 vi.mock('./CoachPlanRow', () => ({ CoachPlanRow: () => null }))
 // This test isolates the diary's saved-meal feedback, not the planner's query lifecycle.
-vi.mock('./GroceryListCard', () => ({ GroceryListCard: () => null }))
-vi.mock('./WeeklyMealPlan', () => ({ WeeklyMealPlan: () => null }))
 vi.mock('./WeeklyCoachNutrition', () => ({ WeeklyCoachNutrition: () => null }))
 vi.mock('../schedule/MyBookingsCard', () => ({ MyBookingsCard: () => null }))
 
-import { DiaryPage } from './DiaryPage'
+import { MealPage } from './MealPage'
 import { AddEntryPage } from './AddEntryPage'
 import { CoachPage } from '../coach/CoachPage'
 
 describe('failed online-only mutations are visible to the user', () => {
   it('displays saved-meal creation errors next to the diary action', () => {
     const html = renderToStaticMarkup(
-      <MemoryRouter initialEntries={['/ishrana?datum=2026-11-16']}>
-        <DiaryPage />
+      <MemoryRouter initialEntries={['/ishrana/obrok?datum=2026-11-16&obrok=breakfast']}>
+        <MealPage />
       </MemoryRouter>,
     )
     expect(html).toContain('role="alert"')

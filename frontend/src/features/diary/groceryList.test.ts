@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Food } from '../nutrition/api'
 import type { WeeklyItem } from '../coach/weeklyNutrition'
 import type { SavedMealItem } from './model'
-import { coachGroceries, groceryCheckKey, groceryChoiceScope, groceryReady, personalGroceries } from './groceryList'
+import { coachGroceries, groceryAmount, groceryChoiceScope, isBought, personalGroceries } from './groceryList'
 
 const raw: Food = { id: 'raw', name: 'Rice', aliases: '', source: 'usda', source_ref: '', state: 'raw',
   kcal: '360', protein_g: null, carbs_g: null, fat_g: null, fiber_g: null, portions: [], is_custom: false }
@@ -18,8 +18,8 @@ describe('weekly grocery list', () => {
   it('counts every occurrence of a saved meal, merges only matching IDs, keeps precise grams', () => {
     const meals = [{ id: 'm', name: 'Lunch', items: [item(raw, '100.1'), item(cooked, '200'), item(recipe, '30')] }]
     const result = personalGroceries([
-      { date: '2026-12-07', meal: 'lunch', saved_meal_id: 'm' },
-      { date: '2026-12-08', meal: 'lunch', saved_meal_id: 'm' },
+      { weekday: 0, meal: 'lunch', saved_meal_id: 'm' },
+      { weekday: 1, meal: 'lunch', saved_meal_id: 'm' },
     ], meals)
     expect(result.omitted).toBe(0)
     expect(result.rows).toMatchObject([{ id: 'raw', grams: 200.2 }, { id: 'cooked', grams: 400 }, { id: 'recipe', grams: 60, recipe: true }])
@@ -27,8 +27,8 @@ describe('weekly grocery list', () => {
 
   it('warns about unavailable, unmeasurable and missing items without inventing weights', () => {
     const list = personalGroceries([
-      { date: '2026-12-07', meal: 'lunch', saved_meal_id: 'm' },
-      { date: '2026-12-08', meal: 'lunch', saved_meal_id: 'missing' },
+      { weekday: 0, meal: 'lunch', saved_meal_id: 'm' },
+      { weekday: 1, meal: 'lunch', saved_meal_id: 'missing' },
     ], [{ id: 'm', name: 'Lunch', items: [item(raw, null), item(null, '50'), item(raw, '5001'), item(raw, '20')] }])
     expect(list.omitted).toBe(4)
     expect(list.rows).toMatchObject([{ id: 'raw', grams: 20 }])
@@ -47,17 +47,15 @@ describe('weekly grocery list', () => {
     expect(groceryChoiceScope(week)).not.toBe(groceryChoiceScope({ ...week, updated_at: '2' }))
     expect(groceryChoiceScope(week)).not.toBe(groceryChoiceScope({ ...week, connection_id: 'b' }))
     const row = coachGroceries([weekly], {}).rows[0]
-    expect(groceryCheckKey(row)).not.toBe(groceryCheckKey({ ...row, grams: 101 }))
+    expect(isBought({ raw: 100 }, row)).toBe(true)
+    expect(isBought({ raw: 100 }, { ...row, grams: 101 })).toBe(false) // more is needed now
+    expect(isBought({ raw: 100 }, { ...row, grams: 60 })).toBe(true)
+    expect(isBought({}, row)).toBe(false)
   })
 })
 
-describe('shopping list refresh', () => {
-  it('keeps successful results during polling and hides failed or uninitialized queries', () => {
-    const refreshing = { isSuccess: true, isError: false, isFetching: true }
-    const loaded = { isSuccess: true, isError: false, isFetching: false }
-    expect(groceryReady(refreshing)).toBe(true)
-    expect(groceryReady(loaded, refreshing)).toBe(true)
-    expect(groceryReady(loaded, { isSuccess: false, isError: false })).toBe(false)
-    expect(groceryReady({ isSuccess: false, isError: true })).toBe(false)
+describe('the list as it is shown', () => {
+  it('never rounds an amount away', () => {
+    expect([999, 1000, 1250, 1254, 100.5].map((g) => groceryAmount(g, String))).toEqual(['999 g', '1 kg', '1.25 kg', '1254 g', '100.5 g'])
   })
 })

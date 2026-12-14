@@ -112,7 +112,7 @@ class SavedMealTests(APITestCase):
     def test_delete(self):
         mid = self.client.post('/api/nutrition/saved-meals/', self.body(), format='json').data['id']
         self.assertEqual(self.client.delete(f'/api/nutrition/saved-meals/{mid}/').status_code, 204)
-        self.assertEqual(SavedMeal.objects.count(), 0)
+        self.assertEqual(self.client.get('/api/nutrition/saved-meals/').data, [])
 
 
 class MealSettingsTests(APITestCase):

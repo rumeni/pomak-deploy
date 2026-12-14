@@ -1,0 +1,248 @@
+// @vitest-environment happy-dom
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
+
+import type { SavedMeal } from './api'
+import type { PlanSlot } from './weeklyPlan'
+
+const server = vi.hoisted(() => ({ meals: [] as (SavedMeal & { deleted?: boolean })[], plan: [] as PlanSlot[], foods: [] as unknown[], entries: [] as unknown[] }))
+const drafts = vi.hoisted(() => vi.fn())
+vi.mock('../../lib/api', () => ({
+  api: {
+    get: vi.fn(async (url: string) => {
+      const meals = server.meals.filter((m) => !m.deleted)
+      if (url.endsWith('/saved-meals/')) return { data: meals }
+      if (url.endsWith('/meal-plan/')) return { data: server.plan.filter((s) => meals.some((m) => m.id === s.saved_meal_id)) }
+      if (url.endsWith('/foods/')) return { data: server.foods }
+      return { data: '' } // no coach
+    }),
+    put: vi.fn(async (url: string, body: { saved_meal_id: string }) => {
+      const [weekday, meal] = url.split('/days/')[1].split('/')
+      server.plan = [...server.plan.filter((s) => !(s.weekday === Number(weekday) && s.meal === meal)), { weekday: Number(weekday), meal, saved_meal_id: body.saved_meal_id } as PlanSlot]
+    }),
+    post: vi.fn(async (url: string, body: { id: string; name: string; items: { food_id: string; grams: string }[] }) => {
+      if (url.endsWith('/restore/')) { server.meals.find((m) => url.includes(m.id))!.deleted = false; return { data: {} } }
+      const meal = { id: body.id, name: body.name, items: body.items.map((i) => ({ ...empty, food: server.foods.find((f) => (f as { id: string }).id === i.food_id), grams: i.grams })) } as SavedMeal
+      server.meals.push(meal)
+      return { data: meal }
+    }),
+    delete: vi.fn(async (url: string) => {
+      if (url.includes('/saved-meals/')) { server.meals.find((m) => url.includes(m.id))!.deleted = true; return }
+      const [weekday, meal] = url.split('/days/')[1].split('/')
+      server.plan = server.plan.filter((s) => !(s.weekday === Number(weekday) && s.meal === meal))
+    }),
+  },
+  errorMessage: () => 'greška',
+}))
+vi.mock('../../lib/auth', () => ({ useAuth: () => ({ me: { id: 'u1', profile: { is_coach: false, meals: null } } }) }))
+vi.mock('./store', () => ({
+  useDiaryDay: () => ({ offline: false, day: { status: null, entries: server.entries, target: { kcal: 2000 }, pendingIds: new Set(), errors: new Map() } }),
+  saveDrafts: drafts, rememberFood: vi.fn(), loadDayEntries: vi.fn(), setDayStatus: vi.fn(), discardRejectedDayOps: vi.fn(), useRecentFoods: () => [],
+}))
+vi.mock('../coach/mealPlanApi', () => ({ useMyMealPlan: () => ({}) }))
+
+import i18n from '../../i18n'
+import { DiaryPage } from './DiaryPage'
+import { GroceryPage } from './GroceryPage'
+import { MealPage } from './MealPage'
+import { MyMealsPage } from './MyMealsPage'
+import { SavedMealPage } from './SavedMealPage'
+import { WeekPlanPage } from './WeekPlanPage'
+
+const empty = { portion_name: '', name: '', kcal: null, protein_g: null, carbs_g: null, fat_g: null, fiber_g: null }
+const food = (id: string, name: string, kcal: string, category: string) => ({ id, name, kcal, category, protein_g: '10', carbs_g: '10', fat_g: '1', fiber_g: null, portions: [], state: 'raw', source: 'expert' })
+const oats = food('oats', 'Ovas', '380', 'grains')
+const milk = food('milk', 'Mleko', '50', 'dairy')
+const meal = (id: string, name: string, items: [unknown, string][]) => ({ id, name, items: items.map(([f, grams]) => ({ ...empty, food: f, grams })) }) as SavedMeal
+
+let host: HTMLDivElement
+let root: Root
+const Where = () => { const { pathname, search } = useLocation(); return <i id="where">{pathname + search}</i> }
+const where = () => host.querySelector('#where')!.textContent!
+const settle = async () => { for (let i = 0; i < 8; i++) await act(async () => { await new Promise((r) => setTimeout(r, 2)) }) }
+const find = (text: string) => [...document.querySelectorAll<HTMLElement>('button, a')].find((b) => (b.getAttribute('aria-label') ?? b.textContent ?? '').trim().startsWith(text))
+const tap = async (text: string) => {
+  const element = find(text)
+  if (!element) throw new Error(`no "${text}" in: ${document.body.textContent}`)
+  await act(async () => { element.click() })
+  await settle()
+}
+/** In the open sheet, not behind it. */
+const pick = async (text: string) => {
+  const button = [...document.querySelectorAll<HTMLElement>('[role=dialog] button')].find((b) => b.textContent?.startsWith(text))!
+  await act(async () => { button.click() })
+  await settle()
+}
+const type = (selector: string, value: string) => act(async () => {
+  const input = document.querySelector<HTMLInputElement>(selector)!
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value)
+  input.dispatchEvent(new Event('input', { bubbles: true }))
+})
+const open = async (url: string) => {
+  root = createRoot(host)
+  await act(async () => root.render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={[url]}>
+        <Where />
+        <Routes>
+          <Route path="/ishrana" element={<DiaryPage />} />
+          <Route path="/ishrana/obrok" element={<MealPage />} />
+          <Route path="/ishrana/plan" element={<WeekPlanPage />} />
+          <Route path="/ishrana/obroci" element={<MyMealsPage />} />
+          <Route path="/ishrana/obroci/novi" element={<SavedMealPage />} />
+          <Route path="/ishrana/kupovina" element={<GroceryPage />} />
+          <Route path="*" element={null} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  ))
+  await settle()
+}
+
+beforeAll(async () => { await i18n.changeLanguage('sr') })
+beforeEach(() => {
+  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  localStorage.clear()
+  drafts.mockReset()
+  Object.assign(server, { meals: [meal('a', 'Ovsena kaša', [[oats, '60.0'], [milk, '200.0']])], plan: [], foods: [oats, milk], entries: [] })
+  host = document.createElement('div')
+  document.body.appendChild(host)
+})
+afterEach(() => {
+  act(() => root.unmount())
+  host.remove()
+})
+
+it('the main screen has the day with every meal one tap from adding, then three fields and nothing else', async () => {
+  await open('/ishrana')
+  const order = ['Ukupno za dan', 'Nedeljni plan ishrane', 'Moji obroci', 'Lista za kupovinu'].map((text) => host.textContent!.indexOf(text))
+  expect(order).toEqual([...order].sort((a, b) => a - b))
+  expect(order[0]).toBeGreaterThan(-1)
+  expect(host.textContent).not.toMatch(/Baza namirnica|Status dana|Predlozi/)
+  for (const label of ['Doručak', 'Ručak', 'Večera', 'Užina']) expect(find(`Dodaj: ${label}`)).toBeTruthy()
+  await tap('Dodaj: Ručak')
+  expect(where()).toMatch(/^\/ishrana\/dodaj\?datum=\d{4}-\d\d-\d\d&obrok=lunch$/)
+})
+
+const bodyRows = () => host.querySelectorAll('tbody tr')
+const total = (weekday: number) => host.querySelectorAll('tfoot td')[weekday].textContent
+
+it('the plan is a table of seven days with three meals and totals; a row can be added and removed', async () => {
+  await open('/ishrana/plan')
+  expect([...host.querySelectorAll('th')].map((th) => th.textContent)).toEqual(['Ponedeljak', 'Utorak', 'Sreda', 'Četvrtak', 'Petak', 'Subota', 'Nedelja'])
+  expect(bodyRows()).toHaveLength(3)
+  expect(find('Ukloni poslednji red')).toBeUndefined() // never fewer than three
+  await tap('Dodaj obrok: Ponedeljak · Obrok 1')
+  await pick('Ovsena kaša')
+  expect(server.plan).toEqual([{ weekday: 0, meal: 'breakfast', saved_meal_id: 'a' }])
+  expect(bodyRows()[0].textContent).toContain('Ovas 60\u00a0g')
+  expect(total(0)).toBe('Ukupno:328 kcalP = 26 gUH = 26 gM = 2,6 g') // 60 g × 3,8 + 200 g × 0,5
+  expect(total(1)).toContain('0 kcal')
+
+  await tap('+ Proširi plan')
+  expect(bodyRows()).toHaveLength(4)
+  expect(bodyRows()[3].querySelectorAll('button')).toHaveLength(7)
+  await tap('Dodaj obrok: Nedelja · Obrok 4')
+  await pick('Ovsena kaša')
+  expect(total(6)).toContain('328 kcal')
+  act(() => root.unmount())
+
+  await open('/ishrana/plan')
+  expect(bodyRows()).toHaveLength(4)
+  window.confirm = vi.fn(() => true)
+  await tap('Ukloni poslednji red')
+  expect(window.confirm).toHaveBeenCalled()
+  expect([bodyRows().length, server.plan.length]).toEqual([3, 1])
+})
+
+it('a planned meal can be taken out of its day and put back', async () => {
+  server.plan = [{ weekday: 0, meal: 'breakfast', saved_meal_id: 'a' }]
+  await open('/ishrana/plan')
+  await tap('Ovsena kaša: Ponedeljak')
+  await tap('Ukloni iz ovog dana')
+  expect(server.plan).toHaveLength(0)
+  await tap('Vrati')
+  expect(server.plan).toHaveLength(1)
+})
+
+it('a meal made for a place in the plan comes back into that place', async () => {
+  await open('/ishrana/plan')
+  await tap('Dodaj obrok: Sreda · Obrok 2')
+  await tap('+ Novi obrok')
+  expect(where()).toBe('/ishrana/obroci/novi')
+  await tap('Ovas')
+  await type('input[inputmode="decimal"]', '100')
+  await tap('+ Dodaj namirnicu')
+  await tap('Mleko')
+  expect(host.textContent).toContain('430 kcal') // as it is put together
+  await tap('Sačuvaj') // without a name
+  expect(where()).toBe('/ishrana/plan')
+  expect(server.meals[1].name).toBe('Obrok 2')
+  expect(server.plan).toEqual([{ weekday: 2, meal: 'lunch', saved_meal_id: server.meals[1].id }])
+})
+
+it('writes a planned meal in the diary with one tap', async () => {
+  server.plan = [{ weekday: 1, meal: 'breakfast', saved_meal_id: 'a' }]
+  await open('/ishrana/obrok?datum=2026-12-15&obrok=breakfast') // a Tuesday
+  expect(host.textContent).toContain('Po tvom planu')
+  await tap('Upiši iz plana')
+  const written = drafts.mock.calls[0][1] as { preview: { date: string; meal: string; name: string; kcal: string } }[]
+  expect(written.map((d) => [d.preview.date, d.preview.meal, d.preview.name, d.preview.kcal])).toEqual([
+    ['2026-12-15', 'breakfast', 'Ovas', '228.0'], ['2026-12-15', 'breakfast', 'Mleko', '100.0'],
+  ])
+})
+
+it('opens every screen without a coach, whichever was first to ask about his plan', async () => {
+  server.plan = [{ weekday: 1, meal: 'breakfast', saved_meal_id: 'a' }]
+  server.entries = [oats, milk].map((f, i) => ({ id: String(i), meal: 'breakfast', food_id: f.id, name: f.name, kcal: '100.0', protein_g: null, carbs_g: null, fat_g: null, grams: '50.0' }))
+  await open('/ishrana/obrok?datum=2026-12-15&obrok=breakfast')
+  expect(host.textContent).toContain('Upisano po planu: Ovsena kaša')
+  expect(find('Upiši iz plana')).toBeUndefined() // not twice
+  await tap('Nazad')
+  await tap('Lista za kupovinu')
+  expect(host.textContent).toContain('Ovas60 g')
+})
+
+it('my meals: Obrok 1 waits to be filled in, then another can be added; deleting can be undone', async () => {
+  server.meals = []
+  await open('/ishrana/obroci')
+  await tap('Obrok 1')
+  await tap('Ovas')
+  await tap('Sačuvaj')
+  expect(server.meals[0].name).toBe('Obrok 1')
+  expect(host.textContent).toContain('380 kcal')
+  await tap('+ Dodaj obrok')
+  expect(host.querySelector('h1')!.textContent).toBe('Obrok 2')
+  await tap('Mleko')
+  await type('[name="name"]', 'Užina')
+  await tap('Sačuvaj')
+  expect(server.meals.map((m) => m.name)).toEqual(['Obrok 1', 'Užina'])
+
+  await tap('Opcije: Užina')
+  await tap('Obriši obrok')
+  expect(find('Užina')).toBeUndefined()
+  await tap('Vrati')
+  expect(find('Užina')).toBeTruthy()
+})
+
+it('the shopping list adds up the week, keeps ticks, and asks again when more is needed', async () => {
+  server.plan = [0, 3, 6].map((weekday) => ({ weekday, meal: 'breakfast', saved_meal_id: 'a' }) as PlanSlot)
+  await open('/ishrana/kupovina')
+  expect(host.textContent).toContain('Ovas180 g')
+  expect(host.textContent).toContain('Mleko600 g')
+  const box = (name: string) => [...host.querySelectorAll('label')].find((l) => l.textContent?.startsWith(name))!.querySelector('input')!
+  await act(async () => { box('Ovas').click() })
+  expect(host.textContent).toContain('Kupljeno 1 od 2')
+  act(() => root.unmount())
+
+  await open('/ishrana/kupovina')
+  expect(box('Ovas').checked).toBe(true)
+  act(() => root.unmount())
+
+  server.plan.push({ weekday: 5, meal: 'dinner', saved_meal_id: 'a' })
+  await open('/ishrana/kupovina')
+  expect([box('Ovas').checked, host.textContent!.includes('Ovas240 g')]).toEqual([false, true])
+})

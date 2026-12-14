@@ -16,7 +16,7 @@ export function WorkoutOptions({ title, kicker, editTo, editLabel, editNote, fro
   /** Where the editor returns. */
   from: string
   /** One more thing to do with it. */
-  also?: { label: string; to: string }
+  also?: { label: string } & ({ to: string } | { onClick: () => void })
   removeLabel: string
   busy: boolean
   error: string | null
@@ -30,7 +30,7 @@ export function WorkoutOptions({ title, kicker, editTo, editLabel, editNote, fro
       <div className="mt-3 flex flex-col gap-2 pb-2">
         <FormError message={error} />
         <Button variant="secondary" disabled={busy} onClick={() => navigate(editTo, { state: { from } })}>{editLabel ?? t('myProgram.editWorkout')}</Button>
-        {also && <Button variant="secondary" disabled={busy} onClick={() => navigate(also.to)}>{also.label}</Button>}
+        {also && <Button variant="secondary" disabled={busy} onClick={() => ('to' in also ? navigate(also.to) : also.onClick())}>{also.label}</Button>}
         {editNote && <p className="px-2 pb-1 text-center text-sm text-muted">{editNote}</p>}
         <Button variant="danger" disabled={busy} onClick={onRemove}>{removeLabel}</Button>
       </div>

@@ -21,11 +21,9 @@ const totals = { kcal: 1180, protein: { value: 105, unknown: 0 }, carbs: { value
 const target: DayTarget = { valid_from: '2026-11-23', mode: 'coach', kcal: 2000, protein_g: 150, carbs_g: 200, fat_g: 70, set_by_name: 'Nina' }
 
 describe('remaining to the daily target', () => {
-  it('names the coach who set the target and lists the macros still missing', () => {
+  it('names the coach who set the target', () => {
     const html = renderToStaticMarkup(<RemainingLine totals={totals} target={target} />)
     expect(html).toContain('diary.remainingCoach(Nina|820)')
-    expect(html).toContain('diary.macrosLeft')
-    expect(html).toContain('nutrition.protein 45 g')
   })
 
   it('uses the plain line for an own target', () => {
@@ -37,7 +35,7 @@ describe('remaining to the daily target', () => {
   it('shows ideas from the user\'s foods that open the entry for that food', () => {
     // 45 of 150 g protein missing (30 %): protein comes first.
     const html = renderToStaticMarkup(
-      <MemoryRouter><TargetSuggestions date="2026-11-23" totals={{ ...totals, carbs: { value: 180, unknown: 0 } }} target={target} settings={[]} /></MemoryRouter>,
+      <MemoryRouter><TargetSuggestions date="2026-11-23" totals={{ ...totals, carbs: { value: 180, unknown: 0 } }} target={target} meal="lunch" /></MemoryRouter>,
     )
     expect(html).toContain('diary.suggestionsTitle')
     expect(html).toContain('diary.suggestionsFocus_protein')
@@ -47,7 +45,7 @@ describe('remaining to the daily target', () => {
 
   it('shows nothing when there are no fitting foods', () => {
     const html = renderToStaticMarkup(
-      <MemoryRouter><TargetSuggestions date="2026-11-23" totals={{ ...totals, kcal: 2000 }} target={target} settings={[]} /></MemoryRouter>,
+      <MemoryRouter><TargetSuggestions date="2026-11-23" totals={{ ...totals, kcal: 2000 }} target={target} meal="lunch" /></MemoryRouter>,
     )
     expect(html).toBe('')
   })

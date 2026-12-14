@@ -60,6 +60,11 @@ import { SessionEditPage } from '../features/workout/SessionEditPage'
 import { Button } from '../components/ui'
 import { AddEntryPage } from '../features/diary/AddEntryPage'
 import { DiaryPage } from '../features/diary/DiaryPage'
+import { GroceryPage } from '../features/diary/GroceryPage'
+import { MealPage } from '../features/diary/MealPage'
+import { MyMealsPage } from '../features/diary/MyMealsPage'
+import { SavedMealPage } from '../features/diary/SavedMealPage'
+import { WeekPlanPage } from '../features/diary/WeekPlanPage'
 import { EntryPage } from '../features/diary/EntryPage'
 import { ManualEntryPage } from '../features/diary/ManualEntryPage'
 import { MealSettingsPage } from '../features/diary/MealSettingsPage'
@@ -169,6 +174,12 @@ export function App() {
       <Route path="/profil/lozinka" element={<ChangePasswordPage />} />
       <Route path="/profil/obroci" element={<MealSettingsPage />} />
       <Route path="/profil/obrisi-nalog" element={<DeleteAccountPage />} />
+      <Route path="/ishrana/obrok" element={<MealPage />} />
+      <Route path="/ishrana/plan" element={<WeekPlanPage />} />
+      <Route path="/ishrana/obroci" element={<MyMealsPage />} />
+      <Route path="/ishrana/obroci/novi" element={<SavedMealPage />} />
+      <Route path="/ishrana/obroci/:id" element={<SavedMealPage />} />
+      <Route path="/ishrana/kupovina" element={<GroceryPage />} />
       <Route path="/ishrana/dodaj" element={<AddEntryPage />} />
       <Route path="/ishrana/stavka" element={<EntryPage />} />
       <Route path="/ishrana/rucni" element={<ManualEntryPage />} />
