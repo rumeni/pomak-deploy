@@ -209,4 +209,9 @@ describe('changes and notes for one workout or one appearance', () => {
     const three = routineInWeek(a, [...weeks, { days: [], changes: [] }], 3)
     expect([three.notes, three.exercises[2].sets[0].reps_min, three.exercises[2].notes]).toEqual(['', 10, ''])
   })
+  it('a change of every exercise of one workout leaves the other workouts as they are', () => {
+    const only: MyProgram['weeks'] = [{ days: [], changes: [] }, { days: [], changes: [change({ exercise_id: null, routine_id: 'a', scope: 'once', reps: 2 })] }]
+    expect(routineInWeek(a, only, 2).exercises.map((e) => e.sets[0].reps_min)).toEqual([12, 12, 12])
+    expect(routineInWeek(b, only, 2).exercises[0].sets[0].reps_min).toBe(10)
+  })
 })

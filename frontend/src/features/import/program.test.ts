@@ -151,6 +151,14 @@ describe('a program written out week by week', () => {
     expect(trained(built, 3, names)[0].exercises.map((e) => [e.name, e.kg])).toEqual([['Squat', 110], ['Row', 65], ['Curl', 22.5]])
   })
 
+  it('a week repeated on a line of its own under its heading, in English and Serbian', () => {
+    for (const repeat of ['repeat week 1', 'Ponavljanje nedelje 1']) {
+      const built = build(text(['Week 1', 'A', 'Squat 3x5 100kg', 'Week 2', 'A', 'Squat 3x5 105kg', 'Week 3', repeat]))
+      expect([built.preview[2].repeats, built.warnings]).toEqual([1, []])
+      expect(trained(built, 3, ['Squat'])[0].exercises[0].kg).toBe(100)
+    }
+  })
+
   it('weeks with more or fewer workouts, and other days', () => {
     const built = build(text([
       'Nedelja 1', 'Ponedeljak', 'Benč 3x10 50kg', 'Sreda', 'Čučanj 3x10 60kg', 'Petak', 'Mrtvo dizanje 3x5 80kg',

@@ -103,7 +103,8 @@ export function changeTotals(weeks: ProgramWeek[], week: number, exerciseId: str
   weeks.slice(0, week).forEach(({ changes }, index) => {
     const from = index + 1
     for (const c of changes) {
-      if (c.exercise_id === null ? own : !concerns(c, exerciseId, place)) continue
+      // A change of every exercise can still be for one workout only.
+      if (c.exercise_id === null ? own || !concerns(c, null, place) : !concerns(c, exerciseId, place)) continue
       if (c.scope === 'once' && from !== week) continue
       const times = c.scope === 'weekly' ? week - from + 1 : 1
       const amount = amounts(c)

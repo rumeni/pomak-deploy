@@ -272,6 +272,16 @@ class Reader {
       return
     }
     if (!/[a-zčćšžđ]{2}/i.test(toLatin(line))) return
+    // "Ponavljanje nedelje 1" on its own line under the week's heading: the week, not a note to drop.
+    const repeat = this.week !== null ? repeatedWeek(line) : null
+    if (repeat !== null) {
+      const week = this.weeks.get(this.week!)!
+      week.repeats ??= repeat
+      week.notes.push(line.trim())
+      this.current = null
+      this.after = null
+      return
+    }
     // How the workout or the week is done, word for word: kept, never dropped as prose.
     if (NOTE_WORDS.test(plain(line)) || isProse(line)) {
       const owner = this.current ?? this.after
