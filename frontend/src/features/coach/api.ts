@@ -154,6 +154,8 @@ export type CoachDashboard =
     assignments: CoachAssignment[]
     archived?: Connection[]
     unread_messages?: number
+    /** Unread in the current coach's conversation only (missing from older servers). */
+    connection_unread_messages?: number
   }
 
 export interface CoachClientDetails {

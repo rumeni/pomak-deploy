@@ -550,6 +550,7 @@ class DashboardView(APIView):
             CoachConnection.objects.filter(client=request.user, ended_at__isnull=False)
             .select_related('client__profile', 'coach__profile').order_by('-ended_at')[:20]
         )
+        unread = unread_counts(request.user)
         return Response({
             'role': 'client',
             'connection': connection_summary(connection) if connection else None,
@@ -559,7 +560,9 @@ class DashboardView(APIView):
             ] if connection else [],
             'assignments': [assignment_summary(x) for x in assignments if x.routine.archived_at is None],
             'archived': [connection_summary(c) for c in archived],
-            'unread_messages': sum(unread_counts(request.user).values()),
+            'unread_messages': sum(unread.values()),
+            # Only the current coach's conversation: the one the Coach tab and the home line open.
+            'connection_unread_messages': unread.get(connection.id, 0) if connection else 0,
         })
 
 

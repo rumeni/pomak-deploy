@@ -136,3 +136,16 @@ class ClientListWeekTests(PushTestCase):
         self.as_user(self.coach)
         [row] = self.client.get('/api/coach/dashboard/').data['clients']
         self.assertEqual(row['workouts_week'], 1)
+
+    def test_the_client_counts_unread_messages_of_the_current_coach_apart(self):
+        from coaching.models import CoachMessage
+
+        CoachMessage.objects.create(connection=self.connection, sender=self.coach, text='Stara poruka')
+        self.connection.ended_at = timezone.now()
+        self.connection.save()
+        current = CoachConnection.objects.create(coach=self.user('new-coach@example.test', coach=True), client=self.ana)
+        self.as_user(self.ana)
+        data = self.client.get('/api/coach/dashboard/').data
+        self.assertEqual((data['unread_messages'], data['connection_unread_messages']), (1, 0))
+        CoachMessage.objects.create(connection=current, sender=current.coach, text='Nova')
+        self.assertEqual(self.client.get('/api/coach/dashboard/').data['connection_unread_messages'], 1)

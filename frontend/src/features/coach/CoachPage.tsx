@@ -45,7 +45,7 @@ export function CoachPage() {
         {data && !data.connection && <EndedByCoach rows={data.archived ?? []} />}
         {data && (data.connection
           ? <Collaboration connection={data.connection} coach={data.coach ?? null} notes={data.shared_notes ?? []} assignments={data.assignments}
-              archived={data.archived ?? []} unread={data.unread_messages ?? 0} />
+              archived={data.archived ?? []} unread={data.connection_unread_messages ?? data.unread_messages ?? 0} />
           : <ConnectFlow />)}
         {/* With a coach, past collaborations are under Sharing; without one, at the bottom. */}
         {data && !data.connection && (data.archived?.length ?? 0) > 0 && <PastCollaborations rows={data.archived!} />}

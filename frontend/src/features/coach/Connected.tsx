@@ -34,7 +34,7 @@ export function CoachLine({ place }: { place: 'top' | 'bottom' }) {
   const { data } = useCoachDashboard()
   if (data?.role !== 'client' || !data.connection) return null
   const name = data.coach?.name ?? data.connection.coach.name
-  const unread = data.unread_messages ?? 0
+  const unread = data.connection_unread_messages ?? data.unread_messages ?? 0
   if ((place === 'top') !== unread > 0) return null
   return (
     <Link to="/trener?odeljak=messages"
