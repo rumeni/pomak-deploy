@@ -133,17 +133,26 @@ describe('the forecast from the person’s own trend', () => {
 })
 
 describe('forecast review fixes', () => {
-  it('is centred on the fitted line from today, even when the last weighing is weeks old', () => {
-    // 90, 89,5, 89, 88,5 kg weekly, ending four weeks before today: the line is at 86,5 today
-    // and at 84,5 four weeks on.
-    const today = '2027-02-21'
+  it('is centred on the fitted line from today', () => {
+    // 90, 89,5, 89, 88,5 kg weekly, ending two weeks before today: the line is at 87,5 today
+    // and at 85,5 four weeks on.
+    const today = '2027-02-07'
     const points = [['2027-01-03', 90], ['2027-01-10', 89.5], ['2027-01-17', 89], ['2027-01-24', 88.5]].map(([date, kg]) => ({ date: date as string, kg: kg as number }))
     const trend = weightTrend(points, today)!
-    expect(trend.today).toBeCloseTo(86.5, 5)
+    expect(trend.today).toBeCloseTo(87.5, 5)
     const f = trendForecast(trend, 4)
-    expect(f.mid).toBeCloseTo(84.5, 5)
+    expect(f.mid).toBeCloseTo(85.5, 5)
     expect(f.low).toBeLessThanOrEqual(f.mid)
     expect(f.high).toBeGreaterThanOrEqual(f.mid)
+  })
+
+  it('no forecast from old data or a line that runs off to an impossible weight', () => {
+    // 100, 90, 80, 70 kg ending seven weeks ago: the line would say 0 kg today.
+    const today = '2027-03-01'
+    const day = (n: number) => new Date(Date.parse(`${today}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10)
+    expect(weightTrend([70, 63, 56, 49].map((d, i) => ({ date: day(d), kg: 100 - 10 * i })), today)).toBeNull()
+    // Recent, but the line's today is far beyond what the weekly limits allow from the last weighing.
+    expect(weightTrend([28, 21, 14, 7].map((d, i) => ({ date: day(d), kg: 100 - 6 * i })), today)).toBeNull()
   })
 
   it('a goal ahead stops both ends of the range, not only the middle', () => {

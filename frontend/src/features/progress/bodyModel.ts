@@ -231,6 +231,7 @@ export interface Trend {
 export const TREND_MIN_POINTS = 4
 export const TREND_MIN_DAYS = 21
 const TREND_WINDOW_DAYS = 70
+export const TREND_MAX_GAP_DAYS = 14
 
 /**
  * A straight line through the person's weights of the last ten weeks (x in weeks, today = 0),
@@ -255,7 +256,17 @@ export function weightTrend(points: { date: string; kg: number }[], today: strin
   const slope = rows.reduce((a, r) => a + (r.x - meanX) * (r.y - meanY), 0) / sxx
   const intercept = meanY - slope * meanX
   const sse = rows.reduce((a, r) => a + (r.y - (intercept + slope * r.x)) ** 2, 0)
-  return { slope, n, s: Math.sqrt(sse / Math.max(1, n - 2)), meanX, sxx, today: intercept, days }
+  // Only a current trend predicts today: the last weighing within two weeks, and the line's value
+  // for today within what the weekly limits allow from that weighing (never 0 kg or a jump).
+  const latest = rows.reduce((a, r) => (r.x > a.x ? r : a))
+  const gapWeeks = -latest.x
+  if (gapWeeks * 7 > TREND_MAX_GAP_DAYS || !Number.isFinite(intercept)) return null
+  const sd = Math.sqrt(sse / Math.max(1, n - 2))
+  const margin = Math.max(1.5, 2 * sd)  // day-to-day noise of a single weighing
+  const low = simulate(latest.y, -Infinity, Math.ceil(gapWeeks)) - margin
+  const high = simulate(latest.y, Infinity, Math.ceil(gapWeeks)) + margin
+  if (intercept < low || intercept > high || intercept < 25) return null
+  return { slope, n, s: sd, meanX, sxx, today: intercept, days }
 }
 
 // Student's t, 0.9 quantile (an 80 % two-sided interval), by degrees of freedom.
