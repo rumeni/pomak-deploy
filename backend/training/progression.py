@@ -19,7 +19,8 @@ def changes_in_week(changes, week) -> list[dict]:
             continue
         times = week - change['week'] + 1 if change['scope'] == 'weekly' else 1
         result.append({
-            'exercise_id': change['exercise_id'], 'reps': change['reps'] * times, 'sets': change['sets'] * times,
+            'exercise_id': change['exercise_id'], 'routine_id': change.get('routine_id'), 'occurrence': change.get('occurrence'),
+            'reps': change['reps'] * times, 'sets': change['sets'] * times,
             'seconds': change['seconds'] * times, 'weight_kg': str(Decimal(change['weight_kg']) * times),
             'rpe': str(Decimal(change.get('rpe', '0.0')) * times),
         })
@@ -30,10 +31,19 @@ def _clamp(value, low, high):
     return max(low, min(high, value))
 
 
-def changed_sets(sets, exercise_id, week_changes) -> list[dict]:
+def applies(change, exercise_id, routine_id=None, occurrence=None) -> bool:
+    """Whether a change (or note) is about this exercise, in this workout, at this appearance there.
+    Empty parts are about every one."""
+    return (change.get('exercise_id') in (None, str(exercise_id))
+            and change.get('routine_id') in (None, str(routine_id) if routine_id is not None else None)
+            and change.get('occurrence') in (None, occurrence))
+
+
+def changed_sets(sets, exercise_id, week_changes, routine_id=None, occurrence=None) -> list[dict]:
     """Planned sets (dicts) of one exercise with a week's changes. Warm-ups stay as they are. A value
-    the plan leaves open has nothing to add to, but a change made for this very exercise sets it."""
-    mine = [c for c in week_changes if c['exercise_id'] in (None, str(exercise_id))]
+    the plan leaves open has nothing to add to, but a change made for this very exercise sets it.
+    `routine_id` and `occurrence`: which workout, and which appearance of the exercise there."""
+    mine = [c for c in week_changes if applies(c, exercise_id, routine_id, occurrence)]
     if not any(Decimal(c.get(field, 0)) for c in mine for field in AMOUNTS):
         return sets
 

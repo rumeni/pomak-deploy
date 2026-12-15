@@ -20,16 +20,17 @@ class MyProgramTests(APITestCase):
         return {'weekday': weekday, 'routine_id': str(routine.pk)}
 
     def change(self, **extra):
-        return {'exercise_id': str(self.bench.pk), 'scope': 'onward', 'reps': 0, 'weight_kg': '0.00', 'sets': 0, 'seconds': 0, 'rpe': '0.0', **extra}
+        return {'exercise_id': str(self.bench.pk), 'scope': 'onward', 'reps': 0, 'weight_kg': '0.00', 'sets': 0, 'seconds': 0, 'rpe': '0.0',
+                'routine_id': None, 'occurrence': None, **extra}
 
     def payload(self, **extra):
         week = [self.day(0, self.upper), self.day(1, self.lower)]
         return {
             'name': 'Upper / Lower', 'starts_on': MONDAY,
             'weeks': [
-                {'days': week, 'changes': []},
-                {'days': week, 'changes': [self.change(reps=2)]},
-                {'days': week, 'changes': [self.change(reps=-4, weight_kg='2.50', rpe='1.0'), self.change(exercise_id=None, scope='weekly', sets=1)]},
+                {'days': week, 'changes': [], 'notes': []},
+                {'days': week, 'changes': [self.change(reps=2)], 'notes': []},
+                {'days': week, 'changes': [self.change(reps=-4, weight_kg='2.50', rpe='1.0'), self.change(exercise_id=None, scope='weekly', sets=1)], 'notes': []},
             ],
             **extra,
         }

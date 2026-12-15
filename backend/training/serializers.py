@@ -492,6 +492,10 @@ class ProgramChangeSerializer(serializers.Serializer):
     AMOUNTS = ('reps', 'weight_kg', 'sets', 'seconds', 'rpe')
 
     exercise_id = serializers.PrimaryKeyRelatedField(queryset=Exercise.objects.all(), allow_null=True)
+    # Only in this workout of the program (one of its days); apps from before send neither.
+    routine_id = serializers.UUIDField(required=False, allow_null=True, default=None)
+    # Only the exercise's Nth appearance in that workout.
+    occurrence = serializers.IntegerField(min_value=1, max_value=50, required=False, allow_null=True, default=None)
     scope = serializers.ChoiceField(choices=ProgramChange.Scope.choices)
     # As far as a planned value can go (the app keeps to the same limits: CHANGE_LIMITS in myProgram.ts).
     reps = serializers.IntegerField(min_value=-1000, max_value=1000, default=0)
@@ -510,13 +514,54 @@ class ProgramChangeSerializer(serializers.Serializer):
     def validate(self, attrs):
         if not any(attrs[field] for field in self.AMOUNTS):
             raise serializers.ValidationError(_('Enter what changes.'))
-        return attrs
+        return check_target(attrs)
+
+
+def check_target(attrs):
+    """An exercise's Nth appearance is counted in one workout: it needs both."""
+    if attrs.get('occurrence') is not None and (attrs.get('exercise_id') is None or attrs.get('routine_id') is None):
+        raise serializers.ValidationError(_('Name the workout and the exercise whose appearance this is.'))
+    return attrs
+
+
+class ProgramNoteSerializer(serializers.Serializer):
+    """Words for one week: the whole week, a workout of it, or an exercise (see ProgramNote)."""
+
+    routine_id = serializers.UUIDField(required=False, allow_null=True, default=None)
+    exercise_id = serializers.PrimaryKeyRelatedField(queryset=Exercise.objects.all(), required=False, allow_null=True, default=None)
+    occurrence = serializers.IntegerField(min_value=1, max_value=50, required=False, allow_null=True, default=None)
+    text = serializers.CharField(max_length=300)
+
+    def validate_exercise_id(self, exercise):
+        return ProgramChangeSerializer.validate_exercise_id(self, exercise)
+
+    def validate(self, attrs):
+        return check_target(attrs)
 
 
 class ProgramWeekSerializer(ScheduleSerializer):
-    """A week of the program: its days (as in the schedule) and what changes from it on."""
+    """A week of the program: its days (as in the schedule), what changes from it on and its notes."""
 
-    changes = ProgramChangeSerializer(many=True, max_length=50, default=list)
+    # Every exercise of every workout can change in a week of an imported program.
+    changes = ProgramChangeSerializer(many=True, max_length=300, default=list)
+    # Missing from apps that do not know notes yet (see `has_notes_everywhere`).
+    notes = ProgramNoteSerializer(many=True, max_length=300, required=False)
+
+
+def has_notes_everywhere(initial_weeks) -> bool:
+    """Whether the request comes from an app that knows notes and workout-scoped changes: it sends
+    `notes` with every week. An older app would drop them when it saves the program again."""
+    return all(isinstance(week, dict) and 'notes' in week for week in initial_weeks or [])
+
+
+def check_program_targets(weeks):
+    """A change or note can only name a workout that is on one of the program's days."""
+    routines = {str(day['routine_id'].pk) for week in weeks for day in week['days']}
+    for week in weeks:
+        for item in [*week['changes'], *week.get('notes', [])]:
+            if item.get('routine_id') is not None and str(item['routine_id']) not in routines:
+                raise serializers.ValidationError(_('This workout is not in the program.'))
+    return weeks
 
 
 class TrainingProgramSerializer(serializers.Serializer):
@@ -536,4 +581,4 @@ class TrainingProgramSerializer(serializers.Serializer):
     def validate_weeks(self, value):
         if value[0]['changes']:
             raise serializers.ValidationError(_('The first week is the starting plan; changes begin with week 2.'))
-        return value
+        return check_program_targets(value)

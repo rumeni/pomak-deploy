@@ -63,11 +63,11 @@ class ProgressionTests(SimpleTestCase):
 
 class ProgramWeeksTests(PlanTestCase):
     def week(self, days, changes=()):
-        return {'days': [{'weekday': w, 'routine_id': str(r.pk)} for w, r in days], 'changes': list(changes)}
+        return {'days': [{'weekday': w, 'routine_id': str(r.pk)} for w, r in days], 'changes': list(changes), 'notes': []}
 
     def change(self, exercise, scope='onward', **values):
         return {'exercise_id': str(exercise.pk) if exercise else None, 'scope': scope, 'reps': 0, 'weight_kg': '0.00', 'sets': 0,
-                'seconds': 0, 'rpe': '0.0', **values}
+                'seconds': 0, 'rpe': '0.0', 'routine_id': None, 'occurrence': None, **values}
 
     def body(self, program_weeks, **extra):
         return {'id': str(uuid.uuid4()), 'name': 'Snaga', 'notes': '', 'weeks': None, 'program_weeks': program_weeks, **extra}
@@ -157,7 +157,7 @@ class ProgramWeeksTests(PlanTestCase):
             self.assertEqual((current['week'], len(current['program_weeks'])), (week, 3))
         plan = self.plan_on(self.ana, start + timedelta(days=7))
         self.assertEqual(plan['today']['changes'], [
-            {'exercise_id': str(self.bench.pk), 'reps': 0, 'sets': 0, 'seconds': 0, 'weight_kg': '2.50', 'rpe': '0.0'}])
+            {'exercise_id': str(self.bench.pk), 'routine_id': None, 'occurrence': None, 'reps': 0, 'sets': 0, 'seconds': 0, 'weight_kg': '2.50', 'rpe': '0.0'}])
         self.assertEqual([d['weekday'] for d in plan['versions'][0]['days']], [0, 3])
         # Thursday is trained only in week 2, also in the weekly review.
         self.assertEqual([_plan(self.ana, start + timedelta(days=d))['planned'] for d in (0, 7, 14)], [1, 2, 1])

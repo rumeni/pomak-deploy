@@ -28,7 +28,7 @@ from rest_framework import status
 from rest_framework.exceptions import APIException, ValidationError
 
 from training.models import Exercise, Routine, RoutineExercise, RoutineSet
-from training.progression import changed_sets, changes_in_week
+from training.progression import applies, changed_sets, changes_in_week
 from training.serializers import RoutineSerializer
 
 from notifications.push import notify
@@ -178,11 +178,20 @@ def plan_day_on(version, day):
     return next((d for d in version.days.all() if d.week == week and d.weekday == day.weekday()), None)
 
 
-def prescription_in_week(prescription, week_changes) -> dict:
-    """A prescribed workout with the sets, reps and weights of one week of the program."""
-    return {**prescription, 'exercises': [
-        {**item, 'sets': changed_sets(item['sets'], item['exercise_id'], week_changes)} for item in prescription['exercises']
-    ]}
+def prescription_in_week(prescription, week_changes, routine_id=None, week_notes=()) -> dict:
+    """A prescribed workout with the sets, reps and weights of one week of the program, and that
+    week's notes: the week's and the workout's on the day, an exercise's with the exercise."""
+    seen = {}
+    exercises = []
+    for item in prescription['exercises']:
+        seen[item['exercise_id']] = occurrence = seen.get(item['exercise_id'], 0) + 1
+        notes = [n['text'] for n in week_notes if n.get('exercise_id') is not None and applies(n, item['exercise_id'], routine_id, occurrence)]
+        exercises.append({
+            **item, 'sets': changed_sets(item['sets'], item['exercise_id'], week_changes, routine_id, occurrence),
+            **({'notes': '\n'.join(filter(None, [item.get('notes', ''), *notes]))} if notes else {}),
+        })
+    day_notes = [n['text'] for n in week_notes if n.get('exercise_id') is None and n.get('routine_id') in (None, str(routine_id))]
+    return {**prescription, 'exercises': exercises, **({'week_notes': day_notes} if day_notes else {})}
 
 
 def plan_routine_ids(plan) -> set:

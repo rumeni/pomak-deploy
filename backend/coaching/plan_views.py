@@ -12,7 +12,8 @@ from accounts.models import User
 from core.views import AlreadySavedConflict, require_object_body
 from training.models import Routine, TrainingProgram
 from training.progression import changes_in_week
-from training.serializers import ProgramWeekSerializer
+from training.serializers import ProgramWeekSerializer, check_program_targets, has_notes_everywhere
+from training.views import create_imported_routines, requested_target
 
 from .models import ClientPlan, CoachConnection, PlanRequest, ProgramTemplate, ProgramTemplateDay
 from .plans import (
@@ -48,7 +49,7 @@ class TemplateSerializer(serializers.Serializer):
     def validate_program_weeks(self, value):
         if value[0]['changes']:
             raise serializers.ValidationError(_('The first week is the starting plan; changes begin with week 2.'))
-        return value
+        return check_program_targets(value)
 
     def validate(self, attrs):
         if 'program_weeks' not in attrs and 'days' not in attrs:
@@ -111,15 +112,19 @@ class AssignTemplateSerializer(serializers.Serializer):
 def template_weeks(template, days):
     """The weeks as the app edits them. A deleted workout's day is a rest day. A program from before
     weeks existed has one week and a length: its weeks are written out."""
-    weeks = [{'days': [], 'changes': []} for _week in range(template.program_weeks)]
+    weeks = [{'days': [], 'changes': [], 'notes': []} for _week in range(template.program_weeks)]
     for day in days:
         if day.routine.archived_at is None:
             weeks[day.week - 1]['days'].append({'weekday': day.weekday, 'routine_id': str(day.routine_id)})
     for change in template.changes:
-        # Saved before RPE could change: no change of it.
-        weeks[change['week'] - 1]['changes'].append({'rpe': '0.0', **{key: value for key, value in change.items() if key != 'week'}})
+        # Saved before RPE could change: no change of it; before workouts and appearances: any.
+        weeks[change['week'] - 1]['changes'].append({
+            'rpe': '0.0', 'routine_id': None, 'occurrence': None, **{key: value for key, value in change.items() if key != 'week'},
+        })
+    for note in template.week_notes:
+        weeks[note['week'] - 1]['notes'].append({key: value for key, value in note.items() if key != 'week'})
     for _week in range(template.program_weeks, template.weeks or 0):
-        weeks.append({'days': weeks[template.program_weeks - 1]['days'], 'changes': []})
+        weeks.append({'days': weeks[template.program_weeks - 1]['days'], 'changes': [], 'notes': []})
     return weeks
 
 
@@ -150,15 +155,19 @@ def write_template(request, template, data):
     template.name, template.notes, template.weeks = data['name'], data['notes'], data['weeks']
     weeks = data.get('program_weeks')
     if weeks is None:
-        template.program_weeks, template.changes = 1, []
+        template.program_weeks, template.changes, template.week_notes = 1, [], []
         days = [(1, d['weekday'], assignable_routine(request.user, d['routine_id'])) for d in data['days']]
     else:
         template.program_weeks = len(weeks)
         template.changes = [
             {'week': number, 'exercise_id': str(c['exercise_id'].pk) if c['exercise_id'] else None, 'scope': c['scope'],
              'reps': c['reps'], 'weight_kg': f"{c['weight_kg']:.2f}", 'sets': c['sets'], 'seconds': c['seconds'],
-             'rpe': f"{c['rpe']:.1f}"}
+             'rpe': f"{c['rpe']:.1f}", **requested_target(c)}
             for number, week in enumerate(weeks, start=1) for c in week['changes']
+        ]
+        template.week_notes = [
+            {'week': number, 'exercise_id': str(n['exercise_id'].pk) if n['exercise_id'] else None, **requested_target(n), 'text': n['text']}
+            for number, week in enumerate(weeks, start=1) for n in week.get('notes', [])
         ]
         days = [(number, d['weekday'], d['routine_id']) for number, week in enumerate(weeks, start=1) for d in week['days']]
     template.save()
@@ -175,7 +184,11 @@ def requested_weeks(weeks) -> list[dict]:
         'changes': [{
             'exercise_id': str(c['exercise_id'].pk) if c['exercise_id'] else None, 'scope': c['scope'], 'reps': c['reps'],
             'weight_kg': f"{c['weight_kg']:.2f}", 'sets': c['sets'], 'seconds': c['seconds'], 'rpe': f"{c['rpe']:.1f}",
+            **requested_target(c),
         } for c in week['changes']],
+        'notes': [{
+            'exercise_id': str(n['exercise_id'].pk) if n['exercise_id'] else None, **requested_target(n), 'text': n['text'],
+        } for n in week.get('notes', [])],
     } for week in weeks]
 
 
@@ -188,12 +201,14 @@ class TemplatesView(APIView):
     @transaction.atomic
     def post(self, request):
         coach_only(request)
-        require_object_body(request)
-        serializer = TemplateSerializer(data=request.data, context={'request': request})
-        serializer.is_valid(raise_exception=True)
-        data = serializer.validated_data
+        body = require_object_body(request)
         # One save of this coach at a time, so a repeated request finds what the first one made.
         User.objects.select_for_update().filter(pk=request.user.pk).first()
+        # A program read from a file brings its workouts, made in the same transaction.
+        create_imported_routines(request, body.get('routines'))
+        serializer = TemplateSerializer(data=body, context={'request': request})
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
         template = ProgramTemplate.objects.filter(pk=data['id']).first() if 'id' in data else None
         if template is not None:
             if template.coach_id != request.user.pk or template.archived_at is not None:
@@ -220,6 +235,9 @@ class TemplateView(APIView):
         data = serializer.validated_data
         if 'program_weeks' not in data and template.program_weeks > 1:
             raise ValidationError({'detail': _('This program has several weeks. Update the app to change it.')})
+        if not has_notes_everywhere(request.data.get('program_weeks')) and (template.week_notes or any(
+                c.get('routine_id') or c.get('occurrence') for c in template.changes)):
+            raise ValidationError({'detail': _('This program has notes or changes for single workouts. Update the app to change it.')})
         if data.get('revision', template.updated_at) != template.updated_at:
             saved = template_weeks(template, list(template.days.select_related('routine')))
             if (template.name, template.notes, template.weeks, saved) == (
@@ -263,15 +281,26 @@ def prescribed_program(template, connection, sources, days):
         starting[source_id] = prescription_of(copy)
         for mine, theirs in zip(source.exercises.all(), copy.exercises.all(), strict=True):
             exercise_ids[str(mine.exercise_id)] = str(theirs.exercise_id)
-    changes = [
-        {**change, 'exercise_id': exercise_ids.get(change['exercise_id'])}
-        for change in template.changes if change['exercise_id'] is None or change['exercise_id'] in exercise_ids
-    ]
+    # The client's copies: the same exercise and workout under his own IDs.
+    routine_ids = {str(source_id): str(copy.pk) for source_id, copy in copies.items()}
+
+    def mapped(item):
+        routine = item.get('routine_id')
+        return {**item, 'exercise_id': exercise_ids.get(item['exercise_id']) if item['exercise_id'] is not None else None,
+                'routine_id': routine_ids.get(routine) if routine else None}
+
+    def kept(item):
+        return ((item['exercise_id'] is None or item['exercise_id'] in exercise_ids)
+                and (not item.get('routine_id') or item['routine_id'] in routine_ids))
+
+    changes = [mapped(change) for change in template.changes if kept(change)]
+    notes = [mapped(note) for note in template.week_notes if kept(note)]
     return {
         'program_weeks': template.program_weeks, 'changes': changes,
         'days': [
             (d.week, d.weekday, copies[d.routine_id],
-             prescription_in_week(starting[d.routine_id], changes_in_week(changes, d.week)))
+             prescription_in_week(starting[d.routine_id], changes_in_week(changes, d.week), copies[d.routine_id].pk,
+                                  [n for n in notes if n['week'] == d.week]))
             for d in days
         ],
     }

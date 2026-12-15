@@ -1437,3 +1437,15 @@ msgstr "Slika „pre” mora da bude starija."
 #, python-format
 msgid "At most %(count)d results on your profile."
 msgstr "Najviše %(count)d rezultata na profilu."
+
+msgid "Name the workout and the exercise whose appearance this is."
+msgstr "Navedi trening i vežbu čije je ovo ponavljanje."
+
+msgid "This workout is not in the program."
+msgstr "Ovaj trening nije u programu."
+
+msgid "This program has notes or changes for single workouts. Update the app to change it."
+msgstr "Ovaj program ima napomene ili promene za pojedine treninge. Ažuriraj aplikaciju da bi ga izmenio."
+
+msgid "Too many workouts in one program."
+msgstr "Previše treninga u jednom programu."
