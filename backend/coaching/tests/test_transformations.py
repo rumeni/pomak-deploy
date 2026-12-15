@@ -56,6 +56,12 @@ class ClientConsentTests(TransformationTestCase):
         self.assertEqual(self.client.put('/api/coach/transformation/', {'coach': str(self.hidden.pk), 'kind': 'weight'}, format='json').status_code, 404)
         self.assertEqual(self.client.get('/api/coach/transformation/', {'coach': 'nope'}).status_code, 404)
 
+    def test_old_pictures_stay_choosable_as_before_pictures(self):
+        ProgressPhoto.objects.bulk_create([ProgressPhoto(user=self.athlete, taken_on=days_ago(1), data=b'x', width=1, height=1) for _ in range(70)])
+        ids = [p['id'] for p in self.client.get('/api/coach/transformation/', {'coach': str(self.ana.pk)}).data['photos']]
+        self.assertEqual(len(ids), 72)
+        self.assertIn(str(self.before.pk), ids)
+
     def test_needs_two_measurements_two_weeks_apart(self):
         response = self.share(kind='waist')
         self.assertEqual(response.status_code, 400)

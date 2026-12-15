@@ -20,6 +20,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from progress.models import Measurement, ProgressPhoto
+from progress.photos import MAX_PHOTOS
 
 from .directory import first_name, listed_coaches, review_status
 from .models import CoachConnection, Transformation
@@ -147,7 +148,8 @@ class ClientTransformationView(APIView):
                 start, end = span
                 options.append({'kind': kind, 'unit': UNITS[kind], 'start_value': str(start.value), 'end_value': str(end.value),
                                 'start_date': start.measured_on, 'end_date': end.measured_on, 'change': change_text(start.value, end.value)})
-        photos = ProgressPhoto.objects.filter(user=request.user).values('id', 'taken_on', 'pose')[:60]
+        # Every picture the app keeps (MAX_PHOTOS), so the oldest "before" ones stay choosable.
+        photos = ProgressPhoto.objects.filter(user=request.user).values('id', 'taken_on', 'pose')[:MAX_PHOTOS]
         return Response({
             'eligible': True, 'options': options, 'consent': consent_view(consent),
             'photos': [{'id': str(p['id']), 'taken_on': p['taken_on'], 'pose': p['pose']} for p in photos],
