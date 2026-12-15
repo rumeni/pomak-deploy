@@ -63,7 +63,18 @@ export default function Body3D({ figures, className = '', onFailed }: { figures:
     const toDispose: { dispose: () => void }[] = [shadowTexture]
     let yaw = -0.45
 
+    // What the camera must keep in view: set once the bodies are built, refitted on every resize.
+    let bounds: { width: number; height: number } | null = null
     const render = () => { if (!disposed) renderer.render(scene, camera) }
+    const fit = () => {
+      if (!bounds) return
+      const vfov = (camera.fov * Math.PI) / 180
+      const tan = Math.tan(vfov / 2)
+      // The full height (with a little room) and the full width, whichever needs more distance.
+      const distance = Math.max((bounds.height * 1.12) / (2 * tan), (bounds.width * 1.08) / (2 * tan * camera.aspect))
+      camera.position.set(0, bounds.height * 0.5, distance)
+      camera.lookAt(0, bounds.height * 0.49, 0)
+    }
     const resize = () => {
       const w = el.clientWidth || 300
       const h = el.clientHeight || 320
@@ -72,6 +83,7 @@ export default function Body3D({ figures, className = '', onFailed }: { figures:
       renderer.domElement.style.height = `${h}px`
       camera.aspect = w / h
       camera.updateProjectionMatrix()
+      fit()
       render()
     }
 
@@ -86,8 +98,12 @@ export default function Body3D({ figures, className = '', onFailed }: { figures:
           const positions = shapedPositions(mesh, sliders(figure.body))
           const scale = (figure.body.heightCm / 10) / mesh.height * (heightUnits / 17.5)
           let half = 0
-          for (let i = 0; i < positions.length; i += 3) half = Math.max(half, Math.abs(positions[i]))
-          return { positions, scale, half: half * scale }
+          let top = -Infinity
+          for (let i = 0; i < positions.length; i += 3) {
+            half = Math.max(half, Math.abs(positions[i]))
+            top = Math.max(top, positions[i + 1])
+          }
+          return { positions, scale, half: half * scale, tall: (top - mesh.minY) * scale }
         })
         const half = Math.max(...shaped.map((x) => x.half))
         const spacing = 2 * half * Math.abs(Math.cos(yaw)) + 1.2
@@ -113,13 +129,8 @@ export default function Body3D({ figures, className = '', onFailed }: { figures:
           turn.add(slot)
           toDispose.push(geometry, material, shadow.geometry, shadow.material as MeshBasicMaterial)
         })
-        const width = (meshes.length - 1) * spacing + 2 * half
-        const aspect = (el.clientWidth || 300) / (el.clientHeight || 320)
-        const vfov = (camera.fov * Math.PI) / 180
-        // Fit the full height (with a little room) and the full width, whichever needs more distance.
-        const distance = Math.max((heightUnits * 1.12) / (2 * Math.tan(vfov / 2)), (width * 1.08) / (2 * Math.tan(vfov / 2) * aspect))
-        camera.position.set(0, heightUnits * 0.5, distance)
-        camera.lookAt(0, heightUnits * 0.49, 0)
+        // The real extent of the shaped, scaled bodies (a tall person is taller than the reference).
+        bounds = { width: (meshes.length - 1) * spacing + 2 * half, height: Math.max(...shaped.map((x) => x.tall)) }
         turn.children.forEach((slot) => { slot.rotation.y = yaw })
         resize()
         setReady(true)

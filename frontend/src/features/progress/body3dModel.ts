@@ -40,11 +40,27 @@ export function loadBodyMesh(sex: 'male' | 'female', base = '/body3d'): Promise<
   return cache.get(key)!
 }
 
-export function parseBodyMesh(meta: Meta, buffer: ArrayBuffer): BodyMesh {
+const MAX_VERTICES = 65_535  // indices are uint16
+const MAX_INDICES = 1_000_000
+
+/** Rejects (so the flat outline shows) a model file that does not match its description. */
+function validate(meta: Meta | undefined, buffer: ArrayBuffer): asserts meta is Meta {
+  const int = (v: unknown, max: number) => Number.isInteger(v) && (v as number) > 0 && (v as number) <= max
+  if (!meta || !int(meta.vertices, MAX_VERTICES) || !int(meta.indices, MAX_INDICES) || meta.indices % 3 !== 0) throw new Error('body model: counts')
+  if (!Number.isFinite(meta.height) || meta.height <= 0 || !Number.isFinite(meta.minY) || !Array.isArray(meta.morphs) || meta.morphs.length > 16) throw new Error('body model: meta')
+  if (meta.morphs.some((m) => typeof m?.name !== 'string' || !Number.isFinite(m.scale) || m.scale <= 0)) throw new Error('body model: morphs')
+  const expected = meta.vertices * 12 + meta.indices * 2 + meta.morphs.length * meta.vertices * 6
+  if (buffer.byteLength !== expected) throw new Error('body model: size')
+}
+
+export function parseBodyMesh(meta: Meta | undefined, buffer: ArrayBuffer): BodyMesh {
+  validate(meta, buffer)
   const n = meta.vertices * 3
   let offset = 0
   const base = new Float32Array(buffer.slice(offset, offset + n * 4)); offset += n * 4
   const indices = new Uint16Array(buffer.slice(offset, offset + meta.indices * 2)); offset += meta.indices * 2
+  for (let i = 0; i < indices.length; i++) if (indices[i] >= meta.vertices) throw new Error('body model: index')
+  for (let i = 0; i < base.length; i++) if (!Number.isFinite(base[i])) throw new Error('body model: positions')
   const morphs: Record<string, Float32Array> = {}
   for (const { name, scale } of meta.morphs) {
     const q = new Int16Array(buffer.slice(offset, offset + n * 2)); offset += n * 2

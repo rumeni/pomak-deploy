@@ -45,4 +45,18 @@ describe('the 3D body model', () => {
     expect(shaped[1]).toBeCloseTo(2, 4)
     expect(shaped[5]).toBeCloseTo(1, 4)
   })
+
+  it('rejects a truncated file or a description that does not match, so the flat outline shows', () => {
+    const meta = { vertices: 2, indices: 3, height: 3, minY: 0, morphs: [{ name: 'averagemuscle-maxweight', scale: 1e-4 }] }
+    const full = 2 * 12 + 3 * 2 + 2 * 6
+    expect(() => parseBodyMesh(meta, new ArrayBuffer(full - 2))).toThrow(/size/)
+    expect(() => parseBodyMesh({ ...meta, vertices: 0 }, new ArrayBuffer(full))).toThrow(/counts/)
+    expect(() => parseBodyMesh({ ...meta, indices: 4 }, new ArrayBuffer(full))).toThrow(/counts/)
+    expect(() => parseBodyMesh({ ...meta, morphs: [{ name: 'x', scale: Number.NaN }] }, new ArrayBuffer(full))).toThrow(/morphs/)
+    expect(() => parseBodyMesh(undefined, new ArrayBuffer(full))).toThrow()
+    // An index pointing past the vertices.
+    const buffer = new ArrayBuffer(full)
+    new Uint16Array(buffer, 24, 3).set([0, 1, 9])
+    expect(() => parseBodyMesh(meta, buffer)).toThrow(/index/)
+  })
 })
