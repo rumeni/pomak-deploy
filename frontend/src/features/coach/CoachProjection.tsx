@@ -23,6 +23,11 @@ export function CoachProjection({ coachName, results }: { coachName: string; res
   const { me } = useAuth()
   const on = useSilhouetteOn(me?.id)
   const weights = useMeasurements('weight')
+  // The same body as on the "Kako izgledaš" screen: measured circumferences shape the outline.
+  const waist = useMeasurements('waist')
+  const hips = useMeasurements('hips')
+  const chest = useMeasurements('chest')
+  const latest = (rows: { value: string }[] | undefined) => (rows?.length ? Number(rows[0].value) : null)
   const [weeks, setWeeks] = useState<(typeof WEEKS)[number]>(12)
   if (!me) return null
   const summary = results?.summary ?? null
@@ -48,7 +53,7 @@ export function CoachProjection({ coachName, results }: { coachName: string; res
       </Card>
     )
   }
-  const body = { sex, heightCm, weightKg }
+  const body = { sex, heightCm, weightKg, waistCm: latest(waist.data), hipsCm: latest(hips.data), chestCm: latest(chest.data) }
   if (!summary) {
     return (
       <Card title={t('coachSpace.projection.title')}>

@@ -9,9 +9,11 @@ import type { CoachResults } from './resultsApi'
 const state = vi.hoisted(() => ({
   profile: { sex: 'female', height_cm: '168.0' } as Record<string, unknown>,
   weights: [{ value: '72.0' }] as { value: string }[],
+  waist: [] as { value: string }[],
+  asked: [] as string[],
 }))
 vi.mock('../../lib/auth', () => ({ useAuth: () => ({ me: { id: 'u1', profile: state.profile } }) }))
-vi.mock('../progress/api', () => ({ useMeasurements: () => ({ data: state.weights }) }))
+vi.mock('../progress/api', () => ({ useMeasurements: (kind: string) => { state.asked.push(kind); return { data: kind === 'weight' ? state.weights : kind === 'waist' ? state.waist : [] } } }))
 vi.mock('../../lib/api', () => ({ api: {}, errorMessage: () => '' }))
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string, o?: Record<string, unknown>) => (o ? `${key}(${Object.values(o).join(',')})` : key), i18n: { language: 'sr' } }),
@@ -35,6 +37,8 @@ beforeEach(() => {
   localStorage.clear()
   state.profile = { sex: 'female', height_cm: '168.0' }
   state.weights = [{ value: '72.0' }]
+  state.waist = []
+  state.asked = []
   host = document.createElement('div')
   document.body.appendChild(host)
 })
@@ -75,6 +79,18 @@ describe('how it could look working with this coach', () => {
     await render(withSummary)
     expect(text()).toContain('coachSpace.projection.missing')
     expect(outlines()).toHaveLength(0)
+  })
+
+  it('draws the same body as the body screen, measured circumferences included', async () => {
+    localStorage.setItem('pomak.silhouette.u1', 'on')
+    await render(withSummary)
+    const plain = host.querySelector('svg[viewBox="0 0 100 220"] path:nth-of-type(3)')!.getAttribute('d')
+    act(() => root.unmount())
+    state.waist = [{ value: '95.0' }]
+    await render(withSummary)
+    const measured = host.querySelector('svg[viewBox="0 0 100 220"] path:nth-of-type(3)')!.getAttribute('d')
+    expect(state.asked).toEqual(expect.arrayContaining(['weight', 'waist', 'hips', 'chest']))
+    expect(measured).not.toBe(plain)
   })
 
   it('a faster average than is safe is slowed to 1 % of body weight a week', async () => {
