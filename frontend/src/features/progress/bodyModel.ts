@@ -114,9 +114,14 @@ export function estimatedTdee(sex: Sex, weightKg: number, heightCm: number, ageY
   return bmr * 1.375
 }
 
+/** Any weekly change kept within the safe limits (1 % of body weight losing, 0,5 % gaining). */
+export function safeRate(rate: number, weightKg: number): number {
+  return Math.max(-MAX_LOSS * weightKg, Math.min(MAX_GAIN * weightKg, rate))
+}
+
 /** Expected change in kg per week (negative: losing), and where it comes from. */
 export function weeklyRate(input: ProjectionInput): { rate: number; source: RateSource } {
-  const clamp = (rate: number) => Math.max(-MAX_LOSS * input.weightKg, Math.min(MAX_GAIN * input.weightKg, rate))
+  const clamp = (rate: number) => safeRate(rate, input.weightKg)
   if (input.plan) {
     const tdee = input.plan.tdee ?? estimatedTdee(input.sex, input.weightKg, input.heightCm, input.ageYears ?? 30)
     const rate = ((input.plan.kcal - tdee) * 7) / KCAL_PER_KG
@@ -136,10 +141,13 @@ export function weeklyRate(input: ProjectionInput): { rate: number; source: Rate
  */
 export function projectedRange(weightKg: number, rate: number, weeks: number, goalWeightKg?: number | null): [number, number] {
   if (!rate) return [weightKg, weightKg]
-  const ends = [weightKg + rate * 0.6 * weeks, weightKg + rate * 1.1 * weeks]
+  // The faster end stays within the safe limits too.
+  const ends = [weightKg + rate * 0.6 * weeks, weightKg + safeRate(rate * 1.1, weightKg) * weeks]
+  // A goal stops the change only when it lies the way the weight is going.
+  const ahead = !!goalWeightKg && (rate < 0 ? goalWeightKg < weightKg : goalWeightKg > weightKg)
   const limit = (w: number) => {
-    if (!goalWeightKg) return w
-    return rate < 0 ? Math.max(goalWeightKg, w) : Math.min(goalWeightKg, w)
+    if (!ahead) return w
+    return rate < 0 ? Math.max(goalWeightKg!, w) : Math.min(goalWeightKg!, w)
   }
   const [a, b] = ends.map(limit)
   return [Math.min(a, b), Math.max(a, b)]

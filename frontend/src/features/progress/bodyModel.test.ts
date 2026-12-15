@@ -69,6 +69,19 @@ describe('where the weight is heading', () => {
     expect(projectedRange(90, -0.5, 24, 85)).toEqual([85, 85])
     expect(projectedRange(90, 0, 12)).toEqual([90, 90])
   })
+
+  it('ignores a goal that lies the other way', () => {
+    // A deficit with a higher goal: still a loss, never a jump to the goal.
+    const [low, high] = projectedRange(90, -0.5, 4, 100)
+    expect(high).toBeLessThan(90)
+    expect(low).toBeGreaterThan(87)
+  })
+
+  it('keeps even the faster end within the safe limits', () => {
+    // The capped loss of 0,9 kg a week (1 % of 90 kg) stays 0,9 at the faster end, not 0,99.
+    expect(projectedRange(90, -0.9, 4)[0]).toBeCloseTo(86.4, 5)
+    expect(projectedRange(90, 0.45, 4)[1]).toBeCloseTo(91.8, 5)
+  })
 })
 
 describe('helpers', () => {
