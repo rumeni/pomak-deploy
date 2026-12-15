@@ -134,8 +134,9 @@ class PublicCoachShareView(PublicView):
 
     def get(self, request, coach_id):
         web = settings.PUBLIC_WEB_URL
-        # The profile counts this visit as coming from a shared link.
-        target = f'{web}/treneri/{coach_id}?src=link'
+        # The profile counts this visit by how it came: a printed QR code or a shared link.
+        source = 'qr' if request.query_params.get('src') == 'qr' else 'link'
+        target = f'{web}/treneri/{coach_id}?src={source}'
         coach = listed_coaches().select_related('profile', 'coach_profile').prefetch_related(
             visible_services_prefetch(),
         ).filter(pk=coach_id).first()

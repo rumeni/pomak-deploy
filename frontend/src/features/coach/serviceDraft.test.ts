@@ -38,4 +38,21 @@ describe('the service form', () => {
     expect([draft.price, draft.price_type, draft.visible, draft.free_consultation]).toEqual(['49,9', 'from', false, true])
     expect(draftToInput({ ...draft })).toEqual({ input: expect.objectContaining({ price: '49.9', visible: false }) })
   })
+
+  it('an introductory offer goes with its last day; no offer, no date', () => {
+    const base = { ...newDraft(), name: 'X', price: '2000' }
+    const offered = draftToInput({ ...base, intro_offer: '  Prvi mesec −20%  ', intro_offer_until: '2027-01-31' })
+    expect('input' in offered && [offered.input.intro_offer, offered.input.intro_offer_until]).toEqual(['Prvi mesec −20%', '2027-01-31'])
+    const none = draftToInput({ ...base, intro_offer: '   ', intro_offer_until: '' })
+    expect('input' in none && [none.input.intro_offer, none.input.intro_offer_until]).toEqual(['', null])
+    expect(draftToInput({ ...base, intro_offer: 'x'.repeat(61) })).toEqual({ error: 'coachSpace.pricing.errors.introOffer' })
+    expect(draftToInput({ ...base, intro_offer: '', intro_offer_until: '2027-01-31' })).toEqual({ error: 'coachSpace.pricing.errors.introOffer' })
+  })
+
+  it('an existing offer comes back into the form', () => {
+    const draft = toDraft({ id: 's', category: 'individual', name: 'X', description: '', price_type: 'fixed', price: '2000.00', currency: 'RSD',
+      billing_period: 'per_session', duration_minutes: 60, sessions_count: null, free_consultation: false, intro_offer: 'Prva proba gratis', intro_offer_until: null })
+    expect([draft.intro_offer, draft.intro_offer_until]).toEqual(['Prva proba gratis', ''])
+  })
 })
+

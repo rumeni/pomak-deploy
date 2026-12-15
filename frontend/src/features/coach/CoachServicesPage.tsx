@@ -230,6 +230,14 @@ function ServiceEditor({ existing }: { existing: CoachService | null }) {
           <div className="flex flex-col gap-3">
             <Toggle label={t('coachSpace.pricing.freeConsultation')} text={t('coachSpace.pricing.freeConsultationText')}
               checked={draft.free_consultation} onChange={(free_consultation) => set({ free_consultation })} />
+            <Field label={`${t('coachSpace.pricing.introOffer')} (${t('common.optional')})`} name="service-intro" maxLength={60}
+              placeholder={t('coachSpace.pricing.introOfferPlaceholder')}
+              value={draft.intro_offer} onChange={(e) => set({ intro_offer: e.target.value })} />
+            {draft.intro_offer.trim() && (
+              <Field label={`${t('coachSpace.pricing.introOfferUntil')} (${t('common.optional')})`} name="service-intro-until" type="date"
+                value={draft.intro_offer_until} onChange={(e) => set({ intro_offer_until: e.target.value })} />
+            )}
+            <p className="text-xs text-muted">{t('coachSpace.pricing.introOfferHint')}</p>
             <Toggle label={t('coachSpace.pricing.visibleOnProfile')} text={t('coachSpace.pricing.visibleOnProfileText')}
               checked={draft.visible} onChange={(visible) => set({ visible })} />
           </div>

@@ -20,6 +20,9 @@ export type Draft = {
   sessions: string
   free_consultation: boolean
   visible: boolean
+  intro_offer: string
+  /** ISO date or '' for no end. */
+  intro_offer_until: string
 }
 
 export function newDraft(category: ServiceCategory = 'individual'): Draft {
@@ -27,7 +30,7 @@ export function newDraft(category: ServiceCategory = 'individual'): Draft {
   return {
     category, name: '', description: '', price_type: 'fixed', price: '', currency: 'RSD', billing_period: d.billing_period,
     duration: d.duration_minutes ? String(d.duration_minutes) : '', sessions: d.sessions_count ? String(d.sessions_count) : '',
-    free_consultation: false, visible: true,
+    free_consultation: false, visible: true, intro_offer: '', intro_offer_until: '',
   }
 }
 
@@ -37,6 +40,7 @@ export function toDraft(s: CoachService): Draft {
     price: s.price === null ? '' : String(Number(s.price)).replace('.', ','), currency: s.currency, billing_period: s.billing_period,
     duration: s.duration_minutes ? String(s.duration_minutes) : '', sessions: s.sessions_count ? String(s.sessions_count) : '',
     free_consultation: s.free_consultation, visible: s.visible ?? true,
+    intro_offer: s.intro_offer ?? '', intro_offer_until: s.intro_offer_until ?? '',
   }
 }
 
@@ -54,11 +58,15 @@ export function draftToInput(d: Draft): { input: ServiceInput } | { error: strin
   if (sessions !== null && !(Number.isInteger(sessions) && sessions >= (d.category === 'package' ? 2 : 1) && sessions <= 500)) {
     return { error: 'coachSpace.pricing.errors.sessions' }
   }
+  const offer = d.intro_offer.trim()
+  if (offer.length > 60) return { error: 'coachSpace.pricing.errors.introOffer' }
+  if (d.intro_offer_until && !offer) return { error: 'coachSpace.pricing.errors.introOffer' }
   return {
     input: {
       category: d.category, name: d.name.trim(), description: d.description.trim(), price_type: d.price_type, price,
       currency: d.currency, billing_period: d.billing_period, duration_minutes: duration, sessions_count: sessions,
       free_consultation: d.free_consultation, visible: d.visible,
+      intro_offer: offer, intro_offer_until: offer && d.intro_offer_until ? d.intro_offer_until : null,
     },
   }
 }

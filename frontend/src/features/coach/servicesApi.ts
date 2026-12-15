@@ -4,7 +4,7 @@ import { api } from '../../lib/api'
 import type { CoachService } from './pricing'
 
 /** A service as the editor sends it (the server sets the place in the list). */
-export type ServiceInput = Omit<CoachService, 'id' | 'position'> & { id?: string }
+export type ServiceInput = Omit<CoachService, 'id' | 'position' | 'intro_offer_active'> & { id?: string }
 
 const MY_SERVICES = ['coach-services']
 

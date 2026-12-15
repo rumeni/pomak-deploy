@@ -214,3 +214,38 @@ counted again, because the link already was.
 - `totals` and `previous`;
 - `sources` (views per source);
 - `views_by_day`.
+
+## Advertising material and introductory offers
+
+**Story and poster** (`MarketingKit.tsx`, `marketingImage.ts`):
+- In his profile ("Materijal za reklamu"), a listed coach makes two pictures on the phone:
+  - an Instagram story, 1080×1920, dark;
+  - an A4 poster, 1240×1754 at 150 dpi, light.
+- Both show:
+  - his picture (or initials), name, specialties and place;
+  - rating, starting price and a running introductory offer;
+  - a QR code to his public profile.
+- The pictures are drawn on a canvas with the app's font. Nothing is uploaded, and they hold
+  only what the public profile already shows.
+- They are saved or shared with `saveFile`: a download on the web, the share sheet in the
+  Android app.
+
+**QR source.**
+- The story's code opens `/t/<id>`, counted as `link`.
+- The poster's code opens `/t/<id>/qr`, counted as `qr`:
+  - Vercel rewrites it to `/api/public/coaches/<id>/share/?src=qr`;
+  - the share page sends people on with `?src=qr`;
+  - the app also routes `/t/<id>/qr` itself.
+- A code read with a phone was checked to decode to these addresses.
+
+**Introductory offer** (`CoachService.intro_offer`, `intro_offer_until`):
+- The coach's own words, at most 60 characters ("Prvi mesec −20%"), and an optional last day,
+  today up to a year ahead.
+- Informative like every price: the app takes no payment.
+- A CHECK keeps a date only together with an offer.
+- Others see an offer only while it runs:
+  - the price list shows it as a badge;
+  - the card shows "Uvodna ponuda" (`pricing.intro_offer`).
+- The coach also sees an expired one (`intro_offer_active: false`), to renew it.
+- The fields have no defaults in the API, so an older app that edits a service without them
+  keeps the offer.

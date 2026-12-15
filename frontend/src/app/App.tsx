@@ -117,6 +117,7 @@ export function App() {
         {/* A coach's public profile from a shared link: readable without an account. */}
         <Route path="/treneri/:id" element={<PublicCoachPage />} />
         <Route path="/t/:id" element={<ShortCoachLink />} />
+        <Route path="/t/:id/qr" element={<ShortCoachLink qr />} />
         <Route path="*" element={<Navigate to="/prijava" replace />} />
       </Routes>
     )
@@ -158,6 +159,7 @@ export function App() {
       <Route path="/treneri/omiljeni" element={<FavoritesPage />} />
       <Route path="/treneri/uporedi" element={<ComparePage />} />
       <Route path="/t/:id" element={<ShortCoachLink />} />
+        <Route path="/t/:id/qr" element={<ShortCoachLink qr />} />
       <Route path="/treneri/:id" element={<CoachPublicPage />} />
       <Route path="/trener/programi/sablon/:id" element={<CoachOnly><TemplateEditorPage /></CoachOnly>} />
       <Route path="/trener/programi/sablon/:id/progresija" element={<CoachOnly><TemplateWeekPage screen="progression" /></CoachOnly>} />
