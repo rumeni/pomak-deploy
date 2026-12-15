@@ -11,8 +11,8 @@ import {
   type CoachResult, type CoachResults, type ResultKind,
 } from './resultsApi'
 
-function ResultPhoto({ id, which, label }: { id: string; which: 'before' | 'after'; label: string }) {
-  const { url } = usePictureUrl(resultPhotoPath(id, which))
+function ResultPhoto({ id, which, label, version }: { id: string; which: 'before' | 'after'; label: string; version?: number }) {
+  const { url } = usePictureUrl(resultPhotoPath(id, which, version))
   return (
     <figure className="flex-1">
       {url ? <img src={url} alt={label} className="aspect-[3/4] w-full rounded-xl object-cover" />
@@ -33,8 +33,8 @@ function ResultCard({ result }: { result: CoachResult }) {
       <p className="text-sm">{result.name ?? t('coachSpace.results.anonymous')}</p>
       {result.photos && (
         <div className="mt-2 flex gap-2">
-          <ResultPhoto id={result.id} which="before" label={t('coachSpace.results.before')} />
-          <ResultPhoto id={result.id} which="after" label={t('coachSpace.results.after')} />
+          <ResultPhoto id={result.id} which="before" version={result.version} label={t('coachSpace.results.before')} />
+          <ResultPhoto id={result.id} which="after" version={result.version} label={t('coachSpace.results.after')} />
         </div>
       )}
     </li>
@@ -164,7 +164,8 @@ function ConsentForm({ coachId, data, onDone }: { coachId: string; data: NonNull
       <Card>
         <p className="text-sm">{t('coachSpace.results.whoSees')}</p>
         <FormError message={save.error ? errorMessage(save.error) : withdraw.error ? errorMessage(withdraw.error) : null} />
-        {option && (
+        {!data.eligible && <p className="mt-2 text-sm text-muted">{t('coachSpace.results.onlyWithdraw')}</p>}
+        {option && data.eligible && (
           <Button className="mt-3 w-full" disabled={save.isPending || !photosChosen}
             onClick={() => save.mutate({ kind: option.kind, show_name: showName, before_photo: before, after_photo: after }, { onSuccess: onDone })}>
             {save.isPending ? t('common.saving') : consent ? t('common.save') : t('coachSpace.results.agree')}
@@ -196,7 +197,7 @@ export function ReceivedResultsCard() {
           {data.items.map((item) => (
             <li key={item.id} className="flex items-center justify-between gap-3 rounded-2xl bg-surface p-3">
               <span className="min-w-0">
-                <span className="block font-semibold">{item.client}</span>
+                <span className="block font-semibold">{item.client ?? t('coachSpace.results.anonymous')}</span>
                 <span className="block text-sm text-muted">
                   {resultChange(item.change, item.unit, getFormatLocale())} · {t('coachSpace.results.weeks', { count: item.weeks })}
                   {item.photos ? ` · ${t('coachSpace.results.withPhotos')}` : ''}{item.show_name ? '' : ` · ${t('coachSpace.results.anonymous')}`}

@@ -137,6 +137,27 @@ describe('the client shares his result', () => {
   })
 })
 
+describe('after the collaboration or the listing ended', () => {
+  it('only withdrawing is offered', async () => {
+    server.consent = { eligible: false, options: [], photos: [],
+      consent: { ...result(), show_name: true, featured: true, start_date: '2026-10-06', end_date: '2026-12-13', before_photo: null, after_photo: null } }
+    await render(<ShareResultPage />, `/trener/rezultat?trener=${COACH}`)
+    const labels = [...host.querySelectorAll('button')].map((b) => b.textContent)
+    expect(labels).toContain('coachSpace.results.withdraw')
+    expect(labels).not.toContain('common.save')
+    expect(host.textContent).toContain('coachSpace.results.onlyWithdraw')
+  })
+})
+
+describe('result pictures', () => {
+  it('ask again when the client changed the result', async () => {
+    const { resultPhotoPath } = await import('./resultsApi')
+    expect(resultPhotoPath('r1', 'after', 1765800000)).toBe('/coach/transformations/r1/photo/after/?v=1765800000')
+    await render(<ResultsSection results={{ items: [result({ version: 7 })] as CoachResults['items'], summary: null }} signedIn />)
+    expect(host.querySelector('img')!.getAttribute('src')).toBe('blob:/coach/transformations/r1/photo/before/?v=7')
+  })
+})
+
 describe('the coach chooses what shows', () => {
   it('features a result, and stops at the limit', async () => {
     const item = (id: string, featured: boolean) => ({ ...result({ id }), show_name: true, featured, start_date: '', end_date: '', before_photo: null, after_photo: null, client: `K ${id}` })

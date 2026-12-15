@@ -18,6 +18,8 @@ export interface CoachResult {
   name: string | null
   /** Whether before/after pictures can be shown (signed-in viewers only). */
   photos: boolean
+  /** Changes when the client changes the result: part of the picture address, so caches renew. */
+  version?: number
 }
 
 export interface CoachResults {
@@ -44,8 +46,8 @@ export interface ConsentPage {
   photos: { id: string; taken_on: string; pose: string }[]
 }
 
-export function resultPhotoPath(id: string, which: 'before' | 'after'): string {
-  return `/coach/transformations/${id}/photo/${which}/`
+export function resultPhotoPath(id: string, which: 'before' | 'after', version?: number): string {
+  return `/coach/transformations/${id}/photo/${which}/${version ? `?v=${version}` : ''}`
 }
 
 const MINE = (coachId: string) => ['coach-result-consent', coachId]
@@ -77,7 +79,7 @@ export function useWithdrawConsent(coachId: string) {
   })
 }
 
-export interface ReceivedResult extends MyConsent { client: string }
+export interface ReceivedResult extends MyConsent { client: string | null }
 
 /** The coach's received results: he chooses which ones his profile shows. */
 export function useReceivedResults(enabled = true) {

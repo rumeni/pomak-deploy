@@ -78,6 +78,28 @@ class ClientConsentTests(TransformationTestCase):
         self.assertFalse(Transformation.objects.exists())
 
 
+class WithdrawAlwaysTests(TransformationTestCase):
+    def test_after_the_coach_leaves_the_directory_the_consent_can_still_be_seen_and_withdrawn(self):
+        self.share()
+        CoachProfile.objects.filter(user=self.ana).update(listed=False)
+        page = self.client.get('/api/coach/transformation/', {'coach': str(self.ana.pk)}).data
+        self.assertEqual((page['eligible'], page['consent']['change']), (False, '-6.6'))
+        self.assertEqual(self.share(show_name=True).status_code, 404)  # no new sharing
+        self.assertEqual(self.client.delete(f'/api/coach/transformation/?coach={self.ana.pk}').status_code, 204)
+        self.assertFalse(Transformation.objects.exists())
+
+    def test_a_coach_never_worked_with_is_not_found(self):
+        self.assertEqual(self.client.get('/api/coach/transformation/', {'coach': str(self.full.pk)}).status_code, 404)
+
+    def test_the_version_changes_with_the_result(self):
+        first = self.share().data['version']
+        Transformation.objects.update(updated_at=timezone.now() - datetime.timedelta(minutes=5))
+        older = Transformation.objects.get().updated_at
+        second = self.share(show_name=True).data['version']
+        self.assertGreater(second, int(older.timestamp()))
+        self.assertIsInstance(first, int)
+
+
 class ProfileResultsTests(TransformationTestCase):
     def setUp(self):
         super().setUp()
@@ -131,6 +153,10 @@ class ProfileResultsTests(TransformationTestCase):
         self.as_user(self.ana)
         mine = self.client.get('/api/coach/transformations/').data['items']
         self.assertEqual((len(mine), mine[0]['client']), (1, 'Marko'))
+        # First name only, never the start of the email.
+        self.athlete.profile.display_name = ''
+        self.athlete.profile.save()
+        self.assertIsNone(self.client.get('/api/coach/transformations/').data['items'][0]['client'])
         response = self.client.patch(f"/api/coach/transformations/{self.item['id']}/", {'featured': True, 'end_value': '60'}, format='json')
         self.assertEqual(response.status_code, 200)
         self.assertEqual(Transformation.objects.get().end_value, Decimal('85.40'))

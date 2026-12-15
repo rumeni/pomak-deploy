@@ -23,7 +23,7 @@ from progress.models import Measurement, ProgressPhoto
 
 from .directory import first_name, listed_coaches, review_status
 from .models import CoachConnection, Transformation
-from .views import display_name, image_response
+from .views import image_response
 
 UNITS = {'weight': 'kg', 'waist': 'cm'}
 MIN_SUMMARY = 5
@@ -59,6 +59,8 @@ def result_summary(item: Transformation, *, photos: bool) -> dict:
         'weeks': item.weeks,
         'name': (first_name(item.client) or None) if item.show_name else None,
         'photos': photos and item.has_photos,
+        # Changes whenever the client changes the result, so apps fetch the new pictures.
+        'version': int(item.updated_at.timestamp()),
     }
 
 
@@ -124,11 +126,16 @@ class ClientTransformationView(APIView):
     """The client's consent for one coach: preview, give or change it, withdraw it."""
 
     def get(self, request):
-        coach_id = request.query_params.get('coach')
+        coach_id = coach_id_of(request.query_params.get('coach'))
+        # An existing consent can always be seen and withdrawn, also when the coach left the
+        # directory or the collaboration ended; only new sharing needs an eligible coach.
+        consent = Transformation.objects.filter(client=request.user, coach_id=coach_id).select_related('client__profile').first()
         try:
             coach = eligible_coach(request, coach_id)
-        except PermissionDenied:
-            return Response({'eligible': False, 'options': [], 'consent': None, 'photos': []})
+        except (PermissionDenied, NotFound):
+            if consent is None and not CoachConnection.objects.filter(client=request.user, coach_id=coach_id).exists():
+                raise NotFound() from None
+            return Response({'eligible': False, 'options': [], 'consent': consent_view(consent), 'photos': []})
         since = collaboration_start(request.user, coach)
         options = []
         for kind in Transformation.KINDS:
@@ -138,7 +145,6 @@ class ClientTransformationView(APIView):
                 options.append({'kind': kind, 'unit': UNITS[kind], 'start_value': str(start.value), 'end_value': str(end.value),
                                 'start_date': start.measured_on, 'end_date': end.measured_on, 'change': change_text(start.value, end.value)})
         photos = ProgressPhoto.objects.filter(user=request.user).values('id', 'taken_on', 'pose')[:60]
-        consent = Transformation.objects.filter(client=request.user, coach=coach).select_related('client__profile').first()
         return Response({
             'eligible': True, 'options': options, 'consent': consent_view(consent),
             'photos': [{'id': str(p['id']), 'taken_on': p['taken_on'], 'pose': p['pose']} for p in photos],
@@ -183,7 +189,8 @@ class CoachTransformationsView(APIView):
         if not request.user.profile.is_coach:
             raise PermissionDenied()
         items = Transformation.objects.filter(coach=request.user).select_related('client__profile')
-        return Response({'items': [{**consent_view(t), 'client': display_name(t.client)} for t in items],
+        # First name only, as everywhere else on results (never an email in place of a name).
+        return Response({'items': [{**consent_view(t), 'client': first_name(t.client) or None} for t in items],
                          'max_featured': Transformation.MAX_FEATURED})
 
 

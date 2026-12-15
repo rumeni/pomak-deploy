@@ -1018,6 +1018,7 @@ export const en = {
       privacy: 'The picture is made on your phone and holds only what is already on your public profile.',
     },
     results: {
+      onlyWithdraw: 'The collaboration ended or the coach left the directory: the result can no longer be changed, but you can always withdraw consent.',
       title: 'Client results',
       kind_weight: 'Body weight',
       kind_waist: 'Waist',

@@ -1047,6 +1047,7 @@ export const sr = {
       privacy: 'Slika se pravi na tvom telefonu i sadrži samo ono što je već na javnom profilu.',
     },
     results: {
+      onlyWithdraw: 'Saradnja je završena ili trener više nije na spisku: rezultat više ne može da se menja, ali dozvolu uvek možeš da povučeš.',
       title: 'Rezultati klijenata',
       kind_weight: 'Telesna težina',
       kind_waist: 'Obim struka',
