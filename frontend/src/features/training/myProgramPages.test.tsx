@@ -189,6 +189,25 @@ describe('changes', () => {
     expect(server.program?.weeks[1].changes).toEqual([])
   })
 
+  it('a change for one workout stays for that workout when it is edited; the week shows its notes', async () => {
+    const days = [{ weekday: 0 as const, routine_id: 'upper' }]
+    server.program = {
+      name: 'Uvezen', starts_on: '2026-12-14', revision: 'r0',
+      weeks: [{ days, changes: [], notes: [] }, {
+        days, changes: [{ exercise_id: 'bench', routine_id: 'upper', occurrence: null, scope: 'once', reps: 2, weight_kg: '0.00', sets: 0, seconds: 0, rpe: '0.0' }],
+        notes: [{ routine_id: null, exercise_id: null, occurrence: null, text: 'Deload' }, { routine_id: 'upper', exercise_id: 'bench', occurrence: null, text: 'Tempo 3-1-1-0' }],
+      }],
+    }
+    await open('/trening/program/nedelja/2')
+    expect(host.textContent).toContain('Napomene ove nedelje')
+    expect(host.textContent).toContain('Upper · PotisakTempo 3-1-1-0')
+    await tap('Potisak: +2 pon. (samo ove nedelje) · samo u treningu „Upper“')
+    expect(document.querySelector('[role=dialog]')?.textContent).toContain('samo u treningu „Upper“')
+    await tap('Sačuvaj')
+    expect(server.program?.weeks[1].changes).toEqual([expect.objectContaining({ exercise_id: 'bench', routine_id: 'upper', occurrence: null, reps: 2 })])
+    expect(server.program?.weeks[1].notes).toHaveLength(2)
+  })
+
   it('editing offers the progression first, and can take the workout off the day', async () => {
     await open('/trening/program/nedelja/3/0')
     expect(host.textContent).toContain('3 × 12 · 50 kg')

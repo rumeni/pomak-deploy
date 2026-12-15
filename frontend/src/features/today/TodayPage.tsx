@@ -12,13 +12,13 @@ import { useMeasurements } from '../progress/api'
 import { athleteToday, workoutDay } from '../progress/streakModel'
 import { StreakLine } from '../progress/WeeklyGoal'
 import { WeightSheet } from '../progress/WeightEntry'
-import { useRoutines } from '../training/api'
+import { useRoutines, type Routine } from '../training/api'
 import { ActiveWorkoutBanner } from '../workout/ActiveWorkoutBanner'
 import { useSessions } from '../workout/api'
 import { usePendingSessions } from '../workout/outbox'
 import { useStartWorkout } from '../workout/useStartWorkout'
 import { nextRoutine, sessionsWithPending } from './next'
-import { useMyPlan } from '../coach/plansApi'
+import { useMyPlan, type PlanRoutine } from '../coach/plansApi'
 import { weekdayOf } from '../coach/plans'
 import { scheduledToday, useSchedule } from '../training/schedule'
 import { programStatus, programToday, routineInWeek } from '../training/myProgram'
@@ -172,6 +172,19 @@ function MarkIcon({ mark }: { mark: Mark }) {
 }
 
 /** What today asks for: the workout of the coach, the program or the schedule, or the next one; and what was done. */
+
+/**
+ * The client's copy of a coach's workout with the words the program gives this week (a tempo, a
+ * deload), as they stand in what the coach prescribed for the day.
+ */
+function withPlanNotes(routine: Routine, day: PlanRoutine | null | undefined): Routine {
+  if (!day) return routine
+  const exercises = routine.exercises.map((item, i) => {
+    const given = day.exercises[i]
+    return given && given.exercise_id === item.exercise.id && given.notes && given.notes !== item.notes ? { ...item, notes: given.notes } : item
+  })
+  return { ...routine, exercises, ...(day.notes ? { notes: day.notes } : {}) }
+}
 function useTodayTraining() {
   const { data: routines, isLoading } = useRoutines()
   const { me } = useAuth()
@@ -207,7 +220,7 @@ function useTodayTraining() {
   const byWeek = coachPlan && coachWeeks > 1
   const planned = plannedId && !plannedDone
     ? fromProgram?.routine
-      ?? (prescribed && byWeek ? routineInWeek(prescribed, [{ days: [], changes: (planToday?.changes ?? []).map((c) => ({ ...c, scope: 'once' })) }], 1) : prescribed)
+      ?? (prescribed && byWeek ? withPlanNotes(routineInWeek(prescribed, [{ days: [], changes: (planToday?.changes ?? []).map((c) => ({ ...c, scope: 'once' })) }], 1), planToday?.routine) : prescribed)
       ?? null
     : null
   const next = planned ?? (routines ? nextRoutine(routines, recent) : null)

@@ -96,7 +96,8 @@ class MultiWeekProgramTests(APITestCase):
                    {k: v for k, v in c.items() if k not in ('routine_id', 'occurrence')} for c in week['changes']]} for week in saved['weeks']]}
         response = self.client.put(URL, old, format='json')
         self.assertEqual(response.status_code, 400)
-        self.assertIn('Update', str(response.data))
+        # In the person's language: Serbian, or English when none is set.
+        self.assertTrue(any(text in str(response.data) for text in ('Ažuriraj aplikaciju', 'Update the app')), response.data)
         self.assertEqual(TrainingProgram.objects.get().name, 'Uvezen')
         # A program without them stays editable by an older app, as before.
         self.client.put(URL, {**self.body(a, b), 'revision': saved['revision'], 'weeks': [

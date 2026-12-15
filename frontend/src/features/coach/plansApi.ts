@@ -49,6 +49,8 @@ export interface PlanSet {
 export interface PlanRoutine {
   id: string | null
   name: string
+  /** The week's words for this day (a deload, a circuit), when the program has them. */
+  notes?: string
   exercises: {
     exercise_id: string
     name: string

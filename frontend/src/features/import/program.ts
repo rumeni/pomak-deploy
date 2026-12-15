@@ -33,7 +33,8 @@ export type Difference =
 
 /** `left`: not saved (no exercise of the app chosen for it). */
 export interface PreviewExercise { name: string; read: ReadWorkout['exercises'][number]; notes: string[]; differences: Difference[]; left: boolean }
-export interface PreviewWorkout { slot: string; name: string; weekday: Weekday; notes: string[]; exercises: PreviewExercise[]; removed: string[]; own: boolean }
+/** `changedNotes`: its notes that the week before did not have ("4 kruga" after "3 kruga"). */
+export interface PreviewWorkout { slot: string; name: string; weekday: Weekday; notes: string[]; changedNotes: string[]; exercises: PreviewExercise[]; removed: string[]; own: boolean }
 export interface PreviewWeek { number: number; notes: string[]; repeats: number | null; workouts: PreviewWorkout[] }
 
 export interface BuiltProgram {
@@ -244,7 +245,7 @@ export function buildProgram(read: ReadProgram, options: BuildOptions): BuiltPro
       const before = previous.get(slot)
       const removed = before ? before.exercises.filter((e) => chosen(nameKey(e.name)) && !workout.exercises.some((x) => nameKey(x.name) === nameKey(e.name))).map((e) => e.name) : []
       shown.push({
-        slot, name: workout.name, weekday: 0, notes: workout.notes, own, removed,
+        slot, name: workout.name, weekday: 0, notes: workout.notes, own, removed, changedNotes: before ? workout.notes.filter((n) => !before.notes.includes(n)) : [],
         exercises: workout.exercises.map((e, i) => ({ name: e.name, read: e, notes: e.notes, differences: diff.get(i) ?? [], left: !chosen(nameKey(e.name)) })),
       })
       previous.set(slot, workout)

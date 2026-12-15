@@ -119,6 +119,8 @@ describe('a program written out week by week', () => {
     expect(legPress(5).differences).toEqual([{ field: 'reps', by: -4 }, { field: 'weight', by: 2.5 }])
     expect(built.preview[9].workouts[0].exercises[2].differences).toEqual([{ field: 'sets', by: 1 }, { field: 'reps', by: -2 }])
     expect(built.preview[10].workouts[0].exercises[1].differences).toEqual([{ field: 'note', text: 'Tempo 3-2-1-0' }])
+    // The abs: 3 rounds, then 4 from week 5.
+    expect([4, 5, 6].map((n) => built.preview[n - 1].workouts[0].changedNotes.map((t) => t.slice(-7)))).toEqual([[], ['4 kruga'], []])
   })
 
   it('the same exercise with its own progression in each workout and at each appearance', () => {

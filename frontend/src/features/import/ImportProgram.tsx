@@ -158,7 +158,7 @@ function WeekCard({ week, open, onToggle, isExercise, nameOf, unsure, onExercise
   units: { kg: string; toFailure: string; sets: string }
 }) {
   const { t } = useTranslation()
-  const changed = week.workouts.reduce((n, w) => n + w.exercises.filter((e) => !e.left && e.differences.length).length, 0)
+  const changed = week.workouts.reduce((n, w) => n + w.exercises.filter((e) => !e.left && e.differences.length).length + w.changedNotes.length, 0)
   const summary = week.repeats !== null ? t('importPlan.program.repeats', { of: week.repeats })
     : week.number === 1 ? t('importPlan.program.first')
       : !week.workouts.length ? t('importPlan.program.empty')
@@ -181,7 +181,9 @@ function WeekCard({ week, open, onToggle, isExercise, nameOf, unsure, onExercise
                 <span className="text-sm font-normal text-muted">{t(`mySchedule.dayAria.${workout.weekday as Weekday}`)}</span>
               </h3>
               {workout.own && <p className="text-sm font-medium text-accent">{t('importPlan.program.own')}</p>}
-              {workout.notes.map((note, n) => <p key={n} className="mt-1 text-sm text-muted [overflow-wrap:anywhere]">{note}</p>)}
+              {workout.notes.map((note, n) => (
+                <p key={n} className={`mt-1 text-sm [overflow-wrap:anywhere] ${workout.changedNotes.includes(note) ? 'rounded-lg bg-brand-soft px-2 py-1 font-medium text-ink' : 'text-muted'}`}>{note}</p>
+              ))}
               <ul className="mt-1">
                 {workout.exercises.filter((e) => isExercise(e.name)).map((e, j) => (
                   <li key={j}>
