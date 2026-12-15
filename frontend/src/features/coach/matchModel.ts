@@ -40,3 +40,13 @@ export function matchFilters(answers: MatchAnswers): { filters: Pick<DirectoryFi
     },
   }
 }
+
+/**
+ * Whether the list still shows what the answers asked for. Any manual change of the search,
+ * the way of training, the specialty, the order or the advanced filters ends the match.
+ */
+export function matchApplies(answers: MatchAnswers, filters: Pick<DirectoryFilters, 'mode' | 'specialty' | 'sort' | 'q'>, advanced: AdvancedFilters): boolean {
+  const expected = matchFilters(answers)
+  if (filters.q || filters.mode !== expected.filters.mode || filters.specialty !== expected.filters.specialty || filters.sort !== expected.filters.sort) return false
+  return (Object.keys(NO_ADVANCED) as (keyof AdvancedFilters)[]).every((key) => (advanced[key] ?? '') === (expected.advanced[key] ?? ''))
+}

@@ -264,6 +264,31 @@ describe('the coach list: simple filters and orders', () => {
   })
 })
 
+describe('help me choose: the whole flow', () => {
+  it('answers filter the list; changing a filter by hand ends the match', async () => {
+    await mount('/treneri?izbor=1')
+    const click = async (label: string) => {
+      const b = [...host.querySelectorAll('button')].find((x) => x.textContent === label || x.textContent?.startsWith(label))
+      if (!b) throw new Error(`no button ${label}`)
+      await act(async () => { b.click() })
+      await settle()
+    }
+    await click('coachSpace.specialty.weight_loss')
+    await click('coachSpace.match.mode_online')
+    await click('coachSpace.match.budgetMonthly(')
+    const last = server.gets.filter((g) => g.url === '/coach/directory/').at(-1)!.params as Record<string, unknown>
+    expect([last.mode, last.specialty, last.accepting, last.price_unit, last.service]).toEqual(['online', 'weight_loss', '1', 'monthly', 'online_coaching'])
+    expect(host.textContent).toContain('coachSpace.match.resultTitle')
+    const specialty = host.querySelector('select[aria-label="coachSpace.profile.specialties"]') as HTMLSelectElement
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(specialty, 'strength')
+      specialty.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await settle()
+    expect(host.textContent).not.toContain('coachSpace.match.resultTitle')
+  })
+})
+
 describe('the coach map: the visible area is the search', () => {
   it('opens around the user and shows the coaches in the visible area, with no radius to pick', async () => {
     vi.mocked(currentPoint).mockResolvedValue({ lat: 45.25541, lon: 19.84528, accuracy: 12 })

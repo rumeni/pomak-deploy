@@ -8,7 +8,7 @@ vi.mock('react-i18next', () => ({
 }))
 
 const { CoachMatchSheet } = await import('./CoachMatchSheet')
-const { matchFilters, NO_ANSWERS } = await import('./matchModel')
+const { matchApplies, matchFilters, NO_ANSWERS } = await import('./matchModel')
 
 describe('answers become the existing filters', () => {
   it('in person: nearest first, a price per session, only coaches taking clients', () => {
@@ -50,6 +50,26 @@ afterEach(() => {
   if (root) act(() => root!.unmount())
   root = null
   host.remove()
+})
+
+describe('the match ends with any manual change', () => {
+  const answers = { goal: 'weight_loss', mode: 'online', budget: 5000 } as const
+  const applied = () => { const m = matchFilters(answers); return { filters: { ...m.filters, q: '' }, advanced: m.advanced } }
+
+  it('holds while the filters are what the answers set', () => {
+    const { filters, advanced } = applied()
+    expect(matchApplies(answers, filters, advanced)).toBe(true)
+  })
+
+  it('a changed specialty, way of training, order, search or budget ends it', () => {
+    const { filters, advanced } = applied()
+    expect(matchApplies(answers, { ...filters, specialty: 'strength' }, advanced)).toBe(false)
+    expect(matchApplies(answers, { ...filters, mode: 'in_person' }, advanced)).toBe(false)
+    expect(matchApplies(answers, { ...filters, sort: 'rating' }, advanced)).toBe(false)
+    expect(matchApplies(answers, { ...filters, q: 'Ana' }, advanced)).toBe(false)
+    expect(matchApplies(answers, filters, { ...advanced, price_max: '' })).toBe(false)
+    expect(matchApplies(answers, filters, { ...advanced, accepting: '' })).toBe(false)
+  })
 })
 
 describe('the three questions', () => {

@@ -14,7 +14,7 @@ import { CoachCardView } from './CoachCardView'
 import { CompareLink, CompareToggle } from './ComparePage'
 import { CoachMatchSheet } from './CoachMatchSheet'
 import { writeCompared } from './compareModel'
-import { matchFilters, type MatchAnswers } from './matchModel'
+import { matchApplies, matchFilters, type MatchAnswers } from './matchModel'
 import { ShareProfileButton } from './ShareProfile'
 import { CoachDiscoveryMap, type DiscoveryPin, type MapFocus, type MapView } from './CoachDiscoveryMap'
 import { PrivateReviewSection, ReviewsSection } from './CoachReviews'
@@ -58,7 +58,7 @@ export function FindCoachPage() {
   const [sheetOpen, setSheetOpen] = useState(false)
   // "Pomozi mi da izaberem": opened from the Coach tab with ?izbor=1, or from the list.
   const [matchOpen, setMatchOpen] = useState(() => params.get('izbor') === '1')
-  const [matched, setMatched] = useState<MatchAnswers | null>(null)
+  const [answers, setMatched] = useState<MatchAnswers | null>(null)
   const [gps, setGps] = useState<LocationFix | null>(null)
   const [locating, setLocating] = useState(false)
   const locatingRef = useRef(false)
@@ -125,6 +125,8 @@ export function FindCoachPage() {
   }
   const advancedOn = activeCount(advanced)
   const filtered = !!(filters.mode || filters.specialty || filters.q || advancedOn)
+  // The match holds only while the filters are exactly what the answers set; any manual change ends it.
+  const matched = answers && matchApplies(answers, filters, advanced) ? answers : null
   const clearAll = () => { setFilters(NO_FILTERS); setAdvanced(NO_ADVANCED); setMatched(null) }
   const applyMatch = (answers: MatchAnswers) => {
     const next = matchFilters(answers)
