@@ -198,7 +198,7 @@ export function CoachMessages({ selfId, clientId, connectionId, workoutId, weekS
             {t(messages.isFetchingNextPage ? 'coach.loadingOlderMessages' : 'coach.loadOlderMessages')}
           </Button>
         )}
-        {messages.data && items.length === 0 && <p className="text-sm text-muted">{t('coach.noMessages')}</p>}
+        {messages.data && items.length === 0 && <p className="text-sm text-muted">{t(readOnly ? 'coach.noMessagesArchived' : 'coach.noMessages')}</p>}
         {items.map((message) => (
           <div key={message.id} className={`max-w-[90%] rounded-xl px-3 py-2 ${message.sender_id === selfId ? 'self-end bg-brand-soft' : 'self-start bg-surface'}`}>
             {message.workout && !workoutId && (
@@ -222,7 +222,7 @@ export function CoachMessages({ selfId, clientId, connectionId, workoutId, weekS
       {readOnly ? <p className="text-sm text-muted">{t('coachSpace.archiveReadOnly')}</p> : (
       <form className="flex flex-col gap-2" onSubmit={submit}>
         <label htmlFor="coach-message" className="text-sm font-medium">{t('coach.newMessage')}</label>
-        <textarea id="coach-message" value={text} onChange={(e) => setText(e.target.value)} maxLength={800} rows={3} className="w-full rounded-xl border border-line bg-card p-3 outline-none focus:border-brand" placeholder={t('coach.messagePlaceholder')} />
+        <textarea id="coach-message" value={text} onChange={(e) => setText(e.target.value)} maxLength={800} rows={3} className="w-full rounded-xl border border-line bg-card p-3 outline-none focus:border-brand" placeholder={t(clientId || connectionId ? 'coach.messagePlaceholderToClient' : 'coach.messagePlaceholderToCoach')} />
         {picture && (
           <div className="flex items-start gap-2">
             <img src={picture.preview} alt={t('coach.pictures.alt')} className="max-h-32 rounded-lg object-contain" />

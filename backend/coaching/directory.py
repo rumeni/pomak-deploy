@@ -615,6 +615,8 @@ class RequestCancelView(APIView):
         item.status = ConnectionRequest.Status.CANCELLED
         item.responded_at = timezone.now()
         item.save(update_fields=['status', 'responded_at', 'updated_at'])
+        notify(item.coach, title=display_name(request.user), body=_('Withdrew the request to train with you.'),
+               url='/trener', tag=f'request-{item.id}')
         return Response(request_summary(item))
 
 

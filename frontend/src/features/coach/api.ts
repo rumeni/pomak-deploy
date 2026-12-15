@@ -26,6 +26,8 @@ export interface Connection {
 export interface ClientRow extends Connection {
   last_workout_at: string | null
   workouts_7d: number
+  /** Monday to Sunday, as the client's own app counts this week (missing from older servers). */
+  workouts_week?: number
   open_tasks: number
   unread_messages?: number
 }
@@ -83,6 +85,8 @@ export interface CoachCard {
 
 export interface CoachProfile {
   id?: string
+  /** A push when a client finishes a workout. */
+  notify_client_workouts?: boolean
   photo?: string | null
   name: string
   years_experience: number | null

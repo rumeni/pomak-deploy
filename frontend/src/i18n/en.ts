@@ -712,6 +712,7 @@ export const en = {
     routinesInTraining: 'Assigned workouts also appear in the Training tab.',
     messages: 'Messages',
     noMessages: 'No messages yet. Send the first one.',
+    noMessagesArchived: 'There were no messages in this collaboration.',
     unread_one: '{{count}} unread message',
     unread_other: '{{count}} unread messages',
     pictures: {
@@ -722,7 +723,8 @@ export const en = {
     loadOlderMessages: 'Load older messages',
     loadingOlderMessages: 'Loading older messages…',
     newMessage: 'New message',
-    messagePlaceholder: 'Write a message to your coach or client…',
+    messagePlaceholderToClient: 'Write a message to your client…',
+    messagePlaceholderToCoach: 'Write a message to your coach…',
     sendMessage: 'Send message',
     notAllowed: 'This screen is for coaches only.',
     clientNotFound: 'Client not found or no active connection.',
@@ -1889,6 +1891,8 @@ export const en = {
     title: 'Notifications on this device',
     text: 'A new message, a plan change or an instruction from your coach. A notification only says who did what, never the message itself.',
     turnOn: 'Turn on notifications', turnOff: 'Turn off notifications',
+    clientWorkouts: 'When a client finishes a workout',
+    clientWorkoutsText: 'A notification for every finished workout of your clients.',
     denied: 'Notifications are blocked in the device or browser settings. Allow them there, then try again.',
   },
   profile: {

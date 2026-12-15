@@ -6,6 +6,7 @@ its own consent, the nutrition target only when the client let the coach guide n
 
 from django.db import IntegrityError, transaction
 from django.utils import timezone
+from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers, status
 from rest_framework.exceptions import NotFound, ValidationError
@@ -141,8 +142,12 @@ class WorkoutReviewedView(APIView):
             defaults={'event_at': workout.finished_at or workout.started_at,
                       'data': {'workout_id': str(workout.id), 'workout': workout.name}},
         )
+        first_time = task.status != CoachTask.Status.DONE
         task.status, task.resolved_at, task.snoozed_until, task.auto_resolved = CoachTask.Status.DONE, now, None, False
         task.save(update_fields=['status', 'resolved_at', 'snoozed_until', 'auto_resolved', 'updated_at'])
+        if first_time:
+            notify(connection.client, title=display_name(request.user), tag=f'reviewed-{workout.id}',
+                   url=f'/trening/istorija/{workout.id}', body=format_lazy(_('Looked at your workout {name}.'), name=workout.name))
         return Response({'reviewed_at': now})
 
 
@@ -236,6 +241,8 @@ class ClientNutritionTargetView(APIView):
                 NutritionTarget.objects.update_or_create(owner=connection.client, valid_from=data['valid_from'], defaults=values)
         except IntegrityError:
             NutritionTarget.objects.filter(owner=connection.client, valid_from=data['valid_from']).update(**values)
+        notify(connection.client, title=display_name(request.user), url='/ishrana', tag=f'target-{connection.id}',
+               body=format_lazy(_('Set your daily target: {kcal} kcal.'), kcal=data['kcal']))
         return Response({'allowed': True, 'can_set': True, **client_targets(connection), 'access': access_facts(connection)},
                         status=status.HTTP_201_CREATED)
 
@@ -304,6 +311,7 @@ class ClientMealPlanView(APIView):
                          grams=item['grams'], portion_name=item['portion_name'])
             for i, item in enumerate(serializer.validated_data['items'])
         ])
+        notify(connection.client, title='POMAK', body=_('Your coach added a meal plan!'), url='/ishrana/plan', tag=f'nutrition-{connection.pk}')
         return Response({'allowed': True, **meal_plan(connection, request), 'access': access_facts(connection)})
 
 

@@ -162,7 +162,7 @@ function ClientItem({ row, selected }: { row: ClientRow; selected: boolean }) {
         <span className="min-w-0 flex-1">
           <span className="block truncate font-semibold">{row.client.name}</span>
           <span className="block text-xs text-muted">
-            {row.status === 'paused' ? t('coachSpace.clients.pausedStatus') : `${lastText} · ${t('coachSpace.clients.thisWeek', { count: row.workouts_7d })}`}
+            {row.status === 'paused' ? t('coachSpace.clients.pausedStatus') : `${lastText} · ${t('coachSpace.clients.thisWeek', { count: row.workouts_week ?? row.workouts_7d })}`}
           </span>
         </span>
         {!!row.unread_messages && (

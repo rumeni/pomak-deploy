@@ -225,6 +225,8 @@ class CoachProfile(TimeStampedModel):
     # Only with "limited": how many places are left (optional).
     open_spots = models.PositiveSmallIntegerField(null=True, blank=True)
     availability_note = models.CharField(max_length=140, blank=True, default='', db_default='')
+    # A push when a client finishes a workout; a coach with many clients may turn it off.
+    notify_client_workouts = models.BooleanField(default=True, db_default=True)
 
     class Meta:
         constraints = [
