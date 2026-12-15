@@ -8,7 +8,7 @@ import type { CoachResults } from './resultsApi'
 
 const state = vi.hoisted(() => ({
   profile: { sex: 'female', height_cm: '168.0' } as Record<string, unknown>,
-  weights: [{ value: '72.0', measured_on: '2026-12-10' }] as { value: string }[],
+  weights: [{ value: '72.0' }] as { value: string }[],
 }))
 vi.mock('../../lib/auth', () => ({ useAuth: () => ({ me: { id: 'u1', profile: state.profile } }) }))
 vi.mock('../progress/api', () => ({ useMeasurements: () => ({ data: state.weights }) }))
