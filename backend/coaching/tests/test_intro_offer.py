@@ -38,6 +38,17 @@ class IntroOfferTests(ServiceTestCase):
         cleared = self.client.put(f'/api/coach/services/{sid}/', service(intro_offer=''), format='json')
         self.assertEqual((cleared.data['intro_offer'], CoachService.objects.get(pk=sid).intro_offer), ('', ''))
 
+    def test_an_offer_that_ran_out_does_not_block_other_edits(self):
+        sid = self.add(intro_offer='Prvi mesec −20%', intro_offer_until=self.today(5)).data['id']
+        CoachService.objects.filter(pk=sid).update(intro_offer_until=timezone.localdate() - datetime.timedelta(days=3))
+        past = self.today(-3)
+        hidden = self.client.put(f'/api/coach/services/{sid}/', service(visible=False, intro_offer='Prvi mesec −20%', intro_offer_until=past), format='json')
+        self.assertEqual(hidden.status_code, 200, hidden.data)
+        self.assertFalse(CoachService.objects.get(pk=sid).visible)
+        # A different past date is still refused.
+        moved = self.client.put(f'/api/coach/services/{sid}/', service(intro_offer='Prvi mesec −20%', intro_offer_until=self.today(-10)), format='json')
+        self.assertEqual(moved.status_code, 400)
+
     def test_athletes_see_an_offer_only_while_it_runs(self):
         running = self.add(intro_offer='Prvi mesec −20%', intro_offer_until=self.today(0)).data['id']
         self.add(name='Paket', intro_offer='Stara ponuda')

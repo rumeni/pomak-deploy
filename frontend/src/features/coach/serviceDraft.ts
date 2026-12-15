@@ -59,8 +59,8 @@ export function draftToInput(d: Draft): { input: ServiceInput } | { error: strin
     return { error: 'coachSpace.pricing.errors.sessions' }
   }
   const offer = d.intro_offer.trim()
+  // No text, no offer: a date left from before is dropped (the field is hidden then).
   if (offer.length > 60) return { error: 'coachSpace.pricing.errors.introOffer' }
-  if (d.intro_offer_until && !offer) return { error: 'coachSpace.pricing.errors.introOffer' }
   return {
     input: {
       category: d.category, name: d.name.trim(), description: d.description.trim(), price_type: d.price_type, price,

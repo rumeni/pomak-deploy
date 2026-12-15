@@ -46,7 +46,9 @@ describe('the service form', () => {
     const none = draftToInput({ ...base, intro_offer: '   ', intro_offer_until: '' })
     expect('input' in none && [none.input.intro_offer, none.input.intro_offer_until]).toEqual(['', null])
     expect(draftToInput({ ...base, intro_offer: 'x'.repeat(61) })).toEqual({ error: 'coachSpace.pricing.errors.introOffer' })
-    expect(draftToInput({ ...base, intro_offer: '', intro_offer_until: '2027-01-31' })).toEqual({ error: 'coachSpace.pricing.errors.introOffer' })
+    // Clearing the text of a dated offer removes the offer (the hidden date goes with it).
+    const cleared = draftToInput({ ...base, intro_offer: '', intro_offer_until: '2027-01-31' })
+    expect('input' in cleared && [cleared.input.intro_offer, cleared.input.intro_offer_until]).toEqual(['', null])
   })
 
   it('an existing offer comes back into the form', () => {

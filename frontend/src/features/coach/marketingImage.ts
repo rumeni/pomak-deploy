@@ -154,6 +154,12 @@ export async function renderMarketing(kind: MarketingKind, data: MarketingData):
   ctx.textAlign = 'right'
   ctx.fillText(data.headline.toUpperCase(), width - pad, 120 * u)
 
+  // The QR code and its caption get their place first: a printed poster is useless without them.
+  const caption = Math.round(36 * u)
+  const bottom = height - 80 * u
+  const minQr = 300 * u
+  const limit = bottom - caption * 1.6 - minQr - 40 * u  // content above must end here
+
   let y = 200 * u
   const photo = (kind === 'story' ? 190 : 150) * u
   await drawPhoto(ctx, data, center, y + photo, photo, theme.accent)
@@ -170,34 +176,52 @@ export async function renderMarketing(kind: MarketingKind, data: MarketingData):
   }
   ;(ctx as CanvasRenderingContext2D & { fontStretch?: string }).fontStretch = 'normal'
 
+  // What follows is fitted into the room left: price first, then rating, then the info lines.
   const small = Math.round(38 * u)
+  const lineH = small * 1.35
   ctx.font = `600 ${small}px ${FAMILY}`
+  let info = [data.specialties.join(' · '), data.place].filter(Boolean)
+    .flatMap((line) => wrapLines((t) => ctx.measureText(t).width, line, inner, 2))
+  let rating = data.rating
+  let priceLabel = data.price ? data.priceLabel : null
+  let offer = data.offer
+  // The price box: lines 64 apart from 70 down, and 50 below the last one; 20 above the box.
+  const boxLines = () => [priceLabel, data.price, offer].filter(Boolean).length
+  const boxHeight = () => (boxLines() ? 20 * u + (70 + 64 * (boxLines() - 1) + 50) * u : 0)
+  const needed = () => 10 * u + info.length * lineH + (rating ? 70 * u : 0) + boxHeight()
+  while (y + needed() > limit) {
+    if (info.length > 1) info = info.slice(0, -1)
+    else if (rating) rating = null
+    else if (priceLabel) priceLabel = null
+    else if (info.length) info = []
+    else if (offer && data.price) offer = null
+    else break
+  }
+
   ctx.fillStyle = theme.muted
   y += 10 * u
-  for (const line of [data.specialties.join(' · '), data.place].filter(Boolean)) {
-    for (const part of wrapLines((t) => ctx.measureText(t).width, line, inner, 2)) {
-      ctx.fillText(part, center, y)
-      y += small * 1.35
-    }
+  for (const part of info) {
+    ctx.fillText(part, center, y)
+    y += lineH
   }
-  if (data.rating) {
+  if (rating) {
     ctx.fillStyle = theme.accent
     ctx.font = `800 ${Math.round(42 * u)}px ${FAMILY}`
-    ctx.fillText(`★ ${data.rating}`, center, y + 10 * u)
+    ctx.fillText(`★ ${rating}`, center, y + 10 * u)
     y += 70 * u
   }
 
-  if (data.price || data.offer) {
+  if (data.price || offer) {
     y += 20 * u
-    const boxH = (data.price && data.offer ? 230 : 170) * u
+    const boxH = boxHeight() - 20 * u
     ctx.fillStyle = theme.panel
     roundRect(ctx, pad, y, inner, boxH, 36 * u)
     ctx.fill()
     let by = y + 70 * u
-    if (data.priceLabel && data.price) {
+    if (priceLabel) {
       ctx.fillStyle = theme.muted
       ctx.font = `600 ${Math.round(32 * u)}px ${FAMILY}`
-      ctx.fillText(wrapLines((t) => ctx.measureText(t).width, data.priceLabel, inner - 60 * u, 1)[0] ?? '', center, by)
+      ctx.fillText(wrapLines((t) => ctx.measureText(t).width, priceLabel, inner - 60 * u, 1)[0] ?? '', center, by)
       by += 64 * u
     }
     if (data.price) {
@@ -206,19 +230,17 @@ export async function renderMarketing(kind: MarketingKind, data: MarketingData):
       ctx.fillText(wrapLines((t) => ctx.measureText(t).width, data.price, inner - 60 * u, 1)[0] ?? '', center, by)
       by += 64 * u
     }
-    if (data.offer) {
+    if (offer) {
       ctx.fillStyle = theme.accent
       ctx.font = `800 ${Math.round(40 * u)}px ${FAMILY}`
-      ctx.fillText(wrapLines((t) => ctx.measureText(t).width, data.offer, inner - 60 * u, 1)[0] ?? '', center, data.price ? by : y + 100 * u)
+      ctx.fillText(wrapLines((t) => ctx.measureText(t).width, offer, inner - 60 * u, 1)[0] ?? '', center, by)
     }
     y += boxH
   }
 
   // The QR code and its caption sit in the middle of what is left, as large as fits (within limits).
-  const caption = Math.round(36 * u)
-  const bottom = height - 80 * u
-  const room = bottom - y - caption * 1.6 - 60 * u
-  const qr = Math.max(260 * u, Math.min(500 * u, room))
+  const room = bottom - y - caption * 1.6 - 40 * u
+  const qr = Math.max(minQr, Math.min(500 * u, room))
   const qrY = y + 40 * u + Math.max(0, (room - qr) / 2)
   drawQr(ctx, await qrModules(data.url), center - qr / 2, qrY, qr)
   ctx.fillStyle = theme.text

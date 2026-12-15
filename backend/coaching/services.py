@@ -135,7 +135,9 @@ class ServiceSerializer(serializers.Serializer):
             today = timezone.localdate()
             if not attrs.get('intro_offer'):
                 errors['intro_offer'] = _('Describe the offer.')
-            elif until < today:
+            elif until < today and until != self.context.get('saved_until'):
+                # An offer that has simply run out must not block other edits of the service
+                # (e.g. hiding it); only a newly chosen past date is refused.
                 errors['intro_offer_until'] = _('This date has passed.')
             elif until > today + timedelta(days=CoachService.INTRO_MAX_DAYS):
                 errors['intro_offer_until'] = _('An offer can run for at most a year.')
@@ -213,7 +215,8 @@ class CoachServiceView(APIView):
 
     def put(self, request, pk):
         coach_only(request)
-        serializer = ServiceSerializer(data=require_object_body(request))
+        saved_until = CoachService.objects.filter(pk=pk, coach=request.user).values_list('intro_offer_until', flat=True).first()
+        serializer = ServiceSerializer(data=require_object_body(request), context={'saved_until': saved_until})
         serializer.is_valid(raise_exception=True)
         with transaction.atomic():
             lock_coach_list(request.user)
