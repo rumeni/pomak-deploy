@@ -193,7 +193,7 @@ function RecordsCard() {
             <Link to={`/napredak/vezba/${lift.exercise_id}`} className="flex min-h-12 items-center justify-between gap-3 py-2 active:bg-brand-soft">
               <span className="min-w-0 truncate font-medium">{lift.exercise}</span>
               <span className="shrink-0 text-right tabular-nums">
-                <span className="font-semibold">{formatDecimal(Number(lift.weight_kg))} kg × {lift.reps}</span>
+                <span className="font-semibold">{formatDecimal(Number(lift.weight_kg))} kg{lift.per_side ? ` ${t('stats.perSide')}` : ''} × {lift.reps}</span>
                 <span className="block text-xs text-muted">{formatShortDate(lift.date)}</span>
               </span>
             </Link>

@@ -67,10 +67,12 @@ describe('the progress overview', () => {
     stats.lifts = [
       { exercise_id: 'sq', exercise: 'Čučanj', weight_kg: '100.00', reps: 5, date: '2026-12-12', personal_best: true },
       { exercise_id: 'bp', exercise: 'Potisak', weight_kg: '70.00', reps: 5, date: '2026-12-10', personal_best: false },
+      { exercise_id: 'db', exercise: 'Kosi potisak bučicama', weight_kg: '24.00', reps: 8, date: '2026-12-11', personal_best: true, per_side: true },
     ]
     const html = renderToStaticMarkup(<MemoryRouter><ProgressPage /></MemoryRouter>)
     expect(html).toContain('Čučanj')
-    expect(html).not.toContain('Potisak')
+    expect(html).not.toContain('>Potisak<')
+    expect(html).toMatch(/24 kg stats\.perSide/)
     for (const to of ['/napredak/nedelja', '/napredak/statistika', '/napredak/vezbe', '/napredak/ciljevi', '/napredak/merenja']) expect(html).toContain(`href="${to}"`)
     expect(html).not.toContain('goals-list')
   })

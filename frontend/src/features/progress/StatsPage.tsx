@@ -1,9 +1,8 @@
 import { useContext, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-
-import { useBackTo } from '../../lib/backNavigation'
 import { Link } from 'react-router-dom'
 
+import { useBackTo } from '../../lib/backNavigation'
 import { BarChart } from '../../components/BarChart'
 import { LineChart } from '../../components/LineChart'
 import { Card, LoadingScreen, ScreenHeader } from '../../components/ui'
