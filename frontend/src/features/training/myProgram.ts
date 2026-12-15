@@ -208,18 +208,28 @@ export function addWeek(program: MyProgram, copy: boolean, today: string): MyPro
 }
 
 /** Later weeks move up; the week that becomes the first is the starting plan, without changes. */
+/**
+ * Without the changes and notes of a workout that is no longer on any day of the program: taking a
+ * workout off its last day takes its week-by-week numbers and words with it.
+ */
+export function withoutOrphans(program: MyProgram): MyProgram {
+  const onDays = new Set(program.weeks.flatMap((w) => w.days.map((d) => d.routine_id)))
+  const kept = <T extends { routine_id?: string | null }>(items: T[]) => items.filter((item) => !item.routine_id || onDays.has(item.routine_id))
+  return { ...program, weeks: program.weeks.map((w) => ({ ...w, changes: kept(w.changes), ...(w.notes ? { notes: kept(w.notes) } : {}) })) }
+}
+
 export function removeWeek(program: MyProgram, week: number): MyProgram {
   const weeks = program.weeks.filter((_w, i) => i !== week - 1)
-  return { ...program, weeks: weeks.map((w, i) => (i === 0 ? { ...w, changes: [] } : w)) }
+  return withoutOrphans({ ...program, weeks: weeks.map((w, i) => (i === 0 ? { ...w, changes: [] } : w)) })
 }
 
 /** Puts a routine on a day (null: a rest day). */
 export function setDay(program: MyProgram, week: number, weekday: Weekday, routineId: string | null): MyProgram {
-  return replaceWeek(program, week, (w) => ({
+  return withoutOrphans(replaceWeek(program, week, (w) => ({
     ...w,
     days: [...w.days.filter((d) => d.weekday !== weekday), ...(routineId ? [{ weekday, routine_id: routineId }] : [])]
       .sort((a, b) => a.weekday - b.weekday),
-  }))
+  })))
 }
 
 /** Adds a change to a week, or replaces (`index`) or removes (`change` null) one. */

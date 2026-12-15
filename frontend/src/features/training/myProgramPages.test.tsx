@@ -208,6 +208,18 @@ describe('changes', () => {
     expect(server.program?.weeks[1].notes).toHaveLength(2)
   })
 
+  it('a change of every exercise of one workout keeps its workout when it is edited', async () => {
+    const days = [{ weekday: 0 as const, routine_id: 'upper' }]
+    server.program = {
+      name: 'Uvezen', starts_on: '2026-12-14', revision: 'r0',
+      weeks: [{ days, changes: [], notes: [] }, { days, changes: [{ exercise_id: null, routine_id: 'upper', occurrence: null, scope: 'once', reps: 2, weight_kg: '0.00', sets: 0, seconds: 0, rpe: '0.0' }], notes: [] }],
+    }
+    await open('/trening/program/nedelja/2')
+    await tap('Sve vežbe: +2 pon. (samo ove nedelje) · samo u treningu „Upper“')
+    await tap('Sačuvaj')
+    expect(server.program?.weeks[1].changes).toEqual([expect.objectContaining({ exercise_id: null, routine_id: 'upper', reps: 2 })])
+  })
+
   it('editing offers the progression first, and can take the workout off the day', async () => {
     await open('/trening/program/nedelja/3/0')
     expect(host.textContent).toContain('3 × 12 · 50 kg')

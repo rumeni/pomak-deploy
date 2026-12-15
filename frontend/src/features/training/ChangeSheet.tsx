@@ -35,7 +35,7 @@ export function ChangeSheet({ program, week, routines, index, saving, error, onS
   const elsewhere = target !== ALL && !chosen ? routines.flatMap((r) => r.exercises).find((e) => e.exercise.id === target)?.exercise : undefined
   const all = target === ALL
   // A change for one workout (and one appearance in it) stays there while it is about the same exercise.
-  const scoped = initial?.routine_id && target === initial.exercise_id ? { routine_id: initial.routine_id, occurrence: initial.occurrence ?? null } : null
+  const scoped = initial?.routine_id && (all ? null : target) === initial.exercise_id ? { routine_id: initial.routine_id, occurrence: initial.occurrence ?? null } : null
   const scopedRoutine = scoped ? routines.find((r) => r.id === scoped.routine_id) : undefined
   const uses = (field: 'reps' | 'weight' | 'seconds') => {
     const list = all ? exercises : chosen ? [chosen] : []
@@ -62,9 +62,10 @@ export function ChangeSheet({ program, week, routines, index, saving, error, onS
   const units = { kg: t('myProgram.unitKg') }
   const without = setChange(program, week, null, index)
   const next = change && !empty ? setChange(program, week, change, index) : without
-  const at = scopedRoutine ? placesIn(scopedRoutine).findIndex((place, i) => scopedRoutine.exercises[i].exercise.id === target && (!scoped!.occurrence || place.occurrence === scoped!.occurrence)) : -1
-  const preview = scopedRoutine && at >= 0
-    ? [{ id: target, name: scopedRoutine.exercises[at].exercise.name, before: describeSets(routineInWeek(scopedRoutine, without.weeks, week).exercises[at], units), after: describeSets(routineInWeek(scopedRoutine, next.weeks, week).exercises[at], units) }]
+  // In that workout: the exercise at its appearance, or its first three for a change of every exercise.
+  const at = scopedRoutine ? placesIn(scopedRoutine).flatMap((place, i) => (all || (scopedRoutine.exercises[i].exercise.id === target && (!scoped!.occurrence || place.occurrence === scoped!.occurrence)) ? [i] : [])).slice(0, all ? 3 : 1) : []
+  const preview = scopedRoutine && at.length
+    ? at.map((i) => ({ id: `${i}`, name: scopedRoutine.exercises[i].exercise.name, before: describeSets(routineInWeek(scopedRoutine, without.weeks, week).exercises[i], units), after: describeSets(routineInWeek(scopedRoutine, next.weeks, week).exercises[i], units) }))
     : (all ? exercises.slice(0, 3) : chosen ? [chosen] : []).map((item) => {
       const describe = (p: MyProgram) => describeSets(routineInWeek({ exercises: [item] } as Routine, p.weeks, week).exercises[0], units)
       return { id: item.exercise.id, name: item.exercise.name, before: describe(without), after: describe(next) }

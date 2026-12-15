@@ -209,6 +209,22 @@ describe('changes and notes for one workout or one appearance', () => {
     const three = routineInWeek(a, [...weeks, { days: [], changes: [] }], 3)
     expect([three.notes, three.exercises[2].sets[0].reps_min, three.exercises[2].notes]).toEqual(['', 10, ''])
   })
+  it('taking a workout off its last day takes its changes and notes along; the others stay', () => {
+    const program: MyProgram = {
+      name: 'P', starts_on: '2026-12-14',
+      weeks: [{ days: [{ weekday: 0, routine_id: 'a' }, { weekday: 2, routine_id: 'b' }], changes: [] }, {
+        days: [{ weekday: 0, routine_id: 'a' }, { weekday: 2, routine_id: 'b' }],
+        changes: [change({ routine_id: 'a', scope: 'once', reps: 2 }), change({ routine_id: 'b', scope: 'once', reps: 2 }), change({ scope: 'once', reps: 1 })],
+        notes: [{ routine_id: 'b', exercise_id: null, occurrence: null, text: 'B' }, { routine_id: null, exercise_id: null, occurrence: null, text: 'Deload' }],
+      }],
+    }
+    // Still on week 2's Wednesday: nothing goes.
+    expect(setDay(program, 1, 2, null).weeks[1].changes).toHaveLength(3)
+    const gone = setDay(setDay(program, 1, 2, null), 2, 2, null)
+    expect(gone.weeks[1].changes.map((c) => c.routine_id ?? null)).toEqual(['a', null])
+    expect(gone.weeks[1].notes!.map((n) => n.text)).toEqual(['Deload'])
+  })
+
   it('a change of every exercise of one workout leaves the other workouts as they are', () => {
     const only: MyProgram['weeks'] = [{ days: [], changes: [] }, { days: [], changes: [change({ exercise_id: null, routine_id: 'a', scope: 'once', reps: 2 })] }]
     expect(routineInWeek(a, only, 2).exercises.map((e) => e.sets[0].reps_min)).toEqual([12, 12, 12])
