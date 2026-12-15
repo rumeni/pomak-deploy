@@ -7,7 +7,7 @@ import { ProgramsSetting } from '../training/ProgramsSetting'
 import { Button, Card, FormError, ScreenHeader } from '../../components/ui'
 import { api, errorMessage } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
-import { PushSetting } from './PushSetting'
+import { ClientWorkoutsSetting, PushSetting } from './PushSetting'
 import { toISODate } from '../../lib/format'
 import { saveFile } from '../../lib/saveFile'
 import { ExactAlarmSetting } from '../workout/ExactAlarmSetting'
@@ -70,6 +70,7 @@ export function ProfilePage() {
         <ProgramsSetting />
         <ExactAlarmSetting />
         <PushSetting />
+        {me?.profile.is_coach && <ClientWorkoutsSetting />}
 
         <h2 className="mt-2 text-sm font-semibold uppercase tracking-wide text-muted">{t('profile.yourData')}</h2>
         <Card className="flex flex-col gap-2">

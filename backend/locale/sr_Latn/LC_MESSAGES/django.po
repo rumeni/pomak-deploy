@@ -1338,6 +1338,42 @@ msgstr "Trener je dodao plan ishrane!"
 msgid "Your coach decides your meal plan. Ask your coach if you want it changed."
 msgstr "Plan ishrane određuje tvoj trener. Ako želiš promene, dogovori se sa trenerom."
 
+msgid "Ended the collaboration. You can still read your conversation."
+msgstr "Saradnja je završena. Razgovor i dalje možeš da pročitaš."
+
+msgid "body measurements"
+msgstr "merenja"
+
+msgid "nutrition diary"
+msgstr "ishranu"
+
+msgid "readiness answers"
+msgstr "odgovore „Kako si danas?“"
+
+msgid "Now shares: {items}."
+msgstr "Sada deli: {items}."
+
+msgid "No longer shares: {items}."
+msgstr "Više ne deli: {items}."
+
+msgid "You can now set the nutrition plan and target."
+msgstr "Sada možeš da postavljaš plan ishrane i cilj."
+
+msgid "You can no longer set the nutrition plan and target."
+msgstr "Više ne možeš da postavljaš plan ishrane i cilj."
+
+msgid "Looked at your workout {name}."
+msgstr "Tvoj trening {name} je pregledan."
+
+msgid "Set your daily target: {kcal} kcal."
+msgstr "Novi dnevni cilj: {kcal} kcal."
+
+msgid "Withdrew the request to train with you."
+msgstr "Zahtev za saradnju je povučen."
+
+msgid "Finished the workout {name}."
+msgstr "Završen trening: {name}."
+
 msgid "Profile views"
 msgstr "Pregledi profila"
 

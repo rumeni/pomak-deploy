@@ -48,6 +48,12 @@ def valid_workouts(user):
     return WorkoutSession.objects.filter(owner=user).filter(Exists(has_sets))
 
 
+def valid_workouts_of(owner_ids):
+    """The same finished workouts with sets, for several people at once (a coach's clients)."""
+    has_sets = SetLog.objects.filter(session_exercise__session=OuterRef('pk'))
+    return WorkoutSession.objects.filter(owner_id__in=owner_ids).filter(Exists(has_sets))
+
+
 def workout_days(user, first_day: datetime.date, last_day: datetime.date | None = None) -> list[tuple[str, datetime.date]]:
     # A day of margin: a workout late on the day before in UTC can be local on first_day.
     since = datetime.datetime.combine(max(first_day, datetime.date.min + datetime.timedelta(days=1)) - datetime.timedelta(days=1), datetime.time.min, tzinfo=datetime.UTC)

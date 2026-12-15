@@ -203,7 +203,10 @@ class WorkoutSessionViewSet(
         return Response(self.get_serializer(sessions, many=True).data)
 
     def perform_create(self, serializer):
-        serializer.save(owner=self.request.user)
+        session = serializer.save(owner=self.request.user)
+        from coaching.views import notify_coach_of_workout
+
+        notify_coach_of_workout(session)
 
     @action(detail=False, methods=['get'])
     def previous(self, request):

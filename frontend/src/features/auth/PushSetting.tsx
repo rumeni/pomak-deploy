@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Button, Card, FormError } from '../../components/ui'
 import { api, errorMessage } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
+import { useCoachProfile, useSaveCoachProfile } from '../coach/api'
 import { disablePush, enablePush, PushAborted, pushStatus, pushSupported, type PushConfig, type PushStatus } from '../../lib/push'
 
 /** Notifications on this device: new messages, plan changes, the coach's instructions. */
@@ -55,6 +56,28 @@ export function PushSetting() {
           {busy ? t('common.saving') : state === 'on' ? t('push.turnOff') : t('push.turnOn')}
         </Button>
       )}
+    </Card>
+  )
+}
+
+/** A coach: hear when a client finishes a workout (on by default; one with many clients may turn it off). */
+export function ClientWorkoutsSetting() {
+  const { t } = useTranslation()
+  const profile = useCoachProfile()
+  const save = useSaveCoachProfile()
+  if (!profile.data) return null
+  const on = profile.data.notify_client_workouts !== false
+  return (
+    <Card className="flex flex-col gap-2">
+      <label className="flex min-h-11 items-center justify-between gap-3">
+        <span>
+          <span className="block font-medium">{t('push.clientWorkouts')}</span>
+          <span className="block text-sm text-muted">{t('push.clientWorkoutsText')}</span>
+        </span>
+        <input type="checkbox" className="size-6 shrink-0 accent-[var(--color-accent)]" checked={on} disabled={save.isPending}
+          onChange={() => save.mutate({ notify_client_workouts: !on })} />
+      </label>
+      <FormError message={save.error ? errorMessage(save.error) : null} />
     </Card>
   )
 }

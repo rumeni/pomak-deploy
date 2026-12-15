@@ -6,6 +6,7 @@ and the coach loses access to the client's data. Response fields of the first ve
 so older Android builds keep working.
 """
 
+from collections import Counter
 from datetime import timedelta
 from uuid import UUID
 
@@ -15,6 +16,7 @@ from django.http import HttpResponse
 from django.db.models import Count, Max, Q, Sum
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
+from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers, status
 from rest_framework.exceptions import APIException, NotFound, PermissionDenied, ValidationError
@@ -25,6 +27,7 @@ from rest_framework.views import APIView
 from accounts.models import User
 from nutrition.models import MealEntry
 from progress.models import Goal, Measurement
+from progress.streak import FALLBACK_ZONE, local_day, monday_of, valid_workouts_of
 from training.models import WorkoutSession
 from training.readiness import readiness_answers, readiness_score
 from core.views import require_object_body
@@ -175,6 +178,44 @@ def photo_version(user):
     if cached is not _UNSET:
         return cached
     return CoachPhoto.objects.filter(user=user).values_list('updated_at', flat=True).first()
+
+
+SHARED_ITEMS = {
+    'share_measurements': _('body measurements'),
+    'share_nutrition': _('nutrition diary'),
+    'share_readiness': _('readiness answers'),
+}
+
+
+def sharing_change_text(changed):
+    """"Now shares: body measurements. No longer shares: nutrition diary." in the reader's language."""
+    def listed(keys):
+        return format_lazy(', '.join('{}' for _key in keys), *(SHARED_ITEMS[k] for k in keys))
+    parts = []
+    started = [k for k in SHARED_ITEMS if changed.get(k) is True]
+    stopped = [k for k in SHARED_ITEMS if changed.get(k) is False]
+    if started:
+        parts.append(format_lazy(_('Now shares: {items}.'), items=listed(started)))
+    if stopped:
+        parts.append(format_lazy(_('No longer shares: {items}.'), items=listed(stopped)))
+    if changed.get('coach_sets_nutrition') is True:
+        parts.append(_('You can now set the nutrition plan and target.'))
+    elif changed.get('coach_sets_nutrition') is False:
+        parts.append(_('You can no longer set the nutrition plan and target.'))
+    return format_lazy(' '.join('{}' for _part in parts), *parts)
+
+
+def notify_coach_of_workout(session):
+    """A client finished a workout: his coach hears of it, unless he turned that off."""
+    connection = CoachConnection.objects.filter(client_id=session.owner_id, ended_at__isnull=True) \
+        .select_related('coach__coach_profile', 'client__profile').first()
+    if connection is None or not session.exercises.filter(sets__isnull=False).exists():
+        return
+    profile = getattr(connection.coach, 'coach_profile', None)
+    if profile is not None and not profile.notify_client_workouts:
+        return
+    notify(connection.coach, title=display_name(connection.client), url=f'/trener/klijenti/{connection.client_id}',
+           body=format_lazy(_('Finished the workout {name}.'), name=session.name), tag=f'workout-{session.id}')
 
 
 def notify_message(connection, sender, message):
@@ -340,6 +381,7 @@ class CoachProfileSerializer(serializers.ModelSerializer):
             'years_experience', 'specialties', 'qualifications', 'bio', 'work_mode',
             'gym_name', 'city', 'address', 'public_latitude', 'public_longitude',
             'listed', 'accepting_clients', 'availability', 'open_spots', 'availability_note', 'completed_at', 'complete',
+            'notify_client_workouts',
         ]
         read_only_fields = ['completed_at']
 
@@ -427,6 +469,13 @@ def coach_client_rows(connections, now, unread=None):
         WorkoutSession.objects.filter(owner_id__in=client_ids, started_at__gte=now - timedelta(days=7))
         .values('owner_id').annotate(n=Count('id')).values_list('owner_id', 'n')
     )
+    # The client's own week (Monday to Sunday, finished workouts with sets), the number his app shows.
+    monday = monday_of(timezone.localdate(now, FALLBACK_ZONE))
+    calendar_week = Counter(
+        owner for owner, started, offset in valid_workouts_of(client_ids).filter(started_at__gte=now - timedelta(days=8))
+        .values_list('owner_id', 'started_at', 'utc_offset_minutes')
+        if local_day(started, offset) >= monday
+    )
     open_tasks = dict(
         CoachTask.objects.filter(connection__in=connections, status=CoachTask.Status.OPEN)
         .filter(Q(snoozed_until__isnull=True) | Q(snoozed_until__lte=now))
@@ -437,6 +486,7 @@ def coach_client_rows(connections, now, unread=None):
             **connection_summary(c),
             'last_workout_at': last.get(c.client_id),
             'workouts_7d': week.get(c.client_id, 0),
+            'workouts_week': calendar_week.get(c.client_id, 0),
             'open_tasks': open_tasks.get(c.id, 0),
             'unread_messages': unread.get(c.id, 0),
         }
@@ -554,6 +604,11 @@ def end_connection(connection, ended_by):
     connection.ended_by = ended_by
     connection.access_version += 1
     connection.save(update_fields=['ended_at', 'ended_by', 'access_version', 'updated_at'])
+    # The other side learns it at once, from whom, and that the conversation stays.
+    by_coach = ended_by == CoachConnection.EndedBy.COACH
+    sender, recipient = (connection.coach, connection.client) if by_coach else (connection.client, connection.coach)
+    notify(recipient, title=display_name(sender), body=_('Ended the collaboration. You can still read your conversation.'),
+           url='/trener' if by_coach else '/trener/klijenti', tag=f'ended-{connection.id}')
     # Tasks are about the client's current data, which the coach may no longer see.
     connection.tasks.all().delete()
     # Sessions not yet held are cancelled; past ones stay in both calendars.
@@ -577,6 +632,9 @@ class ConnectionView(APIView):
         if changed:
             connection.access_version += 1
             connection.save(update_fields=[*changed.keys(), 'access_version', 'updated_at'])
+            # So the coach knows why some of the client's data appeared or went away.
+            notify(connection.coach, title=display_name(request.user), body=sharing_change_text(changed),
+                   url=f'/trener/klijenti/{request.user.pk}', tag=f'sharing-{connection.id}')
         if not connection.share_readiness:
             # Revoked: the stored readiness answers in tasks go too, not just their display.
             connection.tasks.filter(kind=CoachTask.Kind.LOW_READINESS).delete()

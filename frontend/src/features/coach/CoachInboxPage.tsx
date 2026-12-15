@@ -81,7 +81,7 @@ function ConversationList({ rows, selectedId, selfId }: { rows: Conversation[]; 
                   {last && <span className="shrink-0 text-xs text-muted">{new Date(last.created_at).toLocaleDateString(getFormatLocale(), { day: 'numeric', month: 'short' })}</span>}
                 </span>
                 <span className={`block truncate text-sm ${c.unread ? 'font-semibold text-ink' : 'text-muted'}`}>
-                  {last ? `${last.sender_id === selfId ? `${t('coachSpace.inbox.you')}: ` : ''}${last.text}` : t('coach.noMessages')}
+                  {last ? `${last.sender_id === selfId ? `${t('coachSpace.inbox.you')}: ` : ''}${last.text}` : t(c.status === 'ended' ? 'coach.noMessagesArchived' : 'coach.noMessages')}
                 </span>
               </span>
               {!!c.unread && (
