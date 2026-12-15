@@ -66,3 +66,22 @@ These shares are shown on the screen as assumptions ("Pretpostavka: …").
 ## Limits, stated in the app
 It is an approximate picture, not a measurement; every body changes differently. It shows no BMI
 categories, no "ideal" body, no comparisons and no blame.
+
+## On a coach's profile: "Kako bi to izgledalo kod tebe"
+- **Results are tagged on the server when a client shares** (`Transformation.service`, `.goal`;
+  `coaching.0023`):
+  - the service of the client's latest started agreement with the coach;
+  - the goal of the client's current nutrition target, with legacy goals mapped.
+  Values sent by the app are ignored.
+- **The profile shows the spread, not an average** (`results.distributions`):
+  - by goal, coach-wide and per package;
+  - median and middle half (25th to 75th percentile) of the relative weight change, with the
+    typical length;
+  - only for groups of at least 10 clients;
+  - losing and gaining are never mixed, and results without a goal are left out.
+- **The card applies that spread to the viewer's own measured body.**
+  - It is a percentage of their weight, held to the weekly limits, for the length those results
+    actually took: no extrapolation.
+  - The viewer's own goal is shown first, and a package with its own results can be chosen.
+- **The card says so:** results are shared by clients who choose to, more often by those who
+  did well.

@@ -1,3 +1,4 @@
+import uuid
 import datetime
 from decimal import Decimal
 
@@ -5,7 +6,8 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from accounts.export import collect
-from coaching.models import CoachConnection, CoachProfile, Transformation
+from coaching.models import CoachConnection, CoachProfile, CoachService, ServiceAgreement, Transformation
+from nutrition.models import NutritionTarget
 from coaching.tests.test_directory import DirectoryTestCase
 from progress.models import Measurement, ProgressPhoto
 
@@ -186,13 +188,54 @@ class ProfileResultsTests(TransformationTestCase):
                                               end_value=85, start_date=days_ago(60), end_date=days_ago(1))
         self.assertEqual(self.feature(extra.pk).status_code, 400)
 
-    def test_the_average_needs_five_clients(self):
-        self.assertIsNone(self.profile()['summary'])
-        for i in range(4):
-            Transformation.objects.create(client=self.user(f's{i}@example.test'), coach=self.ana, kind='weight', start_value=Decimal('80'),
-                                          end_value=Decimal('76'), start_date=days_ago(84), end_date=days_ago(0))
-        summary = self.profile(anonymous=True)['summary']
-        self.assertEqual((summary['count'], summary['change'], summary['unit']), (5, '-4.5', 'kg'))
+    def result(self, goal, start, end, service=None, weeks=12):
+        return Transformation.objects.create(
+            client=self.user(f'{uuid.uuid4().hex[:8]}@example.test'), coach=self.ana, kind='weight', start_value=Decimal(start),
+            end_value=Decimal(end), start_date=days_ago(weeks * 7), end_date=days_ago(0), goal=goal, service=service)
+
+    def test_results_spread_by_goal_only_from_ten_clients(self):
+        self.assertEqual(self.profile()['distributions'], [])
+        for i in range(9):
+            self.result('fat_loss', '100', str(100 - 2 - i))      # −2 % … −10 %
+        self.assertEqual(self.profile()['distributions'], [])  # nine are not enough
+        self.result('fat_loss', '100', '89')                    # −11 %
+        for i in range(10):
+            self.result('muscle_gain', '70', str(72 + i % 2))   # gaining never mixes with losing
+        dist = {d['goal']: d for d in self.profile(anonymous=True)['distributions']}
+        loss = dist['fat_loss']
+        self.assertEqual((loss['count'], loss['service'], loss['weeks']), (10, None, 12))
+        self.assertAlmostEqual(loss['median_pct'], -6.5)
+        self.assertAlmostEqual(loss['low_pct'], -8.75, delta=0.06)  # one decimal
+        self.assertAlmostEqual(loss['high_pct'], -4.25, delta=0.06)
+        self.assertGreater(dist['muscle_gain']['median_pct'], 0)
+
+    def test_results_without_a_goal_are_not_counted(self):
+        for _ in range(12):
+            self.result('', '90', '85')
+        self.assertEqual(self.profile()['distributions'], [])
+
+    def test_per_package_once_a_package_has_ten(self):
+        package = CoachService.objects.create(coach=self.ana, category='individual', name='Paket', price_type='fixed', price=2000,
+                                              billing_period='per_session')
+        for i in range(10):
+            self.result('fat_loss', '100', str(95 - i % 3), service=package)
+        for _ in range(3):
+            self.result('fat_loss', '100', '97')
+        dist = self.profile()['distributions']
+        self.assertEqual([(d['service'], d['count']) for d in dist], [(None, 13), (str(package.pk), 10)])
+
+    def test_sharing_records_the_package_and_goal_on_the_server(self):
+        package = CoachService.objects.create(coach=self.ana, category='individual', name='Paket', price_type='fixed', price=2000,
+                                              billing_period='per_session')
+        ServiceAgreement.objects.create(connection=self.connection, service=package, name='Paket', category='individual',
+                                        billing_period='per_session', currency='RSD', price=2000, status='active', starts_on=days_ago(50))
+        NutritionTarget.objects.create(owner=self.athlete, valid_from=days_ago(60), mode='app', kcal=2000, protein_g=150, carbs_g=200,
+                                       fat_g=60, method='msj-v1', inputs={'goal': 'lose'})
+        self.client.delete(f'/api/coach/transformation/?coach={self.ana.pk}')
+        self.as_user(self.athlete)
+        self.share(goal='muscle_gain', service=str(uuid.uuid4()))  # sent values are ignored
+        item = Transformation.objects.get(client=self.athlete)
+        self.assertEqual((item.service_id, item.goal), (package.pk, 'fat_loss'))
 
     def test_export_and_account_deletion(self):
         self.assertEqual(len(collect(self.athlete)['coaching']['shared_results']), 1)

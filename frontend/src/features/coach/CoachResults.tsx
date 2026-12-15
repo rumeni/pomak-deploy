@@ -7,7 +7,7 @@ import { errorMessage } from '../../lib/api'
 import { formatShortDate, getFormatLocale } from '../../lib/format'
 import { usePictureUrl } from './pictures'
 import {
-  resultChange, resultPhotoPath, useFeatureResult, useMyConsent, useReceivedResults, useSaveConsent, useWithdrawConsent,
+  pctLabel, resultChange, resultPhotoPath, useFeatureResult, useMyConsent, useReceivedResults, useSaveConsent, useWithdrawConsent,
   type CoachResult, type CoachResults, type ResultKind,
 } from './resultsApi'
 
@@ -44,16 +44,22 @@ function ResultCard({ result }: { result: CoachResult }) {
 /** On a coach's profile: results his clients chose to share. Nothing when there are none. */
 export function ResultsSection({ results, signedIn }: { results?: CoachResults; signedIn: boolean }) {
   const { t } = useTranslation()
-  if (!results || (!results.items.length && !results.summary)) return null
+  const spread = (results?.distributions ?? []).filter((d) => d.service === null)
+  if (!results || (!results.items.length && !spread.length)) return null
   return (
     <Card title={t('coachSpace.results.title')}>
-      {results.summary && (
-        <p className="mb-3 rounded-2xl bg-brand-soft p-3 text-sm font-semibold text-brand-dark">
-          {t('coachSpace.results.summary', { count: results.summary.count, change: resultChange(results.summary.change, results.summary.unit, getFormatLocale()), weeks: results.summary.weeks })}
-        </p>
+      {spread.length > 0 && (
+        <ul className="mb-3 flex flex-col gap-2">
+          {spread.map((d) => (
+            <li key={d.goal} className="rounded-2xl bg-brand-soft p-3 text-sm text-brand-dark">
+              <span className="block font-semibold">{t(`coachSpace.results.goal_${d.goal}`)} · {t('coachSpace.results.clients', { count: d.count })}</span>
+              {t('coachSpace.results.spread', { low: pctLabel(d.low_pct, getFormatLocale()), high: pctLabel(d.high_pct, getFormatLocale()), weeks: d.weeks, median: pctLabel(d.median_pct, getFormatLocale()) })}
+            </li>
+          ))}
+        </ul>
       )}
       {results.items.length > 0 && <ul className="flex flex-col gap-2">{results.items.map((r) => <ResultCard key={r.id} result={r} />)}</ul>}
-      <p className="mt-3 text-xs text-muted">{t(signedIn ? 'coachSpace.results.note' : 'coachSpace.results.noteSignedOut')}</p>
+      <p className="mt-3 text-xs text-muted">{t(signedIn ? 'coachSpace.results.note' : 'coachSpace.results.noteSignedOut')} {spread.length > 0 && t('coachSpace.results.bias')}</p>
     </Card>
   )
 }

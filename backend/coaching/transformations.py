@@ -13,21 +13,23 @@ import uuid
 from decimal import Decimal
 
 from django.db import transaction
+from django.utils import timezone
 from django.utils.translation import gettext as _
 from rest_framework import serializers
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from nutrition.models import NutritionTarget
+from nutrition.targets import LEGACY_GOALS
 from progress.models import Measurement, ProgressPhoto
 from progress.photos import MAX_PHOTOS
 
 from .directory import first_name, listed_coaches, review_status
-from .models import CoachConnection, Transformation
+from .models import CoachConnection, ServiceAgreement, Transformation
 from .views import image_response
 
 UNITS = {'weight': 'kg', 'waist': 'cm'}
-MIN_SUMMARY = 5
 
 
 def collaboration_start(client, coach):
@@ -67,16 +69,63 @@ def result_summary(item: Transformation, *, photos: bool) -> dict:
     }
 
 
+MIN_GROUP = 10
+GOALS = ('fat_loss', 'muscle_gain', 'recomposition', 'maintenance')
+
+
+def quantile(values: list[float], q: float) -> float:
+    """Linear interpolation between closest ranks (the common default)."""
+    ordered = sorted(values)
+    pos = (len(ordered) - 1) * q
+    low = int(pos)
+    high = min(low + 1, len(ordered) - 1)
+    return ordered[low] + (ordered[high] - ordered[low]) * (pos - low)
+
+
+def distributions(coach) -> list[dict]:
+    """Weight results by goal, coach-wide and per service: the median and the middle half of the
+    relative change, and the typical length. Only groups of at least MIN_GROUP clients, and never
+    mixing goals (losing and gaining would cancel out)."""
+    rows = Transformation.objects.filter(coach=coach, kind='weight', goal__in=GOALS).values_list(
+        'service_id', 'goal', 'start_value', 'end_value', 'start_date', 'end_date')
+    groups: dict[tuple, list] = {}
+    for service_id, goal, start, end, start_date, end_date in rows:
+        pct = float((end - start) / start * 100)
+        weeks = max(1, round((end_date - start_date).days / 7))
+        for key in ((None, goal), (service_id, goal)) if service_id else ((None, goal),):
+            groups.setdefault(key, []).append((pct, weeks))
+    result = []
+    for (service_id, goal), items in groups.items():
+        if len(items) < MIN_GROUP:
+            continue
+        pcts = [p for p, _ in items]
+        result.append({
+            'service': str(service_id) if service_id else None, 'goal': goal, 'count': len(items),
+            'median_pct': round(quantile(pcts, 0.5), 1), 'low_pct': round(quantile(pcts, 0.25), 1),
+            'high_pct': round(quantile(pcts, 0.75), 1), 'weeks': round(quantile([w for _, w in items], 0.5)),
+        })
+    return sorted(result, key=lambda d: (d['service'] is not None, d['goal']))
+
+
 def coach_results(coach, *, signed_in: bool) -> dict:
-    """The featured results and, with enough consents, the average weight change."""
+    """The featured results, and how results spread by goal (and package) once there are enough."""
     featured = Transformation.objects.filter(coach=coach, featured=True).select_related('client__profile')[:Transformation.MAX_FEATURED]
-    weights = list(Transformation.objects.filter(coach=coach, kind='weight').values_list('start_value', 'end_value', 'start_date', 'end_date'))
-    summary = None
-    if len(weights) >= MIN_SUMMARY:
-        change = sum((end - start for start, end, _, _ in weights), Decimal(0)) / len(weights)
-        weeks = sum(max(1, round((e - s).days / 7)) for _, _, s, e in weights) / len(weights)
-        summary = {'count': len(weights), 'change': str(change.quantize(Decimal('0.1'))), 'unit': 'kg', 'weeks': round(weeks)}
-    return {'items': [result_summary(t, photos=signed_in) for t in featured], 'summary': summary}
+    return {'items': [result_summary(t, photos=signed_in) for t in featured], 'distributions': distributions(coach), 'min_group': MIN_GROUP}
+
+
+def agreement_service(client, coach):
+    """The service of the client's latest started agreement with this coach, if any."""
+    return ServiceAgreement.objects.filter(
+        connection__client=client, connection__coach=coach, status__in=('active', 'ended'), service__isnull=False,
+    ).order_by('-starts_on', '-created_at').values_list('service_id', flat=True).first()
+
+
+def client_goal(client) -> str:
+    """The goal of the client's current nutrition target, in today's four goals, or ''."""
+    target = NutritionTarget.objects.filter(owner=client, valid_from__lte=timezone.localdate()).order_by('-valid_from').first()
+    goal = (target.inputs or {}).get('goal', '') if target else ''
+    goal = LEGACY_GOALS.get(goal, goal)
+    return goal if goal in GOALS else ''
 
 
 class ConsentSerializer(serializers.Serializer):
@@ -170,7 +219,8 @@ class ClientTransformationView(APIView):
             raise ValidationError({'photo': _('The before picture must be the older one.')})
         start, end = span
         values = {'kind': data['kind'], 'start_value': start.value, 'end_value': end.value, 'start_date': start.measured_on,
-                  'end_date': end.measured_on, 'show_name': data['show_name'], 'before_photo': before, 'after_photo': after}
+                  'end_date': end.measured_on, 'show_name': data['show_name'], 'before_photo': before, 'after_photo': after,
+                  'service_id': agreement_service(request.user, coach), 'goal': client_goal(request.user)}
         with transaction.atomic():
             item, created = Transformation.objects.select_for_update().get_or_create(client=request.user, coach=coach, defaults=values)
             if not created:
