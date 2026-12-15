@@ -1,21 +1,86 @@
 /**
- * "Kako izgledaš": an approximate body outline from height, weight and sex (and, when measured,
- * waist, hips and chest), and where the weight is heading as a range. Pure functions, no React.
+ * "Kako izgledaš", version 2: an approximate body outline from the person's own measurements, how
+ * it changed and where it is heading. Pure functions, no React. Sources and limits are in
+ * docs/BODY_SILHOUETTE.md.
  *
- * Not a measurement and not a promise: the outline is a simple drawing, and the projection is
- * always a range from the person's own calorie target (or a cautious default), within safe rates.
+ * - Body composition: the U.S. Navy circumference method (neck, waist, hips for women). The app
+ *   asks for these measurements before showing the outline; the BMI-based estimate (Deurenberg
+ *   1991) is only a fallback, marked as such.
+ * - The outline follows fat and lean mass separately: fat widens the waist and hips most, lean
+ *   mass the shoulders, arms and thighs. Two people of the same weight can look different.
+ * - The projection uses the person's own measured trend (a linear fit) with an 80 % prediction
+ *   interval once there is enough data; before that only a conditional "if you follow the plan".
+ *   Every week stays within safe limits computed from that week's weight.
+ * - What changes depends on the goal: losing is mostly fat, gaining partly muscle (by training
+ *   experience), recomposition keeps the weight and trades fat for muscle.
  */
 
 export type Sex = 'male' | 'female'
+export type GoalType = 'fat_loss' | 'muscle_gain' | 'recomposition' | 'maintenance'
+export type Experience = 'beginner' | 'intermediate' | 'advanced'
 
 export interface BodyInput {
   sex: Sex
   heightCm: number
   weightKg: number
+  ageYears?: number | null
   waistCm?: number | null
   hipsCm?: number | null
   chestCm?: number | null
+  neckCm?: number | null
+  /** Set on a projected body: the fat mass to draw, instead of estimating it. */
+  fatKg?: number
 }
+
+// ---- Body composition ------------------------------------------------------------------------
+
+export interface Composition {
+  fatPct: number
+  fatKg: number
+  leanKg: number
+  method: 'navy' | 'bmi' | 'projected'
+}
+
+export function bmi(weightKg: number, heightCm: number): number {
+  const m = heightCm / 100
+  return weightKg / (m * m)
+}
+
+/** The measurements the Navy method needs, by sex. */
+export function navyNeeds(sex: Sex): ('waistCm' | 'neckCm' | 'hipsCm')[] {
+  return sex === 'female' ? ['waistCm', 'hipsCm', 'neckCm'] : ['waistCm', 'neckCm']
+}
+
+/** U.S. Navy method (metric). Null when the measurements cannot give a sensible value. */
+export function navyBodyFat(sex: Sex, heightCm: number, waistCm?: number | null, neckCm?: number | null, hipsCm?: number | null): number | null {
+  if (!waistCm || !neckCm) return null
+  let fat = NaN
+  if (sex === 'male') {
+    if (waistCm - neckCm > 0) fat = 495 / (1.0324 - 0.19077 * Math.log10(waistCm - neckCm) + 0.15456 * Math.log10(heightCm)) - 450
+  } else if (hipsCm && waistCm + hipsCm - neckCm > 0) {
+    fat = 495 / (1.29579 - 0.35004 * Math.log10(waistCm + hipsCm - neckCm) + 0.221 * Math.log10(heightCm)) - 450
+  }
+  return Number.isFinite(fat) && fat >= 3 && fat <= 60 ? fat : null
+}
+
+/** Deurenberg et al. (1991): body fat from BMI, age and sex. A rough estimate only. */
+export function bmiBodyFat(sex: Sex, weightKg: number, heightCm: number, ageYears?: number | null): number {
+  const fat = 1.2 * bmi(weightKg, heightCm) + 0.23 * (ageYears ?? 30) - 10.8 * (sex === 'male' ? 1 : 0) - 5.4
+  return Math.min(55, Math.max(4, fat))
+}
+
+export function composition(input: BodyInput): Composition {
+  if (input.fatKg !== undefined) {
+    const fatKg = Math.min(input.weightKg * 0.6, Math.max(input.weightKg * 0.03, input.fatKg))
+    return { fatKg, leanKg: input.weightKg - fatKg, fatPct: (fatKg / input.weightKg) * 100, method: 'projected' }
+  }
+  const navy = navyBodyFat(input.sex, input.heightCm, input.waistCm, input.neckCm, input.hipsCm)
+  const fatPct = navy ?? bmiBodyFat(input.sex, input.weightKg, input.heightCm, input.ageYears)
+  const fatKg = (input.weightKg * fatPct) / 100
+  return { fatPct, fatKg, leanKg: input.weightKg - fatKg, method: navy !== null ? 'navy' : 'bmi' }
+}
+
+// ---- Shape -----------------------------------------------------------------------------------
 
 /** Half-widths of the front outline, as a share of the height. */
 export interface BodyShape {
@@ -31,37 +96,45 @@ export interface BodyShape {
   upperArm: number
   forearm: number
 }
-
 type Level = keyof BodyShape
 
-// At a BMI of 22, and how strongly each level follows the BMI (fat goes to the waist first).
+// A reference body: BMI 22, 18 % fat for men and 28 % for women.
 const BASE: Record<Sex, BodyShape> = {
   male: { neck: 0.034, shoulders: 0.122, chest: 0.104, waist: 0.084, hips: 0.094, thigh: 0.05, knee: 0.032, calf: 0.034, ankle: 0.02, upperArm: 0.03, forearm: 0.024 },
   female: { neck: 0.03, shoulders: 0.108, chest: 0.097, waist: 0.075, hips: 0.104, thigh: 0.053, knee: 0.032, calf: 0.034, ankle: 0.019, upperArm: 0.028, forearm: 0.022 },
 }
-const POWER: Record<Level, number> = {
-  neck: 0.3, shoulders: 0.22, chest: 0.55, waist: 1.0, hips: 0.7, thigh: 0.65, knee: 0.35, calf: 0.4, ankle: 0.2, upperArm: 0.55, forearm: 0.4,
+const REF_FAT: Record<Sex, number> = { male: 0.18, female: 0.28 }
+// How strongly each level follows fat mass and lean mass.
+const FAT_POWER: Record<Level, number> = {
+  neck: 0.15, shoulders: 0.05, chest: 0.25, waist: 0.5, hips: 0.35, thigh: 0.3, knee: 0.1, calf: 0.15, ankle: 0.05, upperArm: 0.1, forearm: 0.05,
 }
-// Depth as a share of width for a measured circumference (an ellipse): waist, hips, chest.
+const LEAN_POWER: Record<Level, number> = {
+  neck: 0.3, shoulders: 0.35, chest: 0.3, waist: 0.1, hips: 0.15, thigh: 0.35, knee: 0.2, calf: 0.3, ankle: 0.1, upperArm: 0.6, forearm: 0.4,
+}
 const DEPTH = { waist: 0.75, hips: 0.8, chest: 0.7 } as const
 
-export function bmi(weightKg: number, heightCm: number): number {
-  const m = heightCm / 100
-  return weightKg / (m * m)
+function reference(sex: Sex, heightCm: number) {
+  const weight = 22 * (heightCm / 100) ** 2
+  return { fatKg: weight * REF_FAT[sex], leanKg: weight * (1 - REF_FAT[sex]) }
 }
 
 /** Front half-width from a circumference, for an ellipse of the given depth/width ratio. */
 export function halfWidthFromCircumference(circumferenceCm: number, depth: number): number {
-  // C ≈ π (a + b) with b = depth · a.
   return circumferenceCm / (Math.PI * (1 + depth))
 }
 
-export function bodyShape(input: BodyInput): BodyShape {
-  const ratio = Math.min(45, Math.max(15, bmi(input.weightKg, input.heightCm))) / 22
-  const base = BASE[input.sex]
-  const shape = Object.fromEntries(
-    (Object.keys(base) as Level[]).map((level) => [level, base[level] * ratio ** POWER[level]]),
+function modelShape(sex: Sex, heightCm: number, c: Composition): BodyShape {
+  const ref = reference(sex, heightCm)
+  const fat = Math.min(4, Math.max(0.3, c.fatKg / ref.fatKg))
+  const lean = Math.min(2, Math.max(0.6, c.leanKg / ref.leanKg))
+  const base = BASE[sex]
+  return Object.fromEntries(
+    (Object.keys(base) as Level[]).map((level) => [level, base[level] * fat ** FAT_POWER[level] * lean ** LEAN_POWER[level]]),
   ) as unknown as BodyShape
+}
+
+export function bodyShape(input: BodyInput): BodyShape {
+  const shape = modelShape(input.sex, input.heightCm, composition(input))
   // A measured circumference wins, within ±40 % of the model (a typo must not draw a cartoon).
   for (const level of ['waist', 'hips', 'chest'] as const) {
     const cm = input[`${level}Cm`]
@@ -73,92 +146,139 @@ export function bodyShape(input: BodyInput): BodyShape {
   return shape
 }
 
-/** The same body at another weight: measured circumferences scale with the model. */
-export function atWeight(input: BodyInput, weightKg: number): BodyInput {
-  const scale = (level: 'waist' | 'hips' | 'chest', cm?: number | null) => {
-    if (!cm) return cm
-    const now = BASE[input.sex][level] * (Math.min(45, Math.max(15, bmi(input.weightKg, input.heightCm))) / 22) ** POWER[level]
-    const then = BASE[input.sex][level] * (Math.min(45, Math.max(15, bmi(weightKg, input.heightCm))) / 22) ** POWER[level]
-    return cm * (then / now)
+/** The same person with another weight and fat mass; measured circumferences follow the model. */
+export function withComposition(input: BodyInput, weightKg: number, fatKg: number): BodyInput {
+  const now = modelShape(input.sex, input.heightCm, composition(input))
+  const next = { ...input, weightKg, fatKg }
+  const then = modelShape(input.sex, input.heightCm, composition(next))
+  const scale = (level: 'waist' | 'hips' | 'chest', cm?: number | null) => (cm ? cm * (then[level] / now[level]) : cm)
+  return { ...next, waistCm: scale('waist', input.waistCm), hipsCm: scale('hips', input.hipsCm), chestCm: scale('chest', input.chestCm) }
+}
+
+// ---- Change by goal --------------------------------------------------------------------------
+
+/** Share of gained weight that is lean mass, by training experience (with training and protein). */
+const LEAN_SHARE_OF_GAIN: Record<Experience, number> = { beginner: 0.6, intermediate: 0.45, advanced: 0.3 }
+/** Monthly lean-mass gain potential as a share of body weight (Aragon's model, conservative end). */
+const LEAN_PER_MONTH: Record<Experience, number> = { beginner: 0.01, intermediate: 0.005, advanced: 0.0025 }
+/** Share of lost weight that is fat, when training and eating enough protein. */
+const FAT_SHARE_OF_LOSS = 0.8
+
+/** How fat and lean mass change for a weight change over some weeks, following the goal. */
+export function splitChange(input: BodyInput, deltaKg: number, weeks: number, goal: GoalType, experience: Experience = 'intermediate'): { fatKg: number; leanKg: number } {
+  const potential = LEAN_PER_MONTH[experience] * input.weightKg * (weeks / 4.345)
+  if (goal === 'recomposition') {
+    const lean = potential * 0.5
+    return { leanKg: lean, fatKg: deltaKg - lean }
   }
-  return { ...input, weightKg, waistCm: scale('waist', input.waistCm), hipsCm: scale('hips', input.hipsCm), chestCm: scale('chest', input.chestCm) }
+  if (deltaKg < 0) return { fatKg: deltaKg * FAT_SHARE_OF_LOSS, leanKg: deltaKg * (1 - FAT_SHARE_OF_LOSS) }
+  const lean = Math.min(deltaKg * LEAN_SHARE_OF_GAIN[experience], potential)
+  return { leanKg: lean, fatKg: deltaKg - lean }
+}
+
+/** The projected body for a weight after some weeks, by the goal. */
+export function projectedBody(input: BodyInput, weightKg: number, weeks: number, goal: GoalType, experience: Experience = 'intermediate'): BodyInput {
+  const change = splitChange(input, weightKg - input.weightKg, weeks, goal, experience)
+  return withComposition(input, weightKg, composition(input).fatKg + change.fatKg)
 }
 
 // ---- Projection ------------------------------------------------------------------------------
 
-export type RateSource = 'plan' | 'coach_plan' | 'goal' | 'none'
-
-export interface PlanInput {
-  kcal: number
-  mode: 'app' | 'manual' | 'coach'
-  /** Maintenance energy from the app's estimate, when there is one. */
-  tdee?: number | null
-}
-
-export interface ProjectionInput {
-  sex: Sex
-  heightCm: number
-  weightKg: number
-  ageYears?: number | null
-  plan?: PlanInput | null
-  goalWeightKg?: number | null
-}
-
 const KCAL_PER_KG = 7700
-const MAX_LOSS = 0.01   // of body weight per week
+const MAX_LOSS = 0.01   // of the current body weight per week
 const MAX_GAIN = 0.005
 
-/** Mifflin-St Jeor with a light activity factor: only when the app has no estimate of its own. */
-export function estimatedTdee(sex: Sex, weightKg: number, heightCm: number, ageYears: number): number {
-  const bmr = 10 * weightKg + 6.25 * heightCm - 5 * ageYears + (sex === 'male' ? 5 : -161)
-  return bmr * 1.375
-}
-
-/** Any weekly change kept within the safe limits (1 % of body weight losing, 0,5 % gaining). */
+/** One week's change kept within the safe limits for that week's weight. */
 export function safeRate(rate: number, weightKg: number): number {
   return Math.max(-MAX_LOSS * weightKg, Math.min(MAX_GAIN * weightKg, rate))
 }
 
-/** Expected change in kg per week (negative: losing), and where it comes from. */
-export function weeklyRate(input: ProjectionInput): { rate: number; source: RateSource } {
-  const clamp = (rate: number) => safeRate(rate, input.weightKg)
-  if (input.plan) {
-    const tdee = input.plan.tdee ?? estimatedTdee(input.sex, input.weightKg, input.heightCm, input.ageYears ?? 30)
-    const rate = ((input.plan.kcal - tdee) * 7) / KCAL_PER_KG
-    return { rate: clamp(rate), source: input.plan.mode === 'coach' ? 'coach_plan' : 'plan' }
+/** The weight after `weeks` at a weekly rate, each week capped by that week's weight; stops at a goal ahead. */
+export function simulate(weightKg: number, rate: number, weeks: number, goalWeightKg?: number | null): number {
+  const ahead = !!goalWeightKg && (rate < 0 ? goalWeightKg < weightKg : goalWeightKg > weightKg)
+  let w = weightKg
+  for (let i = 0; i < weeks; i++) {
+    w += safeRate(rate, w)
+    if (ahead && (rate < 0 ? w <= goalWeightKg! : w >= goalWeightKg!)) return goalWeightKg!
   }
-  if (input.goalWeightKg && Math.abs(input.goalWeightKg - input.weightKg) >= 0.5) {
-    const losing = input.goalWeightKg < input.weightKg
-    return { rate: clamp((losing ? -0.005 : 0.0025) * input.weightKg), source: 'goal' }
-  }
-  return { rate: 0, source: 'none' }
+  return w
+}
+
+/** Mifflin-St Jeor with a light activity factor: only when the app has no estimate of its own. */
+export function estimatedTdee(sex: Sex, weightKg: number, heightCm: number, ageYears: number): number {
+  return (10 * weightKg + 6.25 * heightCm - 5 * ageYears + (sex === 'male' ? 5 : -161)) * 1.375
+}
+
+/** The weekly change a calorie plan implies, against energy use (the app's, or the formula's). */
+export function planRate(kcal: number, tdee: number | null | undefined, body: BodyInput): number {
+  const use = tdee ?? estimatedTdee(body.sex, body.weightKg, body.heightCm, body.ageYears ?? 30)
+  return ((kcal - use) * 7) / KCAL_PER_KG
+}
+
+export interface Trend {
+  /** kg per week */
+  slope: number
+  n: number
+  /** Residual standard deviation (kg). */
+  s: number
+  meanX: number
+  sxx: number
+  /** The line's weight today (x = 0 is today; x in weeks). */
+  today: number
+  days: number
+}
+
+export const TREND_MIN_POINTS = 4
+export const TREND_MIN_DAYS = 21
+const TREND_WINDOW_DAYS = 70
+
+/**
+ * A straight line through the person's weights of the last ten weeks (x in weeks, today = 0),
+ * once there are at least four weights spanning three weeks; else null.
+ */
+export function weightTrend(points: { date: string; kg: number }[], today: string): Trend | null {
+  const day = (d: string) => Date.parse(`${d}T00:00:00Z`) / 86_400_000
+  const t0 = day(today)
+  const rows = points.map((p) => ({ x: (day(p.date) - t0) / 7, y: p.kg })).filter((p) => p.x <= 0 && p.x >= -TREND_WINDOW_DAYS / 7)
+  if (rows.length < TREND_MIN_POINTS) return null
+  const xs = rows.map((r) => r.x)
+  const days = Math.round((Math.max(...xs) - Math.min(...xs)) * 7)
+  if (days < TREND_MIN_DAYS) return null
+  const n = rows.length
+  const meanX = xs.reduce((a, b) => a + b, 0) / n
+  const meanY = rows.reduce((a, r) => a + r.y, 0) / n
+  const sxx = rows.reduce((a, r) => a + (r.x - meanX) ** 2, 0)
+  const slope = rows.reduce((a, r) => a + (r.x - meanX) * (r.y - meanY), 0) / sxx
+  const intercept = meanY - slope * meanX
+  const sse = rows.reduce((a, r) => a + (r.y - (intercept + slope * r.x)) ** 2, 0)
+  return { slope, n, s: Math.sqrt(sse / Math.max(1, n - 2)), meanX, sxx, today: intercept, days }
+}
+
+// Student's t, 0.9 quantile (an 80 % two-sided interval), by degrees of freedom.
+const T90: [number, number][] = [[1, 3.078], [2, 1.886], [3, 1.638], [4, 1.533], [5, 1.476], [6, 1.44], [7, 1.415], [8, 1.397], [10, 1.372], [15, 1.341], [20, 1.325], [30, 1.31]]
+export function t90(df: number): number {
+  for (const [d, t] of T90) if (df <= d) return t
+  return 1.282
 }
 
 /**
- * Where the weight is likely to be after `weeks`: a range, never one number. People rarely keep
- * a plan exactly, so the slower end is well below the plan; the faster end a little above it. A
- * weight goal is not passed: whoever reaches it keeps it.
+ * Where the trend leads after `weeks`: the middle and an 80 % prediction interval for a single
+ * weighing then. Every week of each path stays within the safe limits; a goal ahead stops it.
  */
-export function projectedRange(weightKg: number, rate: number, weeks: number, goalWeightKg?: number | null): [number, number] {
-  if (!rate) return [weightKg, weightKg]
-  // The faster end stays within the safe limits too.
-  const ends = [weightKg + rate * 0.6 * weeks, weightKg + safeRate(rate * 1.1, weightKg) * weeks]
-  // A goal stops the change only when it lies the way the weight is going.
-  const ahead = !!goalWeightKg && (rate < 0 ? goalWeightKg < weightKg : goalWeightKg > weightKg)
-  const limit = (w: number) => {
-    if (!ahead) return w
-    return rate < 0 ? Math.max(goalWeightKg!, w) : Math.min(goalWeightKg!, w)
-  }
-  const [a, b] = ends.map(limit)
-  return [Math.min(a, b), Math.max(a, b)]
+export function trendForecast(trend: Trend, start: number, weeks: number, goalWeightKg?: number | null): { mid: number; low: number; high: number } {
+  const half = t90(trend.n - 2) * trend.s * Math.sqrt(1 + 1 / trend.n + (weeks - trend.meanX) ** 2 / trend.sxx)
+  const mid = simulate(start, trend.slope, weeks, goalWeightKg)
+  const fastest = simulate(start, -Infinity, weeks)
+  const slowest = simulate(start, Infinity, weeks)
+  const clampTo = (w: number) => Math.min(slowest, Math.max(fastest, w))
+  return { mid, low: clampTo(mid - half), high: clampTo(mid + half) }
 }
 
 export function ageOn(birthDate: string | null | undefined, today = new Date()): number | null {
   if (!birthDate) return null
   const born = new Date(`${birthDate}T00:00:00`)
   let age = today.getFullYear() - born.getFullYear()
-  const beforeBirthday = today.getMonth() < born.getMonth() || (today.getMonth() === born.getMonth() && today.getDate() < born.getDate())
-  if (beforeBirthday) age -= 1
+  if (today.getMonth() < born.getMonth() || (today.getMonth() === born.getMonth() && today.getDate() < born.getDate())) age -= 1
   return age
 }
 
@@ -167,7 +287,7 @@ export function ageOn(birthDate: string | null | undefined, today = new Date()):
 export const VIEW_HEIGHT = 220
 export const VIEW_WIDTH = 100
 const TOP = 6
-const H = 208 // body height in view units
+const H = 208
 
 type Point = [number, number]
 
@@ -193,7 +313,6 @@ export function outline(shape: BodyShape): { body: string; arms: [string, string
   const w = (share: number) => share * H
   const legCenter = w(shape.hips) * 0.5
   const leg = (level: 'thigh' | 'knee' | 'calf' | 'ankle') => w(shape[level])
-  // Right half, top to bottom along the outside, then back up the inside of the leg.
   const right: Point[] = [
     [cx + w(shape.neck), y(0.13)],
     [cx + w(shape.shoulders), y(0.19)],
@@ -231,4 +350,9 @@ export function outline(shape: BodyShape): { body: string; arms: [string, string
     return smoothPath(side === 1 ? points : points.reverse())
   }
   return { body, arms: [arm(1), arm(-1)], head: { cx, cy: y(0.065), r: H * 0.058 } }
+}
+
+/** The goal-form preview: the same person at another weight, the change split by the goal. */
+export function atWeight(input: BodyInput, weightKg: number, goal: GoalType = 'fat_loss', experience: Experience = 'intermediate'): BodyInput {
+  return projectedBody(input, weightKg, 12, goal, experience)
 }

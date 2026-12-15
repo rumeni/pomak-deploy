@@ -58,8 +58,8 @@ export function useExerciseProgress(id: string | undefined) {
   })
 }
 
-export type MeasurementKind = 'weight' | 'waist' | 'chest' | 'hips' | 'arm' | 'thigh'
-export const MEASUREMENT_KINDS: MeasurementKind[] = ['weight', 'waist', 'chest', 'hips', 'arm', 'thigh']
+export type MeasurementKind = 'weight' | 'waist' | 'chest' | 'hips' | 'arm' | 'thigh' | 'neck'
+export const MEASUREMENT_KINDS: MeasurementKind[] = ['weight', 'waist', 'chest', 'hips', 'arm', 'thigh', 'neck']
 
 export interface Measurement {
   id: string
@@ -71,10 +71,12 @@ export interface Measurement {
   created_at: string
 }
 
-export function useMeasurements(kind: MeasurementKind) {
+/** `enabled: false` asks nothing of the server (e.g. before the person opted in to a view). */
+export function useMeasurements(kind: MeasurementKind, enabled = true) {
   return useQuery({
     queryKey: ['measurements', kind],
     queryFn: async () => (await api.get<Measurement[]>('/progress/measurements/', { params: { kind } })).data,
+    enabled,
   })
 }
 
@@ -126,10 +128,11 @@ export interface Goal {
   created_at: string
 }
 
-export function useGoals() {
+export function useGoals(enabled = true) {
   return useQuery({
     queryKey: ['goals'],
     queryFn: async () => (await api.get<Goal[]>('/progress/goals/')).data,
+    enabled,
   })
 }
 

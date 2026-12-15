@@ -77,6 +77,7 @@ SR = {
     'The highest price is below the lowest.': 'Najviša cena je manja od najniže.',
     'You cannot save yourself.': 'Ne možeš da sačuvaš sebe.',
     'At most %(count)d favorite coaches.': 'Najviše %(count)d omiljenih trenera.',
+    'Neck': 'Vrat',
     'You can share your results after at least 14 days of working together.': 'Rezultate možeš da podeliš posle najmanje 14 dana saradnje.',
     'There are not enough measurements yet (two, at least 14 days apart).': 'Još nema dovoljno merenja (dva, sa razmakom od najmanje 14 dana).',
     'This picture is not available.': 'Ova slika nije dostupna.',

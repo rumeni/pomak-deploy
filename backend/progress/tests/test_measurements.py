@@ -13,6 +13,13 @@ class MeasurementTests(APITestCase):
         self.user = User.objects.create_user('a@b.rs', 'jaka-lozinka-123')
         self.client.force_authenticate(self.user)
 
+    def test_neck_is_a_measurement_with_its_own_limits(self):
+        post = lambda value: self.client.post('/api/progress/measurements/', {'kind': 'neck', 'value': value, 'measured_on': '2026-09-24'})
+        self.assertEqual(post('39.5').status_code, 201)
+        self.assertEqual(Measurement.objects.get().unit, 'cm')
+        for typo in ('395', '8'):
+            self.assertEqual(post(typo).status_code, 400)
+
     def test_resending_same_id_does_not_duplicate(self):
         payload = {'id': str(uuid.uuid4()), 'kind': 'weight', 'value': '82.40', 'measured_on': '2026-09-24'}
         first = self.client.post('/api/progress/measurements/', payload)

@@ -16,6 +16,8 @@ class Measurement(TimeStampedModel):
         HIPS = 'hips', _('Hips')
         ARM = 'arm', _('Upper arm')
         THIGH = 'thigh', _('Thigh')
+        # For the body-fat estimate (U.S. Navy method: neck, waist and, for women, hips).
+        NECK = 'neck', _('Neck')
 
     UNITS = {Kind.WEIGHT: 'kg'}  # svi obimi su u cm
 

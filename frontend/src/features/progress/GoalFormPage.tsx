@@ -10,6 +10,7 @@ import { GOAL_KINDS, useCreateGoal, useMeasurements, type GoalKind, type Measure
 import { goalRange, goalValueInRange } from './goalLimits'
 import { goalAlreadySavedConflict } from './goalRetry'
 import { useAuth } from '../../lib/auth'
+import { useBodyData } from './bodyData'
 import { atWeight } from './bodyModel'
 import { Silhouette } from './Silhouette'
 import { useSilhouetteOn } from './silhouettePrefs'
@@ -112,7 +113,7 @@ function GoalForm({ kind, latest }: { kind: GoalKind; latest?: { value: number; 
         value={target}
         onChange={(e) => setTarget(e.target.value)}
       />
-      {kind === 'weight' && latest && <GoalPreview now={latest.value} goal={parseDecimal(target)} />}
+      {kind === 'weight' && latest && <GoalPreview goal={parseDecimal(target)} />}
       {!workouts && (
         <Field label={t('progress.targetDate')} name="until" type="date" min={addDays(toISODate(new Date()), 1)} value={until} onChange={(e) => setUntil(e.target.value)} />
       )}
@@ -125,19 +126,18 @@ function GoalForm({ kind, latest }: { kind: GoalKind; latest?: { value: number; 
 }
 
 /** With the body outline turned on: now and at the goal weight, side by side. */
-function GoalPreview({ now, goal }: { now: number; goal: number | null }) {
+function GoalPreview({ goal }: { goal: number | null }) {
   const { t } = useTranslation()
   const { me } = useAuth()
   const on = useSilhouetteOn(me?.id)
-  const sex = me?.profile.sex
-  const height = me?.profile.height_cm ? Number(me.profile.height_cm) : null
-  if (!on || !sex || !height || goal === null || !goalValueInRange('weight', goal)) return null
-  const body = { sex, heightCm: height, weightKg: now }
+  const { now, experience } = useBodyData(on)
+  if (!on || !now || goal === null || !goalValueInRange('weight', goal)) return null
+  const type = goal < now.weightKg ? 'fat_loss' : goal > now.weightKg ? 'muscle_gain' : 'maintenance'
   return (
     <div className="flex items-end justify-center gap-6 rounded-2xl bg-surface p-3" aria-hidden>
-      <figure className="flex flex-col items-center text-xs text-muted"><Silhouette body={body} className="h-28 w-auto" /><figcaption>{t('body.now')}</figcaption></figure>
+      <figure className="flex flex-col items-center text-xs text-muted"><Silhouette body={now} className="h-28 w-auto" /><figcaption>{t('body.now')}</figcaption></figure>
       <figure className="flex flex-col items-center text-xs text-muted">
-        <Silhouette body={atWeight(body, goal)} tone="then" compare={body} className="h-28 w-auto" /><figcaption>{t('body.goal')}</figcaption>
+        <Silhouette body={atWeight(now, goal, type, experience)} tone="then" compare={now} className="h-28 w-auto" /><figcaption>{t('body.goal')}</figcaption>
       </figure>
     </div>
   )
