@@ -36,5 +36,7 @@ describe('changeSince', () => {
     expect(changeSince(list, null)).toEqual({ change: -3, from: '2026-10-01' })
     expect(changeSince(list, '2026-12-10')).toBeNull()
     expect(changeSince([], null)).toBeNull()
+    // Two on the first day: the later one counts, as on the chart.
+    expect(changeSince([m('2026-12-14', '79'), m('2026-12-01', '80'), m('2026-12-01', '100')], null)).toEqual({ change: -1, from: '2026-12-01' })
   })
 })
