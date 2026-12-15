@@ -36,7 +36,7 @@ vi.mock('react-i18next', () => ({
 }))
 
 const { withPending, streakMessage, workoutDay, athleteToday } = await import('./streakModel')
-const { WeekStrip, WeeklyStreakSection } = await import('./WeeklyGoal')
+const { StreakLine, WeeklyStreakSection } = await import('./WeeklyGoal')
 const { useSetWeeklyGoal, useStopWeeklyGoal } = await import('./streakApi')
 const { api } = await import('../../lib/api')
 
@@ -157,12 +157,12 @@ afterEach(() => {
   host.remove()
 })
 
-describe('the home card', () => {
-  it('shows the seven days, the streak and one sentence', async () => {
+describe('the line on the home screen', () => {
+  it('shows the streak and one sentence, and leads to Progress', async () => {
     server.summary = summary()
-    await render(<WeekStrip ownerId="u" />)
+    await render(<StreakLine ownerId="u" />)
     expect(server.calls[0]).toMatch(/^GET \/progress\/streak\/ \{"today":"\d{4}-\d{2}-\d{2}"\}$/)
-    expect(host.querySelectorAll('ol li')).toHaveLength(7)
+    expect(host.querySelector('a')!.getAttribute('href')).toBe('/napredak')
     expect(host.textContent).toContain('streak.weeks(2)')
     expect(host.textContent).toContain('streak.msg.keepGoing')
   })
@@ -170,7 +170,7 @@ describe('the home card', () => {
   it('without a goal leads to where one is set, also right after stopping one', async () => {
     for (const goal of [{ ...summary({ target: null, remaining: null }), goal: null }, { ...summary(), goal: null }]) {
       server.summary = goal
-      await render(<WeekStrip ownerId="u" />)
+      await render(<StreakLine ownerId="u" />)
       expect(host.querySelector('a')!.getAttribute('href')).toBe('/napredak#nedeljni-cilj')
       expect(host.textContent).toContain('streak.setPrompt')
       act(() => root!.unmount())
@@ -180,15 +180,15 @@ describe('the home card', () => {
 
   it('a reached goal taps the phone once per week, and not with reduced motion', async () => {
     server.summary = summary({ count: 3, met: true, remaining: 0 }, { current: 3, includes_this_week: true })
-    await render(<WeekStrip ownerId="u" />)
+    await render(<StreakLine ownerId="u" />)
     expect(haptics.impact).toHaveBeenCalledTimes(1)
     act(() => root!.unmount())
-    await render(<WeekStrip ownerId="u" />)
+    await render(<StreakLine ownerId="u" />)
     expect(haptics.impact).toHaveBeenCalledTimes(1)
     localStorage.clear()
     act(() => root!.unmount())
     window.matchMedia = vi.fn(() => ({ matches: true })) as unknown as typeof window.matchMedia
-    await render(<WeekStrip ownerId="u" />)
+    await render(<StreakLine ownerId="u" />)
     expect(haptics.impact).toHaveBeenCalledTimes(1)
   })
 })

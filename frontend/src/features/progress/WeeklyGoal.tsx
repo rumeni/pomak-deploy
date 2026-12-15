@@ -37,29 +37,28 @@ function useGoalReachedFeedback(ownerId: string | undefined, summary: StreakSumm
   }, [ownerId, met, weekStart])
 }
 
-/** Home: the seven days of this week, the streak and one calm sentence; without a goal, a way to set one. */
-export function WeekStrip({ ownerId }: { ownerId: string | undefined }) {
+/** Home: one line about the streak and this week's goal, leading to Progress; without a goal, a way to set one. */
+export function StreakLine({ ownerId }: { ownerId: string | undefined }) {
   const { t } = useTranslation()
-  const { data, isLoading, isError } = useWeeklyStreak(ownerId)
+  const { data, isError } = useWeeklyStreak(ownerId)
   useGoalReachedFeedback(ownerId, data)
-  if (isLoading) return <div aria-busy="true" aria-label={t('common.loading')} className="h-28 animate-pulse rounded-3xl bg-card motion-reduce:animate-none" />
   if (isError || !data) return null
   const message = streakMessage(data)
+  const line = 'flex min-h-14 items-center gap-3 rounded-3xl bg-card px-4 py-2 text-sm ring-1 ring-line/60 active:bg-brand-soft'
+  if (!data.goal) {
+    return (
+      <Link to="/napredak#nedeljni-cilj" className={line}>
+        <span className="min-w-0 flex-1 font-semibold">{t('streak.setPrompt')}</span>
+        <span aria-hidden className="text-lg text-accent">›</span>
+      </Link>
+    )
+  }
   return (
-    <Card>
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-xs font-bold uppercase tracking-widest text-muted">{t('today.thisWeek')}</h2>
-        <StreakBadge weeks={data.streak.current} />
-      </div>
-      <div className="mt-3"><WeekDays summary={data} /></div>
-      {data.goal ? (
-        message && <p className="mt-3 text-sm" aria-live="polite">{data.week.met && <span aria-hidden className="mr-1">✓</span>}{t(message.key, message.values)}</p>
-      ) : (
-        <Link to="/napredak#nedeljni-cilj" className="mt-3 flex min-h-12 items-center justify-between gap-3 rounded-2xl bg-brand-soft px-4 text-sm font-semibold active:bg-line">
-          {t('streak.setPrompt')}<span aria-hidden className="text-lg text-accent">›</span>
-        </Link>
-      )}
-    </Card>
+    <Link to="/napredak" className={line}>
+      <StreakBadge weeks={data.streak.current} />
+      <span className="min-w-0 flex-1" aria-live="polite">{message ? t(message.key, message.values) : t('streak.perWeek', { count: data.goal.target })}</span>
+      <span aria-hidden className="text-lg text-accent">›</span>
+    </Link>
   )
 }
 
@@ -75,7 +74,7 @@ function StreakBadge({ weeks }: { weeks: number }) {
 }
 
 /** Monday to Sunday on the athlete's calendar: a filled dot for a day with a workout. */
-function WeekDays({ summary }: { summary: StreakSummary }) {
+export function WeekDays({ summary }: { summary: StreakSummary }) {
   const { t } = useTranslation()
   const weekday = new Intl.DateTimeFormat(getFormatLocale(), { weekday: 'narrow' })
   const long = new Intl.DateTimeFormat(getFormatLocale(), { weekday: 'long' })

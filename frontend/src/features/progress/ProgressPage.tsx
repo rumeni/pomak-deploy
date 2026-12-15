@@ -15,7 +15,7 @@ import { BmiPanel } from './BmiPanel'
 import { GoalsSection } from './GoalsSection'
 import { useStreak } from './streakApi'
 import { withPending } from './streakModel'
-import { WeeklyStreakSection } from './WeeklyGoal'
+import { WeekDays, WeeklyStreakSection } from './WeeklyGoal'
 import { WeightSheet } from './WeightEntry'
 import { mondayOf } from './week'
 import { ExerciseThumb } from '../training/ExerciseImage'
@@ -63,7 +63,8 @@ function ThisWeek() {
   const ownerId = getCurrentUserId() ?? undefined
   const streak = useStreak(!!ownerId)
   const pending = usePendingSessions(ownerId)
-  const workouts = streak.data?.week.week_start === monday ? withPending(streak.data, pending ?? []).week : undefined
+  const summary = streak.data?.week.week_start === monday ? withPending(streak.data, pending ?? []) : undefined
+  const workouts = summary?.week
   const count = workouts?.count ?? data?.workouts.count
   const target = workouts?.target ?? data?.workouts.target
   const change = data?.weight?.change != null ? Number(data.weight.change) : null
@@ -74,7 +75,8 @@ function ThisWeek() {
         <h2 className="text-xs font-bold uppercase tracking-widest text-muted">{t('progress.thisWeek')}</h2>
         <span aria-hidden className="text-lg text-accent">›</span>
       </div>
-      <div className="mt-2 grid grid-cols-3 gap-2">
+      {summary && <div className="mt-3"><WeekDays summary={summary} /></div>}
+      <div className="mt-3 grid grid-cols-3 gap-2">
         <div className={tile}>
           <span className="font-display text-2xl font-bold tabular-nums">{count ?? '–'}{target ? <span className="text-base text-muted">/{target}</span> : null}</span>
           <span className="text-xs text-muted">{t('progress.tileWorkouts')}</span>

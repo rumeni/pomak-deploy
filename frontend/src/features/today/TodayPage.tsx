@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 
@@ -9,10 +9,8 @@ import { totals } from '../diary/model'
 import { CoachPlanNotice } from '../diary/CoachPlanNotice'
 import { useDiaryDay } from '../diary/store'
 import { useMeasurements } from '../progress/api'
-import { athleteToday, withPending, workoutDay } from '../progress/streakModel'
-import { useStreak } from '../progress/streakApi'
-import { Ring } from '../progress/Ring'
-import { WeekStrip } from '../progress/WeeklyGoal'
+import { athleteToday, workoutDay } from '../progress/streakModel'
+import { StreakLine } from '../progress/WeeklyGoal'
 import { WeightSheet } from '../progress/WeightEntry'
 import { useRoutines } from '../training/api'
 import { ActiveWorkoutBanner } from '../workout/ActiveWorkoutBanner'
@@ -58,64 +56,120 @@ export function TodayPage() {
       <div className="today-main flex flex-col gap-3">
         <CoachPlanNotice />
         <ActiveWorkoutBanner />
-        {profile?.tracks_training && <TrainingCard />}
-        <TodayRings ownerId={me?.id} tracksTraining={!!profile?.tracks_training} tracksNutrition={!!profile?.tracks_nutrition} />
-        {profile?.tracks_training && <WeekStrip ownerId={me?.id} />}
+        {profile?.tracks_training
+          ? <WithTraining ownerId={me?.id} tracksNutrition={!!profile.tracks_nutrition} />
+          : <DayList ownerId={me?.id} training={null} tracksNutrition={!!profile?.tracks_nutrition} />}
       </div>
     </>
   )
 }
 
-/** This week's workouts, today's calories and the body weight: each one tap away from where it is changed. */
-function TodayRings({ ownerId, tracksTraining, tracksNutrition }: { ownerId: string | undefined; tracksTraining: boolean; tracksNutrition: boolean }) {
-  const { t } = useTranslation()
-  const streak = useStreak(tracksTraining && !!ownerId)
-  // Workouts waiting to be sent (offline) count at once.
-  const pending = usePendingSessions(tracksTraining ? ownerId : undefined)
-  const week = streak.data ? withPending(streak.data, pending ?? []).week : undefined
-  const { day } = useDiaryDay(tracksNutrition ? ownerId : undefined, toISODate(new Date()))
-  const { data: weights } = useMeasurements('weight')
-  const [weighing, setWeighing] = useState(false)
-  const latest = weights?.[0]
-  const kcal = day ? totals(day.entries).kcal : null
-  const target = day?.target ? Number(day.target.kcal) : null
-  const tile = 'flex min-h-32 flex-col items-center justify-center gap-1.5 rounded-3xl bg-card p-2 text-center ring-1 ring-line/60 active:bg-brand-soft'
-  const label = 'text-xs font-semibold text-muted'
-
+function WithTraining({ ownerId, tracksNutrition }: { ownerId: string | undefined; tracksNutrition: boolean }) {
+  const training = useTodayTraining()
   return (
-    <div className={`grid gap-2 ${tracksTraining && tracksNutrition ? 'grid-cols-3' : tracksTraining || tracksNutrition ? 'grid-cols-2' : 'grid-cols-1'}`}>
-      {tracksTraining && (
-        <Link to="/napredak" className={tile} aria-label={t('today.ringWorkoutsAria', { count: week?.count ?? 0, target: week?.target ?? 0 })}>
-          <Ring share={week?.target ? week.count / week.target : null} done={week?.met}>
-            <span className="font-display text-2xl font-bold tabular-nums">{week?.count ?? '–'}</span>
-            {week?.target ? <span className="text-sm font-semibold text-muted">/{week.target}</span> : null}
-          </Ring>
-          <span className={label}>{t('today.statWorkoutsWeek')}</span>
-        </Link>
-      )}
-      {tracksNutrition && (
-        <Link to="/ishrana" className={tile} aria-label={t('today.ringKcalAria', { kcal: kcal ?? 0 })}>
-          <Ring share={kcal !== null && target ? kcal / target : null}>
-            <span className="block font-display text-xl font-bold tabular-nums">{kcal ?? '–'}</span>
-            {target ? <span className="block text-[11px] font-semibold text-muted tabular-nums">/{formatDecimal(target)}</span> : null}
-          </Ring>
-          <span className={label}>{t('today.statKcal')}</span>
-        </Link>
-      )}
-      <button type="button" className={tile} onClick={() => setWeighing(true)} aria-label={t('today.weightToday')}>
-        <Ring share={null}>
-          <span className="font-display text-2xl font-bold tabular-nums">{latest ? formatDecimal(Number(latest.value)) : '+'}</span>
-          {latest && <span className="block text-xs font-semibold text-muted">kg</span>}
-        </Ring>
-        <span className={label}>{latest ? t('today.weightAdd') : t('today.weightFirst')}</span>
-      </button>
-      {weighing && <WeightSheet onClose={() => setWeighing(false)} />}
-    </div>
+    <>
+      <TrainingCard training={training} />
+      <DayList ownerId={ownerId} training={training} tracksNutrition={tracksNutrition} />
+      <StreakLine ownerId={ownerId} />
+    </>
   )
 }
 
-function TrainingCard() {
+type Mark = 'done' | 'partly' | 'open'
+
+interface DayRow { key: string; mark: Mark; title: string; detail: string; action?: ReactNode; onClick?: () => void }
+
+/** Today's few things, each ticked once it is done: the workout, the meals, the weight. */
+function DayList({ ownerId, training, tracksNutrition }: { ownerId: string | undefined; training: TodayTraining | null; tracksNutrition: boolean }) {
   const { t } = useTranslation()
+  const today = toISODate(new Date())
+  const { day } = useDiaryDay(tracksNutrition ? ownerId : undefined, today)
+  const { data: weights } = useMeasurements('weight')
+  const [weighing, setWeighing] = useState(false)
+  const latest = weights?.[0]
+  const kcal = day ? totals(day.entries).kcal : 0
+  const target = day?.target ? Number(day.target.kcal) : null
+  const rows: DayRow[] = []
+  if (training) {
+    const trained = training.doneToday.length > 0
+    const rest = training.restDay && !training.planned
+    rows.push({
+      key: 'training',
+      mark: trained || rest ? 'done' : 'open',
+      title: t('today.training'),
+      detail: trained ? training.doneToday.map((s) => s.name).join(', ') : rest ? t('today.restDay') : training.next?.name ?? t('today.emptyWorkout'),
+    })
+  }
+  if (tracksNutrition && day) {
+    rows.push({
+      key: 'nutrition',
+      mark: day.status === 'complete' || (target !== null && kcal >= target * 0.9) ? 'done' : day.entries.length ? 'partly' : 'open',
+      title: t('today.nutritionShort'),
+      detail: target ? `${kcal} / ${formatDecimal(target)} kcal` : `${kcal} kcal`,
+      action: (
+        <Link to={`/ishrana?datum=${today}`} aria-label={t('today.addMeal')}
+          className="grid size-11 shrink-0 place-items-center rounded-full bg-brand-soft text-xl font-bold text-brand-dark active:bg-line">+</Link>
+      ),
+    })
+  }
+  const weighed = !!latest && latest.measured_on === today
+  rows.push({
+    key: 'weight',
+    mark: weighed ? 'done' : 'open',
+    title: t('progress.bodyWeight'),
+    detail: weighed ? t('today.weighed', { value: formatDecimal(Number(latest.value)) }) : t('today.weighIn'),
+    onClick: () => setWeighing(true),
+  })
+  const done = rows.filter((r) => r.mark === 'done').length
+
+  return (
+    <Card>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-xs font-bold uppercase tracking-widest text-muted">{t('today.yourDay')}</h2>
+        <span className="text-sm font-semibold tabular-nums text-muted">{done}/{rows.length}</span>
+      </div>
+      <ul className="mt-1 flex flex-col divide-y divide-line">
+        {rows.map((row) => {
+          const inner = (
+            <>
+              <MarkIcon mark={row.mark} />
+              <span className="min-w-0 flex-1 text-left">
+                <span className="block font-semibold">{row.title}</span>
+                <span className="block truncate text-sm text-muted tabular-nums">{row.detail}</span>
+              </span>
+            </>
+          )
+          return (
+            <li key={row.key} className="flex min-h-16 items-center gap-3 py-1">
+              {row.onClick
+                ? <button type="button" onClick={row.onClick} className="flex min-h-14 min-w-0 flex-1 items-center gap-3 active:opacity-70">{inner}</button>
+                : <span className="flex min-w-0 flex-1 items-center gap-3">{inner}</span>}
+              {row.action}
+            </li>
+          )
+        })}
+      </ul>
+      {done === rows.length && (
+        <p className="mt-2 rounded-2xl bg-emerald-500/10 px-3 py-2 text-sm font-semibold text-emerald-700" aria-live="polite">✓ {t('today.dayDone')}</p>
+      )}
+      {weighing && <WeightSheet onClose={() => setWeighing(false)} />}
+    </Card>
+  )
+}
+
+function MarkIcon({ mark }: { mark: Mark }) {
+  const { t } = useTranslation()
+  return (
+    <span role="img" aria-label={t(`today.mark_${mark}`)}
+      className={`grid size-8 shrink-0 place-items-center rounded-full text-sm font-bold ${
+        mark === 'done' ? 'bg-emerald-500 text-white' : mark === 'partly' ? 'bg-accent/25 text-ink ring-2 ring-accent' : 'ring-2 ring-line'}`}>
+      {mark === 'done' ? '✓' : ''}
+    </span>
+  )
+}
+
+/** What today asks for: the workout of the coach, the program or the schedule, or the next one; and what was done. */
+function useTodayTraining() {
   const { data: routines, isLoading } = useRoutines()
   const { me } = useAuth()
   const { data: pages } = useSessions(me?.id)
@@ -163,7 +217,14 @@ function TrainingCard() {
       setStarting(false)
     }
   }
+  return { routines, isLoading, doneToday, restDay, coachPlan, fromProgram, planned, planToday, byWeek, next, starting, onStart }
+}
 
+type TodayTraining = ReturnType<typeof useTodayTraining>
+
+function TrainingCard({ training }: { training: TodayTraining }) {
+  const { t } = useTranslation()
+  const { routines, isLoading, doneToday, restDay, coachPlan, fromProgram, planned, planToday, byWeek, next, starting, onStart } = training
   return (
     <Card>
       <h2 className="sr-only">{t('today.training')}</h2>
