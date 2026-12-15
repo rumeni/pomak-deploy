@@ -723,3 +723,48 @@ class CoachStatSeen(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(fields=['coach', 'day', 'kind', 'viewer'], name='coach_stat_seen_once')]
         indexes = [models.Index(fields=['day'], name='coach_stat_seen_day_idx')]
+
+
+class Transformation(TimeStampedModel):
+    """A client's result shown on his coach's profile, only with the client's consent.
+
+    The numbers are the client's own measurements, taken by the server (never typed by anyone):
+    the last one on or before the collaboration started, and the latest. The client chooses the
+    measurement, whether his first name shows and, optionally, a before and an after picture of
+    his own; he can withdraw it at any time (the row is deleted). The coach only chooses which
+    consents he features. Pictures are shown only to signed-in users.
+    """
+
+    KINDS = ['weight', 'waist']
+    MAX_FEATURED = 6
+    MIN_DAYS = 14
+
+    client = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='shared_transformations')
+    coach = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='transformations')
+    kind = models.CharField(max_length=10)
+    start_value = models.DecimalField(max_digits=6, decimal_places=2)
+    end_value = models.DecimalField(max_digits=6, decimal_places=2)
+    start_date = models.DateField()
+    end_date = models.DateField()
+    show_name = models.BooleanField(default=False)
+    before_photo = models.ForeignKey('progress.ProgressPhoto', null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    after_photo = models.ForeignKey('progress.ProgressPhoto', null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    featured = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ['-updated_at']
+        constraints = [
+            models.UniqueConstraint(fields=['client', 'coach'], name='transformation_once_per_coach'),
+            models.CheckConstraint(condition=models.Q(kind__in=['weight', 'waist']), name='transformation_kind_valid'),
+            models.CheckConstraint(condition=models.Q(end_date__gt=models.F('start_date')), name='transformation_dates_valid'),
+            models.CheckConstraint(condition=~models.Q(client=models.F('coach')), name='transformation_not_self'),
+        ]
+        indexes = [models.Index(fields=['coach', 'featured'], name='transformation_coach_idx')]
+
+    @property
+    def weeks(self) -> int:
+        return max(1, round((self.end_date - self.start_date).days / 7))
+
+    @property
+    def has_photos(self) -> bool:
+        return self.before_photo_id is not None and self.after_photo_id is not None

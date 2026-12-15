@@ -15,6 +15,7 @@ import { AvailabilityEditor } from './AvailabilityBadge'
 import { ShareProfileSheet } from './ShareProfile'
 import { MarketingKitButton } from './MarketingKit'
 import { CoachStatsCard } from './CoachStats'
+import { ReceivedResultsCard } from './CoachResults'
 import { currentPoint, publicPoint, SERBIA, type Point } from './geo'
 
 type Draft = {
@@ -206,6 +207,7 @@ function EditProfile({ profile }: { profile: CoachProfile }) {
         </Card>
         <DirectorySettings profile={profile} />
         {profile.listed && <CoachStatsCard />}
+        {profile.listed && <ReceivedResultsCard />}
         <PriceListLink />
         <ReceivedReviews />
         <form className="flex flex-col gap-4" onSubmit={submit} noValidate>

@@ -80,6 +80,7 @@ import { useOutboxSync } from '../features/workout/sync'
 import { useAuth } from '../lib/auth'
 import { AppLayout } from './AppLayout'
 import { canAccessAccountDeletion } from './verificationGate'
+import { ShareResultPage } from '../features/coach/CoachResults'
 
 export function App() {
   const { me, loading, unreachable, retry } = useAuth()
@@ -174,6 +175,7 @@ export function App() {
       <Route path="/trener/kalendar/podesavanja" element={<CoachOnly><ScheduleSettingsPage /></CoachOnly>} />
       <Route path="/trener/termin" element={me.profile.is_coach ? <Navigate to="/trener/kalendar" replace /> : <BookSessionPage />} />
       <Route path="/trener/profil" element={me.profile.is_coach ? <CoachProfilePage /> : <Navigate to="/trener" replace />} />
+      <Route path="/trener/rezultat" element={<ShareResultPage />} />
       <Route path="/trener/cenovnik" element={<CoachOnly><CoachServicesPage /></CoachOnly>} />
       <Route path="/trener/cenovnik/nova" element={<CoachOnly><ServiceEditorPage /></CoachOnly>} />
       <Route path="/trener/cenovnik/:id" element={<CoachOnly><ServiceEditorPage /></CoachOnly>} />

@@ -1,6 +1,7 @@
 from unittest.mock import patch
 
 from django.test import override_settings
+from django.utils import timezone
 from django.test.utils import CaptureQueriesContext
 from django.db import connection
 
@@ -88,7 +89,9 @@ class PublicProfileTests(PublicTestCase):
         self.assertEqual(self.client.get(f'/api/public/coaches/{self.bojan.pk}/photo/').status_code, 404)
 
     def test_requests_are_limited_per_address(self):
-        with patch('coaching.public.PUBLIC_PER_MINUTE', 3):
+        # A fixed clock: the budget counts per minute, and a run crossing a minute would reset it.
+        now = timezone.now()
+        with patch('coaching.public.PUBLIC_PER_MINUTE', 3), patch('coaching.public.timezone.now', return_value=now):
             codes = [self.public(self.ana.pk).status_code for _ in range(4)]
             # The share page and the picture count against the same budget.
             self.assertEqual(self.client.get(f'/api/public/coaches/{self.ana.pk}/share/').status_code, 429)

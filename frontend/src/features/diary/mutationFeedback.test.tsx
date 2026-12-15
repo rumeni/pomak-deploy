@@ -71,6 +71,7 @@ vi.mock('../coach/api', () => ({
 vi.mock('../coach/CoachMessages', () => ({ CoachMessages: () => null }))
 vi.mock('../coach/Avatar', () => ({ Avatar: () => null }))
 vi.mock('../coach/MyPlanCard', () => ({ MyPlanCard: () => null }))
+vi.mock('../coach/CoachResults', () => ({ ShareResultCard: () => null }))
 vi.mock('./CoachPlanRow', () => ({ CoachPlanRow: () => null }))
 vi.mock('./coachPlan', () => ({ useCoachPlan: () => ({ data: undefined, isLoading: false }) }))
 vi.mock('../schedule/MyBookingsCard', () => ({ MyBookingsCard: () => null }))

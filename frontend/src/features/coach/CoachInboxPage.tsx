@@ -9,6 +9,7 @@ import { Avatar } from './Avatar'
 import { CoachMessages } from './CoachMessages'
 import { NotesPanel } from './ClientDetail'
 import { CoachHeader } from './SpaceSwitch'
+import { ShareResultCard } from './CoachResults'
 
 function otherName(c: Conversation | { coach: { id: string; name: string }; client: { name: string } }, selfId: string) {
   return c.coach.id === selfId ? c.client.name : c.coach.name
@@ -154,6 +155,8 @@ export function ArchivePage() {
           </p>
           <CoachMessages selfId={me.id} connectionId={conversation.id} readOnly={conversation.status === 'ended'} />
           <NotesPanel connectionId={conversation.id} readOnly />
+          {/* The client can still change or withdraw a result shared on this coach's profile. */}
+          {conversation.client.id === me.id && <ShareResultCard coachId={conversation.coach.id} />}
         </>
       )}
     </div>
