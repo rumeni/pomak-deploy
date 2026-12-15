@@ -192,6 +192,22 @@ def requested_weeks(weeks) -> list[dict]:
     } for week in weeks]
 
 
+def same_template(template, data) -> bool:
+    """Whether a request asks for exactly what the template already is (a repeated save)."""
+    saved = template_weeks(template, list(template.days.select_related('routine')))
+    return (template.name, template.notes, template.weeks, saved) == (
+        data['name'], data['notes'], data['weeks'], requested_weeks(data.get('program_weeks', [])))
+
+
+def refuse_older_app(template, request):
+    """An app that does not know weeks, notes or workout-scoped changes would lose them by saving."""
+    if 'program_weeks' not in request.data and template.program_weeks > 1:
+        raise ValidationError({'detail': _('This program has several weeks. Update the app to change it.')})
+    if not has_notes_everywhere(request.data.get('program_weeks')) and (template.week_notes or any(
+            c.get('routine_id') or c.get('occurrence') for c in template.changes)):
+        raise ValidationError({'detail': _('This program has notes or changes for single workouts. Update the app to change it.')})
+
+
 class TemplatesView(APIView):
     def get(self, request):
         coach_only(request)
@@ -213,6 +229,13 @@ class TemplatesView(APIView):
         if template is not None:
             if template.coach_id != request.user.pk or template.archived_at is not None:
                 raise ValidationError({'id': _('This ID is already taken.')})
+            if request.query_params.get('create_only') == '1':
+                # Made once (a program read from a file): a repeated request is answered with what the
+                # first one saved; anything else would write over what was changed since.
+                if not same_template(template, data):
+                    raise AlreadySavedConflict()
+                return Response(template_summary(template))
+            refuse_older_app(template, request)
             write_template(request, template, data)
             return Response(template_summary(template))
         if ProgramTemplate.objects.filter(coach=request.user, archived_at__isnull=True).count() >= MAX_TEMPLATES:
@@ -233,15 +256,9 @@ class TemplateView(APIView):
         serializer = TemplateSerializer(data=request.data, context={'request': request})
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        if 'program_weeks' not in data and template.program_weeks > 1:
-            raise ValidationError({'detail': _('This program has several weeks. Update the app to change it.')})
-        if not has_notes_everywhere(request.data.get('program_weeks')) and (template.week_notes or any(
-                c.get('routine_id') or c.get('occurrence') for c in template.changes)):
-            raise ValidationError({'detail': _('This program has notes or changes for single workouts. Update the app to change it.')})
+        refuse_older_app(template, request)
         if data.get('revision', template.updated_at) != template.updated_at:
-            saved = template_weeks(template, list(template.days.select_related('routine')))
-            if (template.name, template.notes, template.weeks, saved) == (
-                    data['name'], data['notes'], data['weeks'], requested_weeks(data.get('program_weeks', []))):
+            if same_template(template, data):
                 return Response(template_summary(template))
             raise AlreadySavedConflict()
         # The template only: clients' plans hold their own copies and stay as they are.

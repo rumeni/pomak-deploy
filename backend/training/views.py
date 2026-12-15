@@ -403,7 +403,8 @@ def requested_target(item):
     return {'routine_id': str(item['routine_id']) if item.get('routine_id') else None, 'occurrence': item.get('occurrence')}
 
 
-MAX_IMPORTED_ROUTINES = 200
+# 52 weeks of up to 7 workouts, each of them possibly that week's own, and the starting ones.
+MAX_IMPORTED_ROUTINES = TrainingProgram.MAX_WEEKS * 7 + 7
 
 
 def create_imported_routines(request, payloads):

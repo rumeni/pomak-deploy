@@ -23,7 +23,7 @@ import { readProgram, type ReadProgram, type ReadWorkout } from './parseTraining
 import { isMultiWeek } from './program'
 import { ImportSummary, MatchRow } from './parts'
 import { PictureCheck } from './PictureCheck'
-import { findExercises, readText, toRoutine } from './resolveTraining'
+import { findExercises, lostIn, MAX_EXERCISES, readText, toRoutine } from './resolveTraining'
 import { shorthandOf } from './shorthand'
 import { catalog } from './words'
 
@@ -125,7 +125,7 @@ function Review({ workouts, rules, exercises, coach }: { workouts: ReadWorkout[]
         : spreadOverWeek(saved.map((s) => s.id), saved.length)
       const name = programName.trim() || defaultProgramName
       if (coach) {
-        await api.post('/coach/templates/', { id: programId, name, notes: '', weeks: null, program_weeks: [{ days, changes: [] }] })
+        await api.post('/coach/templates/?create_only=1', { id: programId, name, notes: '', weeks: null, program_weeks: [{ days, changes: [] }] })
         await qc.invalidateQueries({ queryKey: ['coach-templates'] })
         return `/trener/programi/sablon/${programId}`
       }
@@ -146,6 +146,11 @@ function Review({ workouts, rules, exercises, coach }: { workouts: ReadWorkout[]
     save.mutate()
   }
   const unsure = used.filter((f) => f.level !== 'sure')
+  // What the saved workouts cannot keep, or fill in, said instead of dropped unseen.
+  const lost = [...new Map(selected.flatMap((i) => [
+    ...workouts[i].exercises.flatMap((read) => { const e = chosen(nameKey(read.name)); return e ? lostIn(read, e).map((what) => [`${nameKey(read.name)}|${what}`, t(`importPlan.program.lost.${what}`, { exercise: read.name })]) : [] }),
+    ...(workouts[i].exercises.filter((e) => chosen(nameKey(e.name))).length > MAX_EXERCISES ? [[`many|${i}`, t('importPlan.program.warning.tooManyExercises', { workout: nameOf(i) })]] : []),
+  ] as [string, string][])).values()]
   const opened = open === null ? undefined : entry.get(open)
   const firstUse = (key: string) => workouts.flatMap((w) => w.exercises).find((e) => nameKey(e.name) === key)!
 
@@ -166,6 +171,11 @@ function Review({ workouts, rules, exercises, coach }: { workouts: ReadWorkout[]
         </Card>
       )}
       <ImportSummary sure={used.filter((f) => confirmed(f.key)).length} total={used.length} text={t('importPlan.training.checkText')} />
+      {lost.length > 0 && (
+        <Card title={t('importPlan.program.warnings')}>
+          <ul className="flex list-disc flex-col gap-1 pl-5 text-sm">{lost.map((text) => <li key={text}>{text}</li>)}</ul>
+        </Card>
+      )}
       {rules.length > 0 && (
         // Weeks described in words: their numbers are not made up here; the words stay in sight.
         <Card title={t('importPlan.program.rulesTitle')}>

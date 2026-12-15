@@ -117,7 +117,7 @@ it('a trainer\'s program becomes workouts on their days; an unclear exercise is 
   expect([push.name, ...push.exercises.map((e) => [e.exercise_id, e.sets.length, e.sets[0].reps_min, e.sets[0].reps_max, e.sets[0].weight_kg])]).toEqual(['Ponedeljak - Push', ['bench-press', 4, 6, 10, '80.00'], ['hanging-leg-raise', 3, 12, 12, null]])
   expect(pull.exercises[1].sets[0]).toMatchObject({ reps_min: null, duration_seconds: 30 })
   const template = server.writes[server.writes.length - 1] as unknown as { url: string; body: { id: string; program_weeks: unknown } }
-  expect(template.url).toBe('/coach/templates/')
+  expect(template.url).toBe('/coach/templates/?create_only=1')
   expect(template.body.program_weeks).toEqual([{ days: [{ weekday: 0, routine_id: push.id }, { weekday: 3, routine_id: pull.id }], changes: [] }])
   expect(where()).toBe(`/trener/programi/sablon/${template.body.id}`)
   act(() => root.unmount())
@@ -229,7 +229,7 @@ it('a trainer saves a program written out week by week as one program for client
   await tap('Sačuvaj program (3 nedelje)')
   const [save] = server.writes
   const body = save.body as unknown as ProgramBody & { id: string }
-  expect([save.url, body.program_weeks!.length, body.routines.length]).toEqual(['/coach/templates/', 3, 1])
+  expect([save.url, body.program_weeks!.length, body.routines.length]).toEqual(['/coach/templates/?create_only=1', 3, 1])
   expect(where()).toBe(`/trener/programi/sablon/${body.id}`)
 })
 

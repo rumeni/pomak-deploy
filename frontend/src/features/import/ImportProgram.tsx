@@ -15,7 +15,8 @@ import { newProgram, withNotes } from '../training/myProgram'
 import { useProgramEditor } from '../training/useProgramEditor'
 import { ChooseMatch } from './ChooseMatch'
 import { loadMemory, nameKey, saveMemory } from './memory'
-import type { ReadProgram } from './parseTraining'
+import { BottomSheet } from '../../components/BottomSheet'
+import type { ReadExercise, ReadProgram } from './parseTraining'
 import { buildProgram, type Difference, type PreviewWeek, type ProgramWarning } from './program'
 import { ImportSummary, MatchRow } from './parts'
 import { findExercises, readText } from './resolveTraining'
@@ -26,7 +27,7 @@ import { catalog } from './words'
  * A program written out week by week: every week as it will be trained, what changed against the
  * week before, and one save for all of it. An exercise is chosen once for every week.
  */
-export function ProgramReview({ read, exercises, coach }: { read: ReadProgram; exercises: Exercise[]; coach: boolean }) {
+export function ProgramReview({ read: given, exercises, coach }: { read: ReadProgram; exercises: Exercise[]; coach: boolean }) {
   const { t } = useTranslation()
   const { me } = useAuth()
   const navigate = useNavigate()
@@ -34,9 +35,12 @@ export function ProgramReview({ read, exercises, coach }: { read: ReadProgram; e
   const ownerId = me?.id ?? ''
   const list = useMemo(() => catalog(exercises, shorthandOf), [exercises])
   const byId = useMemo(() => new Map(exercises.map((e) => [e.id, e])), [exercises])
-  const found = useMemo(() => findExercises(read.workouts, list, byId, loadMemory(ownerId, 'training')), [read, list, byId, ownerId])
+  const found = useMemo(() => findExercises(given.workouts, list, byId, loadMemory(ownerId, 'training')), [given, list, byId, ownerId])
   const [picked, setPicked] = useState<Record<string, Exercise | null>>({})
   const [open, setOpen] = useState<string | null>(null)
+  // The document as corrected on this screen: a number read wrong is fixed before saving.
+  const [read, setRead] = useState(given)
+  const [editing, setEditing] = useState<{ source: number; index: number; week: number; repeats: number | null } | null>(null)
   const [shown, setShown] = useState<number[]>([1])
   const [name, setName] = useState('')
   // The same workout keeps its ID, so a second try after a lost answer makes nothing twice.
@@ -56,6 +60,12 @@ export function ProgramReview({ read, exercises, coach }: { read: ReadProgram; e
   const units = { kg: 'kg', toFailure: t('importPlan.training.toFailure'), sets: t('importPlan.training.sets') }
   const programName = name.trim() || t('importPlan.training.programDefault')
   const unsure = found.filter((f) => f.level !== 'sure')
+  // A guess is never saved for every week unseen: each unsure name is confirmed, changed or left out.
+  const waiting = unsure.filter((f) => !confirmed(f.key)).length
+  const fix = (source: number, index: number, values: Partial<ReadExercise>) => setRead((old) => ({
+    ...old, workouts: old.workouts.map((w, i) => (i !== source ? w : { ...w, exercises: w.exercises.map((e, j) => (j === index ? { ...e, ...values } : e)) })),
+  }))
+  const edited = editing ? read.workouts[editing.source]?.exercises[editing.index] : undefined
   const opened = open === null ? undefined : entry.get(open)
   const firstUse = (key: string) => read.workouts.flatMap((w) => w.exercises).find((e) => nameKey(e.name) === key)!
 
@@ -64,7 +74,8 @@ export function ProgramReview({ read, exercises, coach }: { read: ReadProgram; e
     mutationFn: async (): Promise<string> => {
       const weeks = withNotes(built.weeks)
       if (coach) {
-        await api.post('/coach/templates/', { id: programId, name: programName, notes: '', weeks: null, program_weeks: weeks, routines: built.routines })
+        // Made once: a late repeat of this request cannot write over what the coach changed since.
+        await api.post('/coach/templates/?create_only=1', { id: programId, name: programName, notes: '', weeks: null, program_weeks: weeks, routines: built.routines })
         await qc.invalidateQueries({ queryKey: ['coach-templates'] })
         return `/trener/programi/sablon/${programId}`
       }
@@ -115,14 +126,23 @@ export function ProgramReview({ read, exercises, coach }: { read: ReadProgram; e
         {built.preview.map((week) => (
           <WeekCard key={week.number} week={week} open={shown.includes(week.number)} onToggle={() => toggle(week.number)}
             isExercise={(written) => entry.has(nameKey(written))} nameOf={(written) => chosen(nameKey(written))?.name ?? written} unsure={(written) => entry.has(nameKey(written)) && !confirmed(nameKey(written))}
-            onExercise={(written) => setOpen(nameKey(written))} units={units} />
+            onExercise={(source, index) => setEditing({ source, index, week: week.number, repeats: week.repeats })} units={units} />
         ))}
       </ol>
       <FormError message={save.isError ? errorMessage(save.error) : null} />
       <p className="text-center text-sm text-muted">{t('importPlan.program.later')}</p>
-      <Button disabled={!built.workouts || save.isPending || (!coach && !program.program)} onClick={submit}>
+      {waiting > 0 && <p role="status" className="text-center text-sm font-semibold text-accent">{t('importPlan.program.confirmFirst', { count: waiting })}</p>}
+      <Button disabled={!built.workouts || waiting > 0 || save.isPending || (!coach && !program.program)} onClick={submit}>
         {save.isPending ? t('common.saving') : t('importPlan.program.save', { count: built.weeks.length })}
       </Button>
+      {editing && edited && (
+        <ExerciseValues
+          exercise={edited} name={chosen(nameKey(edited.name))?.name ?? edited.name} week={editing.week} repeats={editing.repeats}
+          onSave={(values) => { fix(editing.source, editing.index, values); setEditing(null) }}
+          onChooseExercise={entry.has(nameKey(edited.name)) ? () => { setEditing(null); setOpen(nameKey(edited.name)) } : undefined}
+          onClose={() => setEditing(null)}
+        />
+      )}
       {opened && (
         <ChooseMatch written={opened.name} options={opened.options} chosen={chosen(opened.key)} list={list} leaveLabel={t('importPlan.training.leaveOut')}
           onPick={(exercise) => { setPicked((old) => ({ ...old, [opened.key]: exercise })); setOpen(null) }} onClose={() => setOpen(null)} />
@@ -134,7 +154,60 @@ export function ProgramReview({ read, exercises, coach }: { read: ReadProgram; e
 type T = ReturnType<typeof useTranslation>['t']
 
 function warningText(t: T, w: ProgramWarning): string {
-  return t(`importPlan.program.warning.${w.kind}`, w)
+  return w.kind === 'lost' ? t(`importPlan.program.lost.${w.what}`, w) : t(`importPlan.program.warning.${w.kind}`, w)
+}
+
+const toNumber = (text: string): number | null => {
+  const value = Number(text.trim().replace(',', '.'))
+  return text.trim() === '' || !Number.isFinite(value) ? null : value
+}
+const shown = (value: number | null) => (value === null ? '' : formatDecimal(value))
+
+/** The numbers of one exercise in one week, as read: fixed here before the program is saved. */
+function ExerciseValues({ exercise, name, week, repeats, onSave, onChooseExercise, onClose }: {
+  exercise: ReadExercise
+  name: string
+  week: number
+  repeats: number | null
+  onSave: (values: Partial<ReadExercise>) => void
+  onChooseExercise?: () => void
+  onClose: () => void
+}) {
+  const { t } = useTranslation()
+  const timed = exercise.seconds !== null && exercise.reps === null
+  const [values, setValues] = useState({
+    sets: shown(exercise.sets), low: shown(exercise.reps?.[0] ?? null), high: shown(exercise.reps?.[1] ?? null),
+    seconds: shown(exercise.seconds), kg: shown(exercise.weight), rpe: shown(exercise.rpe),
+  })
+  const [invalid, setInvalid] = useState(false)
+  const field = (key: keyof typeof values, label: string) => (
+    <Field label={label} name={`value-${key}`} inputMode="decimal" value={values[key]} onChange={(e) => setValues((v) => ({ ...v, [key]: e.target.value }))} />
+  )
+  const submit = () => {
+    const [sets, low, high, seconds, kg, rpe] = [values.sets, values.low, values.high, values.seconds, values.kg, values.rpe].map(toNumber)
+    const whole = (n: number | null) => n === null || (Number.isInteger(n) && n > 0)
+    const fine = whole(sets) && (sets ?? 0) <= 20 && whole(low) && whole(high) && whole(seconds)
+      && (kg === null || (kg >= 0 && kg <= 1000)) && (rpe === null || (rpe >= 1 && rpe <= 10))
+    if (!fine) return setInvalid(true)
+    const reps: [number, number] | null = timed || (low === null && high === null) ? null : [Math.min(low ?? high!, high ?? low!), Math.max(low ?? high!, high ?? low!)]
+    onSave({ sets, reps, seconds: timed ? seconds : exercise.seconds, weight: kg, rpe })
+  }
+  return (
+    <BottomSheet label={name} kicker={t('importPlan.program.week', { number: week })} title={name} onClose={onClose}>
+      <div className="mt-3 flex flex-col gap-3 pb-2">
+        {repeats !== null && <p className="text-sm text-muted">{t('importPlan.program.editRepeat', { of: repeats })}</p>}
+        <div className="grid grid-cols-2 gap-3">
+          {field('sets', t('importPlan.program.value.sets'))}
+          {timed ? field('seconds', t('importPlan.program.value.seconds')) : <>{field('low', t('importPlan.program.value.repsFrom'))}{field('high', t('importPlan.program.value.repsTo'))}</>}
+          {field('kg', t('importPlan.program.value.kg'))}
+          {field('rpe', 'RPE')}
+        </div>
+        <FormError message={invalid ? t('importPlan.program.value.invalid') : null} />
+        <Button onClick={submit}>{t('common.save')}</Button>
+        {onChooseExercise && <Button variant="secondary" onClick={onChooseExercise}>{t('importPlan.program.otherExercise')}</Button>}
+      </div>
+    </BottomSheet>
+  )
 }
 
 const signed = (n: number) => `${n > 0 ? '+' : '−'}${formatDecimal(Math.abs(n))}`
@@ -154,7 +227,8 @@ function WeekCard({ week, open, onToggle, isExercise, nameOf, unsure, onExercise
   onToggle: () => void
   nameOf: (written: string) => string
   unsure: (written: string) => boolean
-  onExercise: (written: string) => void
+  /** The exercise at `index` of what was read as workout `source`. */
+  onExercise: (source: number, index: number) => void
   units: { kg: string; toFailure: string; sets: string }
 }) {
   const { t } = useTranslation()
@@ -185,9 +259,9 @@ function WeekCard({ week, open, onToggle, isExercise, nameOf, unsure, onExercise
                 <p key={n} className={`mt-1 text-sm [overflow-wrap:anywhere] ${workout.changedNotes.includes(note) ? 'rounded-lg bg-brand-soft px-2 py-1 font-medium text-ink' : 'text-muted'}`}>{note}</p>
               ))}
               <ul className="mt-1">
-                {workout.exercises.filter((e) => isExercise(e.name)).map((e, j) => (
+                {workout.exercises.map((e, j) => isExercise(e.name) && (
                   <li key={j}>
-                    <button type="button" onClick={() => onExercise(e.name)} className="flex min-h-11 w-full flex-col rounded-lg py-1 text-left text-sm active:bg-brand-soft">
+                    <button type="button" onClick={() => onExercise(workout.source, j)} className="flex min-h-11 w-full flex-col rounded-lg py-1 text-left text-sm active:bg-brand-soft">
                       <span className="flex w-full items-baseline justify-between gap-3">
                         <span className={`min-w-0 flex-1 [overflow-wrap:anywhere] ${e.left ? 'text-muted line-through' : 'font-medium'}`}>
                           {e.left ? e.name : nameOf(e.name)}{unsure(e.name) && <span className="ml-1 font-bold text-accent" title={t('importPlan.check')}>?</span>}

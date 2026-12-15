@@ -2241,6 +2241,19 @@ export const en = {
       later: 'After saving you can change anything in the program, week by week.',
       save_one: 'Save program ({{count}} week)',
       save_other: 'Save program ({{count}} weeks)',
+      confirmFirst_one: 'Confirm or change {{count}} more exercise above, then save.',
+      confirmFirst_other: 'Confirm or change {{count}} more exercises above, then save.',
+      editRepeat: 'This week repeats week {{of}}: the change applies to both.',
+      otherExercise: 'Choose another exercise',
+      value: { sets: 'Sets', repsFrom: 'Reps from', repsTo: 'Reps to', seconds: 'Seconds', kg: 'Kg', invalid: 'Check the numbers: sets 1–20, reps and seconds whole numbers, kg up to 1000, RPE 1–10.' },
+      lost: {
+        setsMissing: '“{{exercise}}”: no number of sets is written, so 3 are used. Tap the exercise to fix it.',
+        setsCapped: '“{{exercise}}”: more than 20 sets; 20 are kept.',
+        reps: '“{{exercise}}” is timed in the app: its reps are not kept.',
+        weight: '“{{exercise}}”: the weight cannot be kept (a timed exercise or over 1000 kg).',
+        rpe: '“{{exercise}}”: an RPE outside 1–10 is not kept.',
+        rest: '“{{exercise}}”: a rest longer than 30 minutes is not kept.',
+      },
       rulesTitle: 'Progression described in words',
       rulesText: 'The file describes its weeks in words, without numbers. The starting week is imported; add the progression in the program by these rules.',
       warning: {
@@ -2253,6 +2266,8 @@ export const en = {
         noteCut: 'A note in week {{week}} is longer than 300 characters and was shortened.',
         sameDay: 'Two workouts of week {{week}} are on the same day, so they are spread over the week.',
         tooManyWorkouts: 'Week {{week}} has more than 7 workouts: the first 7 are used.',
+        tooManyExercises: 'Workout “{{workout}}” has more than 40 exercises: the first 40 are kept.',
+        notRead: 'The line “{{text}}” was read as neither an exercise nor a note and is not saved.',
       },
     },
     nutrition: {

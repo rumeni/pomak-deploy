@@ -3,7 +3,7 @@ import { MAX_PROGRAM_WEEKS, spreadOverWeek, type ProgramChange, type ProgramDay,
 import type { Weekday } from '../coach/plansApi'
 import { nameKey } from './memory'
 import type { ReadProgram, ReadWorkout } from './parseTraining'
-import { toRoutine } from './resolveTraining'
+import { lostIn, MAX_EXERCISES, toRoutine, type Lost } from './resolveTraining'
 import { plain } from './words'
 
 /**
@@ -24,6 +24,11 @@ export type ProgramWarning =
   | { kind: 'noteCut'; week: number }
   | { kind: 'sameDay'; week: number }
   | { kind: 'tooManyWorkouts'; week: number }
+  /** A value written for an exercise that its workout cannot keep, or a number of sets not written. */
+  | { kind: 'lost'; exercise: string; what: Lost }
+  | { kind: 'tooManyExercises'; workout: string }
+  /** A line read as no exercise and no note: not saved. */
+  | { kind: 'notRead'; text: string }
 
 /** How an exercise of a week differs from the same one the week before. */
 export type Difference =
@@ -34,7 +39,8 @@ export type Difference =
 /** `left`: not saved (no exercise of the app chosen for it). */
 export interface PreviewExercise { name: string; read: ReadWorkout['exercises'][number]; notes: string[]; differences: Difference[]; left: boolean }
 /** `changedNotes`: its notes that the week before did not have ("4 kruga" after "3 kruga"). */
-export interface PreviewWorkout { slot: string; name: string; weekday: Weekday; notes: string[]; changedNotes: string[]; exercises: PreviewExercise[]; removed: string[]; own: boolean }
+/** `source`: the workout's place in what was read (a repeated week shows its source's). */
+export interface PreviewWorkout { source: number; slot: string; name: string; weekday: Weekday; notes: string[]; changedNotes: string[]; exercises: PreviewExercise[]; removed: string[]; own: boolean }
 export interface PreviewWeek { number: number; notes: string[]; repeats: number | null; workouts: PreviewWorkout[] }
 
 export interface BuiltProgram {
@@ -138,6 +144,26 @@ function differences(before: ReadWorkout | undefined, now: ReadWorkout, chosen: 
   return result
 }
 
+/**
+ * The days of a week's workouts: each on the day the document gives it; one without a day, or on a
+ * day already taken (one workout a day), on a free day as a week of that many workouts is spread.
+ */
+function placeDays(used: { id: string; weekday: number | null }[], sameDay: () => void): ProgramDay[] {
+  const taken = new Set<number>()
+  const placed: (number | null)[] = used.map((u) => {
+    if (u.weekday === null || taken.has(u.weekday)) return null
+    taken.add(u.weekday)
+    return u.weekday
+  })
+  if (used.some((u, i) => u.weekday !== null && placed[i] === null)) sameDay()
+  const order = [...spreadOverWeek(used.map((u) => u.id), used.length).map((d) => d.weekday), 0, 1, 2, 3, 4, 5, 6]
+  return used.map((u, i) => {
+    let weekday = placed[i]
+    if (weekday === null) { weekday = order.find((d) => !taken.has(d))!; taken.add(weekday) }
+    return { weekday: weekday as Weekday, routine_id: u.id }
+  })
+}
+
 export function buildProgram(read: ReadProgram, options: BuildOptions): BuiltProgram {
   const { chosen, idFor, notes: words } = options
   const warnings: ProgramWarning[] = []
@@ -173,6 +199,8 @@ export function buildProgram(read: ReadProgram, options: BuildOptions): BuiltPro
   const weeks: ProgramWeek[] = []
   const preview: PreviewWeek[] = []
   const flagged = new Set<string>()
+  // Each warning once: the same exercise is in many weeks.
+  const once = (key: string, warning: ProgramWarning) => { if (!flagged.has(key)) { flagged.add(key); warnings.push(warning) } }
   let workouts = 0
 
   const payload = (workout: ReadWorkout, name: string, key: string) => {
@@ -231,31 +259,31 @@ export function buildProgram(read: ReadProgram, options: BuildOptions): BuiltPro
       const routine = own ? routines.find((r) => r.id === routineId)! : start.routine
       const at = appearances(routine)
       const kept = workout.exercises.filter((e) => chosen(nameKey(e.name)))
+      if (kept.length > MAX_EXERCISES) once(`many|${workout.name}`, { kind: 'tooManyExercises', workout: workout.name })
+      // A line that is neither an exercise nor a note would be dropped: said instead.
+      for (const e of workout.exercises) if (e.sets === null && !chosen(nameKey(e.name))) once(`line|${e.raw}`, { kind: 'notRead', text: e.raw })
       kept.forEach((read, i) => {
         const exercise = chosen(nameKey(read.name))!
         const texts = [...read.notes]
         // A load on an exercise without one (a push-up "50 kg"): kept in words, and said.
         if (read.weight !== null && exercise.measurement === 'bodyweight_reps') {
           texts.push(`${String(read.weight).replace('.', ',')} kg`)
-          if (!flagged.has(exercise.id)) { flagged.add(exercise.id); warnings.push({ kind: 'bodyweightLoad', exercise: read.name }) }
+          once(`load|${exercise.id}`, { kind: 'bodyweightLoad', exercise: read.name })
         }
+        for (const what of lostIn(read, exercise)) once(`lost|${nameKey(read.name)}|${what}`, { kind: 'lost', exercise: read.name, what })
         for (const text of texts) notes.push({ routine_id: routineId, exercise_id: exercise.id, occurrence: at[i] ?? null, text: cut(text) })
       })
       const diff = differences(previous.get(slot), workout, chosen)
       const before = previous.get(slot)
       const removed = before ? before.exercises.filter((e) => chosen(nameKey(e.name)) && !workout.exercises.some((x) => nameKey(x.name) === nameKey(e.name))).map((e) => e.name) : []
       shown.push({
-        slot, name: workout.name, weekday: 0, notes: workout.notes, own, removed, changedNotes: before ? workout.notes.filter((n) => !before.notes.includes(n)) : [],
+        source: read.workouts.indexOf(workout), slot, name: workout.name, weekday: 0, notes: workout.notes, own, removed, changedNotes: before ? workout.notes.filter((n) => !before.notes.includes(n)) : [],
         exercises: workout.exercises.map((e, i) => ({ name: e.name, read: e, notes: e.notes, differences: diff.get(i) ?? [], left: !chosen(nameKey(e.name)) })),
       })
       previous.set(slot, workout)
     })
     // The days of the week: as written when every workout has its own, else spread over the week.
-    const given = used.map((u) => u.weekday)
-    const days: ProgramDay[] = given.every((d) => d !== null) && new Set(given).size === given.length
-      ? used.map((u) => ({ weekday: u.weekday as Weekday, routine_id: u.id }))
-      : spreadOverWeek(used.map((u) => u.id), used.length)
-    if (given.some((d) => d !== null) && new Set(given.filter((d) => d !== null)).size !== given.filter((d) => d !== null).length) warnings.push({ kind: 'sameDay', week })
+    const days = placeDays(used, () => warnings.push({ kind: 'sameDay', week }))
     // One routine twice in a week keeps one day each (the server allows one workout per day).
     shown.forEach((w, i) => { w.weekday = days[i]?.weekday ?? 0 })
     weeks.push({ days: days.sort((a, b) => a.weekday - b.weekday), changes, notes })

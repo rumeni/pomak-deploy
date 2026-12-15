@@ -49,6 +49,16 @@ class MultiWeekTemplateTests(PlanTestCase):
         self.assertEqual([e['notes'] for e in week2['exercises']], ['', 'Tempo 3-2-1-0'])
         self.assertEqual(week2['week_notes'], ['Deload'])
 
+    def test_a_late_repeat_of_the_first_save_does_not_write_over_later_edits(self):
+        _a, body = self.imported()
+        self.as_user(self.coach)
+        saved = self.client.post(URL, body, format='json').data
+        edited = {**{k: v for k, v in body.items() if k != 'routines'}, 'name': 'Promenjen', 'revision': saved['updated_at']}
+        self.assertEqual(self.client.put(f"{URL}{saved['id']}/", edited, format='json').status_code, 200)
+        late = self.client.post(f'{URL}?create_only=1', body, format='json')
+        self.assertEqual(late.status_code, 409, late.data)
+        self.assertEqual(ProgramTemplate.objects.get().name, 'Promenjen')
+
     def test_nothing_is_saved_when_the_program_is_refused(self):
         a, body = self.imported()
         body['program_weeks'][1]['changes'][0]['routine_id'] = str(uuid.uuid4())
