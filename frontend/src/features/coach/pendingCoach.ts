@@ -22,6 +22,6 @@ export function usePendingCoachRedirect(ready: boolean, canAcceptInvite = true) 
       return
     }
     const id = takePendingCoach()
-    if (id && pathname !== `/treneri/${id}`) navigate(`/treneri/${id}`, { replace: true })
+    if (id && pathname !== `/treneri/${id}`) navigate(`/treneri/${id}?src=resume`, { replace: true })
   }, [ready, canAcceptInvite, navigate, pathname])
 }

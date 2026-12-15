@@ -13,6 +13,7 @@ import { taskText } from './taskText'
 import { groupTasks, type CoachTask, type TaskState } from './tasks'
 import { initials } from './workspace'
 import { useAnswerRequest, useCoachRequests, type ConnectionRequest } from './directoryApi'
+import { CoachStatsSummary } from './CoachStats'
 
 /** The coach's overview: a few numbers, then the list of things to look at. */
 export function CoachHomePage() {
@@ -46,6 +47,7 @@ export function CoachHomePage() {
           <span className="text-muted" aria-hidden>›</span>
         </Link>
         <ConnectionRequests />
+        <CoachStatsSummary />
         {!!data?.booking_requests && (
           <Link to="/trener/kalendar" className="app-card flex items-center justify-between gap-3 !p-4">
             <span className="font-semibold">{t('schedule.calendar.requests', { count: data.booking_requests })}</span>

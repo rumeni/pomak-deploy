@@ -54,10 +54,7 @@ export function TrainingPage() {
         <HubLink to="/trening/moji" icon={ICONS.workouts} title={t('trainingHub.workouts')}
           text={routines?.length ? t('trainingHub.workoutsCount', { count: routines.length }) : t('trainingHub.workoutsText')} />
         {!suggestionsHidden && (
-          <>
-            <HubLink to="/trening/predlozi/programi" icon={ICONS.programs} title={t('trainingHub.suggestedPrograms')} text={t('trainingHub.suggestedProgramsText')} />
-            <HubLink to="/trening/predlozi/treninzi" icon={ICONS.suggestions} title={t('trainingHub.suggestedWorkouts')} text={t('trainingHub.suggestedWorkoutsText')} />
-          </>
+          <HubLink to="/trening/predlozi/programi" icon={ICONS.programs} title={t('trainingHub.suggestions')} text={t('trainingHub.suggestionsText')} />
         )}
         <HubLink to="/trening/unos" icon={IMPORT_ICON} title={t('importPlan.training.title')} text={t('importPlan.files')} />
         <HubLink to="/trening/istorija" icon={ICONS.history} title={t('trainingHub.history')} text={unsent ? t('trainingHub.historyUnsent', { count: unsent }) : t('trainingHub.historyText')} />

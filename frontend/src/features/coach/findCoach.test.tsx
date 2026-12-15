@@ -213,7 +213,7 @@ describe('coach discovery entry', () => {
   it('always offers clear directory and map links above the coach preview', async () => {
     await mount('/trener')
     const links = [...host.querySelectorAll<HTMLAnchorElement>('a')]
-    expect(links.map(a => a.getAttribute('href')).slice(0, 3)).toEqual(['/treneri', '/treneri?view=map', '/treneri/coach-1'])
+    expect(links.map(a => a.getAttribute('href')).slice(0, 3)).toEqual(['/treneri', '/treneri?view=map', '/treneri/coach-1?src=list'])
     expect(links[0].textContent).toContain('coachSpace.directory.exploreCoaches')
     expect(links[1].textContent).toContain('coachSpace.directory.exploreMap')
   })
@@ -310,7 +310,7 @@ describe('the coach map: the visible area is the search', () => {
     await act(async () => { byLabel('Ana Trener')!.click() })
     expect(host.querySelector('section[aria-label="Ana Trener"]')).not.toBeNull()
     expect(host.textContent).toContain('4,8')
-    expect(host.querySelector('a[href="/treneri/coach-1"]')!.textContent).toContain('coachSpace.discovery.viewProfile')
+    expect(host.querySelector('a[href="/treneri/coach-1?src=map"]')!.textContent).toContain('coachSpace.discovery.viewProfile')
     await act(async () => { camera.handlers.get('click')!() })
     expect(host.querySelector('section[aria-label="Ana Trener"]')).toBeNull()
   })
@@ -327,7 +327,7 @@ describe('the coach map: the visible area is the search', () => {
     const choices = [...members.querySelectorAll('li button')] as HTMLButtonElement[]
     await act(async () => { choices.find(b => b.textContent?.includes('Bojan Snaga'))!.click() })
     expect(host.querySelector('section[aria-label="Bojan Snaga"]')).not.toBeNull()
-    expect(host.querySelector('a[href="/treneri/coach-2"]')).not.toBeNull()
+    expect(host.querySelector('a[href="/treneri/coach-2?src=map"]')).not.toBeNull()
   })
 
   it('offers selection when nearby pins still overlap at maximum zoom', async () => {
