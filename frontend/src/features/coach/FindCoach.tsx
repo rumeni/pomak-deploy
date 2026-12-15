@@ -136,7 +136,7 @@ export function FindCoachPage() {
   }
   const compareTop = () => {
     const userId = getCurrentUserId()
-    if (!userId) return
+    if (!userId || directory.isPlaceholderData || directory.isFetching) return
     writeCompared(userId, rows.slice(0, 3).map((c) => c.id))
     navigate('/treneri/uporedi')
   }
@@ -235,7 +235,8 @@ export function FindCoachPage() {
               <p className="font-semibold">{t('coachSpace.match.resultTitle')}</p>
               <p className="mt-1 text-sm text-muted">{t('coachSpace.match.resultText')}</p>
               <div className="mt-3 flex flex-col gap-2">
-                {rows.length >= 2 && <Button onClick={compareTop}>{t('coachSpace.match.compareTop', { count: Math.min(3, rows.length) })}</Button>}
+                {/* Only the new, matched list: an older one may still be shown while it loads. */}
+                {rows.length >= 2 && !directory.isPlaceholderData && !directory.isFetching && <Button onClick={compareTop}>{t('coachSpace.match.compareTop', { count: Math.min(3, rows.length) })}</Button>}
                 <div className="flex gap-2">
                   <Button variant="secondary" size="sm" className="flex-1" onClick={() => setMatchOpen(true)}>{t('coachSpace.match.change')}</Button>
                   <Button variant="ghost" size="sm" className="flex-1" onClick={clearAll}>{t('coachSpace.match.reset')}</Button>
