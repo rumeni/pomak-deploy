@@ -18,7 +18,9 @@ import { allLines, type Block } from './document'
 import { ImportSource, type PlanPicture } from './ImportSource'
 import { loadMemory, nameKey, saveMemory } from './memory'
 import { nutritionLines } from './parseNutrition'
-import { readTraining, type ReadWorkout } from './parseTraining'
+import { ProgramReview } from './ImportProgram'
+import { readProgram, type ReadProgram, type ReadWorkout } from './parseTraining'
+import { isMultiWeek } from './program'
 import { ImportSummary, MatchRow } from './parts'
 import { PictureCheck } from './PictureCheck'
 import { findExercises, readText, toRoutine } from './resolveTraining'
@@ -29,21 +31,22 @@ import { catalog } from './words'
 export function ImportTrainingPage({ coach = false }: { coach?: boolean }) {
   const { t } = useTranslation()
   const given = (useLocation().state as { blocks?: Block[] } | null)?.blocks
-  const [workouts, setWorkouts] = useState<ReadWorkout[] | null>(() => { const read = given ? readTraining(given) : []; return read.length ? read : null })
+  const [read, setRead] = useState<ReadProgram | null>(() => { const found = given ? readProgram(given) : null; return found?.workouts.length ? found : null })
+  const workouts = read?.workouts ?? null
   const [problem, setProblem] = useState<'nothing' | 'nutrition' | null>(null)
   const [source, setSource] = useState<Block[]>([])
   const [picture, setPicture] = useState<PlanPicture>()
   const toParent = useBackTo(coach ? '/trener/programi' : '/trening')
   const exercises = useExercises('', '')
-  const again = () => setWorkouts(null)
+  const again = () => setRead(null)
   useCloseOnBack(again, !!workouts)
 
   const onRead = (blocks: Block[], from?: PlanPicture) => {
-    const read = readTraining(blocks)
+    const found = readProgram(blocks)
     setPicture(from)
     setSource(blocks)
-    setProblem(read.length ? null : nutritionLines(allLines(blocks)) >= 2 ? 'nutrition' : 'nothing')
-    if (read.length) setWorkouts(read)
+    setProblem(found.workouts.length ? null : nutritionLines(allLines(blocks)) >= 2 ? 'nutrition' : 'nothing')
+    if (found.workouts.length) setRead(found)
   }
   return (
     <div className="min-h-full pb-10">
@@ -55,7 +58,10 @@ export function ImportTrainingPage({ coach = false }: { coach?: boolean }) {
             {problem === 'nutrition' && !coach && <Link to="/ishrana/unos" state={{ blocks: source }} replace className="app-button flex min-h-12 items-center justify-center bg-brand font-semibold text-white">{t('importPlan.toNutrition')}</Link>}
           </>
         ) : exercises.isError ? <p className="text-center text-danger">{t('errors.loadFailed')}</p>
-          : !exercises.data ? <LoadingScreen /> : <>{picture && <PictureCheck picture={picture} />}<Review workouts={workouts} exercises={exercises.data} coach={coach} /></>}
+          : !exercises.data || !read ? <LoadingScreen /> : <>
+            {picture && <PictureCheck picture={picture} />}
+            {isMultiWeek(read) ? <ProgramReview read={read} exercises={exercises.data} coach={coach} /> : <Review workouts={read.workouts} rules={read.rules} exercises={exercises.data} coach={coach} />}
+          </>}
       </div>
     </div>
   )
@@ -63,7 +69,7 @@ export function ImportTrainingPage({ coach = false }: { coach?: boolean }) {
 
 const MAX_DAYS = 7
 
-function Review({ workouts, exercises, coach }: { workouts: ReadWorkout[]; exercises: Exercise[]; coach: boolean }) {
+function Review({ workouts, rules, exercises, coach }: { workouts: ReadWorkout[]; rules: string[]; exercises: Exercise[]; coach: boolean }) {
   const { t } = useTranslation()
   const { me } = useAuth()
   const navigate = useNavigate()
@@ -160,6 +166,13 @@ function Review({ workouts, exercises, coach }: { workouts: ReadWorkout[]; exerc
         </Card>
       )}
       <ImportSummary sure={used.filter((f) => confirmed(f.key)).length} total={used.length} text={t('importPlan.training.checkText')} />
+      {rules.length > 0 && (
+        // Weeks described in words: their numbers are not made up here; the words stay in sight.
+        <Card title={t('importPlan.program.rulesTitle')}>
+          <p className="text-sm text-muted">{t('importPlan.program.rulesText')}</p>
+          <ul className="mt-2 flex flex-col gap-1 text-sm">{rules.map((rule, i) => <li key={i} className="[overflow-wrap:anywhere]">{rule}</li>)}</ul>
+        </Card>
+      )}
       {unsure.length > 0 && (
         <Card title={t('importPlan.check')}>
           <ul className="-mx-4">

@@ -193,3 +193,50 @@ it('with a coach one\'s own plan cannot be imported', async () => {
   await open('/ishrana/unos')
   expect(where()).toBe('/ishrana/plan')
 })
+
+const WEEKS = 'NEDELJA 1 - Adaptacija\nTrening A\nBenč 3x10 50kg tempo 3-1-1-0\nMrtvo dizanje 3x5 80kg\nNEDELJA 2\nTrening A\nBenč 3x10 52,5kg\nMrtvo dizanje 3x5 85kg\nNEDELJA 3 - ponavljanje nedelje 2'
+type ProgramBody = { name: string; weeks?: Week[]; program_weeks?: Week[]; routines: { id: string; name: string; exercises: { exercise_id: string }[] }[] }
+type Week = { days: { routine_id: string }[]; changes: { exercise_id: string; routine_id: string; scope: string; weight_kg: string }[]; notes: { routine_id: string | null; exercise_id: string | null; text: string }[] }
+
+it('a program written out week by week: every week shown, then saved at once with its workouts, even after a lost answer', async () => {
+  await open('/trening/unos')
+  await paste(WEEKS)
+  expect(host.textContent).toContain('3 nedelje · 3 treninga')
+  expect(host.textContent).toContain('Ponavljanje nedelje 2')
+  await tap('Nedelja 2')
+  expect(host.textContent).toContain('+2,5 kg')
+  expect(host.textContent).toContain('+5 kg')
+  server.fail = 1
+  await tap('Sačuvaj program (3 nedelje)')
+  expect(host.textContent).toContain('greška: mreža')
+  await tap('Sačuvaj program (3 nedelje)')
+  const saves = server.writes.filter((w) => w.url === '/training/program/').map((w) => w.body as unknown as ProgramBody)
+  expect(saves).toHaveLength(1)
+  const [body] = saves
+  expect(body.routines.map((r) => [r.name, r.exercises.map((e) => e.exercise_id)])).toEqual([['Trening A', ['bench-press', 'deadlift']]])
+  const routine = body.routines[0].id
+  expect(body.weeks!.map((w) => w.days.map((d) => d.routine_id))).toEqual([[routine], [routine], [routine]])
+  expect(body.weeks![0].notes.map((n) => [n.routine_id, n.exercise_id, n.text])).toEqual([[null, null, 'Adaptacija'], [routine, 'bench-press', 'tempo 3-1-1-0']])
+  expect(body.weeks!.map((w) => w.changes.map((c) => [c.exercise_id, c.routine_id, c.scope, c.weight_kg]))).toEqual([[], [['bench-press', routine, 'once', '2.50'], ['deadlift', routine, 'once', '5.00']], [['bench-press', routine, 'once', '2.50'], ['deadlift', routine, 'once', '5.00']]])
+  // No workout saved on its own: the program brings them, in one request.
+  expect(server.writes.filter((w) => w.url.startsWith('/training/routines/'))).toEqual([])
+  expect(where()).toBe('/trening/program')
+})
+
+it('a trainer saves a program written out week by week as one program for clients', async () => {
+  await open('/trener/programi/unos')
+  await paste(WEEKS)
+  await tap('Sačuvaj program (3 nedelje)')
+  const [save] = server.writes
+  const body = save.body as unknown as ProgramBody & { id: string }
+  expect([save.url, body.program_weeks!.length, body.routines.length]).toEqual(['/coach/templates/', 3, 1])
+  expect(where()).toBe(`/trener/programi/sablon/${body.id}`)
+})
+
+it('weeks described only in words: the first week is imported and the words are shown, not turned into numbers', async () => {
+  await open('/trening/unos')
+  await paste('Trening 1\nBenč 3x10\nNEDELJA 1- Adaptacija\nNEDELJA 2- Povećanje kilaže na svim vežbama')
+  expect(host.textContent).toContain('Napredovanje opisano rečima')
+  expect(host.textContent).toContain('NEDELJA 2- Povećanje kilaže na svim vežbama')
+  expect(host.textContent).toContain('Sačuvaj 1 trening')
+})

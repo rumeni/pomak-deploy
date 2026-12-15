@@ -23,6 +23,7 @@ export type ProgramWarning =
   | { kind: 'bodyweightLoad'; exercise: string }
   | { kind: 'noteCut'; week: number }
   | { kind: 'sameDay'; week: number }
+  | { kind: 'tooManyWorkouts'; week: number }
 
 /** How an exercise of a week differs from the same one the week before. */
 export type Difference =
@@ -30,7 +31,8 @@ export type Difference =
   | { field: 'note'; text: string }
   | { field: 'added' } | { field: 'removed'; name: string }
 
-export interface PreviewExercise { name: string; read: ReadWorkout['exercises'][number]; notes: string[]; differences: Difference[] }
+/** `left`: not saved (no exercise of the app chosen for it). */
+export interface PreviewExercise { name: string; read: ReadWorkout['exercises'][number]; notes: string[]; differences: Difference[]; left: boolean }
 export interface PreviewWorkout { slot: string; name: string; weekday: Weekday; notes: string[]; exercises: PreviewExercise[]; removed: string[]; own: boolean }
 export interface PreviewWeek { number: number; notes: string[]; repeats: number | null; workouts: PreviewWorkout[] }
 
@@ -51,6 +53,7 @@ export interface BuildOptions {
 }
 
 const MAX_NOTE = 300
+const MAX_DAYS = 7
 
 /** Whether the document is written out week by week (its workouts under "NEDELJA 1", "NEDELJA 2" ...). */
 export const isMultiWeek = (program: ReadProgram) => new Set(program.workouts.map((w) => w.week).filter((w) => w !== null)).size > 1
@@ -178,7 +181,10 @@ export function buildProgram(read: ReadProgram, options: BuildOptions): BuiltPro
   }
 
   for (let week = 1; week <= last; week++) {
-    const list = byWeek.get(week) ?? []
+    // A workout whose every exercise is left out is no workout.
+    let list = (byWeek.get(week) ?? []).filter((w) => w.exercises.some((e) => chosen(nameKey(e.name))))
+    // One workout a day at most.
+    if (list.length > MAX_DAYS) { warnings.push({ kind: 'tooManyWorkouts', week }); list = list.slice(0, MAX_DAYS) }
     const names = list.map((w) => plain(w.name))
     const changes: ProgramChange[] = []
     const notes: ProgramNote[] = []
@@ -239,9 +245,7 @@ export function buildProgram(read: ReadProgram, options: BuildOptions): BuiltPro
       const removed = before ? before.exercises.filter((e) => chosen(nameKey(e.name)) && !workout.exercises.some((x) => nameKey(x.name) === nameKey(e.name))).map((e) => e.name) : []
       shown.push({
         slot, name: workout.name, weekday: 0, notes: workout.notes, own, removed,
-        exercises: workout.exercises.filter((e) => chosen(nameKey(e.name))).map((e) => ({
-          name: e.name, read: e, notes: e.notes, differences: diff.get(workout.exercises.indexOf(e)) ?? [],
-        })),
+        exercises: workout.exercises.map((e, i) => ({ name: e.name, read: e, notes: e.notes, differences: diff.get(i) ?? [], left: !chosen(nameKey(e.name)) })),
       })
       previous.set(slot, workout)
     })
