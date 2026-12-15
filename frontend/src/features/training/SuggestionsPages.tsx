@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router-dom'
 
 import { Button, FormError, ScreenHeader } from '../../components/ui'
 import { errorMessage } from '../../lib/api'
@@ -11,20 +12,44 @@ import { ProgramsSection } from './ProgramsSection'
 import { useAddSuggested, useOwnCopies, usePrograms, useSuggestedWorkouts } from './usePrograms'
 import { WorkoutSummary } from './WorkoutSummary'
 
-/** Trening → Predlog programa. */
+/** Ready programs and single workouts are one place in the Training tab, with two tabs. */
+function SuggestionTabs({ current }: { current: 'programs' | 'workouts' }) {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const tabs = [
+    { value: 'programs' as const, to: '/trening/predlozi/programi', label: t('trainingHub.tabPrograms') },
+    { value: 'workouts' as const, to: '/trening/predlozi/treninzi', label: t('trainingHub.tabWorkouts') },
+  ]
+  return (
+    <div role="tablist" aria-label={t('trainingHub.suggestions')} className="grid grid-cols-2 gap-1.5">
+      {tabs.map((tab) => (
+        <button key={tab.value} type="button" role="tab" aria-selected={current === tab.value}
+          onClick={() => current !== tab.value && navigate(tab.to, { replace: true })}
+          className={`min-h-10 rounded-full border text-sm font-semibold ${current === tab.value ? 'border-brand bg-brand text-white' : 'border-line bg-card'}`}>
+          {tab.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** Trening → Predlozi → Programi. */
 export function SuggestedProgramsPage() {
   const { t } = useTranslation()
   const back = useBackTo('/trening')
   const { data: routines } = useRoutines()
   return (
     <div className="min-h-full pb-10">
-      <ScreenHeader title={t('trainingHub.suggestedPrograms')} onBack={back} />
-      <div className="mx-auto max-w-xl p-4"><ProgramsSection routines={routines} /></div>
+      <ScreenHeader title={t('trainingHub.suggestions')} onBack={back} />
+      <div className="mx-auto flex max-w-xl flex-col gap-4 p-4">
+        <SuggestionTabs current="programs" />
+        <ProgramsSection routines={routines} />
+      </div>
     </div>
   )
 }
 
-/** Trening → Predlog treninga: standalone expert workouts, plus program-derived options. */
+/** Trening → Predlozi → Treninzi: standalone expert workouts, plus program-derived options. */
 export function SuggestedWorkoutsPage() {
   const { t } = useTranslation()
   const back = useBackTo('/trening')
@@ -35,8 +60,9 @@ export function SuggestedWorkoutsPage() {
 
   return (
     <div className="min-h-full pb-10">
-      <ScreenHeader title={t('trainingHub.suggestedWorkouts')} onBack={back} />
+      <ScreenHeader title={t('trainingHub.suggestions')} onBack={back} />
       <div className="mx-auto flex max-w-xl flex-col gap-3 p-4">
+        <SuggestionTabs current="workouts" />
         <p className="text-sm text-muted">{t('trainingHub.suggestedWorkoutsIntro')}</p>
         {isLoading && <p className="py-6 text-center text-muted">{t('common.loading')}</p>}
         {isError && <p className="py-6 text-center text-danger">{t('training.loadFailed')}</p>}
