@@ -105,7 +105,21 @@ class RoutineViewSet(IdempotentCreateMixin, viewsets.ModelViewSet):
             raise PermissionDenied(_('Your coach set this workout. Make a copy if you want one of your own to change.'))
         serializer.save()
 
+    @transaction.atomic
+    def destroy(self, request, *args, **kwargs):
+        # Serialize with template saves/restores for this owner.
+        User.objects.select_for_update().filter(pk=request.user.pk).first()
+        return super().destroy(request, *args, **kwargs)
+
     def perform_destroy(self, routine):
+        from coaching.models import ProgramTemplateDay
+
+        if ProgramTemplateDay.objects.filter(routine=routine, template__coach=routine.owner,
+                                             template__archived_at__isnull=True).exists():
+            raise PermissionDenied({
+                'detail': _('This workout is used in an active program. Remove it from the program before deleting it.'),
+                'code': 'routine_in_active_template',
+            })
         if routine.from_coach and in_current_plan(routine):
             raise PermissionDenied(_('This workout is part of your coach\'s plan. Ask your coach to change the plan.'))
         routine.archived_at = timezone.now()

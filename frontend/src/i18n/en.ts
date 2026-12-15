@@ -17,6 +17,8 @@ export const en = {
   },
   errors: {
     noConnection: 'Cannot reach the server. Check your internet connection.',
+    routineInActiveTemplate: 'This workout is used in an active program. Remove it from the program before deleting it.',
+    templateHasArchivedWorkouts: 'Restore the archived workouts before restoring this program.',
     generic: 'Something went wrong. Please try again.',
     loadFailed: 'Could not load data. Check your internet connection.',
     invalidNumber: '{{field}}: "{{value}}" is not a valid number.',

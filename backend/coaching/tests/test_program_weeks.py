@@ -179,13 +179,35 @@ class ProgramWeeksTests(PlanTestCase):
         self.assertNotEqual(item['exercise_id'], str(self.secret.pk))
         self.assertEqual((today['changes'][0]['exercise_id'], item['sets'][0]['reps_min']), (item['exercise_id'], 10))
 
-    def test_a_deleted_workout_is_a_rest_day_and_an_empty_program_cannot_be_assigned(self):
-        saved = self.program([self.week([(0, self.upper), (3, self.lower)])])
-        self.client.delete(f'/api/training/routines/{self.lower.pk}/')
-        self.assertEqual(self.client.get(URL).data[0]['program_weeks'][0]['days'], [{'weekday': 0, 'routine_id': str(self.upper.pk)}])
+    def test_cannot_delete_a_workout_used_in_any_week_of_an_active_program(self):
+        saved = self.program([self.week([(0, self.upper)]), self.week([(3, self.lower)])])
+        for routine in (self.upper, self.lower):
+            response = self.client.delete(f'/api/training/routines/{routine.pk}/')
+            self.assertEqual(response.status_code, 403, response.data)
+            self.assertEqual(response.data['code'], 'routine_in_active_template')
+            routine.refresh_from_db()
+            self.assertIsNone(routine.archived_at)
+        self.assertEqual(self.client.get(URL).data[0]['program_weeks'], saved['program_weeks'])
         self.assertTrue(self.assign(saved['id'], [self.ana], self.today).data['results'][0]['ok'])
-        self.client.delete(f'/api/training/routines/{self.upper.pk}/')
-        self.assertEqual(self.assign(saved['id'], [self.marko], self.today).status_code, 400)
+
+    def test_workout_can_be_deleted_after_removing_it_from_every_active_program(self):
+        saved = self.program([self.week([(0, self.upper), (3, self.lower)])])
+        self.as_user(self.coach)
+        response = self.client.put(f"{URL}{saved['id']}/", self.body([self.week([(0, self.upper)])]), format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(self.client.delete(f'/api/training/routines/{self.lower.pk}/').status_code, 204)
+        self.assertEqual(self.client.delete(f'/api/training/routines/{self.upper.pk}/').status_code, 403)
+
+    def test_archived_program_does_not_block_delete_but_restore_requires_workout(self):
+        saved = self.program([self.week([(0, self.upper)])])
+        self.assertEqual(self.client.delete(f"{URL}{saved['id']}/").status_code, 204)
+        self.assertEqual(self.client.delete(f'/api/training/routines/{self.upper.pk}/').status_code, 204)
+        response = self.client.post(f"{URL}{saved['id']}/restore/")
+        self.assertEqual(response.status_code, 400, response.data)
+        self.assertEqual(response.data['code'], 'template_has_archived_workouts')
+        self.assertEqual(self.client.post(f'/api/training/routines/{self.upper.pk}/restore/').status_code, 200)
+        self.assertEqual(self.client.post(f"{URL}{saved['id']}/restore/").status_code, 200)
+        self.assertEqual(self.client.get(URL).data[0]['program_weeks'], saved['program_weeks'])
 
     def test_changing_the_plan_midway_keeps_the_weights_reached(self):
         start = self.today
