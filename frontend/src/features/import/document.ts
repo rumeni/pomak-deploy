@@ -1,3 +1,5 @@
+import { plain } from './words'
+
 /** What was read from a file or pasted: lines of text and tables, in their order. */
 export type Block = { kind: 'text'; text: string } | { kind: 'table'; rows: string[][] }
 
@@ -9,6 +11,27 @@ const trimRows = (rows: string[][]): string[][] => rows.filter((r) => r.some((c)
 export function tableBlock(rows: string[][]): Block[] {
   const kept = trimRows(rows)
   return kept.length ? [{ kind: 'table', rows: kept }] : []
+}
+
+const UNITS = /\b(x|kg|g|gr|ml|dl|l|s|sek|sec|min|rpe|rir|kom|komad|komada|do|otkaz|otkaza|max|amrap|pon|ponavljanja|ser|serija|serije|sets?|reps?)\b/g
+/** "4x8", "150g", "80 kg": how much, without saying of what. */
+export const isAmount = (text: string): boolean => /\d/.test(text) && !/[a-z]/.test(plain(text).replace(/\d+/g, ' ').replace(UNITS, ' '))
+
+/** An amount with the name it belongs to, from the other fields of its row: the nearest one on its left, else on its right. */
+export function withName(text: string, row: string[], at: number): string {
+  const name = isAmount(text) && [...row.slice(0, at).reverse(), ...row.slice(at + 1)].find((c) => /\p{L}{2}/u.test(c) && !isAmount(c))
+  return name ? `${linesOf(name).join(' ')}: ${text}` : text
+}
+
+/** "Benč | 4x8 | 80kg" without headings is one line: amounts join the name on their left, line by line. */
+export function joinAmounts(row: string[]): string[] {
+  const joined: string[] = []
+  for (const cell of row) {
+    const lines = linesOf(cell), last = linesOf(joined[joined.length - 1] ?? '')
+    if (lines.length && lines.length === last.length && lines.every(isAmount) && last.every((l) => /\p{L}{2}/u.test(l))) joined[joined.length - 1] = last.map((l, i) => `${l} ${lines[i]}`).join('\n')
+    else joined.push(cell)
+  }
+  return joined
 }
 
 /** CSV or cells copied from a spreadsheet, with quotes and line breaks inside them. */

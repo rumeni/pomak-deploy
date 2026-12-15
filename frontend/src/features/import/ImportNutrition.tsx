@@ -18,11 +18,12 @@ import { MealCell, WeekTable } from '../diary/WeekTable'
 import type { Food } from '../nutrition/api'
 import { ChooseMatch } from './ChooseMatch'
 import { allLines, type Block } from './document'
-import { ImportSource } from './ImportSource'
+import { ImportSource, type PlanPicture } from './ImportSource'
 import { loadMemory, nameKey, saveMemory, type Memory } from './memory'
-import { nutritionLines, readNutrition, type ReadDay } from './parseNutrition'
+import { isTotal, nutritionLines, readNutrition, type ReadDay } from './parseNutrition'
 import { trainingLines } from './parseTraining'
 import { ImportSummary, MatchRow } from './parts'
+import { PictureCheck } from './PictureCheck'
 import { findFoods, gramsOfOne, toOwnPlan, toPlanItems, toWeek, type FoundFood, type PlannedMeal } from './resolveNutrition'
 import { catalog } from './words'
 
@@ -50,6 +51,7 @@ export function ImportNutrition({ onBack, onDone, doneLabel, saving = false, err
   const { t } = useTranslation()
   const [read, setRead] = useState(() => (initial ? readPlan(initial) : { days: null, problem: null }))
   const [source, setSource] = useState<Block[]>(initial ?? [])
+  const [picture, setPicture] = useState<PlanPicture>()
   const foods = useQuery({
     queryKey: ['foods', i18n.language, 'all'], staleTime: 5 * 60_000,
     queryFn: async () => (await api.get<Food[]>('/nutrition/foods/', { params: { all: 1 } })).data,
@@ -63,11 +65,11 @@ export function ImportNutrition({ onBack, onDone, doneLabel, saving = false, err
       <ScreenHeader title={t('importPlan.nutrition.title')} onBack={back} />
       {!read.days ? (
         <div className="mx-auto flex max-w-xl flex-col gap-4 p-4">
-          <ImportSource kind="nutrition" problem={read.problem && t(`importPlan.nutrition.${read.problem}`)} onRead={(blocks) => { setSource(blocks); setRead(readPlan(blocks)) }} />
+          <ImportSource kind="nutrition" problem={read.problem && t(`importPlan.nutrition.${read.problem}`)} onRead={(blocks, from) => { setSource(blocks); setPicture(from); setRead(readPlan(blocks)) }} />
           {read.problem === 'training' && wrongKind?.(source)}
         </div>
       ) : foods.isError ? <p className="p-6 text-center text-danger">{t('errors.loadFailed')}</p>
-        : !foods.data ? <LoadingScreen /> : <Review days={read.days} foods={foods.data} doneLabel={doneLabel} saving={saving} error={error} onDone={onDone} />}
+        : !foods.data ? <LoadingScreen /> : <>{picture && <div className="mx-auto max-w-xl px-4 pt-4"><PictureCheck picture={picture} ignore={isTotal} /></div>}<Review days={read.days} foods={foods.data} doneLabel={doneLabel} saving={saving} error={error} onDone={onDone} /></>}
     </div>
   )
 }

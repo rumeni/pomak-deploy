@@ -1,4 +1,4 @@
-import { linesOf, type Block } from './document'
+import { joinAmounts, linesOf, type Block } from './document'
 import { plain, toLatin } from './words'
 
 export interface ReadExercise {
@@ -22,6 +22,8 @@ export interface ReadWorkout {
   group: string
 }
 
+/** Word turns the marks of 30" and 2' into curly quotes. */
+const straight = (text: string) => text.replace(/[“”„″]/g, '"').replace(/[‘’′]/g, "'")
 const number = (text: string) => Number(text.replace(',', '.'))
 const N = '\\d{1,3}(?:[.,]\\d{1,2})?'
 /** 4x6-10, 3 X 12, 3x8+8, 4x30sek, 2x otkaz, 3x10x50kg */
@@ -50,11 +52,12 @@ export function weekdayIn(text: string): number | null {
 }
 
 const HEADING = /^(trening|training|workout|dan|day)\b|\b(push|pull|legs?|upper|lower|full body|celo telo|gornji deo|donji deo|anterior|posterior)\b|^(grudi|ledja|ramena|ruke|noge|gluteus|prednja loza|zadnja loza|stomak|trbusnjaci|kardio)\b/
-const isHeading = (line: string) => weekdayIn(line) !== null || HEADING.test(plain(line)) || /:\s*$/.test(line)
+/** The name of a day, a workout or a group of muscles. */
+export const isHeading = (line: string) => weekdayIn(line) !== null || HEADING.test(plain(line)) || /:\s*$/.test(line)
 
 /** The exercises of one line, one for each "3x10" in it; null when there is none. */
 export function readExercises(line: string): ReadExercise[] | null {
-  const text = toLatin(line).replace(BULLET, '')
+  const text = straight(toLatin(line)).replace(BULLET, '')
   // More sets than anybody does, or "2x100g" of a food: some other multiplication.
   const real = (m: RegExpExecArray) => Number(m[1]) >= 1 && Number(m[1]) <= 20 && !/^\s*(g|gr|gram\w*|ml|dl|l)(?![a-z])/i.test(text.slice(m.index + m[0].length))
   const found = [...text.matchAll(SCHEME)].filter(real)
@@ -110,11 +113,13 @@ const COLUMNS: [Column, RegExp][] = [
   ['name', /^(vezb[ae]|naziv( vezbe)?|exercises?|ime vezbe)$/], ['sets', /^(br(oj)? )?(sets?|serij[ae]|ser|setovi)$/], ['reps', /^(br(oj)? )?(reps?|ponavljanj[ae]|pon|ponav)$/],
   ['weight', /^(kg|kilaz[ae]|tezin[ae]( kg)?|opterecenje|weight|kilogrami)$/], ['rpe', /^rpe$/], ['rest', /^(pauz[ae]|odmor|rest)( (s|sek\w*|sec\w*|min\w*))?$/], ['workout', /^(trening|dan|day|workout)$/],
 ]
+/** Whether these cells are the names of columns: "Vežba | Set | Rep". */
+export const isTrainingHeading = (cells: string[]): boolean => new Set(cells.map(columnOf).filter(Boolean)).size >= 2
 const columnOf = (cell: string): Column | null => COLUMNS.find(([, pattern]) => pattern.test(plain(cell)))?.[0] ?? null
 
 /** Seconds of "30 s", "30-45 sek" or "2 min" (the longer one); null when it is not a time. */
 function secondsIn(text: string): number | null {
-  const m = /(\d+(?:[.,]\d+)?)\s*(sek\w*|sec\w*|s|min\w*|"|')(?![a-z])/i.exec(text)
+  const m = /(\d+(?:[.,]\d+)?)\s*(sek\w*|sec\w*|s|min\w*|"|')(?![a-z])/i.exec(straight(text))
   return m && Math.round(number(m[1]) * (/^(min|')/i.test(m[2]) ? 60 : 1))
 }
 
@@ -217,7 +222,7 @@ const hasSets = (cell: string | undefined) => !!cell && linesOf(cell).some((l) =
 
 function readTable(rows: string[][], reader: Reader) {
   // "Vežba | Serije | Ponavljanja | Kg": a row for each exercise.
-  const head = rows.findIndex((r) => new Set(r.map(columnOf).filter(Boolean)).size >= 2)
+  const head = rows.findIndex(isTrainingHeading)
   if (head >= 0) {
     const columns = rows[head].map(columnOf)
     const nameAt = columns.includes('name') ? columns.indexOf('name') : columns.findIndex((c) => c === null)
@@ -232,6 +237,13 @@ function readTable(rows: string[][], reader: Reader) {
       if (!readExercises(name) && columns.every((c, i) => !c || c === 'name' || c === 'workout' || !row[i]?.trim())) reader.start(name)
       else reader.add(fromCells(linesOf(name).join(' '), cells))
     }
+    return
+  }
+  // "Benč | 4x8" without headings: lines of one workout.
+  const whole = rows.map((r) => joinAmounts(r).filter((c) => c.trim()))
+  if (whole.every((r) => r.length <= 1) && whole.some((r, i) => hasSets(r[0]) && rows[i].filter((c) => c.trim()).length > 1)) {
+    const lines = whole.flatMap((r) => linesOf(r[0] ?? ''))
+    lines.forEach((line, i) => reader.line(line, lines[i + 1]))
     return
   }
   const width = Math.max(...rows.map((r) => r.length))

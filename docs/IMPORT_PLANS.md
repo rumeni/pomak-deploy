@@ -1,6 +1,6 @@
-# Unos treninga i ishrane iz fajla
+# Unos treninga i ishrane iz fajla ili slike
 
-Word (`.docx`), Excel (`.xlsx`), CSV, TXT i nalepljen tekst ili tabela. Dva odvojena unosa:
+Word (`.docx`), Excel (`.xlsx`), slika, screenshot, fotografija kamerom, CSV, TXT i nalepljen tekst ili tabela. Dva odvojena unosa:
 
 | Gde | Adresa | Šta nastaje |
 |---|---|---|
@@ -28,12 +28,25 @@ Word (`.docx`), Excel (`.xlsx`), CSV, TXT i nalepljen tekst ili tabela. Dva odvo
 - Ćirilica i latinica, sa kvačicama i bez njih, padeži („bučicama“, „bučicom“), jedna slovna greška.
 - Excel od „8-10“ napravi datum; takva ćelija se čita kao raspon.
 
-Ne čita: slike, PDF, stare `.doc` i `.xls`, progresiju po nedeljama.
+Ne čita: PDF, stare `.doc` i `.xls`, progresiju po nedeljama.
+
+## Slike
+
+- Slova čita Tesseract, koji je već deo aplikacije (isti kao za deklaracije namirnica), na samom uređaju i besplatno.
+- Tabela se nalazi po svojim linijama, pa se svako polje čita posebno i dani se ne mešaju. Linije programa oko tabele (ceo ekran
+  sa Wordom) se preskaču. Tekst iznad, između i ispod tabela se čita kad su u njemu vežbe sa serijama ili namirnice. Bez linija se kolone nalaze po praznom prostoru između njih, a inače je to običan tekst.
+- Svetla i tamna pozadina, i više tabela jedna ispod druge. Fotografija treba da bude uspravna, oštra i bez jake senke; rukopis se ne čita.
+- Česte greške se ispravljaju samo gde je smisao siguran („200m!“ → „200ml“, „PEIAK“ → „PETAK“). Redovi sa brojevima koje je bilo
+  teško pročitati se izdvajaju, a slika stoji pored rezultata da se uporedi.
+- Android raspakuje `.gz` fajlove pri pravljenju aplikacije, pa se jezik tamo učitava bez `gzip` (`lib/ocr.ts`).
+
+Provera 14.12.2026: screenshot celog ekrana sa Word planom (7 dana, tamna tema) ceo tačan, oko 10 s na emulatoru; spisak iz
+poruke, Excel i tabele sa linijama i bez njih tačni. Veštački nagnuta i zamućena „fotografija“: jedan broj za proveru.
 
 ## Kod
 
 `frontend/src/features/import/`: `readFile.ts` i `document.ts` (fajl → redovi i tabele), `parseTraining.ts`, `parseNutrition.ts`
-(šta piše), `words.ts` (poređenje naziva), `shorthand.ts` (kako treneri skraćeno pišu vežbe), `resolve*.ts` (šta se čuva).
+(šta piše), `readPicture.ts`, `pictureBlocks.ts`, `imageGrid.ts`, `imageLayout.ts`, `imageText.ts` (slika → redovi i tabele), `words.ts` (poređenje naziva), `shorthand.ts` (kako treneri skraćeno pišu vežbe), `resolve*.ts` (šta se čuva).
 Na serveru: `GET /api/nutrition/foods/?all=1` i `POST /api/nutrition/meal-plan/import/` (cela nedelja odjednom, ponovljen zahtev
 ne pravi duplikate).
 
