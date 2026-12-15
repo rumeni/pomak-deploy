@@ -70,11 +70,13 @@ categories, no "ideal" body, no comparisons and no blame.
 ## On a coach's profile: "Kako bi to izgledalo kod tebe"
 - **Results are tagged on the server when a client shares** (`Transformation.service`, `.goal`;
   `coaching.0023`):
-  - the service of the client's latest started agreement with the coach;
-  - the goal of the client's current nutrition target, with legacy goals mapped.
-  Values sent by the app are ignored.
+  - the service, only when one service agreement covered the whole measured interval;
+  - the goal, only when the client's nutrition goal was the same over the whole interval
+    (legacy goals mapped).
+  Otherwise the result is not attributed. Values sent by the app are ignored, and re-sharing
+  recomputes both.
 - **The profile shows the spread, not an average** (`results.distributions`):
-  - by goal, coach-wide and per package;
+  - by goal and comparable length (1–8, 9–16, 17–30, 31–60 weeks), coach-wide and per package;
   - median and middle half (25th to 75th percentile) of the relative weight change, with the
     typical length;
   - only for groups of at least 10 clients;

@@ -13,7 +13,7 @@ import uuid
 from decimal import Decimal
 
 from django.db import transaction
-from django.utils import timezone
+from django.db.models import Q
 from django.utils.translation import gettext as _
 from rest_framework import serializers
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
@@ -82,29 +82,41 @@ def quantile(values: list[float], q: float) -> float:
     return ordered[low] + (ordered[high] - ordered[low]) * (pos - low)
 
 
+# Comparable follow-up lengths (weeks): results are only compared within one of these.
+DURATIONS = ((1, 8), (9, 16), (17, 30), (31, 60))
+
+
+def duration_of(weeks: int):
+    return next(((low, high) for low, high in DURATIONS if low <= weeks <= high), None)
+
+
 def distributions(coach) -> list[dict]:
-    """Weight results by goal, coach-wide and per service: the median and the middle half of the
-    relative change, and the typical length. Only groups of at least MIN_GROUP clients, and never
-    mixing goals (losing and gaining would cancel out)."""
+    """Weight results by goal and comparable length (coach-wide and per service): the median and
+    middle half of the relative change, and the median length. Only groups of at least MIN_GROUP
+    clients; goals are never mixed, and nothing is compared across very different lengths."""
     rows = Transformation.objects.filter(coach=coach, kind='weight', goal__in=GOALS).values_list(
         'service_id', 'goal', 'start_value', 'end_value', 'start_date', 'end_date')
     groups: dict[tuple, list] = {}
     for service_id, goal, start, end, start_date, end_date in rows:
-        pct = float((end - start) / start * 100)
         weeks = max(1, round((end_date - start_date).days / 7))
-        for key in ((None, goal), (service_id, goal)) if service_id else ((None, goal),):
+        span = duration_of(weeks)
+        if span is None:
+            continue
+        pct = float((end - start) / start * 100)
+        for key in ((None, goal, span), (service_id, goal, span)) if service_id else ((None, goal, span),):
             groups.setdefault(key, []).append((pct, weeks))
     result = []
-    for (service_id, goal), items in groups.items():
+    for (service_id, goal, span), items in groups.items():
         if len(items) < MIN_GROUP:
             continue
         pcts = [p for p, _ in items]
         result.append({
             'service': str(service_id) if service_id else None, 'goal': goal, 'count': len(items),
+            'weeks_min': span[0], 'weeks_max': span[1],
             'median_pct': round(quantile(pcts, 0.5), 1), 'low_pct': round(quantile(pcts, 0.25), 1),
             'high_pct': round(quantile(pcts, 0.75), 1), 'weeks': round(quantile([w for _, w in items], 0.5)),
         })
-    return sorted(result, key=lambda d: (d['service'] is not None, d['goal']))
+    return sorted(result, key=lambda d: (d['service'] is not None, d['goal'], d['weeks_min']))
 
 
 def coach_results(coach, *, signed_in: bool) -> dict:
@@ -113,19 +125,30 @@ def coach_results(coach, *, signed_in: bool) -> dict:
     return {'items': [result_summary(t, photos=signed_in) for t in featured], 'distributions': distributions(coach), 'min_group': MIN_GROUP}
 
 
-def agreement_service(client, coach):
-    """The service of the client's latest started agreement with this coach, if any."""
-    return ServiceAgreement.objects.filter(
-        connection__client=client, connection__coach=coach, status__in=('active', 'ended'), service__isnull=False,
-    ).order_by('-starts_on', '-created_at').values_list('service_id', flat=True).first()
+def interval_service(client, coach, start, end):
+    """The one service the client had with this coach over the whole measured interval, or None
+    when there was none, it changed, or a start date is missing (ambiguous results are left out)."""
+    agreements = list(ServiceAgreement.objects.filter(
+        connection__client=client, connection__coach=coach, status__in=('active', 'ended'),
+    ).filter(Q(ends_on__isnull=True) | Q(ends_on__gte=start), starts_on__lte=end).values_list('service_id', 'starts_on', 'ends_on'))
+    if not agreements or any(service is None for service, _, _ in agreements):
+        return None
+    services = {service for service, _, _ in agreements}
+    return services.pop() if len(services) == 1 else None
 
 
-def client_goal(client) -> str:
-    """The goal of the client's current nutrition target, in today's four goals, or ''."""
-    target = NutritionTarget.objects.filter(owner=client, valid_from__lte=timezone.localdate()).order_by('-valid_from').first()
-    goal = (target.inputs or {}).get('goal', '') if target else ''
-    goal = LEGACY_GOALS.get(goal, goal)
-    return goal if goal in GOALS else ''
+def interval_goal(client, start, end) -> str:
+    """The client's nutrition goal when it was the same over the whole measured interval, else ''."""
+    targets = NutritionTarget.objects.filter(owner=client, valid_from__lte=end).order_by('-valid_from')
+    goals = []
+    for target in targets:
+        goal = (target.inputs or {}).get('goal', '')
+        goals.append(LEGACY_GOALS.get(goal, goal))
+        if target.valid_from <= start:
+            break
+    else:
+        return ''  # no target covering the start of the interval
+    return goals[0] if goals and len(set(goals)) == 1 and goals[0] in GOALS else ''
 
 
 class ConsentSerializer(serializers.Serializer):
@@ -220,7 +243,9 @@ class ClientTransformationView(APIView):
         start, end = span
         values = {'kind': data['kind'], 'start_value': start.value, 'end_value': end.value, 'start_date': start.measured_on,
                   'end_date': end.measured_on, 'show_name': data['show_name'], 'before_photo': before, 'after_photo': after,
-                  'service_id': agreement_service(request.user, coach), 'goal': client_goal(request.user)}
+                  # Only when one service and one goal held over the whole measured interval.
+                  'service_id': interval_service(request.user, coach, start.measured_on, end.measured_on),
+                  'goal': interval_goal(request.user, start.measured_on, end.measured_on)}
         with transaction.atomic():
             item, created = Transformation.objects.select_for_update().get_or_create(client=request.user, coach=coach, defaults=values)
             if not created:

@@ -1139,6 +1139,7 @@ export const sr = {
       privacy: 'Slika se pravi na tvom telefonu i sadrži samo ono što je već na javnom profilu.',
     },
     results: {
+      lengthRange: '{{min}}–{{max}} nedelja',
       goal_fat_loss: 'Mršavljenje',
       goal_muscle_gain: 'Dobijanje mase',
       goal_recomposition: 'Rekompozicija',
@@ -1213,6 +1214,7 @@ export const sr = {
       reset: 'Prikaži sve trenere',
     },
     projection: {
+      length: 'Trajanje',
       title: 'Kako bi to izgledalo kod tebe',
       intro: 'Pogledaj približan prikaz svog tela prema tome kako su se stvarno menjali klijenti ovog trenera sa istim ciljem.',
       show: 'Prikaži',

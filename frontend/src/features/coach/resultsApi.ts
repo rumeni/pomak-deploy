@@ -29,7 +29,10 @@ export interface ResultDistribution {
   median_pct: number
   low_pct: number
   high_pct: number
+  /** Median length; results are only compared within weeks_min…weeks_max. */
   weeks: number
+  weeks_min: number
+  weeks_max: number
 }
 
 /** "−6,5 %" with a real minus sign. */

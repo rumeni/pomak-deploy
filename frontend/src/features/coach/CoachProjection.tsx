@@ -33,9 +33,11 @@ export function CoachProjection({ coachName, results, services = [] }: { coachNa
   const ownGoal = target?.inputs ? normalizeGoal(target.inputs.goal) : null
   const goals = [...new Set(all.map((d) => d.goal))] as ResultGoal[]
   const [picked, setPicked] = useState<ResultGoal | null>(null)
-  const goal = picked ?? (ownGoal && goals.includes(ownGoal) ? ownGoal : goals[0])
   const [service, setService] = useState<string | null>(null)
+  const [span, setSpan] = useState<number | null>(null)
   if (!me) return null
+  // A choice made earlier may no longer exist (e.g. a consent was withdrawn): fall back safely.
+  const goal = picked && goals.includes(picked) ? picked : ownGoal && goals.includes(ownGoal) ? ownGoal : goals[0]
 
   if (!on) {
     return (
@@ -53,7 +55,16 @@ export function CoachProjection({ coachName, results, services = [] }: { coachNa
       </Card>
     )
   }
-  if (!body.now) {
+  if (body.loading) return <Card title={t('coachSpace.projection.title')}><p className="text-sm text-muted">{t('common.loading')}</p></Card>
+  if (body.error) {
+    return (
+      <Card title={t('coachSpace.projection.title')}>
+        <Button variant="secondary" className="w-full" onClick={body.retry}>{t('common.retry')}</Button>
+      </Card>
+    )
+  }
+  // A coach-specific picture needs the measured body (neck, waist, hips), not the rough estimate.
+  if (!body.now || body.missing.length > 0 || body.missingProfile.length > 0) {
     return (
       <Card title={t('coachSpace.projection.title')}>
         <p className="text-sm text-muted">{t('coachSpace.projection.missing')}</p>
@@ -62,8 +73,12 @@ export function CoachProjection({ coachName, results, services = [] }: { coachNa
     )
   }
 
-  const packages = all.filter((d) => d.goal === goal && d.service !== null)
-  const chosen = all.find((d) => d.goal === goal && d.service === service) ?? all.find((d) => d.goal === goal && d.service === null)!
+  // Lengths observed for this goal; the one with most results first.
+  const spans = all.filter((d) => d.goal === goal && d.service === null).sort((a, b) => b.count - a.count)
+  const length = spans.find((d) => d.weeks_min === span) ?? spans[0]
+  const packages = all.filter((d) => d.goal === goal && d.service !== null && d.weeks_min === length?.weeks_min)
+  const chosen = packages.find((d) => d.service === service) ?? length
+  if (!chosen) return null
   const now = body.now
   const w = now.weightKg
   // The real outcomes, as a share of the viewer's weight; held to what the weekly limits allow.
@@ -82,6 +97,15 @@ export function CoachProjection({ coachName, results, services = [] }: { coachNa
           {goals.map((g) => (
             <button key={g} type="button" role="tab" aria-selected={g === goal} onClick={() => { setPicked(g); setService(null) }} className={chip(g === goal)}>
               {t(`coachSpace.results.goal_${g}`)}
+            </button>
+          ))}
+        </div>
+      )}
+      {spans.length > 1 && (
+        <div role="tablist" aria-label={t('coachSpace.projection.length')} className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-2">
+          {spans.map((d) => (
+            <button key={d.weeks_min} type="button" role="tab" aria-selected={d === length} onClick={() => { setSpan(d.weeks_min); setService(null) }} className={chip(d === length)}>
+              {t('coachSpace.results.lengthRange', { min: d.weeks_min, max: d.weeks_max })}
             </button>
           ))}
         </div>

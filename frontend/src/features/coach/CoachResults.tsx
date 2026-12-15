@@ -51,8 +51,10 @@ export function ResultsSection({ results, signedIn }: { results?: CoachResults; 
       {spread.length > 0 && (
         <ul className="mb-3 flex flex-col gap-2">
           {spread.map((d) => (
-            <li key={d.goal} className="rounded-2xl bg-brand-soft p-3 text-sm text-brand-dark">
-              <span className="block font-semibold">{t(`coachSpace.results.goal_${d.goal}`)} · {t('coachSpace.results.clients', { count: d.count })}</span>
+            <li key={`${d.goal}-${d.weeks_min}`} className="rounded-2xl bg-brand-soft p-3 text-sm text-brand-dark">
+              <span className="block font-semibold">
+                {t(`coachSpace.results.goal_${d.goal}`)} · {t('coachSpace.results.lengthRange', { min: d.weeks_min, max: d.weeks_max })} · {t('coachSpace.results.clients', { count: d.count })}
+              </span>
               {t('coachSpace.results.spread', { low: pctLabel(d.low_pct, getFormatLocale()), high: pctLabel(d.high_pct, getFormatLocale()), weeks: d.weeks, median: pctLabel(d.median_pct, getFormatLocale()) })}
             </li>
           ))}

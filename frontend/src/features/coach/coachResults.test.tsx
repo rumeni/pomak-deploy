@@ -68,8 +68,8 @@ describe('results on a coach profile', () => {
 
   it('shows pictures and the average when there are enough clients', async () => {
     const results: CoachResults = { items: [result()] as CoachResults['items'], distributions: [
-      { service: null, goal: 'fat_loss', count: 12, median_pct: -6.5, low_pct: -8.8, high_pct: -4.2, weeks: 12 },
-      { service: 'p1', goal: 'fat_loss', count: 10, median_pct: -6, low_pct: -8, high_pct: -4, weeks: 12 },
+      { service: null, goal: 'fat_loss', count: 12, median_pct: -6.5, low_pct: -8.8, high_pct: -4.2, weeks: 12, weeks_min: 9, weeks_max: 16 },
+      { service: 'p1', goal: 'fat_loss', count: 10, median_pct: -6, low_pct: -8, high_pct: -4, weeks: 12, weeks_min: 9, weeks_max: 16 },
     ] }
     await render(<ResultsSection results={results} signedIn />)
     expect(host.textContent).toContain('−6,6 kg')

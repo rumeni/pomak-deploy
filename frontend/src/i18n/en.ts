@@ -1107,6 +1107,7 @@ export const en = {
       privacy: 'The picture is made on your phone and holds only what is already on your public profile.',
     },
     results: {
+      lengthRange: '{{min}}–{{max}} weeks',
       goal_fat_loss: 'Losing fat',
       goal_muscle_gain: 'Gaining muscle',
       goal_recomposition: 'Recomposition',
@@ -1178,6 +1179,7 @@ export const en = {
       reset: 'Show all coaches',
     },
     projection: {
+      length: 'Length',
       title: 'How it could look for you',
       intro: 'See an approximate picture of your body based on how this coach’s clients with the same goal actually changed.',
       show: 'Show',
