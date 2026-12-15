@@ -36,7 +36,7 @@ vi.mock('react-i18next', () => ({
 }))
 
 const { withPending, streakMessage, workoutDay, athleteToday } = await import('./streakModel')
-const { WeeklyGoalCard, WeeklyStreakSection } = await import('./WeeklyGoal')
+const { StreakLine, WeeklyStreakSection } = await import('./WeeklyGoal')
 const { useSetWeeklyGoal, useStopWeeklyGoal } = await import('./streakApi')
 const { api } = await import('../../lib/api')
 
@@ -157,20 +157,62 @@ afterEach(() => {
   host.remove()
 })
 
-describe('the home card', () => {
-  it('shows the week, the seven days and the streak', async () => {
+describe('the line on the home screen', () => {
+  it('shows the streak and one sentence, and leads to Progress', async () => {
     server.summary = summary()
-    await render(<WeeklyGoalCard ownerId="u" />)
+    await render(<StreakLine ownerId="u" />)
     expect(server.calls[0]).toMatch(/^GET \/progress\/streak\/ \{"today":"\d{4}-\d{2}-\d{2}"\}$/)
-    expect(host.querySelectorAll('ol li')).toHaveLength(7)
-    expect(host.querySelector('[role="progressbar"]')!.getAttribute('aria-valuenow')).toBe('1')
+    expect(host.querySelector('a')!.getAttribute('href')).toBe('/napredak')
     expect(host.textContent).toContain('streak.weeks(2)')
     expect(host.textContent).toContain('streak.msg.keepGoing')
   })
 
+  it('without a goal leads to where one is set, also right after stopping one', async () => {
+    for (const goal of [{ ...summary({ target: null, remaining: null }), goal: null }, { ...summary(), goal: null }]) {
+      server.summary = goal
+      await render(<StreakLine ownerId="u" />)
+      expect(host.querySelector('a')!.getAttribute('href')).toBe('/napredak#nedeljni-cilj')
+      expect(host.textContent).toContain('streak.setPrompt')
+      act(() => root!.unmount())
+      root = null
+    }
+  })
+
+  it('a reached goal taps the phone once per week, and not with reduced motion', async () => {
+    server.summary = summary({ count: 3, met: true, remaining: 0 }, { current: 3, includes_this_week: true })
+    await render(<StreakLine ownerId="u" />)
+    expect(haptics.impact).toHaveBeenCalledTimes(1)
+    act(() => root!.unmount())
+    await render(<StreakLine ownerId="u" />)
+    expect(haptics.impact).toHaveBeenCalledTimes(1)
+    localStorage.clear()
+    act(() => root!.unmount())
+    window.matchMedia = vi.fn(() => ({ matches: true })) as unknown as typeof window.matchMedia
+    await render(<StreakLine ownerId="u" />)
+    expect(haptics.impact).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('the progress section', () => {
+  const openChange = async () => {
+    const button = [...host.querySelectorAll('button')].find((b) => b.textContent?.includes('streak.changeShort'))!
+    await act(async () => { button.click() })
+  }
+
+  it('shows current and longest streak, the weeks before with the oldest first, and the goal history in the panel', async () => {
+    server.summary = summary()
+    await render(<WeeklyStreakSection ownerId="u" />)
+    expect(host.textContent).toContain('streak.currentLabel')
+    expect(host.textContent).toContain('streak.weeks(5)')
+    const bars = [...host.querySelectorAll('li[aria-label]')].map((li) => li.getAttribute('aria-label'))
+    expect(bars.at(-2)).toContain('3/3 ✓')
+    await openChange()
+    expect(document.body.textContent).toContain('streak.goalChanges(1)')
+  })
+
   it('without a goal offers one, prefilled from the starting questions, and saves it', async () => {
     server.summary = { ...summary({ target: null, remaining: null }), goal: null, suggested_target: 4 }
-    await render(<WeeklyGoalCard ownerId="u" />)
+    await render(<WeeklyStreakSection ownerId="u" />)
     expect(host.querySelector('output')!.textContent).toContain('4')
     const plus = host.querySelector('button[aria-label="streak.more"]') as HTMLButtonElement
     await act(async () => { plus.click() })
@@ -180,46 +222,9 @@ describe('the home card', () => {
     expect(server.calls.find((c) => c.startsWith('PUT'))).toMatch(/^PUT \/progress\/weekly-goal\/ \{"target":5,"today":"\d{4}-\d{2}-\d{2}"\}$/)
   })
 
-  it('offers a new goal immediately after stopping, while retaining this week’s progress', async () => {
-    server.summary = { ...summary(), goal: null }
-    await render(<WeeklyGoalCard ownerId="u" />)
-    expect(host.querySelector('[role="progressbar"]')).not.toBeNull()
-    const set = [...host.querySelectorAll('button')].find((b) => b.textContent === 'streak.set')!
-    expect(set).toBeDefined()
-    await act(async () => { set.click() })
-    await settle()
-    expect(server.calls.some((c) => c.startsWith('PUT /progress/weekly-goal/'))).toBe(true)
-  })
-
-  it('a reached goal taps the phone once per week, and not with reduced motion', async () => {
-    server.summary = summary({ count: 3, met: true, remaining: 0 }, { current: 3, includes_this_week: true })
-    await render(<WeeklyGoalCard ownerId="u" />)
-    expect(haptics.impact).toHaveBeenCalledTimes(1)
-    act(() => root!.unmount())
-    await render(<WeeklyGoalCard ownerId="u" />)
-    expect(haptics.impact).toHaveBeenCalledTimes(1)
-    localStorage.clear()
-    act(() => root!.unmount())
-    window.matchMedia = vi.fn(() => ({ matches: true })) as unknown as typeof window.matchMedia
-    await render(<WeeklyGoalCard ownerId="u" />)
-    expect(haptics.impact).toHaveBeenCalledTimes(1)
-  })
-})
-
-describe('the progress section', () => {
-  it('shows current and longest streak, history and the goal history', async () => {
-    server.summary = summary()
-    await render(<WeeklyStreakSection ownerId="u" />)
-    expect(host.textContent).toContain('streak.currentLabel')
-    expect(host.textContent).toContain('streak.weeks(5)')
-    expect(host.textContent).toContain('3/3 ✓')
-    expect(host.textContent).toContain('streak.goalChanges(1)')
-  })
-
   it('offers goal creation in progress after stopping during the week', async () => {
     server.summary = { ...summary(), goal: null }
     await render(<WeeklyStreakSection ownerId="u" />)
-    expect(host.querySelector('[role="progressbar"]')).not.toBeNull()
     expect([...host.querySelectorAll('button')].some((b) => b.textContent === 'streak.set')).toBe(true)
     expect(host.textContent).not.toContain('streak.stop')
   })
@@ -227,9 +232,10 @@ describe('the progress section', () => {
   it('changing the goal sends the new value only after a change', async () => {
     server.summary = summary()
     await render(<WeeklyStreakSection ownerId="u" />)
-    const saveButton = () => [...host.querySelectorAll('button')].find((b) => b.textContent === 'common.save')
+    await openChange()
+    const saveButton = () => [...document.body.querySelectorAll('button')].find((b) => b.textContent === 'common.save')
     expect(saveButton()).toBeUndefined()
-    const fewer = [...host.querySelectorAll('button[aria-label="streak.less"]')].at(-1) as HTMLButtonElement
+    const fewer = [...document.body.querySelectorAll('[role="dialog"] button[aria-label="streak.less"]')].at(-1) as HTMLButtonElement
     await act(async () => { fewer.click() })
     await act(async () => { saveButton()!.click() })
     await settle()

@@ -44,7 +44,7 @@ import { GoalFormPage } from '../features/progress/GoalFormPage'
 import { TargetSetupPage } from '../features/target/TargetSetupPage'
 import { FoodsPage } from '../features/nutrition/FoodsPage'
 import { OnboardingPage } from '../features/onboarding/OnboardingPage'
-import { ProgressPage } from '../features/progress/ProgressPage'
+import { ExercisesPage, GoalsPage, ProgressPage } from '../features/progress/ProgressPage'
 import { TodayPage } from '../features/today/TodayPage'
 import { RoutineEditorPage } from '../features/training/RoutineEditorPage'
 import { MyProgramPage } from '../features/training/MyProgramPage'
@@ -203,6 +203,8 @@ export function App() {
       <Route path="/ishrana/cilj" element={<TargetPage />} />
       <Route path="/napredak/vezba/:id" element={<ExerciseProgressPage />} />
       <Route path="/napredak/statistika" element={<StatsPage />} />
+      <Route path="/napredak/vezbe" element={<ExercisesPage />} />
+      <Route path="/napredak/ciljevi" element={<GoalsPage />} />
       <Route path="/napredak/merenja" element={<MeasurementsPage />} />
       <Route path="/napredak/ciljevi/novi" element={<GoalFormPage />} />
       <Route path="/ishrana/cilj/novi" element={<TargetSetupPage />} />

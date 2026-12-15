@@ -1,7 +1,8 @@
 import { useContext, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 
+import { useBackTo } from '../../lib/backNavigation'
 import { BarChart } from '../../components/BarChart'
 import { LineChart } from '../../components/LineChart'
 import { Card, LoadingScreen, ScreenHeader } from '../../components/ui'
@@ -44,7 +45,7 @@ const longDay = (iso: string) =>
 /** Training statistics and readiness history for a chosen period. */
 export function StatsPage() {
   const { t } = useTranslation()
-  const navigate = useNavigate()
+  const back = useBackTo('/napredak')
   const [period, setPeriod] = useState<StatsPeriod>(savedPeriod)
   const { data, isLoading, isError } = useStats(period)
 
@@ -59,7 +60,7 @@ export function StatsPage() {
 
   return (
     <div className="min-h-full pb-12">
-      <ScreenHeader title={t('stats.title')} onBack={() => navigate('/napredak')} />
+      <ScreenHeader title={t('stats.title')} onBack={back} />
       <div className="mx-auto flex max-w-xl flex-col gap-4 p-4">
         <div className="flex gap-1.5" role="group" aria-label={t('stats.period')}>
           {STATS_PERIODS.map((p) => (

@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 
+import { useBackTo } from '../../lib/backNavigation'
 import { Button, Card, FormError, LoadingScreen, ScreenHeader } from '../../components/ui'
 import { errorMessage } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
@@ -15,7 +16,7 @@ import { canCheckIn, CHECKIN_SCALES, mondayFromParam, shiftWeek, thisMonday, wee
 /** "Nedelja": the week's facts and the athlete's own look back at it (also without a coach). */
 export function WeekPage() {
   const { t } = useTranslation()
-  const navigate = useNavigate()
+  const back = useBackTo('/napredak')
   const [params, setParams] = useSearchParams()
   const { me } = useAuth()
   const monday = mondayFromParam(params.get('od'), new Date())
@@ -28,7 +29,7 @@ export function WeekPage() {
 
   return (
     <div className="min-h-full pb-12">
-      <ScreenHeader title={t('week.title')} onBack={() => navigate('/napredak')} />
+      <ScreenHeader title={t('week.title')} onBack={back} />
       <div className="mx-auto flex max-w-xl flex-col gap-3 px-4 py-4">
         <div className="flex items-center justify-between gap-2">
           <Button size="sm" variant="ghost" onClick={() => go(shiftWeek(monday, -1))} aria-label={t('week.previous')}>‹</Button>
