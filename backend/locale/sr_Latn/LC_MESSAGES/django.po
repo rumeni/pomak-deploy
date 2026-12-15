@@ -1373,3 +1373,39 @@ msgstr "Zahtev za saradnju je povučen."
 
 msgid "Finished the workout {name}."
 msgstr "Završen trening: {name}."
+
+msgid "Profile views"
+msgstr "Pregledi profila"
+
+msgid "Saved to favorites"
+msgstr "Sačuvali u omiljene"
+
+msgid "Compared"
+msgstr "Upoređivali"
+
+msgid "Requests"
+msgstr "Zahtevi"
+
+msgid "Accepted requests"
+msgstr "Prihvaćeni zahtevi"
+
+msgid "Coach list"
+msgstr "Spisak trenera"
+
+msgid "Map"
+msgstr "Mapa"
+
+msgid "Favorites"
+msgstr "Omiljeni"
+
+msgid "Comparison"
+msgstr "Poređenje"
+
+msgid "Shared link"
+msgstr "Podeljen link"
+
+msgid "QR code"
+msgstr "QR kod"
+
+msgid "Choose 7 or 30 days."
+msgstr "Izaberi 7 ili 30 dana."

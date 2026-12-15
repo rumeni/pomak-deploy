@@ -17,7 +17,8 @@ from rest_framework.views import APIView
 from accounts.models import User
 
 from .directory import directory_card, listed_coaches, with_favorite, with_ratings
-from .models import FavoriteCoach
+from . import stats
+from .models import CoachStat, FavoriteCoach
 from .services import visible_services_prefetch
 from .views import with_photo_versions
 
@@ -71,9 +72,14 @@ class FavoriteView(APIView):
             try:
                 with transaction.atomic():
                     FavoriteCoach.objects.create(user=request.user, coach=coach)
+                created = True
             except IntegrityError:
                 if not mine.filter(coach=coach).exists():
                     raise
+                created = False
+            if created:
+                # Saving, removing and saving again the same day counts once.
+                stats.record(coach.pk, CoachStat.Kind.FAVORITE, request=request)
         return Response({'favorite': True}, status=status.HTTP_201_CREATED)
 
     def delete(self, request, coach_id):

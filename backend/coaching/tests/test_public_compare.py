@@ -118,7 +118,7 @@ class SharePageTests(PublicTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response['Content-Type'].startswith('text/html'))
         self.assertIn('<meta property="og:title" content="Ana, trener na POMAK-u">', html)
-        self.assertIn(f'content="0;url=https://pomak.example/treneri/{self.ana.pk}"', html)
+        self.assertIn(f'content="0;url=https://pomak.example/treneri/{self.ana.pk}?src=link"', html)
         self.assertIn('content="https://pomak.example/pwa-512.png"', html)  # no picture yet
         self.assertIn('noindex', html)
         for private in PRIVATE:

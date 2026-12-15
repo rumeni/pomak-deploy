@@ -21,10 +21,10 @@ export interface PublicCoachPage {
 }
 
 /** A listed coach's profile for someone without an account (a shared link). */
-export function usePublicCoach(id: string | undefined) {
+export function usePublicCoach(id: string | undefined, src?: string | null) {
   return useQuery({
     queryKey: ['public-coach', id],
-    queryFn: async () => (await api.get<PublicCoachPage>(`/public/coaches/${id}/`)).data,
+    queryFn: async () => (await api.get<PublicCoachPage>(`/public/coaches/${id}/`, src ? { params: { src } } : undefined)).data,
     enabled: !!id,
     retry: false,
     staleTime: 0,
