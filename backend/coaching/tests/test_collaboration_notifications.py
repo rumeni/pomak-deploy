@@ -73,6 +73,8 @@ class CollaborationNotificationTests(PushTestCase):
             response = self.client.post(f'/api/coach/clients/{self.ana.pk}/nutrition-target/', {
                 **body, 'valid_from': timezone.localdate().isoformat(), 'kcal': 2300}, format='json')
             self.assertEqual(response.status_code, 201)
+        self.as_user(self.ana)
+        self.assertIsNotNone(self.client.get(f'/api/training/sessions/{workout.pk}/').data['coach_reviewed_at'])
         reviewed, target = self.pushes(self.ana)
         self.assertEqual((reviewed['body'], reviewed['url']), ('Tvoj trening Upper je pregledan.', f'/trening/istorija/{workout.pk}'))
         self.assertEqual(target['body'], 'Novi dnevni cilj: 2300 kcal.')
@@ -134,3 +136,16 @@ class ClientListWeekTests(PushTestCase):
         self.as_user(self.coach)
         [row] = self.client.get('/api/coach/dashboard/').data['clients']
         self.assertEqual(row['workouts_week'], 1)
+
+    def test_the_client_counts_unread_messages_of_the_current_coach_apart(self):
+        from coaching.models import CoachMessage
+
+        CoachMessage.objects.create(connection=self.connection, sender=self.coach, text='Stara poruka')
+        self.connection.ended_at = timezone.now()
+        self.connection.save()
+        current = CoachConnection.objects.create(coach=self.user('new-coach@example.test', coach=True), client=self.ana)
+        self.as_user(self.ana)
+        data = self.client.get('/api/coach/dashboard/').data
+        self.assertEqual((data['unread_messages'], data['connection_unread_messages']), (1, 0))
+        CoachMessage.objects.create(connection=current, sender=current.coach, text='Nova')
+        self.assertEqual(self.client.get('/api/coach/dashboard/').data['connection_unread_messages'], 1)

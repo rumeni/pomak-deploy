@@ -24,6 +24,7 @@ import { scheduledToday, useSchedule } from '../training/schedule'
 import { programStatus, programToday, routineInWeek } from '../training/myProgram'
 import { useMyProgram } from '../training/myProgramApi'
 import { SpaceSwitch } from '../coach/SpaceSwitch'
+import { CoachLine } from '../coach/Connected'
 
 const linkClass = 'flex min-h-11 items-center text-sm font-semibold text-brand-dark'
 
@@ -56,9 +57,11 @@ export function TodayPage() {
       <div className="today-main flex flex-col gap-3">
         <CoachPlanNotice />
         <ActiveWorkoutBanner />
+        {!profile?.is_coach && <CoachLine place="top" />}
         {profile?.tracks_training
           ? <WithTraining ownerId={me?.id} tracksNutrition={!!profile.tracks_nutrition} />
           : <DayList ownerId={me?.id} training={null} tracksNutrition={!!profile?.tracks_nutrition} />}
+        {!profile?.is_coach && <CoachLine place="bottom" />}
       </div>
     </>
   )

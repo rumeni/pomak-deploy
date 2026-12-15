@@ -189,7 +189,7 @@ export function CoachMessages({ selfId, clientId, connectionId, workoutId, weekS
           const box = event.currentTarget
           readerNearBottom.current = nearChatBottom(box.scrollTop, box.clientHeight, box.scrollHeight)
         }}
-        className="mb-3 flex max-h-80 flex-col gap-2 overflow-y-auto rounded-xl border border-line p-3"
+        className="mb-3 flex max-h-[55vh] min-h-40 flex-col gap-2 overflow-y-auto rounded-xl bg-surface/60 p-3"
       >
         {messages.isLoading && <p className="text-sm text-muted">{t('common.loading')}</p>}
         {messages.isError && <FormError message={t('errors.loadFailed')} />}
@@ -221,8 +221,6 @@ export function CoachMessages({ selfId, clientId, connectionId, workoutId, weekS
       </div>
       {readOnly ? <p className="text-sm text-muted">{t('coachSpace.archiveReadOnly')}</p> : (
       <form className="flex flex-col gap-2" onSubmit={submit}>
-        <label htmlFor="coach-message" className="text-sm font-medium">{t('coach.newMessage')}</label>
-        <textarea id="coach-message" value={text} onChange={(e) => setText(e.target.value)} maxLength={800} rows={3} className="w-full rounded-xl border border-line bg-card p-3 outline-none focus:border-brand" placeholder={t(clientId || connectionId ? 'coach.messagePlaceholderToClient' : 'coach.messagePlaceholderToCoach')} />
         {picture && (
           <div className="flex items-start gap-2">
             <img src={picture.preview} alt={t('coach.pictures.alt')} className="max-h-32 rounded-lg object-contain" />
@@ -230,13 +228,23 @@ export function CoachMessages({ selfId, clientId, connectionId, workoutId, weekS
           </div>
         )}
         <FormError message={pictureError ?? (upload.error && !pictureError ? errorMessage(upload.error) : send.error ? errorMessage(send.error) : null)} />
-        <div className="flex gap-2">
-          <label className={`app-button inline-flex min-h-11 cursor-pointer items-center bg-surface px-4 text-sm ${upload.isPending || picture ? 'pointer-events-none opacity-60' : ''}`}>
-            {upload.isPending ? t('coach.pictures.uploading') : t('coach.pictures.add')}
+        {/* One row, as in any chat: a picture, the text, send. */}
+        <div className="flex items-end gap-2">
+          <label aria-label={upload.isPending ? t('coach.pictures.uploading') : t('coach.pictures.add')}
+            className={`grid size-11 shrink-0 cursor-pointer place-items-center rounded-full bg-surface ring-1 ring-line ${upload.isPending || picture ? 'pointer-events-none opacity-60' : ''}`}>
+            <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="9" cy="11" r="2" /><path d="m21 17-5-5-8 7" />
+            </svg>
             <input type="file" accept="image/*" className="sr-only" disabled={upload.isPending || !!picture}
               onChange={(e) => { void pickPicture(e.target.files?.[0]); e.target.value = '' }} />
           </label>
-          <Button className="flex-1" disabled={send.isPending || upload.isPending || (!text.trim() && !picture)}>{t('coach.sendMessage')}</Button>
+          <label htmlFor="coach-message" className="sr-only">{t('coach.newMessage')}</label>
+          <textarea id="coach-message" value={text} onChange={(e) => setText(e.target.value)} maxLength={800} rows={Math.min(4, Math.max(1, text.split('\n').length))}
+            className="min-h-11 min-w-0 flex-1 resize-none rounded-2xl border border-line bg-card px-3 py-2.5 outline-none focus:border-brand"
+            placeholder={t(clientId || connectionId ? 'coach.messagePlaceholderToClient' : 'coach.messagePlaceholderToCoach')} />
+          <Button className="shrink-0" disabled={send.isPending || upload.isPending || (!text.trim() && !picture)} aria-label={t('coach.sendMessage')}>
+            {t('coach.sendShort')}
+          </Button>
         </div>
       </form>
       )}
