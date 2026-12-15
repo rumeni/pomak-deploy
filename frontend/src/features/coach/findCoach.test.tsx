@@ -213,7 +213,7 @@ describe('coach discovery entry', () => {
   it('always offers clear directory and map links above the coach preview', async () => {
     await mount('/trener')
     const links = [...host.querySelectorAll<HTMLAnchorElement>('a')]
-    expect(links.map(a => a.getAttribute('href')).slice(0, 3)).toEqual(['/treneri', '/treneri?view=map', '/treneri/coach-1?src=list'])
+    expect(links.map(a => a.getAttribute('href')).slice(0, 4)).toEqual(['/treneri', '/treneri?view=map', '/treneri?izbor=1', '/treneri/coach-1?src=list'])
     expect(links[0].textContent).toContain('coachSpace.directory.exploreCoaches')
     expect(links[1].textContent).toContain('coachSpace.directory.exploreMap')
   })

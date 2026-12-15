@@ -1,0 +1,36 @@
+import type { Specialty } from './api'
+import type { DirectoryFilters } from './directoryApi'
+import { NO_ADVANCED, type AdvancedFilters } from './filterModel'
+
+/** "Pomozi mi da izaberem": three answers, turned into the directory's existing filters. */
+export const MATCH_GOALS: Specialty[] = ['weight_loss', 'hypertrophy', 'strength', 'general_fitness', 'beginners', 'injury_recovery']
+export type MatchMode = 'in_person' | 'online' | ''
+
+/** Budget per session for training in person, per month for online coaching (RSD). */
+export const BUDGETS: Record<'in_person' | 'online', number[]> = { in_person: [1500, 2500, 4000], online: [5000, 10000, 20000] }
+
+export interface MatchAnswers {
+  goal: Specialty | ''
+  mode: MatchMode
+  /** RSD, or null for "doesn't matter". */
+  budget: number | null
+}
+
+export const NO_ANSWERS: MatchAnswers = { goal: '', mode: '', budget: null }
+
+/**
+ * The filters for these answers: only coaches taking clients; nearest first for training in
+ * person; a price limit within one unit (per session in person, monthly online), never mixing.
+ */
+export function matchFilters(answers: MatchAnswers): { filters: Pick<DirectoryFilters, 'mode' | 'specialty' | 'sort'>; advanced: AdvancedFilters } {
+  const unit = answers.mode === 'online' ? 'monthly' : 'per_session'
+  const priced = answers.budget !== null && answers.mode !== ''
+  return {
+    filters: { mode: answers.mode, specialty: answers.goal, sort: answers.mode === 'in_person' ? 'distance' : 'recommended' },
+    advanced: {
+      ...NO_ADVANCED,
+      accepting: '1',
+      ...(priced ? { price_unit: unit, currency: 'RSD', price_max: String(answers.budget) } : {}),
+    },
+  }
+}
