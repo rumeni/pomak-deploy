@@ -40,3 +40,12 @@ per-device preferences.
 - it is never a single number or a promise.
 
 **Not shown:** BMI categories, any "ideal" body, comparisons with others, or blaming words.
+
+## On a coach's profile: "Kako bi to izgledalo kod tebe"
+A signed-in athlete who turned on the outline sees, on a coach's profile (first tab, under the
+client results), their own outline now and in 4, 8, 12 or 16 weeks.
+- **Pace.** The real average of the coach's clients who shared a weight result: the results
+  summary, from at least five clients. It is capped at the safe limits and shown as a range. It is
+  never a number typed by the coach.
+- **Not enough results.** The card says so and shows no projection.
+- **Missing own data** (sex, height, weight): the card says what is needed.
