@@ -286,3 +286,22 @@ A client's result shows on his coach's profile only with the client's consent:
 - Profiles carry `results: {items, summary}`.
 
 Both the client's and the coach's export include the results.
+
+## "Pomozi mi da izaberem" (coach match)
+Three questions, one at a time:
+- the goal (weight loss, muscle, strength, general fitness, a start, recovery after an injury, or
+  something else);
+- how to train (in person, online, or either);
+- a budget: per session in person, monthly online.
+
+**The answers become the directory's existing filters** (`matchModel.ts`):
+- only coaches taking clients;
+- the nearest first for in-person training;
+- a price limit within one unit and currency only. With "either" there is no common unit, so the
+  budget question is skipped.
+
+**Results:** a card offers to compare the first two or three (the existing comparison), to change
+the answers, or to show all coaches.
+
+**Where it starts:** the list (when no filter is set), and a link on the Coach tab that opens it
+(`/treneri?izbor=1`).

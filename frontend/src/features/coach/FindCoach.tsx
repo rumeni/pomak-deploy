@@ -5,12 +5,16 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Button, Card, FormError, LoadingScreen, ScreenHeader, selectClass } from '../../components/ui'
 import { BottomSheet } from '../../components/BottomSheet'
 import { errorMessage } from '../../lib/api'
+import { getCurrentUserId } from '../../lib/currentUser'
 import { getFormatLocale } from '../../lib/format'
 import { useDebounced } from '../../lib/useDebounced'
 import type { Sharing } from './api'
 import { Avatar } from './Avatar'
 import { CoachCardView } from './CoachCardView'
 import { CompareLink, CompareToggle } from './ComparePage'
+import { CoachMatchSheet } from './CoachMatchSheet'
+import { writeCompared } from './compareModel'
+import { matchApplies, matchFilters, type MatchAnswers } from './matchModel'
 import { ShareProfileButton } from './ShareProfile'
 import { CoachDiscoveryMap, type DiscoveryPin, type MapFocus, type MapView } from './CoachDiscoveryMap'
 import { PrivateReviewSection, ReviewsSection } from './CoachReviews'
@@ -52,6 +56,9 @@ export function FindCoachPage() {
   const set = (patch: Partial<DirectoryFilters>) => setFilters((f) => ({ ...f, ...patch }))
   const [advanced, setAdvanced] = useState<AdvancedFilters>(() => (params.get('omiljeni') ? { ...NO_ADVANCED, favorites: '1' } : NO_ADVANCED))
   const [sheetOpen, setSheetOpen] = useState(false)
+  // "Pomozi mi da izaberem": opened from the Coach tab with ?izbor=1, or from the list.
+  const [matchOpen, setMatchOpen] = useState(() => params.get('izbor') === '1')
+  const [answers, setMatched] = useState<MatchAnswers | null>(null)
   const [gps, setGps] = useState<LocationFix | null>(null)
   const [locating, setLocating] = useState(false)
   const locatingRef = useRef(false)
@@ -118,7 +125,23 @@ export function FindCoachPage() {
   }
   const advancedOn = activeCount(advanced)
   const filtered = !!(filters.mode || filters.specialty || filters.q || advancedOn)
-  const clearAll = () => { setFilters(NO_FILTERS); setAdvanced(NO_ADVANCED) }
+  // The match holds only while the filters are exactly what the answers set; any manual change ends it.
+  const matched = answers && matchApplies(answers, filters, advanced) ? answers : null
+  const clearAll = () => { setFilters(NO_FILTERS); setAdvanced(NO_ADVANCED); setMatched(null) }
+  const applyMatch = (answers: MatchAnswers) => {
+    const next = matchFilters(answers)
+    setFilters({ ...NO_FILTERS, ...next.filters })
+    setAdvanced(next.advanced)
+    setMatched(answers)
+    setMatchOpen(false)
+    if (next.filters.sort === 'distance' && !gps) void locate(false)
+  }
+  const compareTop = () => {
+    const userId = getCurrentUserId()
+    if (!userId || directory.isPlaceholderData || directory.isFetching) return
+    writeCompared(userId, rows.slice(0, 3).map((c) => c.id))
+    navigate('/treneri/uporedi')
+  }
 
   return (
     <div className="flex min-h-full flex-col pb-6">
@@ -173,6 +196,7 @@ export function FindCoachPage() {
           <p className="px-1 text-xs text-muted">{t(`coachSpace.filters.sortedBy_${sort}`, { unit: t(`coachSpace.pricing.unit_${advanced.price_unit}`), currency: advanced.currency })}</p>
         )}
       </div>
+      {matchOpen && <CoachMatchSheet initial={matched ?? undefined} onDone={applyMatch} onClose={() => setMatchOpen(false)} />}
       {sheetOpen && <DirectoryFilterSheet value={advanced} onClose={() => setSheetOpen(false)} onApply={(next) => { setAdvanced(next); setSheetOpen(false) }} />}
 
       {showMap ? (
@@ -198,6 +222,30 @@ export function FindCoachPage() {
         </div>
       ) : (
         <div className="mx-auto flex w-full max-w-xl flex-col gap-2 px-3">
+          {!matched && !filtered && (
+            <button type="button" onClick={() => setMatchOpen(true)} className="app-card flex items-center gap-3 !p-4 text-left active:bg-brand-soft">
+              <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-accent text-xl font-bold text-white">?</span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold">{t('coachSpace.match.entry')}</span>
+                <span className="block text-sm text-muted">{t('coachSpace.match.entryText')}</span>
+              </span>
+              <span aria-hidden className="text-muted">›</span>
+            </button>
+          )}
+          {matched && (
+            <Card>
+              <p className="font-semibold">{t('coachSpace.match.resultTitle')}</p>
+              <p className="mt-1 text-sm text-muted">{t('coachSpace.match.resultText')}</p>
+              <div className="mt-3 flex flex-col gap-2">
+                {/* Only the new, matched list: an older one may still be shown while it loads. */}
+                {rows.length >= 2 && !directory.isPlaceholderData && !directory.isFetching && <Button onClick={compareTop}>{t('coachSpace.match.compareTop', { count: Math.min(3, rows.length) })}</Button>}
+                <div className="flex gap-2">
+                  <Button variant="secondary" size="sm" className="flex-1" onClick={() => setMatchOpen(true)}>{t('coachSpace.match.change')}</Button>
+                  <Button variant="ghost" size="sm" className="flex-1" onClick={clearAll}>{t('coachSpace.match.reset')}</Button>
+                </div>
+              </div>
+            </Card>
+          )}
           {directory.isLoading && <p className="py-4 text-center text-muted">{t('common.loading')}</p>}
           {directory.isError && !directory.data && (
             <Card>
@@ -321,6 +369,9 @@ export function CoachPreviewList() {
       <Link to="/treneri?view=map" className="app-button flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line bg-surface px-3 text-sm font-semibold text-ink">
         <svg aria-hidden className="size-5 shrink-0 text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/></svg>
         {t('coachSpace.directory.exploreMap')}
+      </Link>
+      <Link to="/treneri?izbor=1" className="app-button flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line bg-surface px-3 text-sm font-semibold text-ink">
+        {t('coachSpace.match.entry')}
       </Link>
       {directory.isLoading ? <p className="text-sm text-muted">{t('common.loading')}</p>
         : directory.isError && !directory.data ? <FormError message={errorMessage(directory.error)} />
