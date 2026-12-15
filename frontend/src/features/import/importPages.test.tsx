@@ -240,3 +240,45 @@ it('weeks described only in words: the first week is imported and the words are 
   expect(host.textContent).toContain('NEDELJA 2- Povećanje kilaže na svim vežbama')
   expect(host.textContent).toContain('Sačuvaj 1 trening')
 })
+
+it('a multiweek correction rejects malformed numbers and out-of-range reps without changing the original', async () => {
+  await open('/trening/unos')
+  await paste(WEEKS)
+  await tap('Potisak sa ravne klupe')
+  for (const [field, invalid, original] of [
+    ['sets', '8,5,5', '3'],
+    ['kg', 'abc', '50'],
+    ['low', '1001', '10'],
+    ['high', '1001', '10'],
+    ['rpe', '8,3', ''],
+  ]) {
+    await type(`input[name="value-${field}"]`, invalid)
+    await tap('Sačuvaj')
+    expect(document.querySelector('[role=dialog]')?.textContent).toContain('Proveri brojeve')
+    expect(server.writes).toHaveLength(0)
+    await type(`input[name="value-${field}"]`, original)
+  }
+  await type('input[name="value-kg"]', '52,5')
+  await type('input[name="value-rpe"]', '8,5')
+  await tap('Sačuvaj')
+  expect(document.querySelector('[role=dialog]')).toBeNull()
+  await tap('Sačuvaj program (3 nedelje)')
+  const body = server.writes[0].body as unknown as { routines: { exercises: { sets: Record<string, unknown>[] }[] }[] }
+  expect(body.routines[0].exercises[0].sets).toHaveLength(3)
+  expect(body.routines[0].exercises[0].sets[0]).toMatchObject({ reps_min: 10, reps_max: 10, weight_kg: '52.50', rpe: '8.5' })
+})
+
+it('a timed multiweek correction enforces the server duration limit and accepts the boundary', async () => {
+  await open('/trening/unos')
+  await paste('NEDELJA 1\nTrening A\nPlank 3x30sek\nNEDELJA 2\nTrening A\nPlank 3x40sek')
+  await tap('Plank')
+  await type('input[name="value-seconds"]', '86401')
+  await tap('Sačuvaj')
+  expect(document.querySelector('[role=dialog]')?.textContent).toContain('Proveri brojeve')
+  await type('input[name="value-seconds"]', '86400')
+  await tap('Sačuvaj')
+  expect(document.querySelector('[role=dialog]')).toBeNull()
+  await tap('Sačuvaj program (2 nedelje)')
+  const body = server.writes[0].body as unknown as { routines: { exercises: { sets: Record<string, unknown>[] }[] }[] }
+  expect(body.routines[0].exercises[0].sets[0]).toMatchObject({ duration_seconds: 86400 })
+})

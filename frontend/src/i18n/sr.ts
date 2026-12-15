@@ -2316,7 +2316,7 @@ export const sr = {
       confirmFirst_other: 'Potvrdi ili promeni još {{count}} vežbi gore, pa sačuvaj.',
       editRepeat: 'Ova nedelja ponavlja nedelju {{of}}: izmena važi za obe.',
       otherExercise: 'Izaberi drugu vežbu',
-      value: { sets: 'Serije', repsFrom: 'Ponavljanja od', repsTo: 'Ponavljanja do', seconds: 'Sekunde', kg: 'Kg', invalid: 'Proveri brojeve: serije 1–20, ponavljanja i sekunde celi brojevi, kg do 1000, RPE 1–10.' },
+      value: { sets: 'Serije', repsFrom: 'Ponavljanja od', repsTo: 'Ponavljanja do', seconds: 'Sekunde', kg: 'Kg', invalid: 'Proveri brojeve: serije 1–20, ponavljanja 1–1000, sekunde 1–86400 (celi brojevi), kg 0–1000, RPE 1–10 u koracima od 0,5.' },
       lost: {
         setsMissing: '„{{exercise}}“: broj serija nije napisan, pa su stavljene 3. Dodirni vežbu da ispraviš.',
         setsCapped: '„{{exercise}}“: više od 20 serija; čuva se 20.',

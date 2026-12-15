@@ -7,7 +7,7 @@ import { Button, Card, Field, FormError } from '../../components/ui'
 import { api, errorMessage } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import { useAskBeforeBack } from '../../lib/backNavigation'
-import { formatDecimal } from '../../lib/format'
+import { formatDecimal, parseDecimal } from '../../lib/format'
 import { uuid } from '../../lib/uuid'
 import type { Weekday } from '../coach/plansApi'
 import type { Exercise } from '../training/api'
@@ -157,9 +157,10 @@ function warningText(t: T, w: ProgramWarning): string {
   return w.kind === 'lost' ? t(`importPlan.program.lost.${w.what}`, w) : t(`importPlan.program.warning.${w.kind}`, w)
 }
 
+// Blank is intentionally unset; malformed nonempty text must fail validation, not clear a value.
 const toNumber = (text: string): number | null => {
-  const value = Number(text.trim().replace(',', '.'))
-  return text.trim() === '' || !Number.isFinite(value) ? null : value
+  if (text.trim() === '') return null
+  return parseDecimal(text) ?? Number.NaN
 }
 const shown = (value: number | null) => (value === null ? '' : formatDecimal(value))
 
@@ -185,9 +186,11 @@ function ExerciseValues({ exercise, name, week, repeats, onSave, onChooseExercis
   )
   const submit = () => {
     const [sets, low, high, seconds, kg, rpe] = [values.sets, values.low, values.high, values.seconds, values.kg, values.rpe].map(toNumber)
-    const whole = (n: number | null) => n === null || (Number.isInteger(n) && n > 0)
-    const fine = whole(sets) && (sets ?? 0) <= 20 && whole(low) && whole(high) && whole(seconds)
-      && (kg === null || (kg >= 0 && kg <= 1000)) && (rpe === null || (rpe >= 1 && rpe <= 10))
+    const whole = (n: number | null, max: number) => n === null || (Number.isInteger(n) && n > 0 && n <= max)
+    // Match RoutineSetSerializer and the app's 20-set limit.
+    const fine = whole(sets, 20) && whole(low, 1000) && whole(high, 1000) && whole(seconds, 86_400)
+      && (kg === null || (kg >= 0 && kg <= 1000))
+      && (rpe === null || (rpe >= 1 && rpe <= 10 && Number.isInteger(rpe * 2)))
     if (!fine) return setInvalid(true)
     const reps: [number, number] | null = timed || (low === null && high === null) ? null : [Math.min(low ?? high!, high ?? low!), Math.max(low ?? high!, high ?? low!)]
     onSave({ sets, reps, seconds: timed ? seconds : exercise.seconds, weight: kg, rpe })

@@ -2245,7 +2245,7 @@ export const en = {
       confirmFirst_other: 'Confirm or change {{count}} more exercises above, then save.',
       editRepeat: 'This week repeats week {{of}}: the change applies to both.',
       otherExercise: 'Choose another exercise',
-      value: { sets: 'Sets', repsFrom: 'Reps from', repsTo: 'Reps to', seconds: 'Seconds', kg: 'Kg', invalid: 'Check the numbers: sets 1–20, reps and seconds whole numbers, kg up to 1000, RPE 1–10.' },
+      value: { sets: 'Sets', repsFrom: 'Reps from', repsTo: 'Reps to', seconds: 'Seconds', kg: 'Kg', invalid: 'Check the numbers: sets 1–20, reps 1–1000, seconds 1–86400 (whole numbers), kg 0–1000, RPE 1–10 in steps of 0.5.' },
       lost: {
         setsMissing: '“{{exercise}}”: no number of sets is written, so 3 are used. Tap the exercise to fix it.',
         setsCapped: '“{{exercise}}”: more than 20 sets; 20 are kept.',
