@@ -40,7 +40,7 @@ export const REGIONS = {
   },
   glutes: {
     gluteMax: ['hip-thrust','glute-bridge','cable-kickback','sumo-deadlift','single-leg-glute-bridge','hip-thrust-machine','cable-pull-through','donkey-kick','kettlebell-sumo-squat'],
-    gluteMed: ['hip-abduction','fire-hydrant','band-lateral-walk'],
+    gluteMed: ['hip-abduction','cable-hip-abduction','fire-hydrant','band-lateral-walk'],
   },
 } satisfies Partial<Record<Muscle, Record<string, string[]>>>
 

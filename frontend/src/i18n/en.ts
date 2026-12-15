@@ -2629,7 +2629,7 @@ export const en = {
     lowerAbs: "Lower abdominal emphasis",
     obliques: "Obliques & anti-rotation",
     gluteMax: "Gluteus maximus emphasis",
-    gluteMed: "Gluteus medius emphasis",
+    gluteMed: "Abductors (gluteus medius)",
     title: "Browse by muscle",
     diagram: "Interactive muscle anatomy",
     hint: "Tap a muscle or select a group below.",

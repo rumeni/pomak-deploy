@@ -2710,7 +2710,7 @@ export const sr = {
     lowerAbs: "Naglasak na donji deo trbuha",
     obliques: "Kosi trbušni mišići i antirotacija",
     gluteMax: "Naglasak na veliki gluteus",
-    gluteMed: "Naglasak na srednji gluteus",
+    gluteMed: "Abduktori (srednji gluteus)",
     title: "Izaberi mišićnu grupu",
     diagram: "Interaktivna anatomija mišića",
     hint: "Dodirni mišić ili izaberi grupu ispod.",
