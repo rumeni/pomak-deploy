@@ -303,6 +303,11 @@ class ProgramTemplate(TimeStampedModel):
     notes = models.CharField(max_length=1000, blank=True)
     # None: no end (until the coach changes the plan).
     weeks = models.PositiveSmallIntegerField(null=True, blank=True, validators=[MaxValueValidator(52)])
+    # The program's own weeks (Nedelja 1, 2 ...), each with its days. After the last one it repeats,
+    # for `weeks` in total. Programs made before weeks existed have one.
+    program_weeks = models.PositiveSmallIntegerField(default=1, db_default=1)
+    # How the weeks progress; see training.progression.
+    changes = models.JSONField(default=list, db_default=[], blank=True)
     archived_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
@@ -311,13 +316,14 @@ class ProgramTemplate(TimeStampedModel):
 
 class ProgramTemplateDay(TimeStampedModel):
     template = models.ForeignKey(ProgramTemplate, on_delete=models.CASCADE, related_name='days')
+    week = models.PositiveSmallIntegerField(default=1, db_default=1)
     # 0 = Monday ... 6 = Sunday.
     weekday = models.PositiveSmallIntegerField(validators=[MaxValueValidator(6)])
     routine = models.ForeignKey('training.Routine', on_delete=models.CASCADE, related_name='+')
 
     class Meta:
-        ordering = ['weekday']
-        constraints = [models.UniqueConstraint(fields=['template', 'weekday'], name='template_one_routine_per_day')]
+        ordering = ['week', 'weekday']
+        constraints = [models.UniqueConstraint(fields=['template', 'week', 'weekday'], name='template_week_one_routine_per_day')]
 
 
 class ClientPlan(TimeStampedModel):
@@ -340,6 +346,9 @@ class ClientPlanVersion(TimeStampedModel):
     # Why the coach changed the plan; shown to the client with the change.
     reason = models.CharField(max_length=300, blank=True)
     template = models.ForeignKey(ProgramTemplate, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    # As in ProgramTemplate, with the client's own exercises. Week 1 starts on `valid_from`.
+    program_weeks = models.PositiveSmallIntegerField(default=1, db_default=1)
+    changes = models.JSONField(default=list, db_default=[], blank=True)
 
     class Meta:
         ordering = ['valid_from', 'created_at']
@@ -350,17 +359,18 @@ class ClientPlanVersion(TimeStampedModel):
 
 class ClientPlanDay(TimeStampedModel):
     version = models.ForeignKey(ClientPlanVersion, on_delete=models.CASCADE, related_name='days')
+    week = models.PositiveSmallIntegerField(default=1, db_default=1)
     weekday = models.PositiveSmallIntegerField(validators=[MaxValueValidator(6)])
     # The client's own routine to train with (a copy made for him, which he may edit); deleting
     # it only empties that day for training.
     routine = models.ForeignKey('training.Routine', null=True, on_delete=models.SET_NULL, related_name='+')
-    # What the coach prescribed, frozen when the version was made: the plan's history never
+    # What the coach prescribed for this week, frozen when the version was made: the plan's history never
     # changes when the client edits his copy.
     prescription = models.JSONField(default=dict, blank=True)
 
     class Meta:
-        ordering = ['weekday']
-        constraints = [models.UniqueConstraint(fields=['version', 'weekday'], name='plan_day_one_routine_per_day')]
+        ordering = ['week', 'weekday']
+        constraints = [models.UniqueConstraint(fields=['version', 'week', 'weekday'], name='plan_week_one_routine_per_day')]
 
 
 class PlanRequest(TimeStampedModel):
@@ -418,11 +428,14 @@ class NutritionTemplate(TimeStampedModel):
 
 
 class WeeklyNutritionAssignment(TimeStampedModel):
-    """Independent copy of a week's prescriptions, scoped to one collaboration."""
+    """The nutrition plan a coach sent in one collaboration: a week that repeats until he sends another,
+    which takes its place. `week_start` is only when it was sent for; older data may hold several."""
 
     connection = models.ForeignKey(CoachConnection, on_delete=models.CASCADE, related_name='weekly_nutrition_assignments')
     week_start = models.DateField()
     revision = models.UUIDField()
+    # When the client opened it, or closed the message about it. Empty: the message is still shown.
+    seen_at = models.DateTimeField(null=True, blank=True)
     items = models.JSONField(default=list)
 
     class Meta:

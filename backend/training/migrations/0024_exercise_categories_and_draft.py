@@ -6,12 +6,17 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('nutrition', '0014_prefer_kal_nutrition_values'),
+        ('training', '0023_program_change_rpe'),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='food',
+            model_name='exercise',
+            name='categories',
+            field=models.JSONField(blank=True, db_default=[], default=list),
+        ),
+        migrations.AddField(
+            model_name='exercise',
             name='is_draft',
             field=models.BooleanField(db_default=False, default=False),
         ),

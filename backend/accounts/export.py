@@ -12,7 +12,7 @@ from django.core.serializers.json import DjangoJSONEncoder
 from django.db.models import Prefetch, Q
 from django.utils import timezone
 
-from nutrition.models import Food, MealEntry, NutritionDay, NutritionTarget, SavedMeal, PlannedMeal
+from nutrition.models import Food, MealEntry, NutritionDay, NutritionTarget, SavedMeal, PlannedMeal, WeekPlanSlot
 from scheduling.models import Booking, SessionPackage
 from studio.models import ContentChange
 from coaching.models import (
@@ -146,7 +146,7 @@ def collect(user) -> dict:
             {
                 'name': p.name, 'starts_on': p.starts_on, 'weeks': p.weeks,
                 'days': list(p.days.values('week', 'weekday', 'routine__name')),
-                'changes': list(p.changes.values('week', 'exercise__name', 'scope', 'reps', 'weight_kg', 'sets', 'seconds')),
+                'changes': list(p.changes.values('week', 'exercise__name', 'scope', 'reps', 'weight_kg', 'sets', 'seconds', 'rpe')),
             }
             for p in TrainingProgram.objects.filter(owner=user)
         ],
@@ -204,6 +204,9 @@ def collect(user) -> dict:
                 {'name': f.name, 'barcode': f.barcode, 'verified': f.verified_at is not None, 'per_100g': {v: getattr(f, v) for v in VALUE_FIELDS}}
                 for f in Food.objects.filter(created_by=user, owner__isnull=True)
             ],
+            'week_plan': list(WeekPlanSlot.objects.filter(owner=user, saved_meal__owner=user).values(
+                'weekday', 'meal', 'saved_meal__name', 'saved_meal_id',
+            )),
             'planned_meals': list(PlannedMeal.objects.filter(owner=user, saved_meal__owner=user).values(
                 'date', 'meal', 'saved_meal__name', 'saved_meal_id',
             )),

@@ -176,10 +176,11 @@ class RoutineSerializer(serializers.ModelSerializer):
     id = serializers.UUIDField(required=False)
     revision = serializers.DateTimeField(required=False, write_only=True)
     exercises = RoutineExerciseSerializer(many=True)
+    from_coach = serializers.BooleanField(read_only=True)
 
     class Meta:
         model = Routine
-        fields = ['id', 'name', 'notes', 'program_key', 'revision', 'exercises', 'created_at', 'updated_at']
+        fields = ['id', 'name', 'notes', 'program_key', 'revision', 'from_coach', 'exercises', 'created_at', 'updated_at']
         read_only_fields = ['created_at', 'updated_at']
 
     def validate_name(self, value):
@@ -488,14 +489,16 @@ class ScheduleSerializer(serializers.Serializer):
 class ProgramChangeSerializer(serializers.Serializer):
     """One change of the plan; `exercise_id` null means every exercise of the week."""
 
-    AMOUNTS = ('reps', 'weight_kg', 'sets', 'seconds')
+    AMOUNTS = ('reps', 'weight_kg', 'sets', 'seconds', 'rpe')
 
     exercise_id = serializers.PrimaryKeyRelatedField(queryset=Exercise.objects.all(), allow_null=True)
     scope = serializers.ChoiceField(choices=ProgramChange.Scope.choices)
-    reps = serializers.IntegerField(min_value=-100, max_value=100, default=0)
-    weight_kg = serializers.DecimalField(max_digits=6, decimal_places=2, min_value=-500, max_value=500, default=0)
+    # As far as a planned value can go (the app keeps to the same limits: CHANGE_LIMITS in myProgram.ts).
+    reps = serializers.IntegerField(min_value=-1000, max_value=1000, default=0)
+    weight_kg = serializers.DecimalField(max_digits=6, decimal_places=2, min_value=-1000, max_value=1000, default=0)
     sets = serializers.IntegerField(min_value=-MAX_SETS_PER_EXERCISE, max_value=MAX_SETS_PER_EXERCISE, default=0)
-    seconds = serializers.IntegerField(min_value=-3600, max_value=3600, default=0)
+    seconds = serializers.IntegerField(min_value=-21600, max_value=21600, default=0)
+    rpe = serializers.DecimalField(max_digits=3, decimal_places=1, min_value=-10, max_value=10, default=0, validators=[validate_rpe])
 
     def validate_exercise_id(self, exercise):
         if exercise is not None and (

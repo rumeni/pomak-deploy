@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { useCloseOnBack } from '../../lib/backNavigation'
 import type { Exercise } from './api'
 import { ExerciseDemo } from './ExerciseImage'
 import { exerciseImageUrls } from './exerciseImageUrls'
@@ -9,6 +10,7 @@ import { ExerciseInstructions } from './ExerciseInstructions'
 /** Donji panel sa crtežom vežbe, osnovnim podacima (mišić, oprema) i uputstvom. Zatvara se dodirom van panela ili ✕. */
 export function ExerciseInfoSheet({ exercise, onClose }: { exercise: Exercise; onClose: () => void }) {
   const { t } = useTranslation()
+  useCloseOnBack(onClose)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()

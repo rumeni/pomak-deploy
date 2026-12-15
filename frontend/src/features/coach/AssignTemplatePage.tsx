@@ -85,7 +85,7 @@ export function AssignTemplatePage() {
                   <input type="radio" name="template" checked={templateId === x.id} onChange={() => setTemplateId(x.id)} className="mt-1 size-5 accent-brand" />
                   <span>
                     <span className="block font-semibold">{x.name}</span>
-                    <span className="block text-xs text-muted">{x.days.map((d) => `${t(`coachSpace.weekdayShort.${d.weekday}`)}: ${d.routine.name}`).join(' · ')}</span>
+                    <span className="block text-xs text-muted">{t('coachSpace.templates.weeks', { count: x.program_weeks.length })}{' · '}{x.days.filter((d) => !d.routine.archived).map((d) => `${t(`coachSpace.weekdayShort.${d.weekday}`)}: ${d.routine.name}`).join(' · ')}</span>
                   </span>
                 </label>
               ))}

@@ -4,15 +4,12 @@ import { Link } from 'react-router-dom'
 import { Card } from '../../components/ui'
 import { useAuth } from '../../lib/auth'
 import { formatDecimal } from '../../lib/format'
-import { mealForTime } from './meals'
 import type { DayTotals } from './model'
 import { useRecentFoods } from './store'
-import { focusMacro, remainingToTarget, suggestFoods, suggestionText, type MacroKey } from './toTarget'
-import type { DayTarget, MealSetting } from './types'
+import { focusMacro, remainingToTarget, suggestFoods, suggestionText } from './toTarget'
+import type { DayTarget, MealKey } from './types'
 
-const MACRO_LABEL: Record<MacroKey, string> = { protein: 'nutrition.protein', carbs: 'nutrition.carbs', fat: 'nutrition.fat' }
-
-/** "Do cilja: 820 kcal" (naming the coach when he set the target) and what is left of each macro. */
+/** "Do cilja: 820 kcal" (naming the coach when he set the target). Each macro stands against its own target below. */
 export function RemainingLine({ totals, target }: { totals: DayTotals; target: DayTarget }) {
   const { t } = useTranslation()
   const rem = remainingToTarget(totals, target)
@@ -20,20 +17,12 @@ export function RemainingLine({ totals, target }: { totals: DayTotals; target: D
   const kcalText = rem.kcal >= 0
     ? coach ? t('diary.remainingCoach', { name: coach, kcal: formatDecimal(rem.kcal) }) : t('diary.remaining', { kcal: formatDecimal(rem.kcal) })
     : coach ? t('diary.overTargetCoach', { name: coach, kcal: formatDecimal(-rem.kcal) }) : t('diary.overTarget', { kcal: formatDecimal(-rem.kcal) })
-  const left = (['protein', 'carbs', 'fat'] as const)
-    .filter((m) => (rem[m] ?? 0) > 0)
-    .map((m) => `${t(MACRO_LABEL[m])} ${formatDecimal(rem[m]!)} g`)
-  return (
-    <>
-      <p className="text-sm text-muted tabular-nums">{kcalText}</p>
-      {left.length > 0 && <p className="text-sm text-muted tabular-nums">{t('diary.macrosLeft', { list: left.join(' · ') })}</p>}
-    </>
-  )
+  return <p className="mt-1 text-sm text-muted tabular-nums">{kcalText}</p>
 }
 
 /** Amounts of the user's own recent foods that fit in what is left today (no ready-made menus). */
-export function TargetSuggestions({ date, totals, target, settings }: {
-  date: string; totals: DayTotals; target: DayTarget; settings: MealSetting[]
+export function TargetSuggestions({ date, meal, totals, target }: {
+  date: string; meal: MealKey; totals: DayTotals; target: DayTarget
 }) {
   const { t } = useTranslation()
   const { me } = useAuth()
@@ -42,7 +31,6 @@ export function TargetSuggestions({ date, totals, target, settings }: {
   const focus = focusMacro(rem, target)
   const ideas = recent ? suggestFoods(recent, rem, focus) : []
   if (!ideas.length) return null
-  const meal = mealForTime(settings, new Date())
   return (
     <Card>
       <h2 className="font-semibold">{t('diary.suggestionsTitle')}</h2>

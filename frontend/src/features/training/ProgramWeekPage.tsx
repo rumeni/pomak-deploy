@@ -15,17 +15,20 @@ import { ChangesList } from './ChangesList'
 import { MoreButton } from './MoreButton'
 import { programStatus, removeWeek, setDay, weekStart } from './myProgram'
 import { RoutineFeedback } from './RoutineFeedback'
-import { useProgramEditor } from './useProgramEditor'
+import { useProgramEditor, type ProgramEditor } from './useProgramEditor'
 import { WorkoutOptions } from './WorkoutOptions'
 
-/** One week of the program: what is trained on which day, and what changes from the weeks before. */
 export function ProgramWeekPage() {
+  return <WeekEditor editor={useProgramEditor()} />
+}
+
+/** One week of the program: what is trained on which day, and what changes from the weeks before. */
+export function WeekEditor({ editor }: { editor: ProgramEditor }) {
   const { t } = useTranslation()
   const location = useLocation()
   const [params] = useSearchParams()
   const week = Number(useParams().week)
-  const editor = useProgramEditor()
-  const { program, routines, today, saving, save } = editor
+  const { program, routines, today, saving, save, base, dated } = editor
   const [adding, setAdding] = useState<Weekday | null>(null)
   const [held, setHeld] = useState<{ weekday: Weekday; routine: Routine } | null>(null)
   const [removed, setRemoved] = useState<{ weekday: Weekday; routine: Routine } | null>(null)
@@ -44,13 +47,13 @@ export function ProgramWeekPage() {
     save(setDay(program, week, created.weekday, created.id))
   }, [created, program, valid, week, save])
 
-  const back = useBackTo('/trening/program')
-  if (editor.failed) return <><ScreenHeader title={t('trainingHub.program')} onBack={back} /><p className="p-6 text-center text-danger">{t('training.loadFailed')}</p></>
+  const back = useBackTo(base)
+  if (editor.failed) return <><ScreenHeader title={editor.title} onBack={back} /><p className="p-6 text-center text-danger">{t('training.loadFailed')}</p></>
   if (!program || !routines) return <LoadingScreen />
-  if (!valid) return <Navigate to="/trening/program" replace />
+  if (!valid) return <Navigate to={base} replace />
 
   const start = weekStart(program, week)
-  const current = programStatus(program, today).week === week
+  const current = dated && programStatus(program, today).week === week
   const days = program.weeks[week - 1].days
   const onRemove = () => {
     if (window.confirm(t('myProgram.removeWeekConfirm', { week }))) save(removeWeek(program, week), back)
@@ -61,7 +64,7 @@ export function ProgramWeekPage() {
       <ScreenHeader title={t('myProgram.week', { week })} onBack={back} />
       <div className="mx-auto flex max-w-xl flex-col gap-3 p-4">
         <RoutineFeedback scope={location.pathname + location.search} />
-        <p className="text-sm text-muted">{program.name} · {formatShortDate(start)} – {formatShortDate(addDays(start, 6))}</p>
+        <p className="text-sm text-muted">{program.name}{dated && ` · ${formatShortDate(start)} – ${formatShortDate(addDays(start, 6))}`}</p>
         <FormError message={adding === null && !held ? editor.error : null} />
 
         <Card title={t('myProgram.schedule')}>
@@ -75,7 +78,7 @@ export function ProgramWeekPage() {
                   <span className={`w-24 shrink-0 text-sm ${isToday ? 'font-bold text-accent' : 'text-muted'}`}>{dayName}</span>
                   {routine ? (
                     <>
-                    <DayLink to={`/trening/program/nedelja/${week}/${weekday}`} onHold={() => setHeld({ weekday, routine })}>
+                    <DayLink to={`${base}/nedelja/${week}/${weekday}`} onHold={() => setHeld({ weekday, routine })}>
                       <span className="min-w-0">
                         <span className="block truncate font-semibold">{routine.name}</span>
                         <span className="block text-xs text-muted">{t('training.exercises', { count: routine.exercises.length })}</span>
@@ -112,7 +115,7 @@ export function ProgramWeekPage() {
       {held && (
         <WorkoutOptions
           kicker={`${t('myProgram.week', { week })} · ${t(`mySchedule.dayAria.${held.weekday}`)}`} title={held.routine.name}
-          editTo={`/trening/rutine/${held.routine.id}`} from={`/trening/program/nedelja/${week}`}
+          editTo={`/trening/rutine/${held.routine.id}`} from={`${base}/nedelja/${week}`}
           editNote={program.weeks.length > 1 ? t('workoutOptions.editAllWeeks') : undefined} removeLabel={t('myProgram.edit.remove')}
           busy={saving} error={editor.error} onClose={() => setHeld(null)}
           onRemove={() => save(setDay(program, week, held.weekday, null), () => { setRemoved(held); setHeld(null) })}
@@ -127,8 +130,8 @@ export function ProgramWeekPage() {
       )}
       {adding !== null && (
         <AddWorkoutSheet
-          day={`${t('myProgram.week', { week })} · ${t(`mySchedule.dayAria.${adding}`)}`} routines={routines}
-          returnTo={`/trening/program/nedelja/${week}?dan=${adding}`} saving={saving} error={editor.error} onClose={() => setAdding(null)}
+          day={`${t('myProgram.week', { week })} · ${t(`mySchedule.dayAria.${adding}`)}`} routines={dated ? routines : routines.filter((r) => r.exercises.length)}
+          returnTo={`${base}/nedelja/${week}?dan=${adding}`} saving={saving} error={editor.error} onClose={() => setAdding(null)}
           onPick={(id) => save(setDay(program, week, adding, id), () => setAdding(null))}
         />
       )}

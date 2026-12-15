@@ -16,6 +16,10 @@ describe('anatomy map data', () => {
       }
     }
   })
+  it('shows the abductors from the front and from behind, with every abduction exercise', () => {
+    for (const figure of Object.values(FIGURES)) for (const side of [figure.front, figure.back]) expect(side.zones.some((z)=>z.region==='gluteMed')).toBe(true)
+    expect(muscleRegions('glutes').gluteMed).toEqual(expect.arrayContaining(['hip-abduction','cable-hip-abduction','band-lateral-walk']))
+  })
   it('keeps the crop and preferred side aligned with the selected muscle', () => {
     expect(figureBox('female','front','')).toEqual([0,0,390,730])
     expect(figureBox('male','front','chest')[3]).toBeLessThan(710)

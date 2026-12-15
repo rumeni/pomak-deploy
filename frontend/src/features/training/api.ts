@@ -68,6 +68,8 @@ export interface Routine {
   name: string
   notes: string
   program_key?: string
+  /** Set by the athlete's current coach: it can be trained and copied, not changed. */
+  from_coach?: boolean
   exercises: RoutineExercise[]
   created_at: string
   updated_at: string
@@ -149,9 +151,9 @@ export function useRestoreRoutine() {
   })
 }
 
-/** The program and the weekly schedule leave out the days of a deleted workout. */
+/** The programs (one's own and a coach's for clients) and the weekly schedule leave out the days of a deleted workout. */
 function refreshRoutines(queryClient: QueryClient) {
-  return Promise.all([['routines'], ['my-program'], ['training-schedule']].map((queryKey) => queryClient.invalidateQueries({ queryKey })))
+  return Promise.all([['routines'], ['my-program'], ['training-schedule'], ['coach-templates']].map((queryKey) => queryClient.invalidateQueries({ queryKey })))
 }
 
 export function useDuplicateRoutine() {

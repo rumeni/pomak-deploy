@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
 /**
@@ -10,6 +10,11 @@ import { useLocation, useNavigate } from 'react-router-dom'
  */
 const trail: string[] = []
 const overlays: { current: () => void }[] = []
+/** The page that asks before the browser's back button leaves it, if there is one (useAskBeforeBack). */
+let guard: ((event: PopStateEvent) => void) | null = null
+// Added when the app loads, so it hears of a step back before the router does: the router would
+// already have left the page.
+if (typeof window !== 'undefined') window.addEventListener('popstate', (event) => guard?.(event), true)
 
 const currentIndex = (): number | null => {
   const index: unknown = window.history.state?.idx
@@ -46,7 +51,7 @@ export function stepsToPreviousPage(entries: readonly string[], index: number | 
 export function useBackTo(parent: string): () => void {
   const navigate = useNavigate()
   return () => {
-    const steps = stepsBackTo(parent, trail, currentIndex())
+    const steps = stepsBackTo(parent.split('?')[0], trail, currentIndex())
     if (steps === null) navigate(parent, { replace: true })
     else navigate(steps)
   }
@@ -66,14 +71,45 @@ export function useReturnTo(): (to: string, state: unknown) => void {
   }
 }
 
-/** While mounted, the phone's back button closes this sheet instead of leaving the page under it. */
-export function useCloseOnBack(onClose: () => void): void {
+/** While mounted (and `enabled`), the phone's back button does this instead of leaving the page under it. */
+export function useCloseOnBack(onClose: () => void, enabled = true): void {
   const latest = useRef(onClose)
   useEffect(() => { latest.current = onClose }, [onClose])
   useEffect(() => {
+    if (!enabled) return
     overlays.push(latest)
     return () => { overlays.splice(overlays.indexOf(latest), 1) }
-  }, [])
+  }, [enabled])
+}
+
+/**
+ * While `active`, the browser's back button asks before it leaves this page. The browser has already
+ * moved when it tells us, so the router hears of it only once the answer is yes; on no, we return to
+ * the page's own entry and nothing on it is lost. The result lets the page itself leave without asking.
+ */
+export function useAskBeforeBack(active: boolean, question: string): () => void {
+  const allowed = useRef(false)
+  useEffect(() => {
+    if (!active) return
+    const address = () => window.location.pathname + window.location.search
+    const here = address()
+    const index = currentIndex()
+    const onPop = (event: PopStateEvent) => {
+      // The same address: a step inside the page (the exercise picker), not away from it.
+      if (allowed.current || address() === here) return
+      event.stopImmediatePropagation()
+      if (window.confirm(question)) {
+        allowed.current = true
+        window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state }))
+        return
+      }
+      const now = currentIndex()
+      window.history.go(index !== null && now !== null ? index - now : 1)
+    }
+    guard = onPop
+    return () => { if (guard === onPop) guard = null }
+  }, [active, question])
+  return useCallback(() => { allowed.current = true }, [])
 }
 
 /** The phone's back button: the open sheet, then the previous page, then out of the app. */

@@ -215,6 +215,18 @@ export interface DayTotals {
   fat: MacroTotal
 }
 
+/**
+ * Whole numbers for the parts of a day that add up to its own rounded total: 100,4 + 100,4 is
+ * shown as 101 and 100 next to 201, not as 100 and 100.
+ */
+export function roundParts(values: number[]): number[] {
+  const parts = values.map(Math.floor)
+  let rest = Math.round(values.reduce((sum, v) => sum + v, 0)) - parts.reduce((sum, v) => sum + v, 0)
+  const order = values.map((v, i) => [v - Math.floor(v), i]).sort((a, b) => b[0] - a[0] || a[1] - b[1])
+  for (const [, i] of order) if (rest > 0) { parts[i]++; rest-- }
+  return parts
+}
+
 export function totals(entries: DiaryEntry[]): DayTotals {
   const macro = (field: 'protein_g' | 'carbs_g' | 'fat_g'): MacroTotal => ({
     value: Math.round(entries.reduce((sum, e) => sum + (e[field] === null ? 0 : Number(e[field])), 0) * 10) / 10,

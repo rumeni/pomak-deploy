@@ -303,10 +303,7 @@ export function useCoachInvitation(id: string | null) {
 
 /** The client's cached meal plan belongs to one collaboration and its consent: forget it when either changes. */
 export function forgetMyMealPlan(qc: QueryClient) {
-  return Promise.all([
-    qc.resetQueries({ queryKey: ['my-meal-plan'] }),
-    qc.resetQueries({ queryKey: ['my-weekly-nutrition'] }),
-  ])
+  return qc.resetQueries({ queryKey: ['my-coach-plan'] })
 }
 
 export function useConnectCoach() {

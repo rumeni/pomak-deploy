@@ -15,6 +15,7 @@ import { fmtValue } from '../nutrition/macroFormat'
 import { entryFromFood, isFromFood, validDiaryGrams, withAmount } from './model'
 import { cachedFood, deleteEntry, saveEntry, useDiaryDay } from './store'
 import { mealLabel, mealSettings, selectableMeals } from './meals'
+import { mealUrl } from './mealUrl'
 import { MEALS, type DiaryEntry, type MealKey } from './types'
 
 /**
@@ -95,7 +96,7 @@ function EntryForm({ date, meal: initialMeal, food, entry }: { date: string; mea
     : null
   const shown = draft?.preview
 
-  const back = (message: string) => navigate(`/ishrana?datum=${date}`, { replace: true, state: { diaryFeedback: { ownerId: me?.id, date, message, kind: 'queued' } } })
+  const back = (message: string) => navigate(mealUrl(date, meal), { replace: true, state: { diaryFeedback: { ownerId: me?.id, date, message, kind: 'queued' } } })
 
   const onSave = async () => {
     if (busy.current) return

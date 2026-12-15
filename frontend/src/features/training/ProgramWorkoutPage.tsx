@@ -8,31 +8,34 @@ import { useBackTo } from '../../lib/backNavigation'
 import type { Weekday } from '../coach/plansApi'
 import { useStartWorkout } from '../workout/useStartWorkout'
 import { AddWorkoutSheet } from './AddWorkoutSheet'
-import { ChangeSheet } from './ChangeSheet'
 import { routineInWeek, setDay } from './myProgram'
 import { RoutineFeedback } from './RoutineFeedback'
-import { useProgramEditor } from './useProgramEditor'
+import { useProgramEditor, type ProgramEditor } from './useProgramEditor'
+import { WeekNumbersSheet } from './WeekNumbersSheet'
 import { WorkoutSummary } from './WorkoutSummary'
 
 type Sheet = { kind: 'edit' } | { kind: 'replace' } | { kind: 'change'; exerciseId?: string }
 
-/** A workout on a day of the program, with that week's numbers: edit it or start it. */
 export function ProgramWorkoutPage() {
+  return <DayWorkout editor={useProgramEditor()} />
+}
+
+/** A workout on a day of the program, with that week's numbers: edit it or (in one's own program) start it. */
+export function DayWorkout({ editor }: { editor: ProgramEditor }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const params = useParams()
   const week = Number(params.week)
   const weekday = Number(params.weekday) as Weekday
-  const editor = useProgramEditor()
   const { program, routines, saving } = editor
   const start = useStartWorkout()
   const [starting, setStarting] = useState(false)
   const [sheet, setSheet] = useState<Sheet | null>(null)
 
-  const weekUrl = `/trening/program/nedelja/${week}`
+  const weekUrl = `${editor.base}/nedelja/${week}`
   const here = `${weekUrl}/${weekday}`
   const back = useBackTo(weekUrl)
-  if (editor.failed) return <><ScreenHeader title={t('trainingHub.program')} onBack={back} /><p className="p-6 text-center text-danger">{t('training.loadFailed')}</p></>
+  if (editor.failed) return <><ScreenHeader title={editor.title} onBack={back} /><p className="p-6 text-center text-danger">{t('training.loadFailed')}</p></>
   if (!program || !routines) return <LoadingScreen />
   const routineId = program.weeks[week - 1]?.days.find((d) => d.weekday === weekday)?.routine_id
   const routine = routines.find((r) => r.id === routineId)
@@ -75,7 +78,7 @@ export function ProgramWorkoutPage() {
       <div className="pb-safe fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface/95 backdrop-blur">
         <div className="mx-auto flex max-w-xl gap-2 p-3">
           <Button variant="secondary" className="flex-1 !px-2" onClick={() => setSheet({ kind: 'edit' })}>{t('myProgram.editWorkout')}</Button>
-          <Button className="flex-1 !px-2" onClick={() => void onStart()} disabled={starting || !planned.exercises.length}>{t('myProgram.startWorkout')}</Button>
+          {editor.dated && <Button className="flex-1 !px-2" onClick={() => void onStart()} disabled={starting || !planned.exercises.length}>{t('myProgram.startWorkout')}</Button>}
         </div>
       </div>
 
@@ -95,15 +98,12 @@ export function ProgramWorkoutPage() {
       )}
       {sheet?.kind === 'replace' && (
         <AddWorkoutSheet
-          day={day} routines={routines} except={routine.id} returnTo={`${weekUrl}?dan=${weekday}`} saving={saving} error={editor.error} onClose={close}
+          day={day} routines={editor.dated ? routines : routines.filter((r) => r.exercises.length)} except={routine.id} returnTo={`${weekUrl}?dan=${weekday}`} saving={saving} error={editor.error} onClose={close}
           onPick={(id) => editor.save(setDay(program, week, weekday, id), close)}
         />
       )}
       {sheet?.kind === 'change' && (
-        <ChangeSheet
-          program={program} week={week} routines={routines} exerciseId={sheet.exerciseId ?? routine.exercises[0]?.exercise.id}
-          saving={saving} error={editor.error} onClose={close} onSave={(next) => editor.save(next, close)}
-        />
+        <WeekNumbersSheet editor={editor} program={program} routines={routines} week={week} openAt={{ routineId: routine.id, exerciseId: sheet.exerciseId }} onClose={close} />
       )}
     </div>
   )

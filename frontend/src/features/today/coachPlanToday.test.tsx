@@ -1,0 +1,92 @@
+// @vitest-environment happy-dom
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
+
+import type { Routine } from '../training/api'
+
+const server = vi.hoisted(() => ({ plan: '' as unknown, routines: [] as unknown[] }))
+const start = vi.hoisted(() => vi.fn())
+vi.mock('../../lib/api', () => ({
+  api: { get: vi.fn(async (url: string) => {
+    if (url === '/coach/plan/') return { data: server.plan }
+    if (url === '/training/routines/') return { data: server.routines }
+    if (url === '/training/program/') return { data: { program: null } }
+    if (url === '/training/schedule/') return { data: { days: [] } }
+    return { data: [] }
+  }) },
+  errorMessage: () => 'greška',
+}))
+vi.mock('../../lib/auth', () => ({ useAuth: () => ({ me: { id: 'u1', email: 'a@b.c', profile: { display_name: 'Ana', is_coach: false, tracks_training: true, tracks_nutrition: false } } }) }))
+vi.mock('../workout/useStartWorkout', () => ({ useStartWorkout: () => start }))
+vi.mock('../workout/outbox', () => ({ usePendingSessions: () => [] }))
+vi.mock('../workout/api', () => ({ useSessions: () => ({ data: { pages: [[]] } }) }))
+vi.mock('../workout/ActiveWorkoutBanner', () => ({ ActiveWorkoutBanner: () => null }))
+vi.mock('../progress/streakApi', () => ({ useStreak: () => ({}) }))
+vi.mock('../progress/WeeklyGoal', () => ({ WeeklyGoalCard: () => null }))
+vi.mock('../progress/api', () => ({ useMeasurements: () => ({ data: [] }), useAddMeasurement: () => ({}) }))
+vi.mock('../diary/store', () => ({ useDiaryDay: () => ({ day: undefined, offline: false }) }))
+vi.mock('../coach/SpaceSwitch', () => ({ SpaceSwitch: () => null }))
+vi.mock('../../components/LanguageMenu', () => ({ LanguageMenu: () => null }))
+
+import i18n from '../../i18n'
+import { TodayPage } from './TodayPage'
+
+const upper = {
+  id: 'upper', name: 'Upper', notes: '', created_at: '', updated_at: '',
+  exercises: [{ exercise: { id: 'bench', name: 'Potisak', measurement: 'weight_reps' }, rest_seconds: 90, notes: '', sets: [{ set_type: 'working', reps_min: 8, reps_max: 8, weight_kg: '60.00', duration_seconds: null, distance_m: null }] }],
+}
+const plan = (weeks: number, changes: unknown[]) => ({
+  id: 'p', current_version_id: 'v', today: { weekday: 0, routine: { id: 'upper', name: 'Upper', exercises: [] }, week: 2, changes },
+  versions: [{ id: 'v', state: 'current', program_weeks: Array.from({ length: weeks }, () => []), days: [] }],
+})
+let host: HTMLDivElement
+let root: Root
+const open = async () => {
+  await act(async () => root.render(
+    <QueryClientProvider client={new QueryClient()}><MemoryRouter><TodayPage /></MemoryRouter></QueryClientProvider>,
+  ))
+  for (let i = 0; i < 6; i++) await act(async () => { await new Promise((r) => setTimeout(r, 3)) })
+}
+const press = () => act(async () => { [...host.querySelectorAll('button')].find((b) => b.textContent?.includes('Upper'))!.click() })
+
+beforeAll(async () => { await i18n.changeLanguage('sr') })
+beforeEach(() => {
+  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  server.plan = ''
+  server.routines = [upper]
+  start.mockReset()
+  host = document.createElement('div')
+  document.body.appendChild(host)
+  root = createRoot(host)
+})
+afterEach(() => {
+  act(() => root.unmount())
+  host.remove()
+})
+
+it('works without a coach: the server answers with an empty body', async () => {
+  await open()
+  expect(host.textContent).toContain('Upper')
+  await press()
+  expect(start).toHaveBeenCalledWith(upper, { planFirst: false })
+})
+
+it("starts the coach's workout with this week's numbers", async () => {
+  server.plan = plan(3, [{ exercise_id: 'bench', reps: 0, sets: 0, seconds: 0, weight_kg: '2.50' }])
+  await open()
+  expect(host.textContent).toContain('Po planu trenera danas · Nedelja 2')
+  await press()
+  const [routine, options] = start.mock.calls[0] as [Routine, unknown]
+  expect([routine.id, routine.exercises[0].sets[0].weight_kg, options]).toEqual(['upper', '62.50', { planFirst: true }])
+})
+
+it('a plan with the same week all along, also from an older server, offers what the coach prescribed first', async () => {
+  server.plan = { ...plan(1, []), versions: [{ id: 'v', state: 'current', days: [] }] }
+  await open()
+  expect(host.textContent).not.toContain('Nedelja 2')
+  await press()
+  expect(start).toHaveBeenCalledWith(upper, { planFirst: true })
+})

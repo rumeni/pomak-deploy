@@ -30,7 +30,7 @@ Django admin se ovde ne beleže.
 
 ## Za programere
 
-- Kategorije vežbi su sada u `Exercise.categories` (prenete iz `kal_exercises.json` migracijom `training.0024`); taj JSON
+- Kategorije vežbi su sada u `Exercise.categories` (prenete iz `kal_exercises.json` migracijom `training.0025`); taj JSON
   više nije izvor istine.
 - Nova migracija koja menja zajedničke namirnice ili vežbe mora da preskoči stavke koje je urednik već menjao
   (`ContentChange` za taj `object_id`), inače bi pregazila njegov rad.

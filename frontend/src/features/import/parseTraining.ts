@@ -1,0 +1,303 @@
+import { joinAmounts, linesOf, type Block } from './document'
+import { plain, toLatin } from './words'
+
+export interface ReadExercise {
+  /** As written. */
+  raw: string
+  name: string
+  sets: number | null
+  reps: [number, number] | null
+  seconds: number | null
+  weight: number | null
+  rpe: number | null
+  rest: number | null
+  toFailure: boolean
+}
+export interface ReadWorkout {
+  name: string
+  /** 0 = Monday, when the document says so. */
+  weekday: number | null
+  exercises: ReadExercise[]
+  /** The title above its table ("UPPER/LOWER, 4 TRENINGA"), when the document has more than one program; '' otherwise. */
+  group: string
+}
+
+/** Word turns the marks of 30" and 2' into curly quotes. */
+const straight = (text: string) => text.replace(/[“”„″]/g, '"').replace(/[‘’′]/g, "'")
+const number = (text: string) => Number(text.replace(',', '.'))
+const N = '\\d{1,3}(?:[.,]\\d{1,2})?'
+/** 4x6-10, 3 X 12, 3x8+8, 4x30sek, 2x otkaz, 3x10x50kg */
+const SCHEME = new RegExp(
+  `(?<![\\d.,])(\\d{1,2})\\s*[x×*]\\s*(?:(\\d{1,3})\\s*[-–—/]\\s*(\\d{1,3})|(\\d{1,3})\\s*\\+\\s*\\d{1,3}|(\\d{1,3})|(otkaz\\w*|do otkaza|max\\w*|amrap|failure))(?![\\d])`
+  + `(?:\\s*(sekund\\w*|sek\\w*|sec\\w*|s(?![a-z])|minut\\w*|min(?![a-z])|"|'))?(?:\\s*[x×*]\\s*(${N})(?:\\s*kg)?)?`, 'gi')
+/** 3 serije po 10 ponavljanja */
+const SPOKEN = /(\d{1,2})\s*(?:serij\w*|set\w*)\s*(?:x|po|od|,|-)?\s*(\d{1,3})(?:\s*[-–—]\s*(\d{1,3}))?(?:\s*(?:ponavljanj\w*|pon\b\.?|rep\w*))?/gi
+/** What can follow the sets and still belongs to them. */
+const DETAILS: [keyof Pick<ReadExercise, 'weight' | 'rpe' | 'rest'> | 'rir' | 'minutes', RegExp][] = [
+  ['rpe', new RegExp(`rpe\\s*[:=]?\\s*(${N})|@\\s*(${N})(?![.,]?\\d|\\s*(?:kg|%))`, 'i')],
+  ['rir', /rir\s*[:=]?\s*(\d)|(\d)\s*rir/i],
+  ['minutes', /(?:pauz\w*|odmor\w*|rest)\s*[:=]?\s*(\d{1,2})\s*(?:min\w*|')/i],
+  ['rest', /(?:pauz\w*|odmor\w*|rest)\s*[:=]?\s*(\d{1,3})\s*(?:s\w*|")?/i],
+  ['weight', new RegExp(`[@(]?\\s*(${N})\\s*(?:kg|kila\\w*|kilogram\\w*)\\)?|^\\s*\\((${N})\\)`, 'i')],
+]
+const BULLET = /^\s*(?:\d{1,2}\s*[.)](?!\d)\s*|[-•*–▪·]\s+)/
+
+const WEEKDAYS: RegExp[] = [/\bpon(edeljak|edeljkom)?\b|\bmonday\b/, /\buto(rak|rkom)?\b|\btuesday\b/, /\bsre(da|dom|du)?\b|\bwednesday\b/, /\bcet(vrtak|vrtkom)?\b|\bthursday\b/,
+  /\bpet(ak|kom)\b|\bfriday\b/, /\bsub(ota|otom|otu)?\b|\bsaturday\b/, /\bned(elja|eljom|elju)?\b(?! \d)|\bsunday\b/]
+/** 0 = Monday; "Nedelja 2" is the second week, not a Sunday. */
+export function weekdayIn(text: string): number | null {
+  const clean = plain(text)
+  const at = WEEKDAYS.findIndex((day) => day.test(clean))
+  return at < 0 ? null : at
+}
+
+const HEADING = /^(trening|training|workout|dan|day)\b|\b(push|pull|legs?|upper|lower|full body|celo telo|gornji deo|donji deo|anterior|posterior)\b|^(grudi|ledja|ramena|ruke|noge|gluteus|prednja loza|zadnja loza|stomak|trbusnjaci|kardio)\b/
+/** The name of a day, a workout or a group of muscles. */
+export const isHeading = (line: string) => weekdayIn(line) !== null || HEADING.test(plain(line)) || /:\s*$/.test(line)
+
+/** The exercises of one line, one for each "3x10" in it; null when there is none. */
+export function readExercises(line: string): ReadExercise[] | null {
+  const text = straight(toLatin(line)).replace(BULLET, '')
+  // More sets than anybody does, or "2x100g" of a food: some other multiplication.
+  const real = (m: RegExpExecArray) => Number(m[1]) >= 1 && Number(m[1]) <= 20 && !/^\s*(g|gr|gram\w*|ml|dl|l)(?![a-z])/i.test(text.slice(m.index + m[0].length))
+  const found = [...text.matchAll(SCHEME)].filter(real)
+  const matches = found.length ? found : [...text.matchAll(SPOKEN)].filter(real)
+  if (!matches.length) return null
+  let from = 0, tail = ''
+  const result = matches.map((m, i): ReadExercise => {
+    let name = text.slice(from, m.index)
+    let after = text.slice(m.index + m[0].length, matches[i + 1]?.index)
+    const spoken = !found.length
+    const [low, high] = spoken ? [m[2], m[3]] : [m[2] ?? m[4] ?? m[5], m[3]]
+    const unit = spoken ? '' : (m[7] ?? '').toLowerCase()
+    const amount: [number, number] | null = low ? [Math.min(Number(low), Number(high ?? low)), Math.max(Number(low), Number(high ?? low))] : null
+    const exercise: ReadExercise = {
+      raw: text.trim(), name: '', sets: Number(m[1]), reps: unit ? null : amount, seconds: unit && amount ? amount[1] * (/^(min|')/.test(unit) ? 60 : 1) : null,
+      weight: !spoken && m[8] ? number(m[8]) : null, rpe: null, rest: null, toFailure: !spoken && !!m[6],
+    }
+    const take = (source: string) => {
+      let rest = source
+      for (const [field, pattern] of DETAILS) {
+        const d = pattern.exec(rest)
+        if (!d) continue
+        const value = number(d[1] ?? d[2])
+        if (field === 'rir') exercise.rpe ??= 10 - value
+        else if (field === 'minutes') exercise.rest ??= value * 60
+        // "@100" without a unit can only be kilograms.
+        else if (field === 'rpe') { if (value > 10) exercise.weight ??= value; else exercise.rpe ??= value }
+        else exercise[field] ??= value
+        rest = `${rest.slice(0, d.index)} ${rest.slice(d.index + d[0].length)}`
+      }
+      return rest
+    }
+    after = take(after)
+    name = take(name)
+    // With more exercises in a line, what is left after the sets is the next one's name.
+    if (i + 1 < matches.length) from = text.length - (text.slice(m.index + m[0].length).length)
+    tail = cleanName(after)
+    exercise.name = cleanName(name) || (i + 1 < matches.length ? '' : tail)
+    return exercise
+  })
+  // A sentence that happens to say "3x10" is not an exercise.
+  return result.every((e) => e.name.split(' ').length <= 12) && tail.split(' ').length <= 6 ? result : null
+}
+
+/** Prose, a line of a table of contents: nothing to look for in it. */
+const isProse = (line: string) => line.trim().split(/\s+/).length > 12 || /\.{3}|…|[?!]/.test(line)
+
+const cleanName = (text: string) => text.replace(/^\s*[a-z]\s+(?=[A-ZČĆŠŽĐ])/, '').replace(/\(\s*\)/g, ' ').replace(/^[\s\-–—:;,.+|]+|[\s\-–—:;,.+|(]+$/g, '').replace(/\s+/g, ' ')
+const bare = (line: string): ReadExercise => ({ raw: line.trim(), name: cleanName(toLatin(line).replace(BULLET, '')), sets: null, reps: null, seconds: null, weight: null, rpe: null, rest: null, toFailure: false })
+
+type Column = 'name' | 'sets' | 'reps' | 'weight' | 'rpe' | 'rest' | 'workout'
+const COLUMNS: [Column, RegExp][] = [
+  ['name', /^(vezb[ae]|naziv( vezbe)?|exercises?|ime vezbe)$/], ['sets', /^(br(oj)? )?(sets?|serij[ae]|ser|setovi)$/], ['reps', /^(br(oj)? )?(reps?|ponavljanj[ae]|pon|ponav)$/],
+  ['weight', /^(kg|kilaz[ae]|tezin[ae]( kg)?|opterecenje|weight|kilogrami)$/], ['rpe', /^rpe$/], ['rest', /^(pauz[ae]|odmor|rest)( (s|sek\w*|sec\w*|min\w*))?$/], ['workout', /^(trening|dan|day|workout)$/],
+]
+/** Whether these cells are the names of columns: "Vežba | Set | Rep". */
+export const isTrainingHeading = (cells: string[]): boolean => new Set(cells.map(columnOf).filter(Boolean)).size >= 2
+const columnOf = (cell: string): Column | null => COLUMNS.find(([, pattern]) => pattern.test(plain(cell)))?.[0] ?? null
+
+/** Seconds of "30 s", "30-45 sek" or "2 min" (the longer one); null when it is not a time. */
+function secondsIn(text: string): number | null {
+  const m = /(\d+(?:[.,]\d+)?)\s*(sek\w*|sec\w*|s|min\w*|"|')(?![a-z])/i.exec(straight(text))
+  return m && Math.round(number(m[1]) * (/^(min|')/i.test(m[2]) ? 60 : 1))
+}
+
+/** A rest with the unit that stands in its heading: "Pauza (min)" over "3". */
+const withUnit = (heading: string, cell: string): string => (/^\s*\d+(?:[.,]\d+)?\s*$/.test(cell) ? `${cell} ${/ (s|sek|sec|min)/.exec(plain(heading))?.[1] ?? ''}` : cell)
+
+/** An exercise from the cells of a row under "rep | kg | set | rpe". */
+function fromCells(name: string, cells: Partial<Record<Column, string>>): ReadExercise {
+  const exercise = bare(name)
+  const written = readExercises(name)?.[0]
+  if (written) Object.assign(exercise, written)
+  const range = (text?: string): [number, number] | null => {
+    const n = [...(text ?? '').matchAll(/\d+/g)].map((m) => Number(m[0]))
+    return n.length ? [Math.min(...n.slice(0, 2)), Math.max(...n.slice(0, 2))] : null
+  }
+  const one = (text?: string) => { const m = /\d+(?:[.,]\d+)?/.exec(text ?? ''); return m ? number(m[0]) : null }
+  const reps = cells.reps ?? ''
+  const combined = readExercises(`x ${reps}`)?.[0]
+  if (combined) Object.assign(exercise, { sets: combined.sets, reps: combined.reps, seconds: combined.seconds, toFailure: combined.toFailure })
+  else if (secondsIn(reps) !== null) exercise.seconds = secondsIn(reps)
+  else if (/otkaz|max|amrap/i.test(reps)) exercise.toFailure = true
+  else exercise.reps = range(reps) ?? exercise.reps
+  exercise.sets = one(cells.sets) ?? exercise.sets
+  exercise.weight = one(cells.weight) ?? exercise.weight
+  exercise.rpe = one(cells.rpe) ?? exercise.rpe
+  const rest = one(cells.rest)
+  // A small number without a unit is in minutes.
+  if (rest !== null) exercise.rest = secondsIn(cells.rest ?? '') ?? (rest <= 10 ? rest * 60 : rest)
+  return exercise
+}
+
+class Reader {
+  workouts: ReadWorkout[] = []
+  /** The last line that is neither an exercise nor a workout's name: a title over the next table. */
+  title = ''
+  private current: ReadWorkout | null = null
+  private numbered = false
+  private columns: { column: Column; at: number }[] | null = null
+
+  start(name: string) {
+    const clean = cleanName(toLatin(name).replace(BULLET, ''))
+    this.current = { name: clean, weekday: weekdayIn(name), exercises: [], group: '' }
+    this.numbered = false
+    this.workouts.push(this.current)
+  }
+  add(exercise: ReadExercise) {
+    if (!this.current) { this.start(this.title); this.title = '' }
+    this.current!.exercises.push(exercise)
+  }
+  /** A table starts on its own; its columns do not continue the text before it. */
+  end() { this.current = null; this.columns = null }
+
+  line(line: string, next?: string) {
+    const typed = this.typedColumns(line)
+    if (typed) return
+    const exercises = readExercises(line)
+    const last = this.current?.exercises[this.current.exercises.length - 1]
+    if (exercises) {
+      for (const exercise of exercises) {
+        // "Biceps pregib bučicama" on one line and "4x10-12" on the next.
+        if (!exercise.name && last && last.sets === null) { Object.assign(last, { ...exercise, name: last.name, raw: `${last.raw} ${exercise.raw}` }); continue }
+        if (exercise.name) this.add(exercise)
+      }
+      if (BULLET.test(line)) this.numbered = true
+      return
+    }
+    if (!/[a-zčćšžđ]{2}/i.test(toLatin(line))) return
+    if (isProse(line)) return
+    const nextIsSets = !!next && readExercises(next)?.[0]?.name === ''
+    const item = BULLET.test(line)
+    if (this.current && !nextIsSets && !item && (this.numbered || isHeading(line) || !this.current.exercises.length)) {
+      if (!this.current.exercises.length) { this.title = this.current.name; this.workouts.pop() }
+      this.start(line)
+    } else if (this.current && (nextIsSets || item || this.current.exercises.length)) this.add(bare(line))
+    else this.start(line)
+  }
+
+  /** "rep kg set rpe" typed in Notepad, with the numbers of each exercise under it. */
+  private typedColumns(line: string): boolean {
+    const cells = [...line.matchAll(/\S+/g)].map((m) => ({ text: m[0], at: m.index + m[0].length / 2 }))
+    const columns = cells.map((c) => ({ column: columnOf(c.text), at: c.at }))
+    if (columns.length >= 2 && columns.every((c) => c.column)) { this.columns = columns as { column: Column; at: number }[]; return true }
+    if (!this.columns || readExercises(line)) return false
+    const values = [...line.matchAll(/(?<=\s)\d+(?:[.,]\d+)?(?:-\d+)?(?=\s|$)/g)]
+    const named = line.slice(0, values[0]?.index ?? line.length).trim()
+    if (!named || (!values.length && isHeading(named))) { this.columns = values.length ? this.columns : null; return false }
+    const wanted = this.columns.filter((c) => c.column !== 'name')
+    const read: Partial<Record<Column, string>> = {}
+    values.forEach((v, i) => {
+      const at = v.index + v[0].length / 2
+      const column = values.length === wanted.length ? wanted[i] : wanted.reduce((a, b) => (Math.abs(b.at - at) < Math.abs(a.at - at) ? b : a))
+      read[column.column] = v[0]
+    })
+    this.add(fromCells(named, read))
+    return true
+  }
+}
+
+const hasSets = (cell: string | undefined) => !!cell && linesOf(cell).some((l) => readExercises(l))
+
+function readTable(rows: string[][], reader: Reader) {
+  // "Vežba | Serije | Ponavljanja | Kg": a row for each exercise.
+  const head = rows.findIndex(isTrainingHeading)
+  if (head >= 0) {
+    const columns = rows[head].map(columnOf)
+    const nameAt = columns.includes('name') ? columns.indexOf('name') : columns.findIndex((c) => c === null)
+    for (const row of rows.slice(0, head)) { const title = row.find((c) => c.trim()); if (title) reader.start(title) }
+    let workout = ''
+    for (const row of rows.slice(head + 1)) {
+      const cells: Partial<Record<Column, string>> = {}
+      columns.forEach((c, i) => { if (c && c !== 'name') cells[c] = c === 'rest' ? withUnit(rows[head][i], row[i] ?? '') : row[i] ?? '' })
+      if (cells.workout?.trim() && cells.workout !== workout) { workout = cells.workout; reader.start(workout) }
+      const name = (row[Math.max(nameAt, 0)] ?? '').trim()
+      if (!name || row.map(columnOf).filter(Boolean).length >= 2) continue
+      if (!readExercises(name) && columns.every((c, i) => !c || c === 'name' || c === 'workout' || !row[i]?.trim())) reader.start(name)
+      else reader.add(fromCells(linesOf(name).join(' '), cells))
+    }
+    return
+  }
+  // "Benč | 4x8" without headings: lines of one workout.
+  const whole = rows.map((r) => joinAmounts(r).filter((c) => c.trim()))
+  if (whole.every((r) => r.length <= 1) && whole.some((r, i) => hasSets(r[0]) && rows[i].filter((c) => c.trim()).length > 1)) {
+    const lines = whole.flatMap((r) => linesOf(r[0] ?? ''))
+    lines.forEach((line, i) => reader.line(line, lines[i + 1]))
+    return
+  }
+  const width = Math.max(...rows.map((r) => r.length))
+  const first = rows.findIndex((r) => r.some(hasSets))
+  if (first < 0) return
+  const under = (column: number) => rows.slice(first).some((r) => hasSets(r[column]))
+  const filled = Array.from({ length: width }, (_, c) => c).filter(under)
+  const readCell = (cell: string | undefined) => { const lines = linesOf(cell ?? ''); lines.forEach((line, i) => reader.line(line, lines[i + 1])) }
+  // "Ponedeljak | vežbe…": a workout in each row.
+  if (filled.length === 1 && filled[0] > 0 && rows.slice(first).some((r) => r[0]?.trim())) {
+    for (const row of rows.slice(first)) { if (row[0]?.trim()) reader.start(linesOf(row[0]).join(' ')); readCell(row[filled[0]]) }
+    return
+  }
+  // A workout in each column, its name above.
+  for (const column of filled) {
+    reader.end()
+    const name = rows.slice(0, first).map((r) => r[column]?.trim()).filter(Boolean).pop()
+    if (name) reader.start(linesOf(name).join(' '))
+    for (const row of rows.slice(first)) readCell(row[column])
+  }
+}
+
+/** The workouts of a document with their exercises, as written; nothing is looked up here. */
+export function readTraining(blocks: Block[]): ReadWorkout[] {
+  const reader = new Reader()
+  const titles = new Map<ReadWorkout, string>()
+  blocks.forEach((block, i) => {
+    if (block.kind === 'text') {
+      const next = blocks[i + 1]
+      if (next?.kind === 'table') reader.title = isProse(block.text) ? '' : block.text.trim()
+      reader.line(block.text, next?.kind === 'text' ? next.text : undefined)
+      return
+    }
+    const before = new Set(reader.workouts)
+    const title = reader.title
+    reader.end()
+    readTable(block.rows, reader)
+    for (const workout of reader.workouts) if (!before.has(workout)) titles.set(workout, title)
+    reader.end()
+    reader.title = ''
+  })
+  const found = reader.workouts.filter((w) => w.exercises.some((e) => e.sets !== null))
+  // "Trening 1" of two programs in one document: told apart by the title above each table.
+  // A title is a program's when it stands over several workouts; "Ponedeljak" over one table is that workout's own name.
+  const groups = new Map<string, number>()
+  for (const w of found) groups.set(titles.get(w) ?? '', (groups.get(titles.get(w) ?? '') ?? 0) + 1)
+  const many = groups.size > 1 && !groups.has('') && [...groups].every(([title]) => weekdayIn(title) === null) && [...groups.values()].some((n) => n > 1)
+  return found.map((w) => {
+    const whole = cleanName(toLatin(titles.get(w) ?? ''))
+    const title = cleanName(whole.split('(')[0])
+    const same = found.filter((x) => plain(x.name) === plain(w.name)).length > 1
+    return { ...w, name: (same && title && plain(title) !== plain(w.name) ? `${w.name} · ${title}` : w.name).slice(0, 100), group: many ? whole : '' }
+  })
+}
+
+/** How many lines say "3x10": whether this is a training plan at all. */
+export const trainingLines = (lines: string[]): number => lines.filter((l) => readExercises(l)).length

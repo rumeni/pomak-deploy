@@ -385,4 +385,10 @@ SR = {
     'Invalid status.': 'Neispravan status.',
     'Someone else changed this item in the meantime. Reload it and edit again.': 'Neko drugi je u međuvremenu izmenio ovu stavku. Učitaj je ponovo, pa izmeni.',
     'This exercise is part of suggested workouts (%(names)s), which would disappear without it.': 'Ova vežba je deo predloženih treninga (%(names)s), koji bi bez nje nestali.',
+    'The program cannot end before its last week.': 'Program ne može da se završi pre svoje poslednje nedelje.',
+    'This program has several weeks. Update the app to change it.': 'Ovaj program ima više nedelja. Ažuriraj aplikaciju da bi ga izmenio.',
+    'Your coach set this workout. Make a copy if you want one of your own to change.': 'Ovaj trening je odredio tvoj trener. Ako želiš svoj koji možeš da menjaš, napravi kopiju.',
+    "This workout is part of your coach's plan. Ask your coach to change the plan.": 'Ovaj trening je deo plana tvog trenera. Dogovori se sa trenerom da promeni plan.',
+    'Your coach added a meal plan!': 'Trener je dodao plan ishrane!',
+    'Your coach decides your meal plan. Ask your coach if you want it changed.': 'Plan ishrane određuje tvoj trener. Ako želiš promene, dogovori se sa trenerom.',
 }

@@ -14,5 +14,5 @@ def fill(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-    dependencies = [('training', '0023_exercise_categories_and_draft')]
+    dependencies = [('training', '0024_exercise_categories_and_draft')]
     operations = [migrations.RunPython(fill, migrations.RunPython.noop)]

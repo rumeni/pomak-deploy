@@ -36,6 +36,8 @@ from .serializers import (
 )
 
 SEARCH_LIMIT = 50
+# The whole catalogue at once (?all=1), for recognising the foods of an imported plan on the device.
+CATALOG_LIMIT = 3000
 
 
 class CommunityFoodInUse(APIException):
@@ -73,7 +75,8 @@ class FoodViewSet(
         return search_and_order(qs, query)
 
     def list(self, request, *args, **kwargs):
-        return Response(self.get_serializer(self.get_queryset()[:SEARCH_LIMIT], many=True).data)
+        limit = CATALOG_LIMIT if request.query_params.get('all') == '1' else SEARCH_LIMIT
+        return Response(self.get_serializer(self.get_queryset()[:limit], many=True).data)
 
     def created_by_user(self, record, user) -> bool:
         # A shared community food has no owner; its author may still retry its creation.
@@ -240,19 +243,21 @@ class RecentFoodsView(APIView):
 
 
 class SavedMealViewSet(
-    IdempotentCreateMixin, mixins.ListModelMixin, mixins.CreateModelMixin, mixins.DestroyModelMixin, viewsets.GenericViewSet,
+    IdempotentCreateMixin, mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.CreateModelMixin, mixins.UpdateModelMixin,
+    mixins.DestroyModelMixin, viewsets.GenericViewSet,
 ):
-    """Sačuvani obroci korisnika (pravljenje, lista, brisanje)."""
+    """Sačuvani obroci korisnika; obrisan može da se vrati (restore)."""
 
     serializer_class = SavedMealSerializer
     owner_field = 'owner'
     retry_action = 'compare'
+    http_method_names = ['get', 'post', 'put', 'delete', 'head', 'options']
 
     def get_queryset(self):
         items = SavedMealItem.objects.select_related('food').prefetch_related('food__portions')
-        meals = SavedMeal.objects.filter(owner=self.request.user)
-        if getattr(self, 'action', None) == 'destroy':
-            # Match the planner's parent lock before Django collects cascades.
+        meals = SavedMeal.objects.filter(owner=self.request.user, archived_at__isnull=True)
+        if getattr(self, 'action', None) in ('destroy', 'update'):
+            # Match the planner's parent lock.
             return meals.select_for_update()
         return meals.prefetch_related(Prefetch('items', queryset=items))
 
@@ -260,8 +265,24 @@ class SavedMealViewSet(
     def destroy(self, request, *args, **kwargs):
         return super().destroy(request, *args, **kwargs)
 
+    @transaction.atomic
+    def update(self, request, *args, **kwargs):
+        return super().update(request, *args, **kwargs)
+
     def perform_create(self, serializer):
         serializer.save(owner=self.request.user)
+
+    def perform_destroy(self, meal):
+        meal.archived_at = timezone.now()
+        meal.save(update_fields=['archived_at', 'updated_at'])
+
+    @action(detail=True, methods=['post'])
+    def restore(self, request, pk=None):
+        """Undo a deletion; the meal returns to its places in the weekly plan too."""
+        if not SavedMeal.objects.filter(owner=request.user, pk=pk).exists():
+            raise NotFound()
+        SavedMeal.objects.filter(owner=request.user, pk=pk, archived_at__isnull=False).update(archived_at=None, updated_at=timezone.now())
+        return Response(self.get_serializer(self.get_object()).data)
 
 
 class RecipeViewSet(

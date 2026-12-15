@@ -6,10 +6,11 @@ import type { Routine } from './api'
 import { ChangeSheet } from './ChangeSheet'
 import type { MyProgram } from './myProgram'
 import { useChangeText } from './useChangeText'
-import type { useProgramEditor } from './useProgramEditor'
+import type { ProgramEditor } from './useProgramEditor'
+import { WeekNumbersSheet } from './WeekNumbersSheet'
 
 /** What changes in one week of the program; tap a change to edit it. */
-export function ChangesList({ editor, program, routines, week }: { editor: ReturnType<typeof useProgramEditor>; program: MyProgram; routines: Routine[]; week: number }) {
+export function ChangesList({ editor, program, routines, week }: { editor: ProgramEditor; program: MyProgram; routines: Routine[]; week: number }) {
   const { t } = useTranslation()
   const changeText = useChangeText(routines)
   const [editing, setEditing] = useState<number | 'new' | null>(null)
@@ -24,9 +25,10 @@ export function ChangesList({ editor, program, routines, week }: { editor: Retur
         </button>
       ))}
       <Button variant="secondary" size="sm" onClick={() => setEditing('new')}>+ {t('myProgram.change.add')}</Button>
-      {editing !== null && (
+      {editing === 'new' && <WeekNumbersSheet editor={editor} program={program} routines={routines} week={week} onClose={() => setEditing(null)} />}
+      {typeof editing === 'number' && (
         <ChangeSheet
-          program={program} week={week} routines={routines} index={editing === 'new' ? undefined : editing}
+          program={program} week={week} routines={routines} index={editing}
           saving={editor.saving} error={editor.error} onClose={() => setEditing(null)} onSave={(next) => editor.save(next, () => setEditing(null))}
         />
       )}

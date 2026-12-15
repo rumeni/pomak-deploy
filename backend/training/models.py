@@ -132,6 +132,13 @@ class Routine(TimeStampedModel):
     def __str__(self):
         return self.name
 
+    @property
+    def from_coach(self) -> bool:
+        """Given by the athlete's current coach, who alone decides what is in it. Once the
+        collaboration ends it is an ordinary workout of the athlete's."""
+        assignment = getattr(self, 'coaching_assignment', None)
+        return assignment is not None and assignment.connection.ended_at is None
+
 
 class RoutineExercise(TimeStampedModel):
     routine = models.ForeignKey(Routine, on_delete=models.CASCADE, related_name='exercises')
@@ -320,6 +327,7 @@ class ProgramChange(TimeStampedModel):
     weight_kg = models.DecimalField(max_digits=6, decimal_places=2, default=0)
     sets = models.SmallIntegerField(default=0)
     seconds = models.SmallIntegerField(default=0)
+    rpe = models.DecimalField(max_digits=3, decimal_places=1, default=0, db_default=0)
 
     class Meta:
         ordering = ['week', 'position']

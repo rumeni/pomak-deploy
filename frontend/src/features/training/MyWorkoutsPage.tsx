@@ -72,6 +72,7 @@ export function MyWorkoutsPage() {
       {options && (
         <WorkoutOptions
           title={options.name} editTo={`/trening/rutine/${options.id}`} from={HERE} removeLabel={t('routine.delete')}
+          editLabel={options.from_coach ? t('routine.open') : undefined}
           busy={remove.isPending} error={remove.isError ? errorMessage(remove.error) : null} onClose={() => setOptions(null)}
           onRemove={() => remove.mutate(options.id, { onSuccess: () => { restore.reset(); setDeleted(options); setOptions(null) } })}
         />
@@ -98,6 +99,7 @@ function RoutineCard({ routine, starting, onStart, onHold }: { routine: Routine;
       <Link to={`/trening/rutine/${routine.id}`} state={{ from: HERE }} draggable={false} {...hold} className="min-w-0 flex-1 rounded-xl p-2 active:bg-brand-soft">
         <h2 className="text-lg font-bold tracking-tight">{routine.name}</h2>
         <p className="text-sm text-muted">
+          {routine.from_coach && <span className="font-semibold text-brand-dark">{t('routine.fromCoach')} · </span>}
           {t('training.exercises', { count: names.length })} · {t('training.workingSets', { count: sets })}
         </p>
         <p className="mt-1 line-clamp-2 text-sm">{names.join(', ')}</p>

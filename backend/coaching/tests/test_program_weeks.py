@@ -1,0 +1,250 @@
+"""Coach programs week by week: editing, assigning, and what the client trains in each week."""
+
+import uuid
+from datetime import timedelta
+from unittest import mock
+
+from django.test import SimpleTestCase
+from django.utils import timezone
+
+from coaching.models import ClientPlanVersion, CoachConnection, ProgramTemplate
+from coaching.plans import prescription_of
+from progress.weekly import _plan
+from training.models import Routine
+from training.progression import changed_sets, changes_in_week
+
+from .test_plans import PlanTestCase
+
+URL = '/api/coach/templates/'
+
+
+def change(week, scope, *, exercise_id='e1', reps=0, weight='0', sets=0, seconds=0):
+    return {'week': week, 'exercise_id': exercise_id, 'scope': scope, 'reps': reps, 'weight_kg': weight, 'sets': sets, 'seconds': seconds}
+
+
+class ProgressionTests(SimpleTestCase):
+    """The same cases as the app's myProgram.test.ts: both must work out the same numbers."""
+
+    def planned(self, **values):
+        return {'set_type': 'working', 'reps_min': 8, 'reps_max': 10, 'weight_kg': '50.00', 'duration_seconds': None,
+                'distance_m': None, 'rpe': None, **values}
+
+    def test_scopes_add_up_week_by_week(self):
+        changes = [change(2, 'onward', reps=2), change(2, 'weekly', weight='2.5'), change(3, 'once', sets=1)]
+        for week, expected in ((1, [(8, '50.00')]), (2, [(10, '52.50')]), (3, [(10, '55.00')] * 2), (4, [(10, '57.50')])):
+            sets = changed_sets([self.planned()], 'e1', changes_in_week(changes, week))
+            self.assertEqual([(s['reps_min'], s['weight_kg']) for s in sets], expected, week)
+
+    def test_warmups_open_values_and_limits(self):
+        warmup = self.planned(set_type='warmup', weight_kg='20.00')
+        rows = [warmup, self.planned(weight_kg=None), self.planned(reps_min=None, reps_max=None)]
+        result = changed_sets(rows, 'e1', changes_in_week([change(1, 'onward', exercise_id=None, reps=-50, weight='-60')], 1))
+        self.assertEqual(result[0], warmup)
+        self.assertEqual((result[1]['reps_min'], result[1]['weight_kg']), (1, None))
+        self.assertEqual((result[2]['reps_min'], result[2]['weight_kg']), (None, '0.00'))
+        # At least one working set stays, and other exercises are not touched.
+        fewer = changes_in_week([change(1, 'onward', sets=-5)], 1)
+        self.assertEqual([s['set_type'] for s in changed_sets(rows, 'e1', fewer)], ['warmup', 'working'])
+        self.assertIs(changed_sets(rows, 'e2', fewer), rows)
+
+    def test_rpe_goes_up_and_an_open_value_is_set_only_by_a_change_of_that_exercise(self):
+        rpe = {**change(2, 'weekly'), 'rpe': '1.0'}
+        rows = [self.planned(rpe='7.5')]
+        self.assertEqual([changed_sets(rows, 'e1', changes_in_week([rpe], week))[0]['rpe'] for week in (1, 2, 3, 9)], ['7.5', '8.5', '9.5', '10.0'])
+        empty = [self.planned(weight_kg=None, rpe=None)]
+        own = changed_sets(empty, 'e1', [{**change(2, 'onward', weight='20'), 'rpe': '7.0'}])[0]
+        self.assertEqual((own['weight_kg'], own['rpe'], own['reps_min']), ('20.00', '7.0', 8))
+        everyone = changed_sets(empty, 'e1', [{**change(2, 'onward', exercise_id=None, weight='20'), 'rpe': '7.0'}])[0]
+        self.assertEqual((everyone['weight_kg'], everyone['rpe']), (None, None))
+        # One set has a weight, so the others were left open on purpose.
+        mixed = changed_sets([self.planned(), self.planned(weight_kg=None)], 'e1', [change(2, 'onward', weight='2.5')])
+        self.assertEqual([s['weight_kg'] for s in mixed], ['52.50', None])
+
+
+class ProgramWeeksTests(PlanTestCase):
+    def week(self, days, changes=()):
+        return {'days': [{'weekday': w, 'routine_id': str(r.pk)} for w, r in days], 'changes': list(changes)}
+
+    def change(self, exercise, scope='onward', **values):
+        return {'exercise_id': str(exercise.pk) if exercise else None, 'scope': scope, 'reps': 0, 'weight_kg': '0.00', 'sets': 0,
+                'seconds': 0, 'rpe': '0.0', **values}
+
+    def body(self, program_weeks, **extra):
+        return {'id': str(uuid.uuid4()), 'name': 'Snaga', 'notes': '', 'weeks': None, 'program_weeks': program_weeks, **extra}
+
+    def program(self, program_weeks, **extra):
+        self.as_user(self.coach)
+        response = self.client.post(URL, self.body(program_weeks, **extra), format='json')
+        self.assertEqual(response.status_code, 201, response.data)
+        return response.data
+
+    def plan_on(self, client, day):
+        self.as_user(client)
+        with mock.patch('django.utils.timezone.localdate', return_value=day):
+            return self.client.get('/api/coach/plan/').data
+
+    def monday(self):
+        return self.today + timedelta(days=7 - self.today.weekday())
+
+    def test_weeks_are_saved_as_the_athlete_saves_his_own(self):
+        weeks = [self.week([(0, self.upper)]), self.week([(0, self.upper), (3, self.lower)], [self.change(self.bench, weight_kg='2.50')])]
+        saved = self.program(weeks)
+        self.assertEqual(saved['program_weeks'], weeks)
+        self.assertEqual([d['weekday'] for d in saved['days']], [0])  # older apps see week 1
+
+        body = {**self.body(weeks[:1], id=saved['id'], notes='x'), 'revision': saved['updated_at']}
+        first = self.client.put(f"{URL}{saved['id']}/", body, format='json')
+        self.assertEqual(first.status_code, 200, first.data)
+        # A repeat after a lost response is fine; an edit made on the older copy is not.
+        self.assertEqual(self.client.put(f"{URL}{saved['id']}/", body, format='json').status_code, 200)
+        self.assertEqual(self.client.put(f"{URL}{saved['id']}/", {**body, 'name': 'Y'}, format='json').status_code, 409)
+
+    def test_a_repeated_create_makes_one_program_and_never_takes_over_another(self):
+        self.as_user(self.coach)
+        body = self.body([self.week([])])
+        self.assertEqual(self.client.post(URL, body, format='json').status_code, 201)
+        self.assertEqual(self.client.post(URL, {**body, 'name': 'Novi naziv'}, format='json').status_code, 200)
+        self.assertEqual(ProgramTemplate.objects.get().name, 'Novi naziv')
+        self.as_user(self.other_coach)
+        self.assertEqual(self.client.post(URL, {**body, 'name': 'Tuđ'}, format='json').status_code, 400)
+        self.assertEqual(ProgramTemplate.objects.get().name, 'Novi naziv')
+
+    def test_validation(self):
+        self.as_user(self.coach)
+        foreign = self.routine('Foreign', owner=self.other_coach)
+        for weeks, extra in (
+            ([], {}), ([self.week([], [self.change(self.bench, reps=1)])], {}), ([self.week([(0, foreign)])], {}),
+            ([self.week([(0, self.upper), (0, self.lower)])], {}), ([self.week([])] * 3, {'weeks': 2}),
+        ):
+            self.assertEqual(self.client.post(URL, self.body(weeks, **extra), format='json').status_code, 400)
+
+    def test_a_program_from_before_weeks_is_written_out_and_old_apps_cannot_flatten_a_new_one(self):
+        old = self.template()
+        self.assertEqual(len(old['program_weeks']), 4)
+        self.assertEqual(old['program_weeks'][3], old['program_weeks'][0])
+        new = self.program([self.week([(0, self.upper)]), self.week([(1, self.upper)])])
+        body = {'name': 'X', 'weeks': None, 'days': [{'weekday': 0, 'routine_id': str(self.upper.pk)}]}
+        self.assertEqual(self.client.put(f"{URL}{new['id']}/", body, format='json').status_code, 400)
+        self.assertEqual(self.client.put(f"{URL}{old['id']}/", body, format='json').status_code, 200)
+
+    def test_deleting_can_be_undone_by_its_coach_only(self):
+        saved = self.program([self.week([(0, self.upper)])])
+        self.assertEqual(self.client.delete(f"{URL}{saved['id']}/").status_code, 204)
+        self.assertEqual(self.client.get(URL).data, [])
+        self.as_user(self.other_coach)
+        self.assertEqual(self.client.post(f"{URL}{saved['id']}/restore/").status_code, 404)
+        self.as_user(self.coach)
+        self.assertEqual(self.client.post(f"{URL}{saved['id']}/restore/").status_code, 200)
+        self.assertEqual(self.client.get(URL).data[0]['program_weeks'], saved['program_weeks'])
+
+    def test_the_client_trains_each_week_with_its_own_numbers(self):
+        start = self.monday()
+        saved = self.program([
+            self.week([(0, self.upper)]),
+            self.week([(0, self.upper), (3, self.lower)], [self.change(self.bench, 'weekly', weight_kg='2.50')]),
+            self.week([(0, self.upper)]),
+        ])
+        response = self.assign(saved['id'], [self.ana], start)
+        self.assertTrue(response.data['results'][0]['ok'], response.data)
+        # One copy of each workout, however many weeks it is in.
+        self.assertEqual(Routine.objects.filter(owner=self.ana).count(), 2)
+
+        for days, week, weight in ((0, 1, '60.00'), (7, 2, '62.50'), (14, 3, '65.00'), (35, 3, '65.00')):
+            plan = self.plan_on(self.ana, start + timedelta(days=days))
+            today = plan['today']
+            self.assertEqual((today['week'], today['routine']['exercises'][0]['sets'][0]['weight_kg']), (week, weight), days)
+            current = next(v for v in plan['versions'] if v['state'] == 'current')
+            self.assertEqual((current['week'], len(current['program_weeks'])), (week, 3))
+        plan = self.plan_on(self.ana, start + timedelta(days=7))
+        self.assertEqual(plan['today']['changes'], [
+            {'exercise_id': str(self.bench.pk), 'reps': 0, 'sets': 0, 'seconds': 0, 'weight_kg': '2.50', 'rpe': '0.0'}])
+        self.assertEqual([d['weekday'] for d in plan['versions'][0]['days']], [0, 3])
+        # Thursday is trained only in week 2, also in the weekly review.
+        self.assertEqual([_plan(self.ana, start + timedelta(days=d))['planned'] for d in (0, 7, 14)], [1, 2, 1])
+
+    def test_a_program_that_ends(self):
+        start = self.monday()
+        saved = self.program([self.week([(0, self.upper)]), self.week([(0, self.upper)])], weeks=2)
+        self.assign(saved['id'], [self.ana], start)
+        self.assertIsNotNone(self.plan_on(self.ana, start + timedelta(days=7))['today'])
+        self.assertIsNone(self.plan_on(self.ana, start + timedelta(days=14))['today'])
+
+    def test_a_change_of_a_private_exercise_reaches_the_clients_copy(self):
+        own = self.routine('Own', exercise=self.secret)
+        start = self.monday()
+        saved = self.program([self.week([(0, own)]), self.week([(0, own)], [self.change(self.secret, reps=2)])])
+        self.assign(saved['id'], [self.ana], start)
+        today = self.plan_on(self.ana, start + timedelta(days=7))['today']
+        item = today['routine']['exercises'][0]
+        self.assertNotEqual(item['exercise_id'], str(self.secret.pk))
+        self.assertEqual((today['changes'][0]['exercise_id'], item['sets'][0]['reps_min']), (item['exercise_id'], 10))
+
+    def test_a_deleted_workout_is_a_rest_day_and_an_empty_program_cannot_be_assigned(self):
+        saved = self.program([self.week([(0, self.upper), (3, self.lower)])])
+        self.client.delete(f'/api/training/routines/{self.lower.pk}/')
+        self.assertEqual(self.client.get(URL).data[0]['program_weeks'][0]['days'], [{'weekday': 0, 'routine_id': str(self.upper.pk)}])
+        self.assertTrue(self.assign(saved['id'], [self.ana], self.today).data['results'][0]['ok'])
+        self.client.delete(f'/api/training/routines/{self.upper.pk}/')
+        self.assertEqual(self.assign(saved['id'], [self.marko], self.today).status_code, 400)
+
+    def test_changing_the_plan_midway_keeps_the_weights_reached(self):
+        start = self.today
+        saved = self.program([
+            self.week([(0, self.upper)]), self.week([(0, self.upper), (3, self.lower)], [self.change(self.bench, weight_kg='5.00')]),
+        ])
+        self.assign(saved['id'], [self.ana], start)
+        version = ClientPlanVersion.objects.get()
+        kept = version.days.filter(weekday=0).first().routine_id
+        self.as_user(self.coach)
+        response = self.client.post(f'/api/coach/clients/{self.ana.pk}/plan/versions/', {
+            'connection_id': self.connection_id(self.ana), 'request_id': str(uuid.uuid4()), 'weeks': None, 'name': '',
+            'valid_from': (start + timedelta(days=7)).isoformat(),
+            'days': [{'weekday': 1, 'keep_routine_id': str(kept)}, {'weekday': 4, 'keep_routine_id': str(kept)}],
+        }, format='json')
+        self.assertEqual(response.status_code, 201, response.data)
+        days = list(ClientPlanVersion.objects.get(valid_from=start + timedelta(days=7)).days.all())
+        self.assertEqual(len({d.routine_id for d in days}), 1)  # one copy for both days
+        self.assertNotEqual(days[0].routine_id, kept)
+        self.assertEqual(days[0].prescription['exercises'][0]['sets'][0]['weight_kg'], '65.00')
+        self.assertEqual(days[0].routine.exercises.get().sets.get().weight_kg, 65)
+        self.assertEqual(Routine.objects.get(pk=kept).exercises.get().sets.get().weight_kg, 60)
+
+    def test_changing_the_plan_midway_starts_from_what_was_prescribed_not_from_the_clients_edits(self):
+        saved = self.program([self.week([(0, self.upper)]), self.week([(0, self.upper)], [self.change(self.bench, weight_kg='5.00')])])
+        self.assign(saved['id'], [self.ana], self.today)
+        kept = ClientPlanVersion.objects.get().days.first().routine
+        kept.name = 'Mine now'
+        kept.save()
+        kept.exercises.get().sets.update(weight_kg='80', reps_min=3)
+        self.as_user(self.coach)
+        valid_from = self.today + timedelta(days=7)
+        response = self.client.post(f'/api/coach/clients/{self.ana.pk}/plan/versions/', {
+            'connection_id': self.connection_id(self.ana), 'request_id': str(uuid.uuid4()), 'weeks': None, 'name': '',
+            'valid_from': valid_from.isoformat(), 'days': [{'weekday': 1, 'keep_routine_id': str(kept.pk)}],
+        }, format='json')
+        self.assertEqual(response.status_code, 201, response.data)
+        day = ClientPlanVersion.objects.get(valid_from=valid_from).days.get()
+        # What he starts and what the plan says are the same numbers.
+        self.assertEqual(prescription_of(day.routine), day.prescription)
+        self.assertEqual((day.routine.name, day.routine.exercises.get().sets.get().weight_kg), ('Upper A', 65))
+
+    def test_the_client_cannot_change_a_workout_his_coach_set(self):
+        saved = self.program([self.week([(0, self.upper)])])
+        self.assign(saved['id'], [self.ana], self.today)
+        routine = Routine.objects.get(owner=self.ana)
+        url = f'/api/training/routines/{routine.pk}/'
+        self.as_user(self.ana)
+        shown = self.client.get(url).data
+        self.assertIs(shown['from_coach'], True)
+        body = {'name': 'Mine', 'notes': '', 'exercises': [{'exercise_id': str(self.bench.pk), 'sets': [{'set_type': 'working', 'reps_min': 1}]}]}
+        self.assertEqual(self.client.put(url, body, format='json').status_code, 403)
+        self.assertEqual(self.client.delete(url).status_code, 403)
+        # A copy is his own.
+        copy = self.client.post(f'{url}duplicate/').data
+        self.assertIs(copy['from_coach'], False)
+        self.assertEqual(self.client.put(f"/api/training/routines/{copy['id']}/", body, format='json').status_code, 200)
+        # So is the workout itself once they no longer work together.
+        CoachConnection.objects.filter(client=self.ana).update(ended_at=timezone.now())
+        self.assertIs(self.client.get(url).data['from_coach'], False)
+        self.assertEqual(self.client.put(url, body, format='json').status_code, 200)
+        self.assertEqual(self.client.delete(url).status_code, 204)

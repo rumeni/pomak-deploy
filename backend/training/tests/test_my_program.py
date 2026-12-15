@@ -20,7 +20,7 @@ class MyProgramTests(APITestCase):
         return {'weekday': weekday, 'routine_id': str(routine.pk)}
 
     def change(self, **extra):
-        return {'exercise_id': str(self.bench.pk), 'scope': 'onward', 'reps': 0, 'weight_kg': '0.00', 'sets': 0, 'seconds': 0, **extra}
+        return {'exercise_id': str(self.bench.pk), 'scope': 'onward', 'reps': 0, 'weight_kg': '0.00', 'sets': 0, 'seconds': 0, 'rpe': '0.0', **extra}
 
     def payload(self, **extra):
         week = [self.day(0, self.upper), self.day(1, self.lower)]
@@ -29,7 +29,7 @@ class MyProgramTests(APITestCase):
             'weeks': [
                 {'days': week, 'changes': []},
                 {'days': week, 'changes': [self.change(reps=2)]},
-                {'days': week, 'changes': [self.change(reps=-4, weight_kg='2.50'), self.change(exercise_id=None, scope='weekly', sets=1)]},
+                {'days': week, 'changes': [self.change(reps=-4, weight_kg='2.50', rpe='1.0'), self.change(exercise_id=None, scope='weekly', sets=1)]},
             ],
             **extra,
         }
@@ -55,6 +55,15 @@ class MyProgramTests(APITestCase):
         self.assertEqual(stale.status_code, 409)
         self.assertEqual(self.put(self.payload(name='Bez revizije')).status_code, 409)
         self.assertEqual(TrainingProgram.objects.get().name, 'Novi naziv')
+
+    def test_a_change_can_set_the_longest_workout_or_the_heaviest_weight(self):
+        body = self.payload()
+        body['weeks'][1]['changes'] = [self.change(reps=1000, weight_kg='1000.00', seconds=21600, sets=-20, rpe='10.0')]
+        saved = self.put(body)
+        self.assertEqual(saved.status_code, 200, saved.data)
+        self.assertEqual(saved.data['program']['weeks'][1]['changes'], body['weeks'][1]['changes'])
+        body['weeks'][1]['changes'] = [self.change(seconds=21601)]
+        self.assertEqual(self.put({**body, 'revision': saved.data['program']['revision']}).status_code, 400)
 
     def test_shorter_program_leaves_nothing_behind(self):
         revision = self.put(self.payload()).data['program']['revision']

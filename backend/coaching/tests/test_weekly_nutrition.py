@@ -1,13 +1,14 @@
 import uuid
 
+from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from accounts.models import User
-from coaching.models import CoachConnection, NutritionTemplate
+from coaching.models import CoachConnection, MealPlanItem, NutritionTemplate, WeeklyNutritionAssignment
 from nutrition.models import Food, MealEntry
 
 
-class WeeklyNutritionTests(APITestCase):
+class WeeklyNutritionTestCase(APITestCase):
     def setUp(self):
         self.coach = User.objects.create_user('weekly-coach@example.test', 'strong-password-123')
         self.coach.profile.is_coach = True
@@ -27,6 +28,8 @@ class WeeklyNutritionTests(APITestCase):
             'expected_revision': expected, 'request_id': str(request_id or uuid.uuid4()),
         }, format='json')
 
+
+class WeeklyNutritionTests(WeeklyNutritionTestCase):
     def test_independent_week_and_template(self):
         res = self.client.post(self.templates, {'id': str(uuid.uuid4()), 'name': 'Week A', 'items': [self.item]}, format='json')
         self.assertEqual(res.status_code, 201, res.data)
@@ -36,7 +39,8 @@ class WeeklyNutritionTests(APITestCase):
         self.assertEqual(self.client.delete(url).status_code, 204)
         self.client.force_authenticate(self.athlete)
         self.assertEqual([i['grams'] for i in self.client.get(self.mine).data['items']], ['60.0', '90.0'])
-        self.assertIsNone(self.client.get('/api/coach/nutrition-weeks/2026-12-14/').data)
+        # The same plan every week.
+        self.assertEqual(len(self.client.get('/api/coach/nutrition-weeks/2026-12-14/').data['items']), 2)
         self.assertIsNone(self.client.get('/api/coach/meal-plan/').data)
         self.assertEqual(MealEntry.objects.count(), 0)
 
@@ -115,3 +119,91 @@ class WeeklyNutritionTests(APITestCase):
         retry = self.assign([{**self.item, 'alternatives': []}], request_id=request_id)
         self.assertEqual(retry.status_code, 200)
         self.assertEqual(retry.data['revision'], initial.data['revision'])
+
+
+class CoachPlanTests(WeeklyNutritionTestCase):
+    """One plan, sent by the coach and read by the client."""
+
+    PLAN = '/api/coach/nutrition-plan/'
+    OWN = '/api/nutrition/meal-plan/days/0/breakfast/'
+
+    def send(self, items, expected=None):
+        self.client.force_authenticate(self.coach)
+        response = self.client.put(f'/api/coach/clients/{self.athlete.pk}/nutrition-plan/', {
+            'connection_id': str(self.connection.pk), 'items': items, 'expected_revision': expected, 'request_id': str(uuid.uuid4()),
+        }, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        self.client.force_authenticate(self.athlete)
+        return response.data
+
+    def mine_now(self):
+        self.client.force_authenticate(self.athlete)
+        return self.client.get(self.PLAN).data
+
+    def test_a_new_plan_replaces_the_old_one_and_is_announced_until_seen(self):
+        self.assertIsNone(self.mine_now()['plan'])
+        MealPlanItem.objects.create(connection=self.connection, meal='lunch', position=0, food=self.food, grams=50)
+        self.assertEqual(len(self.mine_now()['plan']['items']), 7)  # an earlier "every day" plan is a week of it
+        first = self.send([{**self.item, 'meal_name': 'Ovsena kaša'}])
+        self.assertFalse(MealPlanItem.objects.exists())
+        plan = self.mine_now()['plan']
+        self.assertEqual((plan['new'], plan['items'][0]['meal_name']), (True, 'Ovsena kaša'))
+        self.assertEqual(self.client.post(f'{self.PLAN}seen/', {'revision': plan['revision']}, format='json').status_code, 204)
+        self.assertFalse(self.mine_now()['plan']['new'])
+
+        self.send([{**self.item, 'weekday': 3}], expected=first['revision'])
+        self.assertEqual(WeeklyNutritionAssignment.objects.count(), 1)
+        plan = self.mine_now()['plan']
+        self.assertEqual((plan['new'], [i['weekday'] for i in plan['items']]), (True, [3]))
+        self.send([], expected=plan['revision'])
+        self.assertIsNone(self.mine_now()['plan'])
+        self.assertIsNone(self.client.get('/api/coach/nutrition-weeks/2026-12-14/').data)
+
+    def test_taking_a_plan_away_can_be_repeated_and_stops_an_older_edit(self):
+        first = self.send([self.item])
+        self.client.force_authenticate(self.coach)
+        url = f'/api/coach/clients/{self.athlete.pk}/nutrition-plan/'
+        body = {'connection_id': str(self.connection.pk), 'items': [], 'expected_revision': first['revision'], 'request_id': str(uuid.uuid4())}
+        for _attempt in range(2):
+            response = self.client.put(url, body, format='json')
+            self.assertEqual((response.status_code, response.data['assigned'], response.data['revision']), (200, False, body['request_id']))
+        # An editor opened before the first plan knows of no revision.
+        stale = {**body, 'items': [self.item], 'expected_revision': None, 'request_id': str(uuid.uuid4())}
+        self.assertEqual(self.client.put(url, stale, format='json').status_code, 409)
+        self.send([self.item], expected=body['request_id'])
+
+    def test_a_coachs_own_food_is_sent_with_its_values(self):
+        manual = {'weekday': 1, 'meal': 'dinner', 'meal_name': 'Obrok 1', 'name': 'Domaći namaz', 'grams': '30', 'kcal': '120', 'protein_g': '4'}
+        self.send([manual])
+        row = self.mine_now()['plan']['items'][0]
+        self.assertEqual((row['food'], row['name'], row['kcal'], row['grams'], row['fat_g']), (None, 'Domaći namaz', '120.0', '30.0', None))
+        self.client.force_authenticate(self.coach)
+        url = f'/api/coach/clients/{self.athlete.pk}/nutrition-plan/'
+        body = {'connection_id': str(self.connection.pk), 'expected_revision': None, 'request_id': str(uuid.uuid4())}
+        for bad in ({**manual, 'name': ''}, {**manual, 'kcal': None}, {'weekday': 1, 'meal': 'dinner', 'food_id': str(self.food.pk)}):
+            self.assertEqual(self.client.put(url, {**body, 'items': [bad]}, format='json').status_code, 400)
+
+    def test_a_client_cannot_change_his_plan_while_he_has_a_coach(self):
+        self.client.force_authenticate(self.athlete)
+        saved = self.client.post('/api/nutrition/saved-meals/', {
+            'name': 'Obrok 1', 'items': [{'food_id': str(self.food.pk), 'grams': '60', 'portion_name': ''}]}, format='json').data
+        body = {'saved_meal_id': saved['id']}
+        for url in (self.OWN, '/api/nutrition/meal-plan/slots/2026-12-14/breakfast/'):
+            self.assertEqual(self.client.put(url, body, format='json').status_code, 403)
+            self.assertEqual(self.client.delete(url).status_code, 403)
+        # Also when the coach was not allowed to send one.
+        self.connection.coach_sets_nutrition = False
+        self.connection.save()
+        self.assertEqual(self.client.put(self.OWN, body, format='json').status_code, 403)
+        self.assertEqual({k: self.mine_now()[k] for k in ('connected', 'allowed', 'plan')}, {'connected': True, 'allowed': False, 'plan': None})
+        self.connection.ended_at = timezone.now()
+        self.connection.save()
+        self.assertEqual(self.client.put(self.OWN, body, format='json').status_code, 200)
+        self.assertFalse(self.mine_now()['connected'])
+
+    def test_nobody_else_can_mark_it_seen(self):
+        self.send([self.item])
+        revision = self.mine_now()['plan']['revision']
+        self.client.force_authenticate(self.coach)
+        self.client.post(f'{self.PLAN}seen/', {'revision': revision}, format='json')
+        self.assertTrue(self.mine_now()['plan']['new'])

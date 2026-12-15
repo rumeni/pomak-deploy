@@ -3,10 +3,8 @@
  * Both libraries are loaded only when the athlete opens the camera, so they cost nothing
  * elsewhere in the app. No photo is uploaded.
  */
+import { openOcr } from '../../lib/ocr'
 import { parseLabelText, type LabelValues } from './labelText'
-
-// Injected by Vite from the exact build-vendored worker, core and language bytes.
-declare const __POMAK_OCR_VERSION__: string
 
 const BARCODE_FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e']
 
@@ -90,47 +88,8 @@ function prepareForText(source: HTMLCanvasElement): HTMLCanvasElement {
 export async function readNutritionLabel(file: Blob, onProgress?: (share: number) => void): Promise<LabelValues & { text: string }> {
   const canvas = await toCanvas(file, 2400)
   let pass = 0
-  // Only same-origin, build-vendored OCR files: never execute CDN scripts in this app.
-  const ocrBase = new URL(`${import.meta.env.BASE_URL}ocr/${__POMAK_OCR_VERSION__}/`, window.location.origin).href
-  // Only for a controlled web PWA (NOT bundled Android assets): first-time offline OCR
-  // should show the existing manual-entry fallback promptly, not hang on a worker load.
-  if (!navigator.onLine && navigator.serviceWorker?.controller && 'caches' in window) {
-    const cache = await caches.open(`pomak-ocr-${__POMAK_OCR_VERSION__}`)
-    const [worker, model] = await Promise.all([
-      cache.match(`${ocrBase}worker.min.js`),
-      cache.match(`${ocrBase}lang/hrv.traineddata.gz`),
-    ])
-    if (!worker || !model) throw new Error('OCR requires one online scan before offline use')
-  }
-  // Only load the large Tesseract code AFTER the lightweight offline check.
-  const { createWorker, PSM } = await import('tesseract.js')
-
-  // Croatian model: Latin script with diacritics and decimal commas. The SW owns
-  // language caching instead of Tesseract's unversioned IndexedDB keys.
-  const pending = createWorker('hrv', 1, {
-    workerPath: `${ocrBase}worker.min.js`,
-    corePath: `${ocrBase}core`,
-    langPath: `${ocrBase}lang`,
-    workerBlobURL: false,
-    cacheMethod: 'none',
-    logger: (m: { status: string; progress: number }) => {
-      if (m.status === 'recognizing text') onProgress?.((pass + m.progress) / 2)
-    },
-  })
-  let expired = false
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const worker = await Promise.race([
-    pending.then(async (ready) => {
-      if (expired) await ready.terminate()
-      return ready
-    }),
-    new Promise<never>((_, reject) => {
-      timer = setTimeout(() => {
-        expired = true
-        reject(new Error('OCR initialization timed out'))
-      }, 30_000)
-    }),
-  ]).finally(() => clearTimeout(timer))
+  const worker = await openOcr((share) => onProgress?.((pass + share) / 2))
+  const { PSM } = await import('tesseract.js')
   try {
     // One column of rows keeps each nutrient's name and numbers on one line.
     await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_COLUMN, preserve_interword_spaces: '1' })
