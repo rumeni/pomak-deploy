@@ -178,3 +178,25 @@ describe('files', () => {
       .toEqual([{ kind: 'text', text: 'Plan' }, { kind: 'table', rows: [['Pon', 'Uto'], ['2 jaja\n50g sira', 'a\nb']] }])
   })
 })
+
+
+describe('abbreviated exercise table headings', () => {
+  it('reads Ponavlj. and preserves RPE ranges and unfamiliar columns', () => {
+    for (const heading of ['Ponavlj.', 'Br. ponavlj.', 'Понављ.', 'Ponavlja.', 'Repetitions']) {
+      const [workout] = readTraining([{ kind: 'table', rows: [
+        ['Vežba', 'Serije', heading, 'Kg', 'RPE', 'Tempo', 'Intenzitet'],
+        ['1. LEG PRESS', '4', '10', '50', '4–6', '—', 'lagano'],
+        ['2. GOBLET ČUČANJ', '3', '8–12', '52,5', '8,5', '3-1-1-0', ''],
+        ['3. CHEST PRESS', '3', '10', '50', '—', '—', ''],
+      ] }])
+      expect(workout.exercises[0]).toMatchObject({ name: 'LEG PRESS', sets: 4, reps: [10, 10], weight: 50, rpe: null, notes: ['RPE 4–6', 'Intenzitet: lagano'] })
+      expect(workout.exercises[1]).toMatchObject({ reps: [8, 12], weight: 52.5, rpe: 8.5, notes: ['Tempo 3-1-1-0'] })
+      expect(workout.exercises[2]).toMatchObject({ reps: [10, 10], rpe: null, notes: [] })
+    }
+  })
+
+  it('keeps inline RPE ranges without collapsing them to one number', () => {
+    const [workout] = readTraining(text('Trening A\nBenč 4x10 50kg RPE 4–6'))
+    expect(workout.exercises[0]).toMatchObject({ name: 'Benč', reps: [10, 10], rpe: null, notes: ['RPE 4–6'] })
+  })
+})

@@ -236,3 +236,27 @@ describe('a program written out week by week', () => {
     expect(second.weeks).toEqual(first.weeks)
   })
 })
+
+
+it('imports the 14-week Word fixture with Ponavlj. and RPE ranges, preserving every programmed repetition', async () => {
+  const xml = sampleDocumentXml()
+    .replaceAll('>Ponavljanja<', '>Ponavlj.<')
+    .replaceAll('>RIR<', '>RPE<')
+    .replaceAll('>4-6<', '>4–6<')
+    .replaceAll('>1-3<', '>7–9<')
+  const file = new File([zipSync({ 'word/document.xml': strToU8(xml) }) as BlobPart], 'abbreviated-program.docx')
+  const blocks = await readPlanFile(file)
+  const names = sampleExerciseNames()
+  const built = build(blocks, names)
+  expect(built.weeks).toHaveLength(14)
+  expect(built.workouts).toBe(42)
+  expect(built.preview.flatMap((w) => w.workouts.flatMap((x) => x.exercises))).toHaveLength(336)
+  for (const week of sampleWeeks()) {
+    const got = trained(built, week.number, names)
+    expect(got.map((w) => w.exercises.map((e) => [e.sets, e.reps, e.repsMax]))).toEqual(
+      week.workouts.map((w) => w.exercises.map((e) => [e.sets, e.reps, e.reps])),
+    )
+  }
+  expect(trained(built, 1, names)[0].exercises[0].notes).toBe('RPE 4–6')
+  expect(trained(built, 2, names)[0].exercises[0].notes).toBe('RPE 7–9')
+})

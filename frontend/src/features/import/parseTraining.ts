@@ -80,6 +80,7 @@ const DETAILS: [keyof Pick<ReadExercise, 'weight' | 'rpe' | 'rest'> | 'rir' | 'm
   // Kept as written: a tempo has no number of its own in a plan, and a range of reps in reserve is no single RPE.
   ['note', /\btemp\w*\s*[:=]?\s*[\dx](?:\s*[-–/:]\s*[\dx]){2,3}\b/i],
   ['note', /\b(?:rir\s*[:=]?\s*\d{1,2}\s*[-–]\s*\d{1,2}|\d{1,2}\s*[-–]\s*\d{1,2}\s*(?:rir|u rezervi|ponavljanj\w* u rezervi|reps? in reserve))\b/i],
+  ['note', new RegExp(`\\bRPE\\s*[:=]?\\s*${N}\\s*[-–—]\\s*${N}\\b`, 'i')],
   ['rpe', new RegExp(`rpe\\s*[:=]?\\s*(${N})|@\\s*(${N})(?![.,]?\\d|\\s*(?:kg|%))`, 'i')],
   ['rir', /rir\s*[:=]?\s*(\d)|(\d)\s*rir/i],
   ['minutes', /(?:pauz\w*|odmor\w*|rest)\s*[:=]?\s*(\d{1,2})\s*(?:min\w*|')/i],
@@ -157,12 +158,12 @@ const bare = (line: string): ReadExercise => ({ raw: line.trim(), name: cleanNam
 /** "TEMPO 3-2-1-0" as "Tempo 3-2-1-0": the words of a note, the first letter only capital. */
 const written = (text: string) => {
   const t = text.trim().replace(/\s+/g, ' ')
-  return (/[a-zčćšžđ]/.test(t) ? t : t.charAt(0) + t.slice(1).toLowerCase()).replace(/\brir\b/gi, 'RIR')
+  return (/[a-zčćšžđ]/.test(t) ? t : t.charAt(0) + t.slice(1).toLowerCase()).replace(/\b(?:rir|rpe)\b/gi, (value) => value.toUpperCase())
 }
 
 type Column = 'name' | 'sets' | 'reps' | 'weight' | 'rpe' | 'rest' | 'workout' | 'week' | 'tempo' | 'rir' | 'notes'
 const COLUMNS: [Column, RegExp][] = [
-  ['name', /^(vezb[ae]|naziv( vezbe)?|exercises?|ime vezbe)$/], ['sets', /^(br(oj)? )?(sets?|serij[ae]|ser|setovi)$/], ['reps', /^(br(oj)? )?(reps?|ponavljanj[ae]|pon|ponav)$/],
+  ['name', /^(vezb[ae]|naziv( vezbe)?|exercises?|ime vezbe)$/], ['sets', /^(br(oj)? )?(sets?|serij[ae]|ser|setovi)$/], ['reps', /^(br(oj)? )?(reps?|repetitions?|ponavljanj[ae]|pon|ponav|ponavlj|ponavlja|ponavljan)$/],
   ['weight', /^(kg|kilaz[ae]|tezin[ae]( kg)?|opterecenje|weight|kilogrami|load)$/], ['rpe', /^rpe$/], ['rest', /^(pauz[ae]|odmor|rest)( (s|sek\w*|sec\w*|min\w*))?$/], ['workout', /^(trening|dan|day|workout|session)$/],
   ['week', /^(nedelj[ae]|sedmic[ae]|week|wk)( br)?$/], ['tempo', /^tempo$/], ['rir', /^(rir|u rezervi|reps in reserve)$/], ['notes', /^(napomen[ae]|komentar\w*|notes?|opis|comment\w*)$/],
 ]
@@ -197,13 +198,16 @@ function fromCells(name: string, cells: Partial<Record<Column, string>>): ReadEx
   else exercise.reps = range(reps) ?? exercise.reps
   exercise.sets = one(cells.sets) ?? exercise.sets
   exercise.weight = one(cells.weight) ?? exercise.weight
-  exercise.rpe = one(cells.rpe) ?? exercise.rpe
+  const rpe = cells.rpe?.trim() ?? ''
+  // A range is not a scalar RPE. Preserve it as written rather than choosing its first number.
+  if (/^\d+(?:[.,]\d+)?$/.test(rpe)) exercise.rpe = number(rpe)
+  else if (rpe && !/^[-–—]+$/.test(rpe)) { exercise.rpe = null; exercise.notes.push(`RPE ${rpe}`) }
   const rest = one(cells.rest)
   // A small number without a unit is in minutes.
   if (rest !== null) exercise.rest = secondsIn(cells.rest ?? '') ?? (rest <= 10 ? rest * 60 : rest)
   // Word for word, never turned into numbers it does not say.
-  if (cells.tempo?.trim()) exercise.notes.push(`Tempo ${cells.tempo.trim()}`)
-  if (cells.rir?.trim()) exercise.notes.push(`RIR ${cells.rir.trim()}`)
+  if (cells.tempo?.trim() && !/^[-–—]+$/.test(cells.tempo.trim())) exercise.notes.push(`Tempo ${cells.tempo.trim()}`)
+  if (cells.rir?.trim() && !/^[-–—]+$/.test(cells.rir.trim())) exercise.notes.push(`RIR ${cells.rir.trim()}`)
   if (cells.notes?.trim()) exercise.notes.push(cells.notes.trim())
   return exercise
 }
@@ -309,7 +313,7 @@ class Reader {
     const columns = cells.map((c) => ({ column: columnOf(c.text), at: c.at }))
     if (columns.length >= 2 && columns.every((c) => c.column)) { this.columns = columns as { column: Column; at: number }[]; return true }
     if (!this.columns || readExercises(line)) return false
-    const values = [...line.matchAll(/(?<=\s)\d+(?:[.,]\d+)?(?:-\d+)?(?=\s|$)/g)]
+    const values = [...line.matchAll(/(?<=\s)\d+(?:[.,]\d+)?(?:[-–—]\d+(?:[.,]\d+)?)?(?=\s|$)/g)]
     const named = line.slice(0, values[0]?.index ?? line.length).trim()
     if (!named || (!values.length && isHeading(named))) { this.columns = values.length ? this.columns : null; return false }
     const wanted = this.columns.filter((c) => c.column !== 'name')
@@ -343,7 +347,17 @@ function readTable(rows: string[][], reader: Reader) {
       const name = (row[Math.max(nameAt, 0)] ?? '').trim()
       if (!name || row.map(columnOf).filter(Boolean).length >= 2) continue
       if (!readExercises(name) && columns.every((c, i) => !c || c === 'name' || c === 'workout' || !row[i]?.trim())) reader.start(name)
-      else reader.add(fromCells(linesOf(name).join(' '), cells))
+      else {
+        const exercise = fromCells(linesOf(name).join(' '), cells)
+        // An unfamiliar named column should not silently lose its values.
+        columns.forEach((column, i) => {
+          const heading = rows[head][i]?.trim(), value = row[i]?.trim()
+          if (column === null && i !== Math.max(nameAt, 0) && heading && value && !/^[-–—]+$/.test(value)) {
+            exercise.notes.push(`${heading}: ${value}`)
+          }
+        })
+        reader.add(exercise)
+      }
     }
     return
   }
