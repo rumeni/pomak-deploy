@@ -7,7 +7,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('coaching', '0022_merge_coach_notifications_transformations'),
+        ('coaching', '0023_template_week_notes'),
     ]
 
     operations = [
