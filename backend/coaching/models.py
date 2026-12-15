@@ -310,6 +310,8 @@ class ProgramTemplate(TimeStampedModel):
     program_weeks = models.PositiveSmallIntegerField(default=1, db_default=1)
     # How the weeks progress; see training.progression.
     changes = models.JSONField(default=list, db_default=[], blank=True)
+    # Words for single weeks (tempo, a circuit, a deload); see training.models.ProgramNote.
+    week_notes = models.JSONField(default=list, db_default=[], blank=True)
     archived_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:

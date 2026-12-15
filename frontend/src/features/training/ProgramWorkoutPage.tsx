@@ -59,6 +59,7 @@ export function DayWorkout({ editor }: { editor: ProgramEditor }) {
       <div className="mx-auto flex max-w-xl flex-col gap-3 p-4">
         <RoutineFeedback scope={here} />
         <p className="text-sm text-muted">{day}</p>
+        {planned.notes && <p className="whitespace-pre-line break-words rounded-2xl bg-card p-3 text-sm ring-1 ring-line">{planned.notes}</p>}
         <section className="app-card !py-2">
           <WorkoutSummary
             exercises={planned.exercises}

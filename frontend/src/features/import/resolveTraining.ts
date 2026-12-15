@@ -26,7 +26,7 @@ export function findExercises(workouts: ReadWorkout[], list: Catalog<Exercise>, 
 
 const DEFAULT_SETS = 3
 const MAX_SETS = 20
-const MAX_EXERCISES = 40
+export const MAX_EXERCISES = 40
 
 function plannedSets(read: ReadExercise, exercise: Exercise): RoutineSet[] {
   const timed = exercise.measurement === 'duration' || exercise.measurement === 'distance_duration'
@@ -40,16 +40,37 @@ function plannedSets(read: ReadExercise, exercise: Exercise): RoutineSet[] {
   return Array.from({ length: Math.min(MAX_SETS, read.sets || DEFAULT_SETS) }, () => ({ ...set }))
 }
 
-/** The workout as it is saved. `chosen`: the exercise of each written name, null when it is left out. */
-export function toRoutine(id: string, name: string, workout: ReadWorkout, chosen: (key: string) => Exercise | null, notes: { toFailure: string; seconds: (n: number) => string }): RoutinePayload {
+/** What of a written exercise cannot be saved as written (or is not written and is filled in). */
+export type Lost = 'setsMissing' | 'setsCapped' | 'reps' | 'weight' | 'rpe' | 'rest'
+
+/** Said for every exercise whose written values do not all make it into the workout, so none is lost unseen. */
+export function lostIn(read: ReadExercise, exercise: Exercise): Lost[] {
+  const timed = exercise.measurement === 'duration' || exercise.measurement === 'distance_duration'
+  const lost: Lost[] = []
+  if (read.sets === null) lost.push('setsMissing')
+  else if (read.sets > MAX_SETS) lost.push('setsCapped')
+  if (timed && read.reps !== null) lost.push('reps')
+  // A load on an exercise without one is kept as a note, and said apart (bodyweightLoad).
+  if (read.weight !== null && (timed || (exercise.measurement !== 'bodyweight_reps' && read.weight > 1000))) lost.push('weight')
+  if (read.rpe !== null && (read.rpe < 1 || read.rpe > 10)) lost.push('rpe')
+  if (read.rest !== null && read.rest > 1800) lost.push('rest')
+  return lost
+}
+
+/**
+ * The workout as it is saved. `chosen`: the exercise of each written name, null when it is left out.
+ * `written`: with the words of the document (a circuit, a tempo) in its notes; a program written out
+ * week by week keeps them for their week instead.
+ */
+export function toRoutine(id: string, name: string, workout: ReadWorkout, chosen: (key: string) => Exercise | null, notes: { toFailure: string; seconds: (n: number) => string }, written = true): RoutinePayload {
   return {
-    id, name: name.slice(0, 100), notes: '',
+    id, name: name.slice(0, 100), notes: written ? workout.notes.join('\n') : '',
     exercises: workout.exercises.flatMap((read) => {
       const exercise = chosen(nameKey(read.name))
       if (!exercise) return []
       const sets = plannedSets(read, exercise)
       const note = read.toFailure ? notes.toFailure : read.seconds && sets[0].duration_seconds === null ? notes.seconds(read.seconds) : ''
-      return [{ exercise_id: exercise.id, rest_seconds: read.rest !== null && read.rest <= 1800 ? read.rest : null, notes: note, sets }]
+      return [{ exercise_id: exercise.id, rest_seconds: read.rest !== null && read.rest <= 1800 ? read.rest : null, notes: [note, ...(written ? read.notes : [])].filter(Boolean).join(' · ').slice(0, 300), sets }]
     }).slice(0, MAX_EXERCISES),
   }
 }

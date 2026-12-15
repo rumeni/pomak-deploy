@@ -7,8 +7,7 @@ import { formatDecimal, parseDecimal } from '../../lib/format'
 import type { Routine, RoutineExercise } from './api'
 import {
   applyEdits, changeableFields, describeSets, editValue, plannedRange, routineInWeek, SCOPES, stepped,
-  type ChangeScope, type Field, type MyProgram, type WeekEdits,
-} from './myProgram'
+  type ChangeScope, type Field, type MyProgram, type WeekEdits, placesIn } from './myProgram'
 import type { ProgramEditor } from './useProgramEditor'
 
 /**
@@ -58,7 +57,7 @@ export function WeekNumbersSheet({ editor, program, routines, week, openAt, onCl
                     <ExerciseNumbers
                       key={item.exercise.id} item={item} now={now.exercises[i]} before={before.exercises[i]} focused={openAt?.exerciseId === item.exercise.id}
                       alsoIn={trained.filter((r) => r.id !== routine.id && r.exercises.some((e) => e.exercise.id === item.exercise.id)).map((r) => r.name)}
-                      onChange={(field, value) => setEdits((old) => editValue(program, week, item, old, field, value))}
+                      onChange={(field, value) => setEdits((old) => editValue(program, week, item, old, field, value, placesIn(routine)[i]))}
                       onReset={(field) => setEdits((old) => ({ ...old, [item.exercise.id]: { ...old[item.exercise.id], [field]: 0 } }))}
                     />
                   ))}

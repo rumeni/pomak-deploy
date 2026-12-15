@@ -25,6 +25,7 @@ export function WorkoutSummary({ exercises, before, action }: {
               <p className="break-words font-semibold leading-snug">{item.exercise.name}</p>
               <p className={`text-sm tabular-nums ${now === was ? 'text-muted' : 'font-semibold text-brand-dark'}`}>{now || item.notes}</p>
               {now !== was && <p className="text-xs tabular-nums text-muted">{t('myProgram.was', { plan: was })}</p>}
+              {now && item.notes && <p className="whitespace-pre-line break-words text-xs text-muted">{item.notes}</p>}
             </div>
             {action?.(item)}
           </li>

@@ -322,12 +322,38 @@ class ProgramChange(TimeStampedModel):
     position = models.PositiveSmallIntegerField()
     # Empty: every exercise of the week.
     exercise = models.ForeignKey(Exercise, null=True, blank=True, on_delete=models.CASCADE, related_name='+')
+    # Empty: in every workout. Set: only in this workout of the program (the same exercise may
+    # progress differently in two workouts).
+    routine = models.ForeignKey(Routine, null=True, blank=True, on_delete=models.CASCADE, related_name='+')
+    # Empty: every time the exercise is in the workout. N: only its Nth appearance there (an exercise
+    # done twice in one workout, e.g. heavy and then light).
+    occurrence = models.PositiveSmallIntegerField(null=True, blank=True, validators=[MinValueValidator(1), MaxValueValidator(50)])
     scope = models.CharField(max_length=10, choices=Scope.choices, default=Scope.ONWARD)
     reps = models.SmallIntegerField(default=0)
     weight_kg = models.DecimalField(max_digits=6, decimal_places=2, default=0)
     sets = models.SmallIntegerField(default=0)
     seconds = models.SmallIntegerField(default=0)
     rpe = models.DecimalField(max_digits=3, decimal_places=1, default=0, db_default=0)
+
+    class Meta:
+        ordering = ['week', 'position']
+
+
+class ProgramNote(TimeStampedModel):
+    """Words for one week of the program, as written: tempo, reps in reserve, a circuit, a deload.
+
+    Only that week; a note is not a number and is never added up. Neither workout nor exercise: the
+    whole week. A workout: that workout in that week. An exercise (with or without a workout, and its
+    Nth appearance there): that exercise.
+    """
+
+    program = models.ForeignKey(TrainingProgram, on_delete=models.CASCADE, related_name='notes')
+    week = models.PositiveSmallIntegerField()
+    position = models.PositiveSmallIntegerField()
+    routine = models.ForeignKey(Routine, null=True, blank=True, on_delete=models.CASCADE, related_name='+')
+    exercise = models.ForeignKey(Exercise, null=True, blank=True, on_delete=models.CASCADE, related_name='+')
+    occurrence = models.PositiveSmallIntegerField(null=True, blank=True, validators=[MinValueValidator(1), MaxValueValidator(50)])
+    text = models.CharField(max_length=300)
 
     class Meta:
         ordering = ['week', 'position']

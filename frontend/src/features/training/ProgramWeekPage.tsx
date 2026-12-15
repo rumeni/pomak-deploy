@@ -55,6 +55,7 @@ export function WeekEditor({ editor }: { editor: ProgramEditor }) {
   const start = weekStart(program, week)
   const current = dated && programStatus(program, today).week === week
   const days = program.weeks[week - 1].days
+  const notes = program.weeks[week - 1].notes ?? []
   const onRemove = () => {
     if (window.confirm(t('myProgram.removeWeekConfirm', { week }))) save(removeWeek(program, week), back)
   }
@@ -103,6 +104,19 @@ export function WeekEditor({ editor }: { editor: ProgramEditor }) {
           {days.length > 0 && <p className="mt-2 hidden text-sm text-muted [@media(pointer:coarse)]:block">{t('workoutOptions.holdHintDay')}</p>}
         </Card>
 
+        {notes.length > 0 && (
+          // Words of the program for this week only (a deload, a tempo): shown with the workout too.
+          <Card title={t('myProgram.notes')}>
+            <ul className="flex flex-col gap-2 text-sm">
+              {notes.map((note, i) => {
+                const routine = routines.find((r) => r.id === note.routine_id)
+                const exercise = note.exercise_id ? routine?.exercises.find((e) => e.exercise.id === note.exercise_id)?.exercise.name : undefined
+                const label = [routine?.name, exercise].filter(Boolean).join(' · ')
+                return <li key={i} className="[overflow-wrap:anywhere]">{label && <span className="block text-muted">{label}</span>}{note.text}</li>
+              })}
+            </ul>
+          </Card>
+        )}
         {week === 1 ? <p className="text-sm text-muted">{t('myProgram.week1Hint')}</p> : (
           <Card title={t('myProgram.changes')}>
             <p className="mb-3 text-sm text-muted">{t('myProgram.changesHint')}</p>

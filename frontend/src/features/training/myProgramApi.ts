@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { api } from '../../lib/api'
-import type { MyProgram } from './myProgram'
+import { withNotes, type MyProgram } from './myProgram'
 import { SCHEDULE_KEY, type Schedule } from './schedule'
 
 const KEY = ['my-program']
@@ -24,7 +24,7 @@ export function useSaveMyProgram() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (program: MyProgram) =>
-      (await api.put<{ program: MyProgram }>('/training/program/', { ...program, revision: program.revision ?? null })).data.program,
+      (await api.put<{ program: MyProgram }>('/training/program/', { ...program, weeks: withNotes(program.weeks), revision: program.revision ?? null })).data.program,
     onSuccess: (program) => qc.setQueryData(KEY, program),
     onError: () => qc.invalidateQueries({ queryKey: KEY }),
   })

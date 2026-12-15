@@ -87,6 +87,24 @@ it("starts the coach's workout with this week's numbers", async () => {
   expect([routine.id, routine.exercises[0].sets[0].weight_kg, options]).toEqual(['upper', '62.50', { planFirst: true }])
 })
 
+it("this week's words of the coach's program come with the workout: a tempo on its exercise, a deload on the day", async () => {
+  const day = { id: 'upper', name: 'Upper', notes: 'Deload', exercises: [{ exercise_id: 'bench', name: 'Potisak', name_en: '', measurement: 'weight_reps', rest_seconds: 90, notes: 'Tempo 3-1-1-0', sets: [] }] }
+  server.plan = { ...plan(3, [{ exercise_id: 'bench', routine_id: 'upper', occurrence: null, reps: 0, sets: 0, seconds: 0, weight_kg: '2.50' }]), today: { weekday: 0, routine: day, week: 2, changes: [{ exercise_id: 'bench', routine_id: 'upper', occurrence: null, reps: 0, sets: 0, seconds: 0, weight_kg: '2.50' }] } }
+  await open()
+  await press()
+  const [routine] = start.mock.calls[0] as [Routine, unknown]
+  expect([routine.notes, routine.exercises[0].notes, routine.exercises[0].sets[0].weight_kg]).toEqual(['Deload', 'Tempo 3-1-1-0', '62.50'])
+})
+
+it("a coach's program of one week brings its notes too", async () => {
+  const day = { id: 'upper', name: 'Upper', notes: 'Kružno', exercises: [{ exercise_id: 'bench', name: 'Potisak', name_en: '', measurement: 'weight_reps', rest_seconds: 90, notes: 'Tempo 3-1-1-0', sets: [] }] }
+  server.plan = { ...plan(1, []), today: { weekday: 0, routine: day, week: 1, changes: [] } }
+  await open()
+  await press()
+  const [routine] = start.mock.calls[0] as [Routine, unknown]
+  expect([routine.notes, routine.exercises[0].notes, routine.exercises[0].sets[0].weight_kg]).toEqual(['Kružno', 'Tempo 3-1-1-0', '60.00'])
+})
+
 it('a plan with the same week all along, also from an older server, offers what the coach prescribed first', async () => {
   server.plan = { ...plan(1, []), versions: [{ id: 'v', state: 'current', days: [] }] }
   await open()

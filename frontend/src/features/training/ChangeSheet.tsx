@@ -5,7 +5,7 @@ import { BottomSheet } from '../../components/BottomSheet'
 import { Button, ChoiceCards, FormError, SelectField } from '../../components/ui'
 import { formatDecimal, parseDecimal } from '../../lib/format'
 import type { Routine } from './api'
-import { CHANGE_LIMITS, describeSets, routineInWeek, SCOPES, setChange, STEPS, weekExercises, type ChangeScope, type Field, type MyProgram, type ProgramChange } from './myProgram'
+import { CHANGE_LIMITS, describeSets, placesIn, routineInWeek, SCOPES, setChange, STEPS, weekExercises, type ChangeScope, type Field, type MyProgram, type ProgramChange } from './myProgram'
 
 const ALL = 'all'
 
@@ -34,6 +34,9 @@ export function ChangeSheet({ program, week, routines, index, saving, error, onS
   // An exercise no longer trained this week stays selectable, so editing the change does not move it.
   const elsewhere = target !== ALL && !chosen ? routines.flatMap((r) => r.exercises).find((e) => e.exercise.id === target)?.exercise : undefined
   const all = target === ALL
+  // A change for one workout (and one appearance in it) stays there while it is about the same exercise.
+  const scoped = initial?.routine_id && (all ? null : target) === initial.exercise_id ? { routine_id: initial.routine_id, occurrence: initial.occurrence ?? null } : null
+  const scopedRoutine = scoped ? routines.find((r) => r.id === scoped.routine_id) : undefined
   const uses = (field: 'reps' | 'weight' | 'seconds') => {
     const list = all ? exercises : chosen ? [chosen] : []
     const timed = (m: string) => m === 'duration' || m === 'distance_duration'
@@ -50,7 +53,7 @@ export function ChangeSheet({ program, week, routines, index, saving, error, onS
     if (![reps, sets, seconds].every(Number.isInteger)) return null
     if (Object.entries({ reps, weight, sets, seconds, rpe }).some(([field, value]) => Math.abs(value) > CHANGE_LIMITS[field as Field])) return null
     return {
-      exercise_id: all ? null : target, scope,
+      exercise_id: all ? null : target, ...scoped, scope,
       reps: uses('reps') ? reps : 0, weight_kg: (uses('weight') ? weight : 0).toFixed(2), sets, seconds: uses('seconds') ? seconds : 0, rpe: rpe.toFixed(1),
     }
   }
@@ -59,10 +62,14 @@ export function ChangeSheet({ program, week, routines, index, saving, error, onS
   const units = { kg: t('myProgram.unitKg') }
   const without = setChange(program, week, null, index)
   const next = change && !empty ? setChange(program, week, change, index) : without
-  const preview = (all ? exercises.slice(0, 3) : chosen ? [chosen] : []).map((item) => {
-    const describe = (p: MyProgram) => describeSets(routineInWeek({ exercises: [item] } as Routine, p.weeks, week).exercises[0], units)
-    return { id: item.exercise.id, name: item.exercise.name, before: describe(without), after: describe(next) }
-  })
+  // In that workout: the exercise at its appearance, or its first three for a change of every exercise.
+  const at = scopedRoutine ? placesIn(scopedRoutine).flatMap((place, i) => (all || (scopedRoutine.exercises[i].exercise.id === target && (!scoped!.occurrence || place.occurrence === scoped!.occurrence)) ? [i] : [])).slice(0, all ? 3 : 1) : []
+  const preview = scopedRoutine && at.length
+    ? at.map((i) => ({ id: `${i}`, name: scopedRoutine.exercises[i].exercise.name, before: describeSets(routineInWeek(scopedRoutine, without.weeks, week).exercises[i], units), after: describeSets(routineInWeek(scopedRoutine, next.weeks, week).exercises[i], units) }))
+    : (all ? exercises.slice(0, 3) : chosen ? [chosen] : []).map((item) => {
+      const describe = (p: MyProgram) => describeSets(routineInWeek({ exercises: [item] } as Routine, p.weeks, week).exercises[0], units)
+      return { id: item.exercise.id, name: item.exercise.name, before: describe(without), after: describe(next) }
+    })
 
   const onSubmit = () => {
     if (!change) return setInvalid(t('myProgram.change.invalid'))
@@ -79,6 +86,7 @@ export function ChangeSheet({ program, week, routines, index, saving, error, onS
           {exercises.map((e) => <option key={e.exercise.id} value={e.exercise.id}>{e.exercise.name}</option>)}
           <option value={ALL}>{t('myProgram.change.all')}</option>
         </SelectField>
+        {scopedRoutine && <p className="-mt-2 text-sm text-muted">{t(scoped!.occurrence ? 'myProgram.change.onlyInAt' : 'myProgram.change.onlyIn', { name: scopedRoutine.name, occurrence: scoped!.occurrence })}</p>}
 
         <div className="grid grid-cols-2 gap-3">
           {uses('reps') && <Stepper label={t('myProgram.change.reps')} value={values.reps} step={1} onChange={(reps) => setValues((v) => ({ ...v, reps }))} />}

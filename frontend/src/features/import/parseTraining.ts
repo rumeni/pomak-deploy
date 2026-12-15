@@ -12,6 +12,8 @@ export interface ReadExercise {
   rpe: number | null
   rest: number | null
   toFailure: boolean
+  /** What has no number of its own here, word for word: "Tempo 3-2-1-0", "RIR 4-6". */
+  notes: string[]
 }
 export interface ReadWorkout {
   name: string
@@ -20,7 +22,48 @@ export interface ReadWorkout {
   exercises: ReadExercise[]
   /** The title above its table ("UPPER/LOWER, 4 TRENINGA"), when the document has more than one program; '' otherwise. */
   group: string
+  /** The week of a program written out week by week ("NEDELJA 3"); null when the document has no weeks. */
+  week: number | null
+  /** Lines of the workout that are no exercise, word for word: a circuit, how to warm up. */
+  notes: string[]
 }
+/** What the document says about a week besides its workouts. */
+export interface ReadWeek {
+  number: number
+  /** Word for word: "Deload", "smanji kilažu za 30%". */
+  notes: string[]
+  /** "Ponavljanje nedelje 7": this week is that week again. */
+  repeats: number | null
+}
+export interface ReadProgram {
+  workouts: ReadWorkout[]
+  weeks: ReadWeek[]
+  /** "NEDELJA 4 - povećanje broja ponavljanja ...": weeks described in words, with no workouts written out under them. Shown, never worked out. */
+  rules: string[]
+}
+
+/** "NEDELJA 3", "Недеља 3", "Week 3", "3. nedelja", "Sedmica 3:": the number and what follows it. */
+export function weekHeading(line: string): { number: number; rest: string } | null {
+  const text = plain(line)
+  const m = /^(?:nedelj[aeiu]|sedmic[aeiu]|week|wk)\s*(?:br\s*|no\s*|broj\s*)?(\d{1,2})(?!\d)(.*)$/.exec(text)
+    ?? /^(\d{1,2})\s*(?:st|nd|rd|th)?\s*(?:nedelj[aeiu]|sedmic[aeiu]|week)\b(.*)$/.exec(text)
+  if (!m) return null
+  const number = Number(m[1])
+  // Up to 99, so that a program of too many weeks is told, not read as something else.
+  if (number < 1) return null
+  // What follows, as written (with its letters), without the dashes and colons after the number.
+  const words = toLatin(line).replace(/^[^\d]*\d{1,2}\.?\s*(?:(?:st|nd|rd|th)\s*)?(?:nedelj\w*|sedmic\w*|week)?/i, '')
+  return { number, rest: words.replace(/^[\s\-–—:.,)]+/, '').trim() }
+}
+
+/** "Ponavljanje nedelje 7", "isto kao nedelja 7", "repeat week 7", "same as week 7": the week repeated. */
+export function repeatedWeek(text: string): number | null {
+  const m = /\b(?:ponavlja\w*|ponovi\w*|isto kao|ista kao|kao|repeat\w*|same as)\s+(?:i\s+)?(?:nedelj\w*|sedmic\w*|week)\s*(?:br\s*)?(\d{1,2})\b/.exec(plain(text))
+  return m ? Number(m[1]) : null
+}
+
+/** A line about how a workout is done rather than an exercise: a circuit, rounds, a superset. */
+const NOTE_WORDS = /\b(krug\w*|kruzn\w*|circuit|rounds?|superset\w*|super serij\w*|giant set|dropset\w*|zagrevanj\w*|warm ?up|napomen\w*|note|deload|tempo|rir|po zelji)\b/
 
 /** Word turns the marks of 30" and 2' into curly quotes. */
 const straight = (text: string) => text.replace(/[“”„″]/g, '"').replace(/[‘’′]/g, "'")
@@ -33,7 +76,10 @@ const SCHEME = new RegExp(
 /** 3 serije po 10 ponavljanja */
 const SPOKEN = /(\d{1,2})\s*(?:serij\w*|set\w*)\s*(?:x|po|od|,|-)?\s*(\d{1,3})(?:\s*[-–—]\s*(\d{1,3}))?(?:\s*(?:ponavljanj\w*|pon\b\.?|rep\w*))?/gi
 /** What can follow the sets and still belongs to them. */
-const DETAILS: [keyof Pick<ReadExercise, 'weight' | 'rpe' | 'rest'> | 'rir' | 'minutes', RegExp][] = [
+const DETAILS: [keyof Pick<ReadExercise, 'weight' | 'rpe' | 'rest'> | 'rir' | 'minutes' | 'note', RegExp][] = [
+  // Kept as written: a tempo has no number of its own in a plan, and a range of reps in reserve is no single RPE.
+  ['note', /\btemp\w*\s*[:=]?\s*[\dx](?:\s*[-–/:]\s*[\dx]){2,3}\b/i],
+  ['note', /\b(?:rir\s*[:=]?\s*\d{1,2}\s*[-–]\s*\d{1,2}|\d{1,2}\s*[-–]\s*\d{1,2}\s*(?:rir|u rezervi|ponavljanj\w* u rezervi|reps? in reserve))\b/i],
   ['rpe', new RegExp(`rpe\\s*[:=]?\\s*(${N})|@\\s*(${N})(?![.,]?\\d|\\s*(?:kg|%))`, 'i')],
   ['rir', /rir\s*[:=]?\s*(\d)|(\d)\s*rir/i],
   ['minutes', /(?:pauz\w*|odmor\w*|rest)\s*[:=]?\s*(\d{1,2})\s*(?:min\w*|')/i],
@@ -73,15 +119,16 @@ export function readExercises(line: string): ReadExercise[] | null {
     const amount: [number, number] | null = low ? [Math.min(Number(low), Number(high ?? low)), Math.max(Number(low), Number(high ?? low))] : null
     const exercise: ReadExercise = {
       raw: text.trim(), name: '', sets: Number(m[1]), reps: unit ? null : amount, seconds: unit && amount ? amount[1] * (/^(min|')/.test(unit) ? 60 : 1) : null,
-      weight: !spoken && m[8] ? number(m[8]) : null, rpe: null, rest: null, toFailure: !spoken && !!m[6],
+      weight: !spoken && m[8] ? number(m[8]) : null, rpe: null, rest: null, toFailure: !spoken && !!m[6], notes: [],
     }
     const take = (source: string) => {
       let rest = source
       for (const [field, pattern] of DETAILS) {
         const d = pattern.exec(rest)
         if (!d) continue
-        const value = number(d[1] ?? d[2])
-        if (field === 'rir') exercise.rpe ??= 10 - value
+        const value = field === 'note' ? 0 : number(d[1] ?? d[2])
+        if (field === 'note') exercise.notes.push(written(d[0]))
+        else if (field === 'rir') exercise.rpe ??= 10 - value
         else if (field === 'minutes') exercise.rest ??= value * 60
         // "@100" without a unit can only be kilograms.
         else if (field === 'rpe') { if (value > 10) exercise.weight ??= value; else exercise.rpe ??= value }
@@ -106,12 +153,18 @@ export function readExercises(line: string): ReadExercise[] | null {
 const isProse = (line: string) => line.trim().split(/\s+/).length > 12 || /\.{3}|…|[?!]/.test(line)
 
 const cleanName = (text: string) => text.replace(/^\s*[a-z]\s+(?=[A-ZČĆŠŽĐ])/, '').replace(/\(\s*\)/g, ' ').replace(/^[\s\-–—:;,.+|]+|[\s\-–—:;,.+|(]+$/g, '').replace(/\s+/g, ' ')
-const bare = (line: string): ReadExercise => ({ raw: line.trim(), name: cleanName(toLatin(line).replace(BULLET, '')), sets: null, reps: null, seconds: null, weight: null, rpe: null, rest: null, toFailure: false })
+const bare = (line: string): ReadExercise => ({ raw: line.trim(), name: cleanName(toLatin(line).replace(BULLET, '')), sets: null, reps: null, seconds: null, weight: null, rpe: null, rest: null, toFailure: false, notes: [] })
+/** "TEMPO 3-2-1-0" as "Tempo 3-2-1-0": the words of a note, the first letter only capital. */
+const written = (text: string) => {
+  const t = text.trim().replace(/\s+/g, ' ')
+  return (/[a-zčćšžđ]/.test(t) ? t : t.charAt(0) + t.slice(1).toLowerCase()).replace(/\brir\b/gi, 'RIR')
+}
 
-type Column = 'name' | 'sets' | 'reps' | 'weight' | 'rpe' | 'rest' | 'workout'
+type Column = 'name' | 'sets' | 'reps' | 'weight' | 'rpe' | 'rest' | 'workout' | 'week' | 'tempo' | 'rir' | 'notes'
 const COLUMNS: [Column, RegExp][] = [
   ['name', /^(vezb[ae]|naziv( vezbe)?|exercises?|ime vezbe)$/], ['sets', /^(br(oj)? )?(sets?|serij[ae]|ser|setovi)$/], ['reps', /^(br(oj)? )?(reps?|ponavljanj[ae]|pon|ponav)$/],
-  ['weight', /^(kg|kilaz[ae]|tezin[ae]( kg)?|opterecenje|weight|kilogrami)$/], ['rpe', /^rpe$/], ['rest', /^(pauz[ae]|odmor|rest)( (s|sek\w*|sec\w*|min\w*))?$/], ['workout', /^(trening|dan|day|workout)$/],
+  ['weight', /^(kg|kilaz[ae]|tezin[ae]( kg)?|opterecenje|weight|kilogrami|load)$/], ['rpe', /^rpe$/], ['rest', /^(pauz[ae]|odmor|rest)( (s|sek\w*|sec\w*|min\w*))?$/], ['workout', /^(trening|dan|day|workout|session)$/],
+  ['week', /^(nedelj[ae]|sedmic[ae]|week|wk)( br)?$/], ['tempo', /^tempo$/], ['rir', /^(rir|u rezervi|reps in reserve)$/], ['notes', /^(napomen[ae]|komentar\w*|notes?|opis|comment\w*)$/],
 ]
 /** Whether these cells are the names of columns: "Vežba | Set | Rep". */
 export const isTrainingHeading = (cells: string[]): boolean => new Set(cells.map(columnOf).filter(Boolean)).size >= 2
@@ -148,22 +201,50 @@ function fromCells(name: string, cells: Partial<Record<Column, string>>): ReadEx
   const rest = one(cells.rest)
   // A small number without a unit is in minutes.
   if (rest !== null) exercise.rest = secondsIn(cells.rest ?? '') ?? (rest <= 10 ? rest * 60 : rest)
+  // Word for word, never turned into numbers it does not say.
+  if (cells.tempo?.trim()) exercise.notes.push(`Tempo ${cells.tempo.trim()}`)
+  if (cells.rir?.trim()) exercise.notes.push(`RIR ${cells.rir.trim()}`)
+  if (cells.notes?.trim()) exercise.notes.push(cells.notes.trim())
   return exercise
 }
 
 class Reader {
   workouts: ReadWorkout[] = []
+  weeks = new Map<number, ReadWeek>()
   /** The last line that is neither an exercise nor a workout's name: a title over the next table. */
   title = ''
   private current: ReadWorkout | null = null
+  /** The workout of the table just read: a note right under it ("Stomak: 3 kruga") is its own. */
+  after: ReadWorkout | null = null
+  private week: number | null = null
   private numbered = false
   private columns: { column: Column; at: number }[] | null = null
 
   start(name: string) {
     const clean = cleanName(toLatin(name).replace(BULLET, ''))
-    this.current = { name: clean, weekday: weekdayIn(name), exercises: [], group: '' }
+    this.current = { name: clean, weekday: weekdayIn(name), exercises: [], group: '', week: this.week, notes: [] }
+    this.after = null
     this.numbered = false
     this.workouts.push(this.current)
+  }
+
+  /** "NEDELJA 3 - deload": from here on the workouts are week 3's; what follows the number is its note. */
+  private startWeek(heading: { number: number; rest: string }) {
+    this.week = heading.number
+    this.current = null
+    this.after = null
+    const week = this.weeks.get(heading.number) ?? { number: heading.number, notes: [], repeats: null }
+    this.weeks.set(heading.number, week)
+    if (heading.rest) {
+      week.repeats ??= repeatedWeek(heading.rest)
+      week.notes.push(heading.rest)
+    }
+  }
+
+  /** The week of a row in a table with a column of weeks. */
+  setWeek(cell: string) {
+    const n = weekHeading(cell) ?? (/^\s*(\d{1,2})\s*$/.test(cell) ? { number: Number(cell), rest: '' } : null)
+    if (n && n.number >= 1 && n.number !== this.week) this.startWeek(n)
   }
   add(exercise: ReadExercise) {
     if (!this.current) { this.start(this.title); this.title = '' }
@@ -172,7 +253,11 @@ class Reader {
   /** A table starts on its own; its columns do not continue the text before it. */
   end() { this.current = null; this.columns = null }
 
+  weekNumber() { return this.week }
+
   line(line: string, next?: string) {
+    const week = weekHeading(line)
+    if (week) { this.startWeek(week); return }
     const typed = this.typedColumns(line)
     if (typed) return
     const exercises = readExercises(line)
@@ -187,7 +272,28 @@ class Reader {
       return
     }
     if (!/[a-zčćšžđ]{2}/i.test(toLatin(line))) return
-    if (isProse(line)) return
+    // "Ponavljanje nedelje 1" on its own line under the week's heading: the week, not a note to drop.
+    const repeat = this.week !== null ? repeatedWeek(line) : null
+    if (repeat !== null) {
+      const week = this.weeks.get(this.week!)!
+      week.repeats ??= repeat
+      week.notes.push(line.trim())
+      this.current = null
+      this.after = null
+      return
+    }
+    // How the workout or the week is done, word for word: kept, never dropped as prose.
+    if (NOTE_WORDS.test(plain(line)) || isProse(line)) {
+      const owner = this.current ?? this.after
+      if (owner) owner.notes.push(line.trim())
+      else if (this.week !== null) {
+        const week = this.weeks.get(this.week)!
+        week.repeats ??= repeatedWeek(line)
+        week.notes.push(line.trim())
+      }
+      if (owner || this.week !== null || isProse(line)) return
+    }
+    this.after = null
     const nextIsSets = !!next && readExercises(next)?.[0]?.name === ''
     const item = BULLET.test(line)
     if (this.current && !nextIsSets && !item && (this.numbered || isHeading(line) || !this.current.exercises.length)) {
@@ -231,6 +337,8 @@ function readTable(rows: string[][], reader: Reader) {
     for (const row of rows.slice(head + 1)) {
       const cells: Partial<Record<Column, string>> = {}
       columns.forEach((c, i) => { if (c && c !== 'name') cells[c] = c === 'rest' ? withUnit(rows[head][i], row[i] ?? '') : row[i] ?? '' })
+      // A new week starts its workouts again, even with the same names.
+      if (cells.week?.trim()) { const before = reader.weekNumber(); reader.setWeek(cells.week); if (reader.weekNumber() !== before) workout = '' }
       if (cells.workout?.trim() && cells.workout !== workout) { workout = cells.workout; reader.start(workout) }
       const name = (row[Math.max(nameAt, 0)] ?? '').trim()
       if (!name || row.map(columnOf).filter(Boolean).length >= 2) continue
@@ -268,6 +376,11 @@ function readTable(rows: string[][], reader: Reader) {
 
 /** The workouts of a document with their exercises, as written; nothing is looked up here. */
 export function readTraining(blocks: Block[]): ReadWorkout[] {
+  return readProgram(blocks).workouts
+}
+
+/** The workouts of a document, and its weeks when it is written out week by week. */
+export function readProgram(blocks: Block[]): ReadProgram {
   const reader = new Reader()
   const titles = new Map<ReadWorkout, string>()
   blocks.forEach((block, i) => {
@@ -281,8 +394,11 @@ export function readTraining(blocks: Block[]): ReadWorkout[] {
     const title = reader.title
     reader.end()
     readTable(block.rows, reader)
-    for (const workout of reader.workouts) if (!before.has(workout)) titles.set(workout, title)
+    const added = reader.workouts.filter((w) => !before.has(w))
+    for (const workout of added) titles.set(workout, title)
     reader.end()
+    const filled = added.filter((w) => w.exercises.length)
+    reader.after = filled.length === 1 ? filled[0] : null
     reader.title = ''
   })
   const found = reader.workouts.filter((w) => w.exercises.some((e) => e.sets !== null))
@@ -291,12 +407,20 @@ export function readTraining(blocks: Block[]): ReadWorkout[] {
   const groups = new Map<string, number>()
   for (const w of found) groups.set(titles.get(w) ?? '', (groups.get(titles.get(w) ?? '') ?? 0) + 1)
   const many = groups.size > 1 && !groups.has('') && [...groups].every(([title]) => weekdayIn(title) === null) && [...groups.values()].some((n) => n > 1)
-  return found.map((w) => {
+  const workouts = found.map((w) => {
     const whole = cleanName(toLatin(titles.get(w) ?? ''))
     const title = cleanName(whole.split('(')[0])
-    const same = found.filter((x) => plain(x.name) === plain(w.name)).length > 1
+    // The same name in another week is the same workout, not another program's.
+    const same = found.filter((x) => plain(x.name) === plain(w.name) && x.week === w.week).length > 1
     return { ...w, name: (same && title && plain(title) !== plain(w.name) ? `${w.name} · ${title}` : w.name).slice(0, 100), group: many ? whole : '' }
   })
+  // Weeks only described ("povećanje kilaže za 2,5 kg"): the starting week is read; the words are shown.
+  const lines = blocks.flatMap((b) => (b.kind === 'text' ? linesOf(b.text) : b.rows.flatMap((r) => r.flatMap((c) => linesOf(c)))))
+  // Workouts of one week at most (or none named) and no repeated week: the other weeks are only words.
+  const written = new Set(workouts.map((w) => w.week).filter((w) => w !== null))
+  const oneWeek = written.size <= 1 && ![...reader.weeks.values()].some((w) => w.repeats !== null)
+  const described = !oneWeek ? [] : lines.filter((l) => { const h = weekHeading(l); return h && (!written.has(h.number) || h.rest) })
+  return { workouts, weeks: [...reader.weeks.values()].sort((a, b) => a.number - b.number), rules: described }
 }
 
 /** How many lines say "3x10": whether this is a training plan at all. */

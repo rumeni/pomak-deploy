@@ -424,4 +424,8 @@ SR = {
     'Set your daily target: {kcal} kcal.': 'Novi dnevni cilj: {kcal} kcal.',
     'Withdrew the request to train with you.': 'Zahtev za saradnju je povučen.',
     'Finished the workout {name}.': 'Završen trening: {name}.',
+    'Name the workout and the exercise whose appearance this is.': 'Navedi trening i vežbu čije je ovo ponavljanje.',
+    'This workout is not in the program.': 'Ovaj trening nije u programu.',
+    'This program has notes or changes for single workouts. Update the app to change it.': 'Ovaj program ima napomene ili promene za pojedine treninge. Ažuriraj aplikaciju da bi ga izmenio.',
+    'Too many workouts in one program.': 'Previše treninga u jednom programu.',
 }

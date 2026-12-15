@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { api } from '../../lib/api'
-import type { ProgramChange, ProgramWeek } from '../training/myProgram'
+import { withNotes, type ProgramChange, type ProgramWeek } from '../training/myProgram'
 import type { ServerAccess } from './access'
 
 /** 0 = Monday ... 6 = Sunday (as on the server). */
@@ -49,6 +49,8 @@ export interface PlanSet {
 export interface PlanRoutine {
   id: string | null
   name: string
+  /** The week's words for this day (a deload, a circuit), when the program has them. */
+  notes?: string
   exercises: {
     exercise_id: string
     name: string
@@ -150,7 +152,7 @@ export function useSaveTemplate() {
       const saved = qc.getQueryData<ProgramTemplate[]>(TEMPLATES)?.find((x) => x.id === id)
       const now: TemplateContent = saved ? { name: saved.name, notes: saved.notes, program_weeks: saved.program_weeks, ends: !!saved.weeks } : madeOn
       const { name, notes, program_weeks, ends } = { ...now, ...edit }
-      const body: TemplateInput = { name, notes, program_weeks, weeks: ends ? program_weeks.length : null }
+      const body: TemplateInput = { name, notes, program_weeks: withNotes(program_weeks), weeks: ends ? program_weeks.length : null }
       if (!saved) return (await api.post<ProgramTemplate>('/coach/templates/', { ...body, id })).data
       // The weeks are one whole: edited on an older copy of them, they are refused (409), not merged.
       const stale = !!edit.program_weeks && JSON.stringify(now.program_weeks) !== JSON.stringify(madeOn.program_weeks)

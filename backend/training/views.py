@@ -20,11 +20,11 @@ from core.views import AlreadySavedConflict, IdempotentCreateMixin, SharedLibrar
 
 from . import programs, progress, stats
 from .models import (
-    Exercise, ProgramChange, ProgramDay, Routine, RoutineExercise, ScheduleDay, SessionExercise, TrainingProgram, WorkoutSession,
+    Exercise, ProgramChange, ProgramDay, ProgramNote, Routine, RoutineExercise, ScheduleDay, SessionExercise, TrainingProgram, WorkoutSession,
 )
 from .serializers import (
     ExerciseSerializer, RoutineSerializer, ScheduleSerializer, SetLogSerializer, TrainingProgramSerializer,
-    WorkoutSessionEditSerializer, WorkoutSessionSerializer,
+    WorkoutSessionEditSerializer, WorkoutSessionSerializer, has_notes_everywhere,
 )
 
 MAX_PREVIOUS_LOOKUP = 50
@@ -394,6 +394,42 @@ class ScheduleView(APIView):
         return Response(self.week(request.user))
 
 
+def target_of(row):
+    """Which workout and appearance a saved change or note is about (null: any)."""
+    return {'routine_id': str(row.routine_id) if row.routine_id else None, 'occurrence': row.occurrence}
+
+
+def requested_target(item):
+    return {'routine_id': str(item['routine_id']) if item.get('routine_id') else None, 'occurrence': item.get('occurrence')}
+
+
+# 52 weeks of up to 7 workouts, each of them possibly that week's own, and the starting ones.
+MAX_IMPORTED_ROUTINES = TrainingProgram.MAX_WEEKS * 7 + 7
+
+
+def create_imported_routines(request, payloads):
+    """The workouts of a program read from a file, made with the IDs the app chose. One that exists
+    is this person's from a repeated request and stays as it is; another person's ID is refused."""
+    if payloads is None:
+        return
+    if not isinstance(payloads, list) or len(payloads) > MAX_IMPORTED_ROUTINES:
+        raise ValidationError({'routines': _('Too many workouts in one program.')})
+    for payload in payloads:
+        if not isinstance(payload, dict) or not payload.get('id'):
+            raise ValidationError({'routines': _('Invalid workout.')})
+        try:
+            existing = Routine.objects.filter(pk=payload['id']).first()
+        except (ValueError, TypeError, DjangoValidationError):
+            raise ValidationError({'routines': _('Invalid ID.')}) from None
+        if existing is not None:
+            if existing.owner_id != request.user.pk:
+                raise ValidationError({'routines': _('This ID is already taken.')})
+            continue
+        serializer = RoutineSerializer(data=payload, context={'request': request})
+        serializer.is_valid(raise_exception=True)
+        serializer.save(owner=request.user)
+
+
 class MyProgramView(APIView):
     """The athlete's own program (weeks, days and progression); PUT saves the whole program.
 
@@ -404,14 +440,18 @@ class MyProgramView(APIView):
     @staticmethod
     def content(program):
         """The program as the app sends it (a deleted routine's day is a rest day)."""
-        weeks = [{'days': [], 'changes': []} for _week in range(program.weeks)]
+        weeks = [{'days': [], 'changes': [], 'notes': []} for _week in range(program.weeks)]
         for day in program.days.filter(routine__archived_at__isnull=True).select_related('routine'):
             weeks[day.week - 1]['days'].append({'weekday': day.weekday, 'routine_id': str(day.routine_id)})
         for change in program.changes.all():
             weeks[change.week - 1]['changes'].append({
                 'exercise_id': str(change.exercise_id) if change.exercise_id else None, 'scope': change.scope,
                 'reps': change.reps, 'weight_kg': str(change.weight_kg), 'sets': change.sets, 'seconds': change.seconds,
-                'rpe': str(change.rpe),
+                'rpe': str(change.rpe), **target_of(change),
+            })
+        for note in program.notes.all():
+            weeks[note.week - 1]['notes'].append({
+                'exercise_id': str(note.exercise_id) if note.exercise_id else None, **target_of(note), 'text': note.text,
             })
         return {'name': program.name, 'starts_on': program.starts_on.isoformat(), 'weeks': weeks}
 
@@ -432,7 +472,11 @@ class MyProgramView(APIView):
                 'changes': [{
                     'exercise_id': str(c['exercise_id'].pk) if c['exercise_id'] else None, 'scope': c['scope'], 'reps': c['reps'],
                     'weight_kg': f"{c['weight_kg']:.2f}", 'sets': c['sets'], 'seconds': c['seconds'], 'rpe': f"{c['rpe']:.1f}",
+                    **requested_target(c),
                 } for c in week['changes']],
+                'notes': [{
+                    'exercise_id': str(n['exercise_id'].pk) if n['exercise_id'] else None, **requested_target(n), 'text': n['text'],
+                } for n in week.get('notes', [])],
             } for week in data['weeks']],
         }
 
@@ -441,12 +485,20 @@ class MyProgramView(APIView):
 
     @transaction.atomic
     def put(self, request):
-        serializer = TrainingProgramSerializer(data=require_object_body(request), context={'request': request})
-        serializer.is_valid(raise_exception=True)
-        data = serializer.validated_data
+        body = require_object_body(request)
         # One save of this person at a time, also for the first program (no row to lock yet).
         User.objects.select_for_update().filter(pk=request.user.pk).first()
+        # A program read from a file brings its workouts: made in the same transaction, so nothing
+        # stays half saved. An ID already made by a repeated request is used as it is.
+        create_imported_routines(request, body.get('routines'))
+        serializer = TrainingProgramSerializer(data=body, context={'request': request})
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
         program = TrainingProgram.objects.filter(owner=request.user).first()
+        if program is not None and not has_notes_everywhere(body.get('weeks')) and (
+                program.notes.exists() or program.changes.filter(Q(routine__isnull=False) | Q(occurrence__isnull=False)).exists()):
+            # Saved by an app that does not know them, they would be lost or apply to every workout.
+            raise ValidationError({'detail': _('This program has notes or changes for single workouts. Update the app to change it.')})
         if (program.updated_at if program else None) != data['revision']:
             if program is not None and self.content(program) == self.requested(data):
                 return Response(self.body(program))
@@ -457,6 +509,7 @@ class MyProgramView(APIView):
         program.save()
         program.days.all().delete()
         program.changes.all().delete()
+        program.notes.all().delete()
         ProgramDay.objects.bulk_create([
             ProgramDay(program=program, week=number, weekday=day['weekday'], routine=day['routine_id'])
             for number, week in enumerate(data['weeks'], start=1) for day in week['days']
@@ -464,9 +517,15 @@ class MyProgramView(APIView):
         ProgramChange.objects.bulk_create([
             ProgramChange(
                 program=program, week=number, position=position, exercise=change['exercise_id'],
-                **{field: value for field, value in change.items() if field != 'exercise_id'},
+                routine_id=change['routine_id'],
+                **{field: value for field, value in change.items() if field not in ('exercise_id', 'routine_id')},
             )
             for number, week in enumerate(data['weeks'], start=1) for position, change in enumerate(week['changes'])
+        ])
+        ProgramNote.objects.bulk_create([
+            ProgramNote(program=program, week=number, position=position, routine_id=note['routine_id'],
+                        exercise=note['exercise_id'], occurrence=note['occurrence'], text=note['text'])
+            for number, week in enumerate(data['weeks'], start=1) for position, note in enumerate(week.get('notes', []))
         ])
         return Response(self.body(program))
 
