@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation } from 'react-router-dom'
 
+import { BottomSheet } from '../../components/BottomSheet'
 import { Button, Card, FormError } from '../../components/ui'
 import { errorMessage } from '../../lib/api'
 import { formatShortDate, fromISODate, getFormatLocale } from '../../lib/format'
@@ -36,48 +37,29 @@ function useGoalReachedFeedback(ownerId: string | undefined, summary: StreakSumm
   }, [ownerId, met, weekStart])
 }
 
-/** Home: this week's goal, the streak and one calm sentence. */
-export function WeeklyGoalCard({ ownerId }: { ownerId: string | undefined }) {
+/** Home: the seven days of this week, the streak and one calm sentence; without a goal, a way to set one. */
+export function WeekStrip({ ownerId }: { ownerId: string | undefined }) {
   const { t } = useTranslation()
   const { data, isLoading, isError } = useWeeklyStreak(ownerId)
   useGoalReachedFeedback(ownerId, data)
-  if (isLoading) return <div aria-busy="true" aria-label={t('common.loading')} className="h-36 animate-pulse rounded-3xl bg-card motion-reduce:animate-none" />
+  if (isLoading) return <div aria-busy="true" aria-label={t('common.loading')} className="h-28 animate-pulse rounded-3xl bg-card motion-reduce:animate-none" />
   if (isError || !data) return null
+  const message = streakMessage(data)
   return (
     <Card>
       <div className="flex items-center justify-between gap-3">
-        <h2 className="font-semibold">{t('streak.title')}</h2>
-        <Link to="/napredak#nedeljni-cilj" className="-my-2 flex min-h-11 items-center px-1 text-sm font-semibold text-brand-dark">{t('streak.details')} ›</Link>
+        <h2 className="text-xs font-bold uppercase tracking-widest text-muted">{t('today.thisWeek')}</h2>
+        <StreakBadge weeks={data.streak.current} />
       </div>
-      {data.week.target !== null && <WeekProgress summary={data} />}
-      {!data.goal && <SetGoal summary={data} />}
+      <div className="mt-3"><WeekDays summary={data} /></div>
+      {data.goal ? (
+        message && <p className="mt-3 text-sm" aria-live="polite">{data.week.met && <span aria-hidden className="mr-1">✓</span>}{t(message.key, message.values)}</p>
+      ) : (
+        <Link to="/napredak#nedeljni-cilj" className="mt-3 flex min-h-12 items-center justify-between gap-3 rounded-2xl bg-brand-soft px-4 text-sm font-semibold active:bg-line">
+          {t('streak.setPrompt')}<span aria-hidden className="text-lg text-accent">›</span>
+        </Link>
+      )}
     </Card>
-  )
-}
-
-function WeekProgress({ summary }: { summary: StreakSummary }) {
-  const { t } = useTranslation()
-  const { week, streak } = summary
-  const target = week.target ?? 0
-  const share = target ? Math.min(1, week.count / target) : 0
-  const message = streakMessage(summary)
-  return (
-    <div className="mt-2 flex flex-col gap-3">
-      <div className="flex items-end justify-between gap-3">
-        <p className="text-sm">
-          <span className="font-display text-3xl font-bold tabular-nums">{week.count}</span>
-          <span className="text-lg font-semibold tabular-nums text-muted">/{target}</span>
-          <span className="ml-1.5 text-muted">{t('streak.workoutsThisWeek', { count: target })}</span>
-        </p>
-        <StreakBadge weeks={streak.current} />
-      </div>
-      <div className="h-2.5 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuemin={0} aria-valuemax={target} aria-valuenow={Math.min(week.count, target)}
-        aria-label={t('streak.progressAria', { count: week.count, target })}>
-        <div className={`h-full rounded-full ${week.met ? 'bg-emerald-500' : 'bg-accent'} motion-safe:transition-[width] motion-safe:duration-700`} style={{ width: `${Math.round(share * 100)}%` }} />
-      </div>
-      <WeekDays summary={summary} />
-      {message && <p className="text-sm" aria-live="polite">{week.met && <span aria-hidden className="mr-1">✓</span>}{t(message.key, message.values)}</p>}
-    </div>
   )
 }
 
@@ -150,38 +132,48 @@ function SetGoal({ summary }: { summary: StreakSummary }) {
   )
 }
 
-/** Progress: the streak, this week, changing the goal and the weeks before. */
+/** Progress: the streak, this week against the goal and the weeks before; changing the goal in a panel. */
 export function WeeklyStreakSection({ ownerId }: { ownerId: string | undefined }) {
   const { t } = useTranslation()
   const { data, isLoading, isError, error, refetch } = useWeeklyStreak(ownerId)
   useGoalReachedFeedback(ownerId, data)
   const { hash } = useLocation()
+  const [changing, setChanging] = useState(false)
   const loaded = !!data
   useEffect(() => {
-    // Opened from the home card ("Details"): bring the section into view once it is there.
+    // Opened from the home screen: bring the section into view once it is there.
     if (hash === '#nedeljni-cilj' && loaded) document.getElementById('nedeljni-cilj')?.scrollIntoView({ block: 'start' })
   }, [hash, loaded])
   return (
-    <section id="nedeljni-cilj" className="flex scroll-mt-20 flex-col gap-2" aria-labelledby="weekly-goal-title">
-      <h2 id="weekly-goal-title" className="font-semibold">{t('streak.title')}</h2>
+    <section id="nedeljni-cilj" className="scroll-mt-20" aria-labelledby="weekly-goal-title">
       {isLoading ? <div aria-busy="true" aria-label={t('common.loading')} className="h-48 animate-pulse rounded-3xl bg-card motion-reduce:animate-none" />
         : isError || !data ? (
           <Card><FormError message={errorMessage(error)} />
             <Button variant="secondary" className="mt-2 w-full" onClick={() => void refetch()}>{t('common.retry')}</Button></Card>
         ) : (
-          <>
-            <Card>
-              <div className="grid grid-cols-2 gap-3">
-                <Stat label={t('streak.currentLabel')} value={t('streak.weeks', { count: data.streak.current })} />
-                <Stat label={t('streak.longestLabel')} value={t('streak.weeks', { count: data.streak.longest })} />
-              </div>
-              <div className="mt-4">{data.week.target !== null && <WeekProgress summary={data} />}
-      {!data.goal && <SetGoal summary={data} />}</div>
-            </Card>
-            {data.goal && <ChangeGoal key={data.goal.id + data.goal.target} summary={data} />}
-            <History summary={data} />
-            <p className="text-xs text-muted">{t('streak.rules')}</p>
-          </>
+          <Card>
+            <div className="flex items-center justify-between gap-3">
+              <h2 id="weekly-goal-title" className="font-semibold">{t('streak.title')}</h2>
+              {data.goal && (
+                <button type="button" onClick={() => setChanging(true)} className="-my-2 flex min-h-11 items-center gap-1 px-1 text-sm font-semibold text-brand-dark">
+                  {t('streak.perWeek', { count: data.goal.target })} · {t('streak.changeShort')}
+                </button>
+              )}
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-3">
+              <Stat label={t('streak.currentLabel')} value={t('streak.weeks', { count: data.streak.current })} />
+              <Stat label={t('streak.longestLabel')} value={t('streak.weeks', { count: data.streak.longest })} />
+            </div>
+            {!data.goal && <SetGoal summary={data} />}
+            <WeeksBars summary={data} />
+            {changing && data.goal && (
+              <BottomSheet label={t('streak.change')} title={t('streak.change')} onClose={() => setChanging(false)}>
+                <ChangeGoal key={data.goal.id + data.goal.target} summary={data} onDone={() => setChanging(false)} />
+                <GoalChanges summary={data} />
+                <p className="mt-3 text-xs text-muted">{t('streak.rules')}</p>
+              </BottomSheet>
+            )}
+          </Card>
         )}
     </section>
   )
@@ -196,62 +188,65 @@ function Stat({ label, value }: { label: string; value: string }) {
   )
 }
 
-function ChangeGoal({ summary }: { summary: StreakSummary }) {
+function ChangeGoal({ summary, onDone }: { summary: StreakSummary; onDone: () => void }) {
   const { t } = useTranslation()
   const save = useSetWeeklyGoal()
   const stop = useStopWeeklyGoal()
   const current = summary.goal!.target
   const [value, setValue] = useState(current)
-  const confirmStop = () => { if (window.confirm(t('streak.stopConfirm'))) stop.mutate() }
+  const confirmStop = () => { if (window.confirm(t('streak.stopConfirm'))) stop.mutateAsync().then(onDone, () => undefined) }
   return (
-    <Card>
-      <p className="text-sm font-semibold">{t('streak.change')}</p>
-      <p className="mt-0.5 text-xs text-muted">{t('streak.changeHint')}</p>
+    <div className="mt-2">
+      <p className="text-xs text-muted">{t('streak.changeHint')}</p>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
         <Stepper value={value} onChange={setValue} label={t('streak.target')} />
-        {value !== current && <Button onClick={() => save.mutate(value)} disabled={save.isPending}>{save.isPending ? t('common.saving') : t('common.save')}</Button>}
+        {value !== current && <Button onClick={() => save.mutateAsync(value).then(onDone, () => undefined)} disabled={save.isPending}>{save.isPending ? t('common.saving') : t('common.save')}</Button>}
       </div>
       <FormError message={save.error ? errorMessage(save.error) : stop.error ? errorMessage(stop.error) : null} />
       <Button variant="ghost" className="mt-2 w-full" onClick={confirmStop} disabled={stop.isPending}>{t('streak.stop')}</Button>
-    </Card>
+    </div>
   )
 }
 
-function History({ summary }: { summary: StreakSummary }) {
+/** The weeks before, oldest on the left: one bar each, full when the goal was reached. */
+function WeeksBars({ summary }: { summary: StreakSummary }) {
   const { t } = useTranslation()
-  const past = summary.history.filter((w) => !w.current)
-  if (!past.length && !summary.goals.length) return null
+  // The server lists the newest week first.
+  const weeks = summary.history.slice(0, 12).reverse()
+  if (weeks.length < 2) return null
   return (
-    <Card title={t('streak.historyTitle')}>
-      {past.length ? (
-        <ul className="flex flex-col divide-y divide-line">
-          {past.map((w) => (
-            <li key={w.week_start} className="flex items-center gap-3 py-2.5 text-sm">
-              <span className="w-20 shrink-0 text-muted">{formatShortDate(w.week_start)}</span>
-              <span className="h-2 flex-1 overflow-hidden rounded-full bg-line" aria-hidden>
-                <span className={`block h-full rounded-full ${w.met ? 'bg-emerald-500' : 'bg-accent/70'}`}
-                  style={{ width: `${w.target ? Math.min(100, Math.round((w.count / w.target) * 100)) : 0}%` }} />
-              </span>
-              <span className="w-24 shrink-0 text-right tabular-nums">
-                {w.target === null ? t('streak.noGoalWeek', { count: w.count }) : `${w.count}/${w.target}${w.met ? ' ✓' : ''}`}
-              </span>
+    <div className="mt-4">
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t('streak.lastWeeks', { count: weeks.length })}</p>
+      <ol className="mt-2 flex h-14 items-end gap-1">
+        {weeks.map((w) => {
+          const share = w.target ? Math.min(1, w.count / w.target) : w.count ? 0.5 : 0
+          const text = w.target === null ? t('streak.noGoalWeek', { count: w.count }) : `${w.count}/${w.target}${w.met ? ' ✓' : ''}`
+          return (
+            <li key={w.week_start} className="flex h-full flex-1 items-end" aria-label={`${formatShortDate(w.week_start)}: ${text}`} title={text}>
+              <span className={`block w-full rounded-md ${w.met ? 'bg-emerald-500' : w.count ? 'bg-accent/70' : 'bg-line'} ${w.current ? 'ring-2 ring-ink ring-offset-1 ring-offset-card' : ''}`}
+                style={{ height: `${Math.max(8, Math.round(share * 100))}%` }} />
             </li>
-          ))}
-        </ul>
-      ) : <p className="text-sm text-muted">{t('streak.noHistory')}</p>}
-      {summary.goals.length > 0 && (
-        <details className="mt-2">
-          <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-brand-dark">{t('streak.goalChanges', { count: summary.goals.length })}</summary>
-          <ul className="flex flex-col gap-1 text-sm">
-            {summary.goals.map((g) => (
-              <li key={`${g.start_date}-${g.target}-${g.closed_on}`} className="flex justify-between gap-3 rounded-xl bg-surface px-3 py-2">
-                <span>{t('streak.perWeek', { count: g.target })}</span>
-                <span className="text-muted">{g.closed_on ? t('streak.fromTo', { from: formatShortDate(g.start_date), to: formatShortDate(g.closed_on) }) : t('streak.since', { from: formatShortDate(g.start_date) })}</span>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-    </Card>
+          )
+        })}
+      </ol>
+    </div>
+  )
+}
+
+function GoalChanges({ summary }: { summary: StreakSummary }) {
+  const { t } = useTranslation()
+  if (!summary.goals.length) return null
+  return (
+    <details className="mt-3">
+      <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-brand-dark">{t('streak.goalChanges', { count: summary.goals.length })}</summary>
+      <ul className="flex flex-col gap-1 text-sm">
+        {summary.goals.map((g) => (
+          <li key={`${g.start_date}-${g.target}-${g.closed_on}`} className="flex justify-between gap-3 rounded-xl bg-card px-3 py-2">
+            <span>{t('streak.perWeek', { count: g.target })}</span>
+            <span className="text-muted">{g.closed_on ? t('streak.fromTo', { from: formatShortDate(g.start_date), to: formatShortDate(g.closed_on) }) : t('streak.since', { from: formatShortDate(g.start_date) })}</span>
+          </li>
+        ))}
+      </ul>
+    </details>
   )
 }

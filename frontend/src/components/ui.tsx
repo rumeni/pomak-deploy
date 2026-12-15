@@ -63,14 +63,14 @@ export function Card({ title, children, className = '' }: { title?: string; chil
 }
 
 /** Zaglavlje glavnog ekrana (taba): naslov i, desno, izbor jezika ili druga akcija. */
-export function PageHeader({ title, subtitle, action, photo }: { title: string; subtitle?: string; action?: ReactNode; photo?: string }) {
+export function PageHeader({ title, subtitle, action, photo, compact }: { title: string; subtitle?: string; action?: ReactNode; photo?: string; compact?: boolean }) {
   return (
     <header
       className={`page-header flex items-start justify-between gap-3 ${photo ? 'page-header--photo' : ''}`}
       style={photo ? photoStyle(photo) : undefined}
     >
       <div className="min-w-0">
-        <h1 className="text-3xl font-extrabold tracking-tight">{title}</h1>
+        <h1 className={`${compact ? 'page-header-compact' : 'text-3xl'} font-extrabold tracking-tight`}>{title}</h1>
         {subtitle && <p className="page-header-subtitle">{subtitle}</p>}
       </div>
       {action && <div className="flex shrink-0 items-center gap-2 pt-1">{action}</div>}

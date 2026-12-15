@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Measurement } from './api'
-import { formatRecordValue, measurementPoints } from './format'
+import { formatRecordValue, measurementPoints, weightSince } from './format'
 
 const m = (measured_on: string, value: string, created_at: string): Measurement => ({
   id: created_at, kind: 'weight', value, unit: 'kg', measured_on, note: '', created_at,
@@ -24,5 +24,15 @@ describe('formatRecordValue', () => {
     expect(formatRecordValue('heaviest', '82.50', 'pon.')).toBe('82,5 kg')
     expect(formatRecordValue('most_reps', 12, 'pon.')).toBe('12 pon.')
     expect(formatRecordValue('longest_distance', 5230, 'pon.')).toBe('5,23 km')
+  })
+})
+
+describe('weightSince', () => {
+  const m = (measured_on: string, value: string) => ({ measured_on, value })
+  it('compares with about a month before, or with the oldest when the history is shorter', () => {
+    expect(weightSince([m('2026-12-14', '78.0'), m('2026-12-01', '78.6'), m('2026-11-10', '79.2'), m('2026-10-01', '81.0')])).toEqual({ change: -1.2, from: '2026-11-10' })
+    expect(weightSince([m('2026-12-14', '78.4'), m('2026-12-07', '78.0')])).toEqual({ change: 0.4, from: '2026-12-07' })
+    expect(weightSince([m('2026-12-14', '78.4')])).toBeNull()
+    expect(weightSince([])).toBeNull()
   })
 })
