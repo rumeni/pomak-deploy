@@ -9,9 +9,7 @@ export interface CoachResult {
   id: string
   kind: ResultKind
   unit: 'kg' | 'cm'
-  start_value: string
-  end_value: string
-  /** e.g. "-6.6" */
+  /** e.g. "-6.6"; the actual measurements are never part of what others get. */
   change: string
   weeks: number
   /** First name, only when the client allowed it. */
@@ -31,6 +29,8 @@ export interface CoachResults {
 export interface ResultOption { kind: ResultKind; unit: 'kg' | 'cm'; start_value: string; end_value: string; start_date: string; end_date: string; change: string }
 
 export interface MyConsent extends CoachResult {
+  start_value: string
+  end_value: string
   show_name: boolean
   featured: boolean
   start_date: string

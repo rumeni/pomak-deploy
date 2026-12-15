@@ -120,6 +120,10 @@ class ProfileResultsTests(TransformationTestCase):
         self.assertEqual((signed_in['change'], signed_in['name'], signed_in['photos']), ('-6.6', 'Marko', True))
         anonymous = self.profile(anonymous=True)['items'][0]
         self.assertEqual((anonymous['change'], anonymous['photos']), ('-6.6', False))
+        # Only the change: never the client's actual weight, to anyone looking at the profile.
+        for shown in (signed_in, anonymous):
+            self.assertNotIn('start_value', shown)
+            self.assertNotIn('end_value', shown)
 
     def test_the_picture_endpoint_follows_the_same_rules(self):
         url = f"/api/coach/transformations/{self.item['id']}/photo/before/"

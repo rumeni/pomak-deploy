@@ -53,9 +53,11 @@ def change_text(start: Decimal, end: Decimal) -> str:
 def result_summary(item: Transformation, *, photos: bool) -> dict:
     """As others see it: the change, how long, the first name only if allowed, pictures only for
     signed-in viewers and only when both were shared."""
+    # Never the client's actual weight or waist: only the change (the client and coach get the
+    # values through consent_view).
     return {
         'id': str(item.id), 'kind': item.kind, 'unit': UNITS[item.kind],
-        'start_value': str(item.start_value), 'end_value': str(item.end_value), 'change': change_text(item.start_value, item.end_value),
+        'change': change_text(item.start_value, item.end_value),
         'weeks': item.weeks,
         'name': (first_name(item.client) or None) if item.show_name else None,
         'photos': photos and item.has_photos,
@@ -116,6 +118,7 @@ def consent_view(item: Transformation | None) -> dict | None:
         return None
     return {
         **result_summary(item, photos=True), 'show_name': item.show_name, 'featured': item.featured,
+        'start_value': str(item.start_value), 'end_value': str(item.end_value),
         'start_date': item.start_date, 'end_date': item.end_date,
         'before_photo': str(item.before_photo_id) if item.before_photo_id else None,
         'after_photo': str(item.after_photo_id) if item.after_photo_id else None,
