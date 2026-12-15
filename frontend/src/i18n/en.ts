@@ -897,7 +897,7 @@ export const en = {
     goal_muscle_gain: 'with training, part of gained weight is muscle; how much depends on experience.',
     goal_recomposition: 'recomposition does not show on a scale, so the drawing shows only the weight change. Track the shape through your waist.',
     goal_maintenance: 'at maintenance the body changes very little.',
-    setGoal: 'Set a weight goal',
+    setTarget: 'Set a calorie target',
     disclaimer: 'An approximate picture, not a measurement. Every body changes differently.',
   },
   week: {

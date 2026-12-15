@@ -165,4 +165,13 @@ describe('how you look', () => {
     })
     expect(text()).toContain('body.estimatedThen')
   })
+
+  it('with no trend and no target, leads to what enables a forecast: a calorie target', async () => {
+    localStorage.setItem('pomak.silhouette.u1', 'on')
+    state.goals = [{ kind: 'weight', status: 'active', target_value: '80' }]
+    await render()
+    await act(async () => { button('body.tab_ahead').click() })
+    const link = [...host.querySelectorAll('a')].find((a) => a.textContent === 'body.setTarget')!
+    expect(link.getAttribute('href')).toBe('/ishrana/cilj/novi')
+  })
 })

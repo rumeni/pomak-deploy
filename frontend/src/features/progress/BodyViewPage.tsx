@@ -275,7 +275,8 @@ function AheadView({ now, weights, today, experience, goalWeight, target }: {
         {!trend && <p className="mt-2 text-xs text-muted">{t('body.trendNeeds')}</p>}
         {forecast && forecast.high - forecast.low > 6 && <p className="mt-2 text-xs text-muted">{t('body.wideRange')}</p>}
         {shows && <p className="mt-2 text-xs text-muted">{t('body.assumption', { text: t(`body.goal_${goal}`) })}</p>}
-        {!trend && !target && <Link to="/napredak/ciljevi/novi" className="mt-2 inline-block font-semibold text-brand-dark underline">{t('body.setGoal')}</Link>}
+        {/* What actually enables a forecast: a calorie target now, or weighings over time. */}
+        {!trend && !target && <Link to="/ishrana/cilj/novi" className="mt-2 inline-block font-semibold text-brand-dark underline">{t('body.setTarget')}</Link>}
       </Card>
     </>
   )

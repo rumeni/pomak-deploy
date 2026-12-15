@@ -921,7 +921,7 @@ export const sr = {
     goal_muscle_gain: 'uz trening deo dobijene težine je mišić, a koliko zavisi od iskustva.',
     goal_recomposition: 'rekompozicija se ne vidi na vagi, pa crtež prikazuje samo promenu težine. Promenu oblika prati kroz obim struka.',
     goal_maintenance: 'pri održavanju se oblik tela menja vrlo malo.',
-    setGoal: 'Postavi cilj težine',
+    setTarget: 'Postavi kalorijski cilj',
     disclaimer: 'Približan prikaz, ne merenje. Telo se kod svakoga menja drugačije.',
   },
   week: {
