@@ -24,7 +24,7 @@ from .plan_views import active_connection_for
 from notifications.push import notify
 
 from .errors import workout_not_found
-from .views import access_facts, display_name, instruction_summary, message_summary, readiness_summary
+from .views import access_facts, display_name, instruction_summary, message_summary, notify_workout_reviewed, readiness_summary
 
 
 def _workout(connection, workout_id):
@@ -142,12 +142,12 @@ class WorkoutReviewedView(APIView):
             defaults={'event_at': workout.finished_at or workout.started_at,
                       'data': {'workout_id': str(workout.id), 'workout': workout.name}},
         )
-        first_time = task.status != CoachTask.Status.DONE
+        # Marked done by the coach before (not closed by itself): the client already heard of it.
+        first_time = not (task.status == CoachTask.Status.DONE and not task.auto_resolved)
         task.status, task.resolved_at, task.snoozed_until, task.auto_resolved = CoachTask.Status.DONE, now, None, False
         task.save(update_fields=['status', 'resolved_at', 'snoozed_until', 'auto_resolved', 'updated_at'])
         if first_time:
-            notify(connection.client, title=display_name(request.user), tag=f'reviewed-{workout.id}',
-                   url=f'/trening/istorija/{workout.id}', body=format_lazy(_('Looked at your workout {name}.'), name=workout.name))
+            notify_workout_reviewed(connection, request.user, workout.id, workout.name)
         return Response({'reviewed_at': now})
 
 
