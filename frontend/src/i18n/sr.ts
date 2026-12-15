@@ -853,6 +853,8 @@ export const sr = {
     },
   },
   body: {
+    settingTitle: 'Prikaz tela (Kako izgledaš)',
+    settingText: 'Približan crtež tela u Napretku i na profilima trenera. Samo na ovom uređaju.',
     title: 'Kako izgledaš',
     linkOn: 'Sada i kuda ideš, po tvojim merenjima',
     linkOff: 'Približan prikaz tela, samo ako želiš',
