@@ -831,6 +831,8 @@ export const en = {
     },
   },
   body: {
+    settingTitle: 'Body picture (How you look)',
+    settingText: 'An approximate body drawing in Progress and on coach profiles. On this device only.',
     title: 'How you look',
     linkOn: 'Now and where you are heading, from your measurements',
     linkOff: 'An approximate body outline, only if you want it',
