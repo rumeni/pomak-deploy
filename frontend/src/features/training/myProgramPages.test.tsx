@@ -110,7 +110,7 @@ describe('My program', () => {
     await tap('Nedelja 1')
     await tap('Dodaj trening: Ponedeljak')
     await tap('Upper')
-    expect(server.program?.weeks).toEqual([{ days: [{ weekday: 0, routine_id: 'upper' }], changes: [] }])
+    expect(server.program?.weeks).toEqual([{ days: [{ weekday: 0, routine_id: 'upper' }], changes: [], notes: [] }])
 
     await tap('Nazad')
     await tap('+ Dodaj nedelju')

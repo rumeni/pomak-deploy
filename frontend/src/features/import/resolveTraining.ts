@@ -40,16 +40,20 @@ function plannedSets(read: ReadExercise, exercise: Exercise): RoutineSet[] {
   return Array.from({ length: Math.min(MAX_SETS, read.sets || DEFAULT_SETS) }, () => ({ ...set }))
 }
 
-/** The workout as it is saved. `chosen`: the exercise of each written name, null when it is left out. */
-export function toRoutine(id: string, name: string, workout: ReadWorkout, chosen: (key: string) => Exercise | null, notes: { toFailure: string; seconds: (n: number) => string }): RoutinePayload {
+/**
+ * The workout as it is saved. `chosen`: the exercise of each written name, null when it is left out.
+ * `written`: with the words of the document (a circuit, a tempo) in its notes; a program written out
+ * week by week keeps them for their week instead.
+ */
+export function toRoutine(id: string, name: string, workout: ReadWorkout, chosen: (key: string) => Exercise | null, notes: { toFailure: string; seconds: (n: number) => string }, written = true): RoutinePayload {
   return {
-    id, name: name.slice(0, 100), notes: '',
+    id, name: name.slice(0, 100), notes: written ? workout.notes.join('\n') : '',
     exercises: workout.exercises.flatMap((read) => {
       const exercise = chosen(nameKey(read.name))
       if (!exercise) return []
       const sets = plannedSets(read, exercise)
       const note = read.toFailure ? notes.toFailure : read.seconds && sets[0].duration_seconds === null ? notes.seconds(read.seconds) : ''
-      return [{ exercise_id: exercise.id, rest_seconds: read.rest !== null && read.rest <= 1800 ? read.rest : null, notes: note, sets }]
+      return [{ exercise_id: exercise.id, rest_seconds: read.rest !== null && read.rest <= 1800 ? read.rest : null, notes: [note, ...(written ? read.notes : [])].filter(Boolean).join(' · ').slice(0, 300), sets }]
     }).slice(0, MAX_EXERCISES),
   }
 }

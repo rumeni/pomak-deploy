@@ -179,3 +179,34 @@ describe('the table of a week\'s numbers', () => {
     expect(routineInWeek(pyramid, next.weeks, 2).exercises[0].sets.map((s) => s.weight_kg)).toEqual(['50.50', '60.50'])
   })
 })
+
+describe('changes and notes for one workout or one appearance', () => {
+  // The squat twice in A (heavy, then light) and once in B.
+  const a = routine('a', [item('squat', [set()]), item('row', [set()]), item('squat', [set()])])
+  const b = routine('b', [item('squat', [set()])])
+  const weeks: MyProgram['weeks'] = [
+    { days: [], changes: [], notes: [{ routine_id: 'a', exercise_id: null, occurrence: null, text: 'Stomak: 3 kruga' }] },
+    {
+      days: [], changes: [
+        change({ exercise_id: 'squat', routine_id: 'a', occurrence: 2, scope: 'once', reps: 2 }),
+        change({ exercise_id: 'squat', routine_id: 'b', scope: 'once', weight_kg: '5.00' }),
+      ],
+      notes: [
+        { routine_id: 'a', exercise_id: 'squat', occurrence: 2, text: 'Tempo 3-2-1-0' },
+        { routine_id: null, exercise_id: null, occurrence: null, text: 'Deload' },
+      ],
+    },
+  ]
+
+  it('changes only its workout and appearance, and a week note stays in its week', () => {
+    const inA = routineInWeek(a, weeks, 2)
+    expect(inA.exercises.map((e) => [e.sets[0].reps_min, e.sets[0].weight_kg, e.notes])).toEqual([[10, '50.00', ''], [10, '50.00', ''], [12, '50.00', 'Tempo 3-2-1-0']])
+    expect(inA.notes).toBe('Deload')
+    expect(routineInWeek(b, weeks, 2).exercises[0].sets[0].weight_kg).toBe('55.00')
+    expect(routineInWeek(a, weeks, 1).notes).toBe('Stomak: 3 kruga')
+    expect(routineInWeek(b, weeks, 1).notes).toBe('')
+    // Not carried to the next week, and nothing in week 3 that was "once" in week 2.
+    const three = routineInWeek(a, [...weeks, { days: [], changes: [] }], 3)
+    expect([three.notes, three.exercises[2].sets[0].reps_min, three.exercises[2].notes]).toEqual(['', 10, ''])
+  })
+})

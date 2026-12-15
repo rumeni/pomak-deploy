@@ -191,7 +191,9 @@ def prescription_in_week(prescription, week_changes, routine_id=None, week_notes
             **({'notes': '\n'.join(filter(None, [item.get('notes', ''), *notes]))} if notes else {}),
         })
     day_notes = [n['text'] for n in week_notes if n.get('exercise_id') is None and n.get('routine_id') in (None, str(routine_id))]
-    return {**prescription, 'exercises': exercises, **({'week_notes': day_notes} if day_notes else {})}
+    # Shown with the workout like the routine's own notes; `week_notes` keeps them apart.
+    extra = {'week_notes': day_notes, 'notes': '\n'.join(filter(None, [prescription.get('notes', ''), *day_notes]))} if day_notes else {}
+    return {**prescription, 'exercises': exercises, **extra}
 
 
 def plan_routine_ids(plan) -> set:

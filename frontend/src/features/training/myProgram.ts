@@ -21,6 +21,10 @@ export const SCOPES: ChangeScope[] = ['onward', 'weekly', 'once']
 export interface ProgramChange {
   /** null: every exercise of the week. */
   exercise_id: string | null
+  /** Only in this workout of the program (missing or null: in every one). */
+  routine_id?: string | null
+  /** Only the exercise's Nth appearance in that workout (missing or null: every one). */
+  occurrence?: number | null
   scope: ChangeScope
   reps: number
   weight_kg: string
@@ -31,7 +35,26 @@ export interface ProgramChange {
 }
 
 export interface ProgramDay { weekday: Weekday; routine_id: string }
-export interface ProgramWeek { days: ProgramDay[]; changes: ProgramChange[] }
+/**
+ * Words for one week, as written (tempo, reps in reserve, a circuit, a deload). Neither workout nor
+ * exercise: the whole week; a workout: that workout; an exercise: that exercise (in that workout,
+ * at that appearance). Never added up and never carried to another week.
+ */
+export interface ProgramNote { routine_id: string | null; exercise_id: string | null; occurrence: number | null; text: string }
+export interface ProgramWeek { days: ProgramDay[]; changes: ProgramChange[]; notes?: ProgramNote[] }
+
+/** As sent to the server: every week says its notes, so the server knows this app keeps them. */
+export const withNotes = (weeks: ProgramWeek[]): ProgramWeek[] => weeks.map((w) => ({ ...w, notes: w.notes ?? [] }))
+
+/** Where an exercise is: in which workout, and its Nth appearance there. */
+export interface Place { routineId?: string; occurrence?: number }
+
+/** Whether a change or note is about this exercise at this place (its empty parts: about every one). */
+export function concerns(item: Pick<ProgramChange, 'exercise_id' | 'routine_id' | 'occurrence'>, exerciseId: string | null, place: Place): boolean {
+  if (item.exercise_id !== null && item.exercise_id !== exerciseId) return false
+  if (item.routine_id && item.routine_id !== place.routineId) return false
+  return !item.occurrence || item.occurrence === place.occurrence
+}
 
 export interface MyProgram {
   name: string
@@ -71,13 +94,16 @@ const amounts = (c: ProgramChange): Totals => ({ reps: c.reps, weight: Number(c.
 const FIELDS = Object.keys(NOTHING) as Field[]
 const isNothing = (t: Totals) => FIELDS.every((f) => !t[f])
 
-/** Everything that has changed for an exercise by week `week`, added up. `own`: without changes of every exercise. */
-export function changeTotals(weeks: ProgramWeek[], week: number, exerciseId: string, own = false): Totals {
+/**
+ * Everything that has changed for an exercise by week `week`, added up. `own`: without changes of
+ * every exercise. `place`: the workout and appearance; a change for another one does not count.
+ */
+export function changeTotals(weeks: ProgramWeek[], week: number, exerciseId: string, own = false, place: Place = {}): Totals {
   const total = { ...NOTHING }
   weeks.slice(0, week).forEach(({ changes }, index) => {
     const from = index + 1
     for (const c of changes) {
-      if (c.exercise_id === null ? own : c.exercise_id !== exerciseId) continue
+      if (c.exercise_id === null ? own : !concerns(c, exerciseId, place)) continue
       if (c.scope === 'once' && from !== week) continue
       const times = c.scope === 'weekly' ? week - from + 1 : 1
       const amount = amounts(c)
@@ -127,9 +153,30 @@ function changedExercise(item: RoutineExercise, t: Totals, own: Totals): Routine
   return { ...item, sets }
 }
 
-/** The routine as it is trained in week `week` of the program. */
+/** The places of a routine's exercises: the routine, and each exercise's appearance there (1, 2 ...). */
+export function placesIn(routine: Pick<Routine, 'id' | 'exercises'>): Place[] {
+  const seen = new Map<string, number>()
+  return routine.exercises.map((item) => {
+    const occurrence = (seen.get(item.exercise.id) ?? 0) + 1
+    seen.set(item.exercise.id, occurrence)
+    return { routineId: routine.id, occurrence }
+  })
+}
+
+const joined = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join('\n')
+
+/** The routine as it is trained in week `week` of the program, with that week's notes. */
 export function routineInWeek(routine: Routine, weeks: ProgramWeek[], week: number): Routine {
-  return { ...routine, exercises: routine.exercises.map((item) => changedExercise(item, changeTotals(weeks, week, item.exercise.id), changeTotals(weeks, week, item.exercise.id, true))) }
+  const notes = weeks[week - 1]?.notes ?? []
+  const places = placesIn(routine)
+  const exercises = routine.exercises.map((item, i) => {
+    const place = places[i]
+    const changed = changedExercise(item, changeTotals(weeks, week, item.exercise.id, false, place), changeTotals(weeks, week, item.exercise.id, true, place))
+    const own = notes.filter((n) => n.exercise_id !== null && concerns(n, item.exercise.id, place)).map((n) => n.text)
+    return own.length ? { ...changed, notes: joined(changed.notes, ...own) } : changed
+  })
+  const day = notes.filter((n) => n.exercise_id === null && (!n.routine_id || n.routine_id === routine.id)).map((n) => n.text)
+  return { ...routine, exercises, ...(day.length ? { notes: joined(routine.notes, ...day) } : {}) }
 }
 
 /** Today's workout: null on a rest day, undefined before the program starts or while it has no workouts. */
@@ -219,12 +266,12 @@ export function stepped(item: RoutineExercise, field: Field, by: 1 | -1): number
 export type WeekEdits = Record<string, Partial<Record<Field, number>>>
 
 /** Sets the (lowest) value of an exercise in week `week`. `item` is the exercise as in the starting plan. */
-export function editValue(program: MyProgram, week: number, item: RoutineExercise, edits: WeekEdits, field: Field, value: number): WeekEdits {
+export function editValue(program: MyProgram, week: number, item: RoutineExercise, edits: WeekEdits, field: Field, value: number, place: Place = {}): WeekEdits {
   const id = item.exercise.id
   const start = plannedRange(item, field)
   const [min, max] = LIMITS[field]
   const precise = field === 'weight' ? round(value) : field === 'rpe' ? Math.round(value * 2) / 2 : Math.round(value)
-  const already = changeTotals(program.weeks, week, id, start === null)[field]
+  const already = changeTotals(program.weeks, week, id, start === null, place)[field]
   return { ...edits, [id]: { ...edits[id], [field]: round(clamp(precise, min, max) - (start?.low ?? 0) - already) } }
 }
 
@@ -234,7 +281,7 @@ export function applyEdits(program: MyProgram, week: number, edits: WeekEdits, s
     const changes = [...w.changes]
     for (const [exerciseId, edit] of Object.entries(edits)) {
       if (FIELDS.every((f) => !edit[f])) continue
-      const index = changes.findIndex((c) => c.exercise_id === exerciseId && c.scope === scope)
+      const index = changes.findIndex((c) => c.exercise_id === exerciseId && c.scope === scope && !c.routine_id && !c.occurrence)
       const total = index < 0 ? { ...NOTHING } : amounts(changes[index])
       for (const f of FIELDS) total[f] = clamp(round(total[f] + (edit[f] ?? 0)), -CHANGE_LIMITS[f], CHANGE_LIMITS[f])
       const change: ProgramChange = {
