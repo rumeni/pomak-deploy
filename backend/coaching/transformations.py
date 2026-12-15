@@ -10,6 +10,7 @@ A client may share only after a confirmed collaboration of at least 14 days (as 
 """
 
 import uuid
+from datetime import timedelta
 from decimal import Decimal
 
 from django.db import transaction
@@ -126,15 +127,25 @@ def coach_results(coach, *, signed_in: bool) -> dict:
 
 
 def interval_service(client, coach, start, end):
-    """The one service the client had with this coach over the whole measured interval, or None
-    when there was none, it changed, or a start date is missing (ambiguous results are left out)."""
-    agreements = list(ServiceAgreement.objects.filter(
+    """The one service the client had with this coach over the whole measured interval, or None.
+
+    Agreements overlapping the interval must all be for one service and, together, cover every day
+    from `start` to `end` with no gap (an agreement starting midway, ending early, or a pause in
+    between leaves the result unattributed)."""
+    rows = sorted(ServiceAgreement.objects.filter(
         connection__client=client, connection__coach=coach, status__in=('active', 'ended'),
-    ).filter(Q(ends_on__isnull=True) | Q(ends_on__gte=start), starts_on__lte=end).values_list('service_id', 'starts_on', 'ends_on'))
-    if not agreements or any(service is None for service, _, _ in agreements):
+    ).filter(Q(ends_on__isnull=True) | Q(ends_on__gte=start), starts_on__lte=end).values_list('service_id', 'starts_on', 'ends_on'),
+        key=lambda r: r[1] or end)
+    if not rows or any(service is None or starts is None for service, starts, _ in rows):
         return None
-    services = {service for service, _, _ in agreements}
-    return services.pop() if len(services) == 1 else None
+    if len({service for service, _, _ in rows}) != 1:
+        return None
+    covered = start - timedelta(days=1)  # the last day covered so far
+    for _, starts, ends in rows:
+        if starts > covered + timedelta(days=1):
+            return None  # a gap
+        covered = max(covered, ends or end)
+    return rows[0][0] if covered >= end else None
 
 
 def interval_goal(client, start, end) -> str:

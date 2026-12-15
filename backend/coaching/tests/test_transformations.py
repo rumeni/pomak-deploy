@@ -271,6 +271,22 @@ class ProfileResultsTests(TransformationTestCase):
         item = self.reshare()
         self.assertEqual((item.service_id, item.goal), (None, ''))
 
+    def test_an_agreement_must_cover_the_whole_interval_without_gaps(self):
+        package = self.package()
+        self.target('fat_loss', days_ago(90))
+        # The measured interval runs from 70 days ago to 2 days ago.
+        for case, agreements, expected in (
+            ('starts midway', [(days_ago(40), None)], None),
+            ('ends early', [(days_ago(80), days_ago(20))], None),
+            ('a gap', [(days_ago(80), days_ago(50)), (days_ago(40), None)], None),
+            ('back to back', [(days_ago(80), days_ago(41)), (days_ago(40), None)], package.pk),
+        ):
+            with self.subTest(case):
+                ServiceAgreement.objects.all().delete()
+                for starts, ends in agreements:
+                    self.agree(package, starts, ends, status='ended' if ends else 'active')
+                self.assertEqual(self.reshare().service_id, expected)
+
     def test_resharing_recomputes(self):
         self.target('fat_loss', days_ago(90))
         self.assertEqual(self.reshare().goal, 'fat_loss')
