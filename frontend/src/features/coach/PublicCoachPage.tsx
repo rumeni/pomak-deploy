@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
 import { Button, Card, FormError, LoadingScreen, ScreenHeader } from '../../components/ui'
 import { errorMessage } from '../../lib/api'
@@ -23,7 +23,8 @@ export function PublicCoachPage() {
   const { id } = useParams()
   const navigate = useNavigate()
   const valid = isCoachId(id)
-  const page = usePublicCoach(valid ? id : undefined)
+  const [search] = useSearchParams()
+  const page = usePublicCoach(valid ? id : undefined, search.get('src'))
   const toAccount = (path: '/registracija' | '/prijava') => {
     if (valid) savePendingCoach(id)
     navigate(path)

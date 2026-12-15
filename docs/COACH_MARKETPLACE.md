@@ -175,3 +175,42 @@ The screen (`/treneri/uporedi`):
 - shows "Nije navedeno" where a coach entered nothing.
 
 There is no score, ranking or AI summary.
+
+## Profile statistics (`CoachStat`)
+
+A coach sees how people find him: in his profile ("Statistika profila", 7 or 30 days, with
+the change against the period before) and as one line on the coach home.
+
+**What is counted:**
+
+| Kind | When |
+|---|---|
+| `view` | His profile opens: in the app (`/api/coach/directory/<id>/?src=`) or without an account (`/api/public/coaches/<id>/`). |
+| `favorite` | An athlete saves him. |
+| `compare` | He is part of a comparison. |
+| `request` | A collaboration request is sent. |
+| `accepted` | He accepts a request. |
+
+**Where views come from** (`src`): `list`, `map`, `favorites`, `compare`, `link`, `qr`,
+`other`. The app adds it to the profile links. The shared link's server page sends people to
+`?src=link`. An unknown value counts as `other`. The view after login (`src=resume`) is not
+counted again, because the link already was.
+
+**Privacy:**
+- Only daily totals are kept (coach, day, kind, source, count), for about 13 months.
+- Each person counts once a day per coach and kind. For that, `CoachStatSeen` keeps an HMAC of
+  "account or address + day" with the server secret, never the account or the address, and the
+  daily cron deletes it after two days.
+- No endpoint says who looked, saved or compared.
+- A coach never counts on his own profile.
+- The coach's export includes his daily totals.
+
+**Robustness:**
+- Counting runs in its own savepoint, as one `INSERT ... ON CONFLICT` statement for any number
+  of coaches. A comparison of three costs the same queries as two.
+- A counting failure is logged and never breaks the page it belongs to.
+
+`GET /api/coach/stats/?days=7|30` (coaches only) returns:
+- `totals` and `previous`;
+- `sources` (views per source);
+- `views_by_day`.

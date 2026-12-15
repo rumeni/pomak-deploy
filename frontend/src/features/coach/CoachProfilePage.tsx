@@ -13,6 +13,7 @@ import { ReceivedReviews } from './CoachReviews'
 import { useMyServices } from './servicesApi'
 import { AvailabilityEditor } from './AvailabilityBadge'
 import { ShareProfileSheet } from './ShareProfile'
+import { CoachStatsCard } from './CoachStats'
 import { currentPoint, publicPoint, SERBIA, type Point } from './geo'
 
 type Draft = {
@@ -203,6 +204,7 @@ function EditProfile({ profile }: { profile: CoachProfile }) {
           <PhotoControls hasPhoto={!!profile.photo} />
         </Card>
         <DirectorySettings profile={profile} />
+        {profile.listed && <CoachStatsCard />}
         <PriceListLink />
         <ReceivedReviews />
         <form className="flex flex-col gap-4" onSubmit={submit} noValidate>

@@ -16,7 +16,7 @@ from nutrition.models import Food, MealEntry, NutritionDay, NutritionTarget, Sav
 from scheduling.models import Booking, SessionPackage
 from studio.models import ContentChange
 from coaching.models import (
-    CoachAssignment, CoachConnection, CoachMessage, CoachNote, CoachProfile, CoachService, ConnectionRequest, FavoriteCoach, ExerciseInstruction,
+    CoachAssignment, CoachConnection, CoachMessage, CoachNote, CoachProfile, CoachService, CoachStat, ConnectionRequest, FavoriteCoach, ExerciseInstruction,
     CoachReview, MealPlanItem, ServiceAgreement, NutritionTemplate, WeeklyNutritionAssignment,
 )
 from progress.models import Goal, Measurement, ProgressPhoto, WeeklyCheckIn
@@ -78,6 +78,8 @@ def collect(user) -> dict:
                 'public_latitude', 'public_longitude', 'listed', 'accepting_clients', 'availability', 'open_spots',
                 'availability_note',
             ).first(),
+            # A coach's profile statistics: daily totals only (who looked is never stored).
+            'profile_stats': list(CoachStat.objects.filter(coach=user).order_by('day', 'kind', 'source').values('day', 'kind', 'source', 'count')),
             # Coaches this person saved (who saved a coach is never part of the coach's export).
             'favorite_coaches': [
                 {'coach_id': str(f.coach_id), 'saved_at': f.created_at}

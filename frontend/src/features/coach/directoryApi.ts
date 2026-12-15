@@ -141,10 +141,12 @@ export function useDirectory(filters: DirectoryFilters, enabled = true) {
   })
 }
 
-export function useDirectoryCoach(id: string | undefined) {
+/** `src`: where the athlete came from (list, map, favorites, compare, link, qr), for the coach's
+ * profile statistics. It never changes the answer, so it is not part of the cache key. */
+export function useDirectoryCoach(id: string | undefined, src?: string | null) {
   return useQuery({
     queryKey: [...DIRECTORY, 'coach', id],
-    queryFn: async () => (await api.get<DirectoryCoachPage>(`/coach/directory/${id}/`)).data,
+    queryFn: async () => (await api.get<DirectoryCoachPage>(`/coach/directory/${id}/`, src ? { params: { src } } : undefined)).data,
     enabled: !!id,
     retry: false,
   })

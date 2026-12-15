@@ -101,7 +101,7 @@ function CompareTable({ rows, onRemove }: { rows: CompareRow[]; onRemove: (id: s
             <div className="relative">
               <Avatar name={coach.name || '?'} size="lg" photo={coachPhotoPath(coach)} />
             </div>
-            <Link to={`/treneri/${coach.id}`} className="line-clamp-2 text-sm font-bold underline-offset-2 hover:underline">{coach.name}</Link>
+            <Link to={`/treneri/${coach.id}?src=compare`} className="line-clamp-2 text-sm font-bold underline-offset-2 hover:underline">{coach.name}</Link>
             <div className="flex items-center">
               <FavoriteButton coachId={coach.id} name={coach.name} favorite={!!coach.favorite} />
               <button type="button" onClick={() => onRemove(coach.id)} aria-label={t('coachSpace.compare.remove', { name: coach.name })}
