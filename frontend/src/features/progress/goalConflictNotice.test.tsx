@@ -9,6 +9,7 @@ vi.mock('react-i18next', () => ({
 vi.mock('../../lib/auth', () => ({ useAuth: () => ({ me: null }) }))
 const stats = vi.hoisted(() => ({ lifts: [] as unknown[] }))
 vi.mock('./api', () => ({
+  MEASUREMENT_KINDS: ['weight', 'waist'],
   usePerformedExercises: () => ({ data: [], isLoading: false, isError: false }),
   useMeasurements: () => ({ data: [], isLoading: false, isError: false }),
   useGoals: () => ({ data: [] }),

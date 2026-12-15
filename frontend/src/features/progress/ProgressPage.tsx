@@ -8,8 +8,8 @@ import { addDays, formatDecimal, formatShortDate, toISODate } from '../../lib/fo
 import { useAuth } from '../../lib/auth'
 import { getCurrentUserId } from '../../lib/currentUser'
 import { usePendingSessions } from '../workout/outbox'
-import { useGoals, usePerformedExercises, useMeasurements, useStats, useWeek } from './api'
-import { measurementPoints, weightSince } from './format'
+import { MEASUREMENT_KINDS, useGoals, usePerformedExercises, useMeasurements, useStats, useWeek, type MeasurementKind } from './api'
+import { changeSince, measurementPoints } from './format'
 import { adultBmi } from './bmi'
 import { BmiPanel } from './BmiPanel'
 import { GoalsSection } from './GoalsSection'
@@ -92,41 +92,68 @@ function ThisWeek() {
   )
 }
 
+const PERIODS = [{ key: '30', days: 30 }, { key: '90', days: 90 }, { key: 'all', days: null }] as const
+type Period = (typeof PERIODS)[number]['key']
+
+/** Body weight or one measurement over a chosen time: the latest value, how much it changed and the curve. */
 function WeightCard() {
   const { t } = useTranslation()
   const { me } = useAuth()
-  const { data, isLoading, isError } = useMeasurements('weight')
-  const [weighing, setWeighing] = useState(false)
+  const [kind, setKind] = useState<MeasurementKind>('weight')
+  const [period, setPeriod] = useState<Period>('90')
+  const { data, isLoading, isError } = useMeasurements(kind)
+  const [adding, setAdding] = useState(false)
+  const unit = kind === 'weight' ? 'kg' : 'cm'
+  const days = PERIODS.find((p) => p.key === period)!.days
+  const from = days === null ? null : addDays(toISODate(new Date()), -days)
   const latest = data?.[0]
-  const since = data ? weightSince(data) : null
-  const points = data ? measurementPoints(data).filter((p) => p.date >= addDays(toISODate(new Date()), -90)) : []
-  const bmi = latest && me
+  const since = data ? changeSince(data, from) : null
+  const points = data ? measurementPoints(data).filter((p) => from === null || p.date >= from) : []
+  const bmi = kind === 'weight' && latest && me
     ? adultBmi(Number(latest.value), me.profile.height_cm ? Number(me.profile.height_cm) : NaN,
       me.profile.birth_date, latest.measured_on)
     : null
+  const chip = (active: boolean) => `min-h-10 shrink-0 rounded-full px-3.5 text-sm font-semibold ring-1 ${active ? 'bg-ink text-white ring-ink' : 'bg-surface ring-line active:bg-brand-soft'}`
   return (
     <Card>
       <div className="flex items-start justify-between gap-3">
-        <h2 className="font-semibold">{t('progress.bodyWeight')}</h2>
-        <Button className="-my-1 shrink-0" onClick={() => setWeighing(true)}>{t('today.saveWeight')}</Button>
+        <h2 className="font-semibold">{t('progress.body')}</h2>
+        <Button className="-my-1 shrink-0" onClick={() => setAdding(true)}>{t('today.saveWeight')}</Button>
+      </div>
+      <div className="-mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pb-1" role="tablist" aria-label={t('progress.measurements')}>
+        {MEASUREMENT_KINDS.map((k) => (
+          <button key={k} type="button" role="tab" aria-selected={k === kind} className={chip(k === kind)} onClick={() => setKind(k)}>
+            {t(`progress.kind_${k}`)}
+          </button>
+        ))}
       </div>
       {isLoading && <p className="py-2 text-muted">{t('common.loading')}</p>}
       {isError && <p className="py-2 text-danger">{t('progress.loadFailed')}</p>}
-      {data && !latest && <p className="py-2 text-muted">{t('progress.noWeight')}</p>}
+      {data && !latest && <p className="py-3 text-sm text-muted">{kind === 'weight' ? t('progress.noWeight') : t('progress.noMeasurements')}</p>}
       {latest && (
         <>
-          <p className="mt-1 flex flex-wrap items-baseline gap-x-3 tabular-nums">
-            <span className="dashboard-metric">{formatDecimal(Number(latest.value))} <span className="text-base font-medium text-muted">kg</span></span>
+          <p className="mt-2 flex flex-wrap items-baseline gap-x-3 tabular-nums">
+            <span className="dashboard-metric">{formatDecimal(Number(latest.value))} <span className="text-base font-medium text-muted">{unit}</span></span>
             {since && (
               <span className={`text-sm font-semibold ${since.change < 0 ? 'text-emerald-600' : 'text-muted'}`}>
-                {t('progress.weightSince', { change: `${since.change > 0 ? '+' : since.change < 0 ? '−' : '±'}${formatDecimal(Math.abs(since.change))}`, date: formatShortDate(since.from) })}
+                {t('progress.changeSince', { change: `${since.change > 0 ? '+' : since.change < 0 ? '−' : '±'}${formatDecimal(Math.abs(since.change))} ${unit}`, date: formatShortDate(since.from) })}
               </span>
             )}
           </p>
-          {points.length > 1 && (
+          <div className="mt-3 grid grid-cols-3 rounded-full bg-surface p-1 ring-1 ring-line" role="group" aria-label={t('progress.period')}>
+            {PERIODS.map((p) => (
+              <button key={p.key} type="button" aria-pressed={p.key === period} onClick={() => setPeriod(p.key)}
+                className={`min-h-9 rounded-full text-sm font-semibold ${p.key === period ? 'bg-card shadow-sm ring-1 ring-line' : 'text-muted'}`}>
+                {t(`progress.period_${p.key}`)}
+              </button>
+            ))}
+          </div>
+          {points.length > 1 ? (
             <div className="mt-2">
-              <LineChart compact points={points} format={(v) => `${formatDecimal(Math.round(v * 10) / 10)} kg`} label={t('progress.bodyWeight')} />
+              <LineChart compact points={points} format={(v) => `${formatDecimal(Math.round(v * 10) / 10)} ${unit}`} label={t(`progress.kind_${kind}`)} />
             </div>
+          ) : (
+            <p className="mt-2 text-sm text-muted">{t('progress.fewInPeriod')}</p>
           )}
           {bmi && me && (
             <details className="mt-2">
@@ -139,7 +166,7 @@ function WeightCard() {
           )}
         </>
       )}
-      {weighing && <WeightSheet onClose={() => setWeighing(false)} />}
+      {adding && <WeightSheet kind={kind} onClose={() => setAdding(false)} />}
     </Card>
   )
 }

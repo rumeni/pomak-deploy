@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Measurement } from './api'
-import { formatRecordValue, measurementPoints, weightSince } from './format'
+import { changeSince, formatRecordValue, measurementPoints } from './format'
 
 const m = (measured_on: string, value: string, created_at: string): Measurement => ({
   id: created_at, kind: 'weight', value, unit: 'kg', measured_on, note: '', created_at,
@@ -27,12 +27,14 @@ describe('formatRecordValue', () => {
   })
 })
 
-describe('weightSince', () => {
+describe('changeSince', () => {
   const m = (measured_on: string, value: string) => ({ measured_on, value })
-  it('compares with about a month before, or with the oldest when the history is shorter', () => {
-    expect(weightSince([m('2026-12-14', '78.0'), m('2026-12-01', '78.6'), m('2026-11-10', '79.2'), m('2026-10-01', '81.0')])).toEqual({ change: -1.2, from: '2026-11-10' })
-    expect(weightSince([m('2026-12-14', '78.4'), m('2026-12-07', '78.0')])).toEqual({ change: 0.4, from: '2026-12-07' })
-    expect(weightSince([m('2026-12-14', '78.4')])).toBeNull()
-    expect(weightSince([])).toBeNull()
+  const list = [m('2026-12-14', '78.0'), m('2026-12-01', '78.6'), m('2026-11-10', '79.2'), m('2026-10-01', '81.0')]
+  it('compares the latest value with the first one of the period, or of all', () => {
+    expect(changeSince(list, '2026-11-14')).toEqual({ change: -0.6, from: '2026-12-01' })
+    expect(changeSince(list, '2026-09-14')).toEqual({ change: -3, from: '2026-10-01' })
+    expect(changeSince(list, null)).toEqual({ change: -3, from: '2026-10-01' })
+    expect(changeSince(list, '2026-12-10')).toBeNull()
+    expect(changeSince([], null)).toBeNull()
   })
 })

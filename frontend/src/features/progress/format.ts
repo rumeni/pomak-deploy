@@ -1,5 +1,5 @@
 import type { ChartPoint } from '../../components/chart'
-import { addDays, formatDecimal } from '../../lib/format'
+import { formatDecimal } from '../../lib/format'
 import { formatDuration } from '../training/labels'
 import type { Measurement, RecordKey } from './api'
 
@@ -30,12 +30,11 @@ export function measurementPoints(list: Measurement[]): ChartPoint[] {
   return [...byDay.entries()].map(([date, value]) => ({ date, value })).sort((a, b) => a.date.localeCompare(b.date))
 }
 
-/** The weight about a month before the latest one, for "−1,2 kg in a month". */
-export function weightSince(list: { value: string; measured_on: string }[]): { change: number; from: string } | null {
+/** How much the latest value changed since the first one measured on or after `from` (all of them without it). */
+export function changeSince(list: { value: string; measured_on: string }[], from: string | null): { change: number; from: string } | null {
   const latest = list[0]
-  if (!latest) return null
-  const monthAgo = addDays(latest.measured_on, -28)
-  const before = list.find((m) => m.measured_on <= monthAgo) ?? list.filter((m) => m.measured_on < latest.measured_on).at(-1)
-  if (!before) return null
-  return { change: Math.round((Number(latest.value) - Number(before.value)) * 10) / 10, from: before.measured_on }
+  // The list comes newest first: the last one in the period is its first measurement.
+  const first = list.filter((m) => (from === null || m.measured_on >= from) && m.measured_on < (latest?.measured_on ?? '')).at(-1)
+  if (!latest || !first) return null
+  return { change: Math.round((Number(latest.value) - Number(first.value)) * 10) / 10, from: first.measured_on }
 }
