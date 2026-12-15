@@ -26,7 +26,8 @@ from accounts.throttles import DatabaseAuthThrottle
 
 from .directory import directory_card, listed_coaches, with_favorite, with_ratings
 from .location import distance_expression, nearby_params
-from .models import CoachPhoto, CoachReview
+from . import stats
+from .models import CoachPhoto, CoachReview, CoachStat
 from .services import public_services, service_summary, visible_services_prefetch
 from .views import image_response, with_photo_versions
 
@@ -89,6 +90,9 @@ class PublicView(APIView):
 class PublicCoachView(PublicView):
     def get(self, request, coach_id):
         coach = public_coach(coach_id)
+        # Without an account people arrive through a shared link or a QR code.
+        source = stats.source_of(request)
+        stats.record(coach.pk, CoachStat.Kind.VIEW, source if source in ('link', 'qr') else CoachStat.Source.LINK, request)
         reviews = CoachReview.objects.filter(coach=coach, hidden_at__isnull=True).select_related('author__profile')[:PUBLIC_REVIEWS]
         return Response({
             'coach': public_card(coach),
@@ -130,7 +134,8 @@ class PublicCoachShareView(PublicView):
 
     def get(self, request, coach_id):
         web = settings.PUBLIC_WEB_URL
-        target = f'{web}/treneri/{coach_id}'
+        # The profile counts this visit as coming from a shared link.
+        target = f'{web}/treneri/{coach_id}?src=link'
         coach = listed_coaches().select_related('profile', 'coach_profile').prefetch_related(
             visible_services_prefetch(),
         ).filter(pk=coach_id).first()
@@ -164,6 +169,7 @@ class CompareView(APIView):
         if nearby := nearby_params(request.query_params):
             coaches = coaches.annotate(distance_km=distance_expression(nearby[0], nearby[1]))
         found = {c.pk: c for c in coaches}
+        stats.record(list(found), CoachStat.Kind.COMPARE, request=request)
         rows = [{'coach': directory_card(found[i]), 'services': [service_summary(s) for s in public_services(found[i])]}
                 for i in ids if i in found]
         return Response({'coaches': rows, 'missing': len(ids) - len(rows)})

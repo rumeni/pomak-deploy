@@ -256,7 +256,7 @@ function SelectedCoach({ coach, fromUser, onClose }: { coach: DirectoryCoach; fr
       </div>
       {coach.specialties.length > 0 && <div className="mt-2 flex flex-wrap gap-1">{coach.specialties.slice(0, 3).map((s) => <span key={s} className="rounded-full bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand-dark">{t(`coachSpace.specialty.${s}`)}</span>)}</div>}
       <AvailabilityBadge coach={coach} className="mt-2" />
-      <Link to={`/treneri/${coach.id}`} className="app-button mt-2 flex min-h-11 items-center justify-center rounded-xl bg-accent px-3 text-sm font-bold text-black">{t('coachSpace.discovery.viewProfile')} ›</Link>
+      <Link to={`/treneri/${coach.id}?src=map`} className="app-button mt-2 flex min-h-11 items-center justify-center rounded-xl bg-accent px-3 text-sm font-bold text-black">{t('coachSpace.discovery.viewProfile')} ›</Link>
     </section>
   )
 }
@@ -267,13 +267,13 @@ function shownPricing(coach: DirectoryCoach) {
   return { starting: coach.matched_price, on_request: false, free_consultation: !!coach.pricing?.free_consultation, services: coach.pricing?.services ?? 1 }
 }
 
-export function CoachRow({ coach, fromUser = false }: { coach: DirectoryCoach; fromUser?: boolean }) {
+export function CoachRow({ coach, fromUser = false, source = 'list' }: { coach: DirectoryCoach; fromUser?: boolean; source?: 'list' | 'favorites' }) {
   const { t } = useTranslation()
   const place = [coach.gym_name, coach.city].filter(Boolean).join(', ')
   const distance = distanceText(coach, fromUser, t)
   return (
     <li className="relative">
-      <Link to={`/treneri/${coach.id}`} className="app-card flex gap-3 !p-4 !pr-12 active:bg-brand-soft">
+      <Link to={`/treneri/${coach.id}?src=${source}`} className="app-card flex gap-3 !p-4 !pr-12 active:bg-brand-soft">
         <Avatar name={coach.name || '?'} size="lg" photo={coachPhotoPath(coach)} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-lg font-bold">{coach.name}</span>
@@ -344,7 +344,8 @@ const PROFILE_TABS = ['overview', 'prices', 'reviews'] as const
 function CoachPublicProfile({ id }: { id: string | undefined }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const page = useDirectoryCoach(id)
+  const [search] = useSearchParams()
+  const page = useDirectoryCoach(id, search.get('src'))
   const send = useSendRequest()
   const cancel = useCancelRequest()
   const [message, setMessage] = useState('')

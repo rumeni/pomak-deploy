@@ -26,7 +26,8 @@ from accounts.models import User
 from core.views import require_object_body
 from notifications.push import notify
 
-from .models import CoachConnection, CoachProfile, CoachReview, CoachService, ConnectionRequest, FavoriteCoach
+from . import stats
+from .models import CoachConnection, CoachProfile, CoachReview, CoachService, CoachStat, ConnectionRequest, FavoriteCoach
 from .location import distance_expression, map_area, nearby_params
 from .services import pricing_summary, public_services, service_summary, visible_services_prefetch
 from .views import (
@@ -306,6 +307,10 @@ class DirectoryCoachView(APIView):
         ).filter(pk=coach_id).first()
         if coach is None:
             raise NotFound()
+        # One view a day per person, by where they came from ("resume": back after logging in,
+        # already counted when the link was opened).
+        if request.query_params.get('src') != 'resume':
+            stats.record(coach.pk, CoachStat.Kind.VIEW, stats.source_of(request), request)
         own = ConnectionRequest.objects.select_related('coach__profile', 'client__profile').filter(
             client=request.user, coach=coach,
         ).first()
@@ -583,6 +588,7 @@ class RequestsView(APIView):
                 share_measurements=data['share_measurements'], share_nutrition=data['share_nutrition'],
                 share_readiness=data['share_readiness'], coach_sets_nutrition=data['coach_sets_nutrition'],
             )
+            stats.record(coach.pk, CoachStat.Kind.REQUEST)
             notify(coach, title=_('New request'), body=_('%(name)s would like to train with you.') % {'name': display_name(request.user)},
                    url='/trener', tag=f'request-{item.id}')
         return Response(request_summary(item), status=status.HTTP_201_CREATED)
@@ -649,6 +655,7 @@ class RequestAcceptView(APIView):
             item.responded_at = now
             item.connection = connection
             item.save(update_fields=['status', 'responded_at', 'connection', 'updated_at'])
+            stats.record(request.user.pk, CoachStat.Kind.ACCEPTED)
             notify(item.client, title=display_name(request.user), body=_('Accepted your request. You can now train together.'),
                    url='/trener', tag=f'request-{item.id}')
         return Response({'request': request_summary(item), 'connection': connection_summary(connection)})

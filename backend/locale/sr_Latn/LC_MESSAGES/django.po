@@ -1337,3 +1337,39 @@ msgstr "Trener je dodao plan ishrane!"
 
 msgid "Your coach decides your meal plan. Ask your coach if you want it changed."
 msgstr "Plan ishrane određuje tvoj trener. Ako želiš promene, dogovori se sa trenerom."
+
+msgid "Profile views"
+msgstr "Pregledi profila"
+
+msgid "Saved to favorites"
+msgstr "Sačuvali u omiljene"
+
+msgid "Compared"
+msgstr "Upoređivali"
+
+msgid "Requests"
+msgstr "Zahtevi"
+
+msgid "Accepted requests"
+msgstr "Prihvaćeni zahtevi"
+
+msgid "Coach list"
+msgstr "Spisak trenera"
+
+msgid "Map"
+msgstr "Mapa"
+
+msgid "Favorites"
+msgstr "Omiljeni"
+
+msgid "Comparison"
+msgstr "Poređenje"
+
+msgid "Shared link"
+msgstr "Podeljen link"
+
+msgid "QR code"
+msgstr "QR kod"
+
+msgid "Choose 7 or 30 days."
+msgstr "Izaberi 7 ili 30 dana."

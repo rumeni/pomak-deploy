@@ -26,6 +26,10 @@ def cleanup_auth_throttle_cron(request):
     from notifications.push import drain
 
     delete_orphan_images()
+    # Profile statistics: the once-a-day markers and very old daily totals.
+    from coaching.stats import forget_old
+
+    forget_old()
     # Session reminders: send what is due, and schedule the wake-ups of the next days.
     from notifications.push import plan_wakeup
     from scheduling.services import next_reminder_due, send_due_reminders

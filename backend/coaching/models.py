@@ -661,3 +661,54 @@ class ServiceAgreement(TimeStampedModel):
             models.CheckConstraint(condition=models.Q(auto_renew=False) | (models.Q(renewal_offered=True, billing_period__in=['weekly', 'monthly'], sessions_count__isnull=True, status='active') & ~models.Q(category='package')), name='service_agreement_renewal_valid'),
             models.CheckConstraint(condition=models.Q(ends_on__isnull=True) | models.Q(starts_on__isnull=False, ends_on__gte=models.F('starts_on')), name='service_agreement_dates_valid'),
         ]
+
+
+STAT_KINDS = ['view', 'favorite', 'compare', 'request', 'accepted']
+STAT_SOURCES = ['list', 'map', 'favorites', 'compare', 'link', 'qr', 'other']
+
+
+class CoachStat(models.Model):
+    """How people find a coach, counted per day: never who. Only the coach sees his own."""
+
+    class Kind(models.TextChoices):
+        VIEW = 'view', _('Profile views')
+        FAVORITE = 'favorite', _('Saved to favorites')
+        COMPARE = 'compare', _('Compared')
+        REQUEST = 'request', _('Requests')
+        ACCEPTED = 'accepted', _('Accepted requests')
+
+    class Source(models.TextChoices):
+        LIST = 'list', _('Coach list')
+        MAP = 'map', _('Map')
+        FAVORITES = 'favorites', _('Favorites')
+        COMPARE = 'compare', _('Comparison')
+        LINK = 'link', _('Shared link')
+        QR = 'qr', _('QR code')
+        OTHER = 'other', _('Other')
+
+    coach = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='profile_stats')
+    day = models.DateField()
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    source = models.CharField(max_length=10, choices=Source.choices, default=Source.OTHER)
+    count = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['coach', 'day', 'kind', 'source'], name='coach_stat_once_per_day'),
+            models.CheckConstraint(condition=models.Q(kind__in=STAT_KINDS), name='coach_stat_kind_valid'),
+            models.CheckConstraint(condition=models.Q(source__in=STAT_SOURCES), name='coach_stat_source_valid'),
+        ]
+
+
+class CoachStatSeen(models.Model):
+    """Counts each person once a day per coach and kind. Holds only a keyed hash of the viewer
+    (account or address) for that day, never the account or the address; deleted after two days."""
+
+    coach = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='+')
+    day = models.DateField()
+    kind = models.CharField(max_length=10)
+    viewer = models.CharField(max_length=64)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['coach', 'day', 'kind', 'viewer'], name='coach_stat_seen_once')]
+        indexes = [models.Index(fields=['day'], name='coach_stat_seen_day_idx')]

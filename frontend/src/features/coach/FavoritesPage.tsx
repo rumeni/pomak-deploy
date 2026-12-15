@@ -64,7 +64,7 @@ export function FavoritesPage() {
             )}
           </Card>
         )}
-        <ul className="flex flex-col gap-2">{rows.map((coach) => <CoachRow key={coach.id} coach={coach} />)}</ul>
+        <ul className="flex flex-col gap-2">{rows.map((coach) => <CoachRow key={coach.id} coach={coach} source="favorites" />)}</ul>
         {rows.length > 0 && <p className="px-1 text-xs text-muted">{t('coachSpace.favorites.privacy')}</p>}
       </div>
     </div>
