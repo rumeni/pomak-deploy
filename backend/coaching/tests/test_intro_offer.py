@@ -72,3 +72,16 @@ class QrShareTests(ServiceTestCase):
         other = self.client.get(f'/api/public/coaches/{self.ana.pk}/share/', {'src': '"><script>'}).content.decode()
         self.assertIn(f'content="0;url=https://pomak.example/treneri/{self.ana.pk}?src=link"', other)
         self.assertNotIn('<script>', other)
+
+
+class MarketingSourceTests(ServiceTestCase):
+    def test_the_pictures_use_the_public_profile_without_counting_a_visit(self):
+        from coaching.models import CoachStat
+        self.ana.profile.display_name = ''
+        self.ana.profile.save()
+        self.client.force_authenticate(None)
+        response = self.client.get(f'/api/public/coaches/{self.ana.pk}/', {'src': 'preview'})
+        self.assertEqual(response.data['coach']['name'], 'Trener')  # never the start of the email
+        self.assertFalse(CoachStat.objects.filter(coach=self.ana).exists())
+        self.client.get(f'/api/public/coaches/{self.ana.pk}/')
+        self.assertTrue(CoachStat.objects.filter(coach=self.ana, kind='view').exists())

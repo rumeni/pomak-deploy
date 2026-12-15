@@ -90,9 +90,11 @@ class PublicView(APIView):
 class PublicCoachView(PublicView):
     def get(self, request, coach_id):
         coach = public_coach(coach_id)
-        # Without an account people arrive through a shared link or a QR code.
-        source = stats.source_of(request)
-        stats.record(coach.pk, CoachStat.Kind.VIEW, source if source in ('link', 'qr') else CoachStat.Source.LINK, request)
+        # Without an account people arrive through a shared link or a QR code. The coach making
+        # his advertising pictures reads it as "preview": not a visit.
+        if request.query_params.get('src') != 'preview':
+            source = stats.source_of(request)
+            stats.record(coach.pk, CoachStat.Kind.VIEW, source if source in ('link', 'qr') else CoachStat.Source.LINK, request)
         reviews = CoachReview.objects.filter(coach=coach, hidden_at__isnull=True).select_related('author__profile')[:PUBLIC_REVIEWS]
         return Response({
             'coach': public_card(coach),

@@ -7,11 +7,11 @@ import { saveFile } from '../../lib/saveFile'
 import { webOrigin } from '../../lib/share'
 import { getFormatLocale } from '../../lib/format'
 import { ratingLabel } from './discovery'
-import { useDirectoryCoach } from './directoryApi'
 import { renderMarketing, type MarketingData, type MarketingKind } from './marketingImage'
-import { coachPhotoPath, usePicture } from './pictures'
+import { usePicture } from './pictures'
+import { usePublicCoach } from './publicApi'
 import { startingCategory, startingText } from './pricing'
-import { publicProfileUrl } from './publicProfile'
+import { publicPhotoPath, publicProfileUrl } from './publicProfile'
 import { initials } from './workspace'
 
 /** "Materijal za reklamu": a story for Instagram and a poster for the gym, made on the phone. */
@@ -29,9 +29,11 @@ export function MarketingKitButton({ coachId }: { coachId: string }) {
 function MarketingKitSheet({ coachId, onClose }: { coachId: string; onClose: () => void }) {
   const { t } = useTranslation()
   const [kind, setKind] = useState<MarketingKind>('story')
-  const page = useDirectoryCoach(coachId)
+  // Exactly what anyone sees without an account (e.g. never an email in place of a missing name).
+  // "preview": the coach's own look does not count as a view in his statistics.
+  const page = usePublicCoach(coachId, 'preview')
   const coach = page.data?.coach
-  const photo = usePicture(coach ? coachPhotoPath(coach) : null)
+  const photo = usePicture(coach ? publicPhotoPath(coach) : null)
   const [image, setImage] = useState<{ kind: MarketingKind; blob: Blob; url: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const photoReady = !coach?.photo || photo.isFetched
