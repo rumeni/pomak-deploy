@@ -55,7 +55,7 @@ export function BodyViewPage() {
   }
   if (data.loading) return <LoadingScreen />
 
-  const today = toISODate(new Date())
+  const today = data.today
   const target = targetOn(targets.data ?? [], today) ?? null
   const goalWeight = (() => { const g = goals.data?.find((x) => x.kind === 'weight' && x.status === 'active'); return g ? Number(g.target_value) : null })()
 
@@ -63,7 +63,12 @@ export function BodyViewPage() {
     <div className="min-h-full pb-10">
       <ScreenHeader title={t('body.title')} onBack={back} />
       <div className="mx-auto flex max-w-xl flex-col gap-3 p-4">
-        {data.missingProfile.length > 0 ? (
+        {data.error ? (
+          <Card>
+            <FormError message={errorMessage(data.error)} />
+            <Button variant="secondary" className="mt-2 w-full" onClick={data.retry}>{t('common.retry')}</Button>
+          </Card>
+        ) : data.missingProfile.length > 0 ? (
           <Card>
             <p className="font-semibold">{t('body.missingTitle')}</p>
             <ul className="mt-2 list-inside list-disc text-sm">{data.missingProfile.map((m) => <li key={m}>{t(`body.missing_${m}`)}</li>)}</ul>
@@ -83,7 +88,7 @@ export function BodyViewPage() {
               ))}
             </div>
             {tab === 'change'
-              ? <ChangeView now={data.now} days={data.weighDays} bodyOn={data.bodyOn} />
+              ? <ChangeView now={data.now} days={data.weighDays} bodyOn={data.bodyOn} bodyMeasuredOn={data.bodyMeasuredOn} />
               : <AheadView now={data.now} weights={data.weights} today={today} experience={data.experience} goalWeight={goalWeight}
                 target={target ? { kcal: target.kcal, tdee: target.explanation?.tdee ?? null, coach: target.mode === 'coach', goal: target.inputs ? normalizeGoal(target.inputs.goal) : null } : null} />}
             <Link to="/napredak/merenja" className="text-center text-sm font-semibold text-brand-dark underline">{t('body.updateMeasurements')}</Link>
@@ -121,6 +126,7 @@ function MeasureForm({ missing, female }: { missing: NeededMeasurement[]; female
     <Card>
       <p className="font-semibold">{t('body.measureTitle')}</p>
       <p className="mt-1 text-sm text-muted">{t(female ? 'body.measureWhyFemale' : 'body.measureWhy')}</p>
+      <p className="mt-2 rounded-xl bg-surface p-3 text-xs">{t('body.measureStored')}</p>
       <div className="mt-3 flex flex-col gap-3">
         {missing.map((m) => (
           <label key={m} className="flex flex-col gap-1">
@@ -162,7 +168,12 @@ function Stat({ label, value }: { label: string; value: string }) {
 }
 
 /** "How you changed": a slider over the days with a weight; the outline as measured then. */
-function ChangeView({ now, days, bodyOn }: { now: BodyInput; days: string[]; bodyOn: (day: string) => BodyInput | null }) {
+function ChangeView({ now, days, bodyOn, bodyMeasuredOn }: {
+  now: BodyInput
+  days: string[]
+  bodyOn: (day: string) => BodyInput | null
+  bodyMeasuredOn: (day: string) => BodyInput | null
+}) {
   const { t } = useTranslation()
   const [index, setIndex] = useState(0)
   if (days.length < 2) {
@@ -170,11 +181,12 @@ function ChangeView({ now, days, bodyOn }: { now: BodyInput; days: string[]; bod
   }
   const at = Math.min(index, days.length - 1)
   const day = days[at]
-  const measured = bodyOn(day) ?? now
-  // Without that day's own neck and waist, the body then is worked back from today's measured
-  // one: the weight difference, mostly fat (as when losing or gaining with training). Marked.
-  const own = composition(measured).method === 'navy'
-  const then = own ? measured : withComposition(now, measured.weightKg, composition(now).fatKg + 0.8 * (measured.weightKg - now.weightKg))
+  // Only a neck and waist (and hips) measured that very day count as that day's own composition;
+  // otherwise the body then is worked back from today's: the weight difference, mostly fat. Marked "~".
+  const exact = bodyMeasuredOn(day)
+  const own = !!exact && composition(exact).method === 'navy'
+  const weightThen = (exact ?? bodyOn(day) ?? now).weightKg
+  const then = own ? exact! : withComposition(now, weightThen, composition(now).fatKg + 0.8 * (weightThen - now.weightKg))
   const thenFat = composition(then)
   const delta = now.weightKg - then.weightKg
   return (
@@ -219,7 +231,7 @@ function AheadView({ now, weights, today, experience, goalWeight, target }: {
   const rate = trend ? trend.slope : target ? planRate(target.kcal, target.tdee, now) : 0
   // Without a stated goal, only a clear trend says which way: 0,2 kg a week or more.
   const goal: GoalType = target?.goal ?? (rate <= -0.2 ? 'fat_loss' : rate >= 0.2 ? 'muscle_gain' : 'maintenance')
-  const forecast = trend ? trendForecast(trend, now.weightKg, weeks, goalWeight) : null
+  const forecast = trend ? trendForecast(trend, weeks, goalWeight) : null
   const planned = !trend && target ? simulate(now.weightKg, rate, weeks, goalWeight) : null
   const middle = forecast?.mid ?? planned
   // Recomposition keeps the weight but still changes the shape.
@@ -262,7 +274,7 @@ function AheadView({ now, weights, today, experience, goalWeight, target }: {
         </p>
         {!trend && <p className="mt-2 text-xs text-muted">{t('body.trendNeeds')}</p>}
         {forecast && forecast.high - forecast.low > 6 && <p className="mt-2 text-xs text-muted">{t('body.wideRange')}</p>}
-        {shows && <p className="mt-2 text-xs text-muted">{t(`body.goal_${goal}`)}</p>}
+        {shows && <p className="mt-2 text-xs text-muted">{t('body.assumption', { text: t(`body.goal_${goal}`) })}</p>}
         {!trend && !target && <Link to="/napredak/ciljevi/novi" className="mt-2 inline-block font-semibold text-brand-dark underline">{t('body.setGoal')}</Link>}
       </Card>
     </>

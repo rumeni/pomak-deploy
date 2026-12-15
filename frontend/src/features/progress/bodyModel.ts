@@ -167,12 +167,12 @@ const FAT_SHARE_OF_LOSS = 0.8
 /** How fat and lean mass change for a weight change over some weeks, following the goal. */
 export function splitChange(input: BodyInput, deltaKg: number, weeks: number, goal: GoalType, experience: Experience = 'intermediate'): { fatKg: number; leanKg: number } {
   const potential = LEAN_PER_MONTH[experience] * input.weightKg * (weeks / 4.345)
-  if (goal === 'recomposition') {
-    const lean = potential * 0.5
-    return { leanKg: lean, fatKg: deltaKg - lean }
-  }
+  // Recomposition and maintenance assume nothing beyond the weight: fat-for-muscle trades do
+  // not show on a scale, and drawing them without evidence would flatter the picture.
   if (deltaKg < 0) return { fatKg: deltaKg * FAT_SHARE_OF_LOSS, leanKg: deltaKg * (1 - FAT_SHARE_OF_LOSS) }
-  const lean = Math.min(deltaKg * LEAN_SHARE_OF_GAIN[experience], potential)
+  // Muscle is assumed only when gaining is the goal (with training); otherwise gained weight is mostly fat.
+  const share = goal === 'muscle_gain' ? LEAN_SHARE_OF_GAIN[experience] : 0.25
+  const lean = Math.min(deltaKg * share, potential)
   return { leanKg: lean, fatKg: deltaKg - lean }
 }
 
@@ -239,6 +239,10 @@ const TREND_WINDOW_DAYS = 70
 export function weightTrend(points: { date: string; kg: number }[], today: string): Trend | null {
   const day = (d: string) => Date.parse(`${d}T00:00:00Z`) / 86_400_000
   const t0 = day(today)
+  // One value per date (the first given, i.e. the newest when the list is newest first), so a
+  // correction on the same day does not count as another weighing.
+  const seen = new Set<string>()
+  points = points.filter((p) => !seen.has(p.date) && seen.add(p.date))
   const rows = points.map((p) => ({ x: (day(p.date) - t0) / 7, y: p.kg })).filter((p) => p.x <= 0 && p.x >= -TREND_WINDOW_DAYS / 7)
   if (rows.length < TREND_MIN_POINTS) return null
   const xs = rows.map((r) => r.x)
@@ -265,12 +269,18 @@ export function t90(df: number): number {
  * Where the trend leads after `weeks`: the middle and an 80 % prediction interval for a single
  * weighing then. Every week of each path stays within the safe limits; a goal ahead stops it.
  */
-export function trendForecast(trend: Trend, start: number, weeks: number, goalWeightKg?: number | null): { mid: number; low: number; high: number } {
+export function trendForecast(trend: Trend, weeks: number, goalWeightKg?: number | null): { mid: number; low: number; high: number } {
+  // One time origin for everything: today on the fitted line (x = 0), the horizon `weeks` ahead.
+  const start = trend.today
   const half = t90(trend.n - 2) * trend.s * Math.sqrt(1 + 1 / trend.n + (weeks - trend.meanX) ** 2 / trend.sxx)
   const mid = simulate(start, trend.slope, weeks, goalWeightKg)
   const fastest = simulate(start, -Infinity, weeks)
   const slowest = simulate(start, Infinity, weeks)
-  const clampTo = (w: number) => Math.min(slowest, Math.max(fastest, w))
+  // A goal the trend is heading for stops both ends too, not only the middle.
+  const ahead = !!goalWeightKg && (trend.slope < 0 ? goalWeightKg < start : goalWeightKg > start)
+  const floor = ahead && trend.slope < 0 ? Math.max(fastest, goalWeightKg!) : fastest
+  const ceiling = ahead && trend.slope > 0 ? Math.min(slowest, goalWeightKg!) : slowest
+  const clampTo = (w: number) => Math.min(ceiling, Math.max(floor, w))
   return { mid, low: clampTo(mid - half), high: clampTo(mid + half) }
 }
 

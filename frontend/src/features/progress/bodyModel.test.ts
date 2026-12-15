@@ -56,13 +56,15 @@ describe('what changes, by goal', () => {
     expect(beginner.fatKg + beginner.leanKg).toBeCloseTo(4, 5)
   })
 
-  it('recomposition at the same weight trades fat for muscle', () => {
-    const { fatKg, leanKg } = splitChange(man, 0, 12, 'recomposition')
-    expect(leanKg).toBeGreaterThan(0)
-    expect(fatKg).toBeCloseTo(-leanKg, 5)
-    const after = projectedBody(man, 90, 12, 'recomposition')
-    expect(bodyShape(after).waist).toBeLessThan(bodyShape(man).waist)
-    expect(bodyShape(after).shoulders).toBeGreaterThan(bodyShape(man).shoulders)
+  it('recomposition or maintenance at a flat weight draws no change: nothing is assumed without evidence', () => {
+    for (const goal of ['recomposition', 'maintenance'] as const) {
+      expect(splitChange(man, 0, 12, goal)).toEqual({ fatKg: 0, leanKg: 0 })
+      expect(bodyShape(projectedBody(man, 90, 12, goal))).toEqual(bodyShape(withComposition(man, 90, composition(man).fatKg)))
+    }
+  })
+
+  it('gaining without a muscle goal is mostly fat', () => {
+    expect(splitChange(man, 4, 12, 'maintenance').leanKg).toBeCloseTo(1, 5)
   })
 
   it('a projected body keeps measured circumferences in step', () => {
@@ -113,20 +115,50 @@ describe('the forecast from the person’s own trend', () => {
   it('the range is a prediction interval: wider with noisier data and further out', () => {
     const steady = weightTrend(series([28, 21, 14, 7, 0], 90, 0.5, [0, 0.1, -0.1, 0.1, 0]), today)!
     const noisy = weightTrend(series([28, 21, 14, 7, 0], 90, 0.5, [0, 1.2, -1.1, 0.9, 0]), today)!
-    const width = (tr: typeof steady, weeks: number) => { const f = trendForecast(tr, 88, weeks); return f.high - f.low }
+    const width = (tr: typeof steady, weeks: number) => { const f = trendForecast(tr, weeks); return f.high - f.low }
     expect(width(noisy, 8)).toBeGreaterThan(width(steady, 8))
     expect(width(steady, 16)).toBeGreaterThan(width(steady, 4))
-    const f = trendForecast(steady, 88, 8)
+    const f = trendForecast(steady, 8)
     expect(f.low).toBeLessThan(f.mid)
     expect(f.high).toBeGreaterThan(f.mid)
   })
 
   it('a perfectly straight series still has a sensible range, inside the safe limits', () => {
     const exact = weightTrend(series([28, 21, 14, 7, 0], 90, 0.5), today)!
-    const f = trendForecast(exact, 88, 12)
-    expect(f.low).toBeGreaterThanOrEqual(simulate(88, -Infinity, 12) - 1e-9)
-    expect(f.high).toBeLessThanOrEqual(simulate(88, Infinity, 12) + 1e-9)
+    const f = trendForecast(exact, 12)
+    expect(f.low).toBeGreaterThanOrEqual(simulate(exact.today, -Infinity, 12) - 1e-9)
+    expect(f.high).toBeLessThanOrEqual(simulate(exact.today, Infinity, 12) + 1e-9)
     expect(t90(3)).toBeCloseTo(1.638, 3)
+  })
+})
+
+describe('forecast review fixes', () => {
+  it('is centred on the fitted line from today, even when the last weighing is weeks old', () => {
+    // 90, 89,5, 89, 88,5 kg weekly, ending four weeks before today: the line is at 86,5 today
+    // and at 84,5 four weeks on.
+    const today = '2027-02-21'
+    const points = [['2027-01-03', 90], ['2027-01-10', 89.5], ['2027-01-17', 89], ['2027-01-24', 88.5]].map(([date, kg]) => ({ date: date as string, kg: kg as number }))
+    const trend = weightTrend(points, today)!
+    expect(trend.today).toBeCloseTo(86.5, 5)
+    const f = trendForecast(trend, 4)
+    expect(f.mid).toBeCloseTo(84.5, 5)
+    expect(f.low).toBeLessThanOrEqual(f.mid)
+    expect(f.high).toBeGreaterThanOrEqual(f.mid)
+  })
+
+  it('a goal ahead stops both ends of the range, not only the middle', () => {
+    const today = '2027-01-31'
+    const day = (n: number) => new Date(Date.parse(`${today}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10)
+    const noisy = [0, 7, 14, 21, 28].map((d, i) => ({ date: day(d), kg: 88 + d / 14 + [0.9, -0.8, 0.7, -0.6, 0.5][i] }))
+    const f = trendForecast(weightTrend(noisy, today)!, 12, 87)
+    expect(f.low).toBeGreaterThanOrEqual(87)
+    expect(f.mid).toBeGreaterThanOrEqual(87)
+  })
+
+  it('a same-day correction is not another weighing', () => {
+    const today = '2027-01-31'
+    const twice = [{ date: '2027-01-31', kg: 88 }, { date: '2027-01-31', kg: 88.4 }, { date: '2027-01-10', kg: 89 }, { date: '2027-01-10', kg: 89.2 }]
+    expect(weightTrend(twice, today)).toBeNull()  // two dates, not four weighings
   })
 })
 

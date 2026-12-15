@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
   goals: [] as unknown[],
   asked: [] as [string, boolean][],
   saved: [] as { kind: string; value: string }[],
+  failing: '' as string,
 }))
 
 vi.mock('../../lib/auth', () => ({ useAuth: () => ({ me: { id: 'u1', profile: state.profile } }) }))
@@ -20,7 +21,8 @@ vi.mock('../../lib/api', () => ({ api: {}, errorMessage: () => 'greška' }))
 vi.mock('./api', () => ({
   useMeasurements: (kind: string, enabled = true) => {
     state.asked.push([kind, enabled])
-    return { data: enabled ? state.lists[kind] ?? [] : undefined, isLoading: false }
+    const failed = enabled && state.failing === kind
+    return { data: enabled && !failed ? state.lists[kind] ?? [] : undefined, isLoading: false, isError: failed, error: failed ? new Error('500') : null, refetch: async () => {} }
   },
   useGoals: () => ({ data: state.goals }),
   useAddMeasurement: () => ({ mutateAsync: async (b: { kind: string; value: string }) => { state.saved.push({ kind: b.kind, value: b.value }) } }),
@@ -56,6 +58,7 @@ beforeEach(() => {
   state.goals = []
   state.asked = []
   state.saved = []
+  state.failing = ''
   host = document.createElement('div')
   document.body.appendChild(host)
 })
@@ -126,5 +129,40 @@ describe('how you look', () => {
     await render()
     expect(text()).toContain('body.missing_sex')
     expect(outlines()).toHaveLength(0)
+  })
+
+  it('a failed request offers a retry, never the form asking again for existing data', async () => {
+    localStorage.setItem('pomak.silhouette.u1', 'on')
+    state.failing = 'neck'
+    await render()
+    expect(text()).toContain('common.retry')
+    expect(text()).not.toContain('body.measureTitle')
+  })
+
+  it('a measurement dated in the future does not count as today’s', async () => {
+    localStorage.setItem('pomak.silhouette.u1', 'on')
+    state.lists.neck = [{ value: '40', measured_on: new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10) }]
+    await render()
+    expect(text()).toContain('body.measure_neck')
+  })
+
+  it('tells where the measurements are stored before saving them', async () => {
+    localStorage.setItem('pomak.silhouette.u1', 'on')
+    delete state.lists.neck
+    await render()
+    expect(text()).toContain('body.measureStored')
+  })
+
+  it('history does not borrow a tape measurement from another day', async () => {
+    localStorage.setItem('pomak.silhouette.u1', 'on')
+    // Neck and waist measured 28 days ago only: today's body uses them, but a day in between is "~".
+    await render()
+    const slider = host.querySelector('input[type="range"]') as HTMLInputElement
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(slider, '1')
+      slider.dispatchEvent(new Event('input', { bubbles: true }))
+      slider.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    expect(text()).toContain('body.estimatedThen')
   })
 })

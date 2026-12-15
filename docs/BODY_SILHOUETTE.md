@@ -6,6 +6,9 @@ review of #152 (goal, fat vs. muscle, measured circumferences, arbitrary range, 
 before consent, edge cases).
 
 ## Opt-in and data
+- The drawing is computed on the phone. Measurements entered on this screen are saved to the
+  account like every Progress measurement (and visible to a coach the person shares measurements
+  with); the form says so before saving.
 - Nothing is fetched before the person taps "Prikaži": measurements, targets and goals load with
   `enabled` only after opt-in.
 - The choice is kept per account on the device (`pomak.silhouette.<user id>`).
@@ -28,13 +31,15 @@ before consent, edge cases).
 
 ## How you changed
 A slider over the days with a weight shows the outline as measured then, beside today's.
-- **A day with its own neck and waist:** the Navy estimate for that day.
+- **A day with its own neck and waist** (measured that very day): the Navy estimate for that day.
 - **Otherwise:** worked back from today's measured body, with the weight difference counted as
   80 % fat. This is marked "~".
 
 ## Where you are heading
 - **The person's own trend.** A least-squares line through their weights of the last 10 weeks,
-  once there are at least 4 weighings spanning at least 21 days.
+  one per date (a same-day correction is not another weighing), once there are at least 4
+  weighing dates spanning at least 21 days. The forecast starts from the line's value today,
+  with one time origin for the centre and the interval; a goal ahead limits both ends.
   - The range is an **80 % prediction interval** for a single weighing (Student's t), so it is
     wider with noisier data and further out.
   - It replaces version 1's fixed 0.6×–1.1× factors.
@@ -53,8 +58,10 @@ The goal comes from the nutrition target, or from a clear trend (≥ 0.2 kg/week
 |---|---|
 | Losing | 80 % fat, 20 % lean (with training and enough protein) |
 | Gaining | lean share 60 / 45 / 30 % (beginner / intermediate / advanced), capped by a monthly lean-gain potential of 1 / 0.5 / 0.25 % of body weight (the conservative end of Aragon's model) |
-| Recomposition | similar weight; fat down and lean up by half that potential |
-| Maintenance | almost no change |
+| Recomposition, maintenance | nothing beyond the weight change: a fat-for-muscle trade does not show on a scale, so it is not drawn without evidence |
+| Gaining without a muscle goal | mostly fat (25 % lean) |
+
+These shares are shown on the screen as assumptions ("Pretpostavka: …").
 
 ## Limits, stated in the app
 It is an approximate picture, not a measurement; every body changes differently. It shows no BMI
