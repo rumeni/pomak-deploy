@@ -1373,3 +1373,12 @@ msgstr "QR kod"
 
 msgid "Choose 7 or 30 days."
 msgstr "Izaberi 7 ili 30 dana."
+
+msgid "Describe the offer."
+msgstr "Opiši ponudu."
+
+msgid "This date has passed."
+msgstr "Taj datum je prošao."
+
+msgid "An offer can run for at most a year."
+msgstr "Ponuda može da traje najviše godinu dana."

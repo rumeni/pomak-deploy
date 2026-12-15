@@ -8,10 +8,12 @@ Every change to one coach's list (add, edit, delete, reorder) first locks that c
 the same order, so the limit, the positions and each service's fields never interleave.
 """
 
+from datetime import timedelta
 from decimal import Decimal
 
 from django.db import IntegrityError, transaction
 from django.db.models import Max, Prefetch
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers, status
 from rest_framework.exceptions import NotFound, ValidationError
@@ -35,8 +37,12 @@ def service_summary(service, *, for_owner=False):
         'billing_period': service.billing_period, 'duration_minutes': service.duration_minutes,
         'sessions_count': service.sessions_count, 'free_consultation': service.free_consultation,
     }
+    active = service.intro_active()
+    # Others see an offer only while it runs; the coach also sees an expired one, to renew it.
+    data.update({'intro_offer': service.intro_offer if active else '', 'intro_offer_until': service.intro_offer_until if active else None})
     if for_owner:
-        data.update({'visible': service.visible, 'position': service.position})
+        data.update({'visible': service.visible, 'position': service.position, 'intro_offer': service.intro_offer,
+                     'intro_offer_until': service.intro_offer_until, 'intro_offer_active': active})
     return data
 
 
@@ -99,6 +105,7 @@ def pricing_summary(user):
         'prices': prices,
         'on_request': starting is None,
         'free_consultation': any(s.free_consultation for s in services),
+        'intro_offer': any(s.intro_active() for s in services),
         'services': len(services),
     }
 
@@ -115,9 +122,25 @@ class ServiceSerializer(serializers.Serializer):
     sessions_count = serializers.IntegerField(min_value=1, max_value=500, required=False, allow_null=True, default=None)
     free_consultation = serializers.BooleanField(default=False)
     visible = serializers.BooleanField(default=True)
+    # No defaults: an older app that does not send them keeps the offer when it edits a service.
+    intro_offer = serializers.CharField(max_length=60, allow_blank=True, required=False, trim_whitespace=True)
+    intro_offer_until = serializers.DateField(required=False, allow_null=True)
 
     def validate(self, attrs):
         errors = {}
+        until = attrs.get('intro_offer_until')
+        if 'intro_offer' in attrs and not attrs['intro_offer']:
+            attrs['intro_offer_until'] = None  # no offer, no date
+        elif until is not None:
+            today = timezone.localdate()
+            if not attrs.get('intro_offer'):
+                errors['intro_offer'] = _('Describe the offer.')
+            elif until < today and until != self.context.get('saved_until'):
+                # An offer that has simply run out must not block other edits of the service
+                # (e.g. hiding it); only a newly chosen past date is refused.
+                errors['intro_offer_until'] = _('This date has passed.')
+            elif until > today + timedelta(days=CoachService.INTRO_MAX_DAYS):
+                errors['intro_offer_until'] = _('An offer can run for at most a year.')
         if attrs['price_type'] == CoachService.PriceType.ON_REQUEST:
             # On request never shows an amount, whatever the app sent.
             attrs['price'] = None
@@ -192,7 +215,8 @@ class CoachServiceView(APIView):
 
     def put(self, request, pk):
         coach_only(request)
-        serializer = ServiceSerializer(data=require_object_body(request))
+        saved_until = CoachService.objects.filter(pk=pk, coach=request.user).values_list('intro_offer_until', flat=True).first()
+        serializer = ServiceSerializer(data=require_object_body(request), context={'saved_until': saved_until})
         serializer.is_valid(raise_exception=True)
         with transaction.atomic():
             lock_coach_list(request.user)

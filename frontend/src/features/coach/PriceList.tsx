@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 
 import { Card } from '../../components/ui'
-import { getFormatLocale } from '../../lib/format'
+import { formatShortDate, getFormatLocale } from '../../lib/format'
 import {
   formatPrice, groupServices, perSessionText, startingCategory, startingText, unitText,
   type CoachService, type PricingSummary, type ServiceGroup,
@@ -35,6 +35,9 @@ export function PriceTag({ pricing, compact = false }: { pricing?: PricingSummar
         {category && <span className="text-muted">{category} · </span>}
         <span className="whitespace-nowrap font-bold tabular-nums text-ink">{text}</span>
       </span>
+      {pricing?.intro_offer && (
+        <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-white">{t('coachSpace.pricing.introOfferBadge')}</span>
+      )}
       {pricing?.free_consultation && (
         <span className="rounded-full bg-accent/15 px-2 py-0.5 text-xs font-semibold text-ink">{t('coachSpace.pricing.freeConsultation')}</span>
       )}
@@ -105,8 +108,13 @@ export function ServiceRow({ service, selected = false, onSelect }: {
       </div>
       {details.length > 0 && <p className="mt-1 text-sm text-muted">{details.join(' · ')}</p>}
       {service.description && <p className="mt-2 whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">{service.description}</p>}
-      {service.free_consultation && (
-        <p className="mt-2 inline-flex rounded-full bg-accent/15 px-2.5 py-0.5 text-xs font-semibold">{t('coachSpace.pricing.freeConsultation')}</p>
+      {(service.free_consultation || service.intro_offer) && (
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {service.intro_offer && <IntroOffer text={service.intro_offer} until={service.intro_offer_until ?? null} />}
+          {service.free_consultation && (
+            <p className="inline-flex rounded-full bg-accent/15 px-2.5 py-0.5 text-xs font-semibold">{t('coachSpace.pricing.freeConsultation')}</p>
+          )}
+        </div>
       )}
     </>
   )
@@ -123,5 +131,16 @@ export function ServiceRow({ service, selected = false, onSelect }: {
         </button>
       ) : <div className="p-3">{content}</div>}
     </li>
+  )
+}
+
+/** The coach's introductory offer, with its last day when it has one. */
+function IntroOffer({ text, until }: { text: string; until: string | null }) {
+  const { t } = useTranslation()
+  return (
+    <p className="inline-flex flex-wrap items-baseline gap-x-1 rounded-full bg-accent px-2.5 py-0.5 text-xs font-semibold text-white [overflow-wrap:anywhere]">
+      <span>{text}</span>
+      {until && <span className="font-normal opacity-90">{t('coachSpace.pricing.introOfferUntilShort', { date: formatShortDate(until) })}</span>}
+    </p>
   )
 }

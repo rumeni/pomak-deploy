@@ -13,6 +13,7 @@ import { ReceivedReviews } from './CoachReviews'
 import { useMyServices } from './servicesApi'
 import { AvailabilityEditor } from './AvailabilityBadge'
 import { ShareProfileSheet } from './ShareProfile'
+import { MarketingKitButton } from './MarketingKit'
 import { CoachStatsCard } from './CoachStats'
 import { currentPoint, publicPoint, SERBIA, type Point } from './geo'
 
@@ -246,6 +247,7 @@ function DirectorySettings({ profile }: { profile: CoachProfile }) {
           <AvailabilityEditor key={`${availability.status}|${availability.open_spots}|${availability.note}`} value={availability} saving={save.isPending} error={null} onSave={(patch) => save.mutate(patch)} />
         )}
         {listed && profile.completed_at && profile.id && <ShareOwnProfile coachId={profile.id} name={profile.name} />}
+        {listed && profile.completed_at && profile.id && <MarketingKitButton coachId={profile.id} />}
         <p className="text-xs text-muted">{t('coachSpace.directory.privacy')}</p>
         <FormError message={save.error ? errorMessage(save.error) : null} />
         {save.isSuccess && !save.isPending && <ActionFeedback message={t('coachSpace.profile.settingsSaved')} onDismiss={save.reset} />}

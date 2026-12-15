@@ -569,6 +569,16 @@ class CoachService(TimeStampedModel):
     free_consultation = models.BooleanField(default=False)
     visible = models.BooleanField(default=True)
     position = models.PositiveSmallIntegerField(default=0)
+    # An introductory offer in the coach's words ("Prvi mesec -20%"), optionally until a date.
+    # Informative like the price: the app takes no payment.
+    intro_offer = models.CharField(max_length=60, blank=True, default='', db_default='')
+    intro_offer_until = models.DateField(null=True, blank=True)
+
+    INTRO_MAX_DAYS = 366
+
+    def intro_active(self, today=None) -> bool:
+        today = today or timezone.localdate()
+        return bool(self.intro_offer) and (self.intro_offer_until is None or self.intro_offer_until >= today)
 
     class Meta:
         ordering = ['position', 'created_at']
@@ -578,6 +588,7 @@ class CoachService(TimeStampedModel):
             models.Index(fields=['coach', 'billing_period', 'currency', 'price'], name='coach_service_price_idx'),
         ]
         constraints = [
+            models.CheckConstraint(condition=models.Q(intro_offer_until__isnull=True) | ~models.Q(intro_offer=''), name='coach_service_intro_needs_text'),
             # On request: never an amount. Exact / from: always an amount, above zero and at most
             # MAX_PRICE. `price__isnull=False` is spelled out: a CHECK passes when its expression is
             # NULL (unknown), so `price > 0` alone would let a NULL price through.

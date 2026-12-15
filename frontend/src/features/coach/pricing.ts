@@ -21,9 +21,15 @@ export interface CoachService {
   duration_minutes: number | null
   sessions_count: number | null
   free_consultation: boolean
+  /** An introductory offer in the coach's words, while it runs ('' without one); absent from older servers. */
+  intro_offer?: string
+  /** Last day of the offer (ISO), or null when it has no end. */
+  intro_offer_until?: string | null
   /** Only in the coach's own list. */
   visible?: boolean
   position?: number
+  /** Only in the coach's own list: whether the offer still runs (an expired one stays to renew). */
+  intro_offer_active?: boolean
 }
 
 /** The lowest price among services that compare: same category, billing period and currency. */
@@ -46,6 +52,8 @@ export interface PricingSummary {
   prices?: ComparablePrice[]
   on_request: boolean
   free_consultation: boolean
+  /** Some visible service has an introductory offer running. */
+  intro_offer?: boolean
   services: number
 }
 
