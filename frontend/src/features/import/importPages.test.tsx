@@ -281,4 +281,8 @@ it('a timed multiweek correction enforces the server duration limit and accepts 
   await tap('Sačuvaj program (2 nedelje)')
   const body = server.writes[0].body as unknown as { routines: { exercises: { sets: Record<string, unknown>[] }[] }[] }
   expect(body.routines[0].exercises[0].sets[0]).toMatchObject({ duration_seconds: 86400 })
+  expect(body.routines[1].exercises[0].sets[0]).toMatchObject({ duration_seconds: 40 })
+  const saved = server.writes[0].body as unknown as ProgramBody
+  expect(saved.weeks![1].changes).toEqual([])
+  expect(saved.weeks![1].days[0].routine_id).toBe(saved.routines[1].id)
 })

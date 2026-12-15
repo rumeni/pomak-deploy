@@ -1,5 +1,5 @@
 import type { Exercise, RoutinePayload, RoutineSet } from '../training/api'
-import { MAX_PROGRAM_WEEKS, spreadOverWeek, type ProgramChange, type ProgramDay, type ProgramNote, type ProgramWeek } from '../training/myProgram'
+import { CHANGE_LIMITS, MAX_PROGRAM_WEEKS, spreadOverWeek, type ProgramChange, type ProgramDay, type ProgramNote, type ProgramWeek } from '../training/myProgram'
 import type { Weekday } from '../coach/plansApi'
 import { nameKey } from './memory'
 import type { ReadProgram, ReadWorkout } from './parseTraining'
@@ -99,7 +99,11 @@ function amountsBetween(base: RoutineSet[], target: RoutineSet[]): Amounts | nul
   const reps = delta((s) => s.reps_min), repsMax = delta((s) => s.reps_max)
   const weight = delta((s) => num(s.weight_kg)), seconds = delta((s) => s.duration_seconds), rpe = delta((s) => num(s.rpe))
   if (reps === null || repsMax === null || reps !== repsMax || weight === null || seconds === null || rpe === null) return null
-  return { sets: t.length - b.length, reps, weight, seconds, rpe }
+  const amounts = { sets: t.length - b.length, reps, weight, seconds, rpe }
+  // A valid absolute value can still need a delta larger than the change API permits.
+  // In that case use a separate routine rather than sending an invalid program.
+  if ((Object.keys(CHANGE_LIMITS) as (keyof Amounts)[]).some((key) => Math.abs(amounts[key]) > CHANGE_LIMITS[key])) return null
+  return amounts
 }
 
 const isNothing = (a: Amounts) => !a.sets && !a.reps && !a.weight && !a.seconds && !a.rpe
