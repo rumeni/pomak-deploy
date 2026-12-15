@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { api } from '../../lib/api'
 import type { DirectoryCoach } from './directoryApi'
 import type { CoachService } from './pricing'
+import type { CoachResults } from './resultsApi'
 
 export interface PublicReview {
   rating: number
@@ -18,6 +19,7 @@ export interface PublicCoachPage {
   coach: DirectoryCoach
   services: CoachService[]
   reviews: PublicReview[]
+  results?: CoachResults
 }
 
 /** A listed coach's profile for someone without an account (a shared link). */

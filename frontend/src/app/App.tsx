@@ -80,6 +80,7 @@ import { useOutboxSync } from '../features/workout/sync'
 import { useAuth } from '../lib/auth'
 import { AppLayout } from './AppLayout'
 import { canAccessAccountDeletion } from './verificationGate'
+import { ShareResultPage } from '../features/coach/CoachResults'
 
 export function App() {
   const { me, loading, unreachable, retry } = useAuth()
@@ -117,6 +118,7 @@ export function App() {
         {/* A coach's public profile from a shared link: readable without an account. */}
         <Route path="/treneri/:id" element={<PublicCoachPage />} />
         <Route path="/t/:id" element={<ShortCoachLink />} />
+        <Route path="/t/:id/qr" element={<ShortCoachLink qr />} />
         <Route path="*" element={<Navigate to="/prijava" replace />} />
       </Routes>
     )
@@ -158,6 +160,7 @@ export function App() {
       <Route path="/treneri/omiljeni" element={<FavoritesPage />} />
       <Route path="/treneri/uporedi" element={<ComparePage />} />
       <Route path="/t/:id" element={<ShortCoachLink />} />
+        <Route path="/t/:id/qr" element={<ShortCoachLink qr />} />
       <Route path="/treneri/:id" element={<CoachPublicPage />} />
       <Route path="/trener/programi/sablon/:id" element={<CoachOnly><TemplateEditorPage /></CoachOnly>} />
       <Route path="/trener/programi/sablon/:id/progresija" element={<CoachOnly><TemplateWeekPage screen="progression" /></CoachOnly>} />
@@ -172,6 +175,7 @@ export function App() {
       <Route path="/trener/kalendar/podesavanja" element={<CoachOnly><ScheduleSettingsPage /></CoachOnly>} />
       <Route path="/trener/termin" element={me.profile.is_coach ? <Navigate to="/trener/kalendar" replace /> : <BookSessionPage />} />
       <Route path="/trener/profil" element={me.profile.is_coach ? <CoachProfilePage /> : <Navigate to="/trener" replace />} />
+      <Route path="/trener/rezultat" element={<ShareResultPage />} />
       <Route path="/trener/cenovnik" element={<CoachOnly><CoachServicesPage /></CoachOnly>} />
       <Route path="/trener/cenovnik/nova" element={<CoachOnly><ServiceEditorPage /></CoachOnly>} />
       <Route path="/trener/cenovnik/:id" element={<CoachOnly><ServiceEditorPage /></CoachOnly>} />

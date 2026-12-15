@@ -571,6 +571,16 @@ class CoachService(TimeStampedModel):
     free_consultation = models.BooleanField(default=False)
     visible = models.BooleanField(default=True)
     position = models.PositiveSmallIntegerField(default=0)
+    # An introductory offer in the coach's words ("Prvi mesec -20%"), optionally until a date.
+    # Informative like the price: the app takes no payment.
+    intro_offer = models.CharField(max_length=60, blank=True, default='', db_default='')
+    intro_offer_until = models.DateField(null=True, blank=True)
+
+    INTRO_MAX_DAYS = 366
+
+    def intro_active(self, today=None) -> bool:
+        today = today or timezone.localdate()
+        return bool(self.intro_offer) and (self.intro_offer_until is None or self.intro_offer_until >= today)
 
     class Meta:
         ordering = ['position', 'created_at']
@@ -580,6 +590,7 @@ class CoachService(TimeStampedModel):
             models.Index(fields=['coach', 'billing_period', 'currency', 'price'], name='coach_service_price_idx'),
         ]
         constraints = [
+            models.CheckConstraint(condition=models.Q(intro_offer_until__isnull=True) | ~models.Q(intro_offer=''), name='coach_service_intro_needs_text'),
             # On request: never an amount. Exact / from: always an amount, above zero and at most
             # MAX_PRICE. `price__isnull=False` is spelled out: a CHECK passes when its expression is
             # NULL (unknown), so `price > 0` alone would let a NULL price through.
@@ -714,3 +725,48 @@ class CoachStatSeen(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(fields=['coach', 'day', 'kind', 'viewer'], name='coach_stat_seen_once')]
         indexes = [models.Index(fields=['day'], name='coach_stat_seen_day_idx')]
+
+
+class Transformation(TimeStampedModel):
+    """A client's result shown on his coach's profile, only with the client's consent.
+
+    The numbers are the client's own measurements, taken by the server (never typed by anyone):
+    the last one on or before the collaboration started, and the latest. The client chooses the
+    measurement, whether his first name shows and, optionally, a before and an after picture of
+    his own; he can withdraw it at any time (the row is deleted). The coach only chooses which
+    consents he features. Pictures are shown only to signed-in users.
+    """
+
+    KINDS = ['weight', 'waist']
+    MAX_FEATURED = 6
+    MIN_DAYS = 14
+
+    client = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='shared_transformations')
+    coach = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='transformations')
+    kind = models.CharField(max_length=10)
+    start_value = models.DecimalField(max_digits=6, decimal_places=2)
+    end_value = models.DecimalField(max_digits=6, decimal_places=2)
+    start_date = models.DateField()
+    end_date = models.DateField()
+    show_name = models.BooleanField(default=False)
+    before_photo = models.ForeignKey('progress.ProgressPhoto', null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    after_photo = models.ForeignKey('progress.ProgressPhoto', null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    featured = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ['-updated_at']
+        constraints = [
+            models.UniqueConstraint(fields=['client', 'coach'], name='transformation_once_per_coach'),
+            models.CheckConstraint(condition=models.Q(kind__in=['weight', 'waist']), name='transformation_kind_valid'),
+            models.CheckConstraint(condition=models.Q(end_date__gt=models.F('start_date')), name='transformation_dates_valid'),
+            models.CheckConstraint(condition=~models.Q(client=models.F('coach')), name='transformation_not_self'),
+        ]
+        indexes = [models.Index(fields=['coach', 'featured'], name='transformation_coach_idx')]
+
+    @property
+    def weeks(self) -> int:
+        return max(1, round((self.end_date - self.start_date).days / 7))
+
+    @property
+    def has_photos(self) -> bool:
+        return self.before_photo_id is not None and self.after_photo_id is not None

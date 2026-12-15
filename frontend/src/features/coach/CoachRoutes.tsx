@@ -75,9 +75,9 @@ export function RememberInviteLink() {
 }
 
 /** A shared short link (/t/<id>): in the app (and locally, without the web server) it is the profile. */
-export function ShortCoachLink() {
+export function ShortCoachLink({ qr = false }: { qr?: boolean }) {
   const { id } = useParams()
-  return <Navigate to={isCoachId(id) ? `/treneri/${id}` : '/treneri'} replace />
+  return <Navigate to={isCoachId(id) ? `/treneri/${id}?src=${qr ? 'qr' : 'link'}` : '/treneri'} replace />
 }
 
 /** Signed in but not ready yet (email, onboarding): a shared profile opened now waits until then. */

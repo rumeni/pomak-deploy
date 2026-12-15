@@ -25,6 +25,7 @@ import { DirectoryFilterSheet } from './DirectoryFilterSheet'
 import { FavoriteButton } from './FavoriteButton'
 import { activeCount, advancedQuery, NO_ADVANCED, type AdvancedFilters } from './filterModel'
 import { PriceList, PriceTag } from './PriceList'
+import { ResultsSection } from './CoachResults'
 import { priceText, startingLabel } from './pricing'
 import { bboxParam, ratingLabel, referencePoint } from './discovery'
 import { currentPoint, SERBIA, type LocationFix } from './geo'
@@ -431,6 +432,8 @@ function CoachPublicProfile({ id }: { id: string | undefined }) {
             <p className="mt-3 text-xs text-muted">{t('coachSpace.directory.addressLater')}</p>
             {coach.pricing && <button type="button" onClick={() => setTab('prices')} className="mt-3 w-full rounded-xl border border-line p-3 text-left"><PriceTag pricing={coach.pricing} /></button>}
           </Card>
+          {/* Results clients shared: what convinces most, so on the first tab. */}
+          <div className="mt-3"><ResultsSection results={page.data.results} signedIn /></div>
         </div>
         <div hidden={tab !== 'prices'}>
           {services.length > 0 ? <PriceList services={services} selectedId={selectedService?.id} onSelect={!waiting && !blocked ? setSelectedServiceId : undefined} /> : (
