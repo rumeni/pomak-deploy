@@ -249,3 +249,40 @@ counted again, because the link already was.
 - The coach also sees an expired one (`intro_offer_active: false`), to renew it.
 - The fields have no defaults in the API, so an older app that edits a service without them
   keeps the offer.
+
+## Client results on a coach's profile (`Transformation`)
+
+A client's result shows on his coach's profile only with the client's consent:
+- **Who may share.** Only after a confirmed collaboration of at least 14 days (the same rule
+  as reviews), from Coach tab › Deljenje.
+- **What the client chooses:**
+  - weight or waist;
+  - whether his first name shows (otherwise "Klijent");
+  - optionally a before and an after picture of his own.
+- **Withdrawing.** Possible at any time, also after the collaboration ended. It deletes the row,
+  and the result and pictures leave the profile at once.
+
+**The numbers are not typed by anyone.**
+- The server takes the client's last measurement on or before the collaboration started (or the
+  first after), and the latest, at least 14 days apart.
+- The coach only chooses which results his profile features, at most 6.
+
+**Who sees what:**
+| Viewer | Shown |
+|---|---|
+| Without an account (public link) | the change, how long, the first name if allowed. No pictures. |
+| Signed in | the same plus before and after pictures, if the client shared both |
+| With at least 5 shared weight results | also the average change and length |
+
+**Pictures.**
+- `GET /api/coach/transformations/<id>/photo/<before|after>/` serves a picture only while the
+  result is featured on a listed coach's profile, or to the client and the coach themselves.
+- Deleting a progress picture takes the pictures off the result.
+
+**API:**
+- `GET`, `PUT` and `DELETE /api/coach/transformation/?coach=<id>`: the client's consent.
+- `GET /api/coach/transformations/` and `PATCH /api/coach/transformations/<id>/ {featured}`:
+  the coach's side.
+- Profiles carry `results: {items, summary}`.
+
+Both the client's and the coach's export include the results.
