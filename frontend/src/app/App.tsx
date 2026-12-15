@@ -81,6 +81,7 @@ import { useAuth } from '../lib/auth'
 import { AppLayout } from './AppLayout'
 import { canAccessAccountDeletion } from './verificationGate'
 import { ShareResultPage } from '../features/coach/CoachResults'
+import { BodyViewPage } from '../features/progress/BodyViewPage'
 
 export function App() {
   const { me, loading, unreachable, retry } = useAuth()
@@ -210,6 +211,7 @@ export function App() {
       <Route path="/napredak/vezbe" element={<ExercisesPage />} />
       <Route path="/napredak/ciljevi" element={<GoalsPage />} />
       <Route path="/napredak/merenja" element={<MeasurementsPage />} />
+      <Route path="/napredak/telo" element={<BodyViewPage />} />
       <Route path="/napredak/ciljevi/novi" element={<GoalFormPage />} />
       <Route path="/ishrana/cilj/novi" element={<TargetSetupPage />} />
       <Route path="/ishrana/recepti/:id" element={<RecipePage />} />
