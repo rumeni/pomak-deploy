@@ -220,7 +220,8 @@ function useTodayTraining() {
   const byWeek = coachPlan && coachWeeks > 1
   const planned = plannedId && !plannedDone
     ? fromProgram?.routine
-      ?? (prescribed && byWeek ? withPlanNotes(routineInWeek(prescribed, [{ days: [], changes: (planToday?.changes ?? []).map((c) => ({ ...c, scope: 'once' })) }], 1), planToday?.routine) : prescribed)
+      ?? (prescribed && byWeek ? withPlanNotes(routineInWeek(prescribed, [{ days: [], changes: (planToday?.changes ?? []).map((c) => ({ ...c, scope: 'once' })) }], 1), planToday?.routine)
+        : prescribed && coachPlan ? withPlanNotes(prescribed, planToday?.routine) : prescribed)
       ?? null
     : null
   const next = planned ?? (routines ? nextRoutine(routines, recent) : null)

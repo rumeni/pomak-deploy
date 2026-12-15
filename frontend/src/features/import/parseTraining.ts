@@ -416,7 +416,10 @@ export function readProgram(blocks: Block[]): ReadProgram {
   })
   // Weeks only described ("povećanje kilaže za 2,5 kg"): the starting week is read; the words are shown.
   const lines = blocks.flatMap((b) => (b.kind === 'text' ? linesOf(b.text) : b.rows.flatMap((r) => r.flatMap((c) => linesOf(c)))))
-  const described = workouts.some((w) => w.week !== null) ? [] : lines.filter((l) => weekHeading(l))
+  // Workouts of one week at most (or none named) and no repeated week: the other weeks are only words.
+  const written = new Set(workouts.map((w) => w.week).filter((w) => w !== null))
+  const oneWeek = written.size <= 1 && ![...reader.weeks.values()].some((w) => w.repeats !== null)
+  const described = !oneWeek ? [] : lines.filter((l) => { const h = weekHeading(l); return h && (!written.has(h.number) || h.rest) })
   return { workouts, weeks: [...reader.weeks.values()].sort((a, b) => a.number - b.number), rules: described }
 }
 

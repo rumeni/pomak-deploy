@@ -195,6 +195,12 @@ describe('a program written out week by week', () => {
     expect(read.rules).toEqual(['NEDELJA 1- Adaptacija', 'NEDELJA 2- Povećanje kilaže na svim vežbama'])
   })
 
+  it('workouts under "Week 1" and later weeks only in words: the words are shown', () => {
+    const read = readProgram(text(['Week 1', 'Day A', 'Squat 3x5 100kg', 'Week 2 - add 2.5 kg to all exercises', 'Week 3 - add 2 reps']))
+    expect(isMultiWeek(read)).toBe(false)
+    expect(read.rules).toEqual(['Week 2 - add 2.5 kg to all exercises', 'Week 3 - add 2 reps'])
+  })
+
   it('weeks in Cyrillic, in English and in a table with a column of weeks', () => {
     const cyrillic = readProgram(text(['НЕДЕЉА 1', 'Тренинг 1', 'Бенч 3x10 50кг', 'НЕДЕЉА 2 - деload', 'Тренинг 1', 'Бенч 3x10 35кг']))
     expect(cyrillic.workouts.map((w) => [w.week, w.name, w.exercises[0].weight])).toEqual([[1, 'Trening 1', 50], [2, 'Trening 1', 35]])
