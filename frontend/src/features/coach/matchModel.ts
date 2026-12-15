@@ -9,6 +9,9 @@ export type MatchMode = 'in_person' | 'online' | ''
 /** Budget per session for training in person, per month for online coaching (RSD). */
 export const BUDGETS: Record<'in_person' | 'online', number[]> = { in_person: [1500, 2500, 4000], online: [5000, 10000, 20000] }
 
+/** The training a budget is about: the price must be of one of these, not of any service. */
+const BUDGET_SERVICES: Record<'in_person' | 'online', string> = { in_person: 'individual,group', online: 'online_coaching' }
+
 export interface MatchAnswers {
   goal: Specialty | ''
   mode: MatchMode
@@ -30,7 +33,10 @@ export function matchFilters(answers: MatchAnswers): { filters: Pick<DirectoryFi
     advanced: {
       ...NO_ADVANCED,
       accepting: '1',
-      ...(priced ? { price_unit: unit, currency: 'RSD', price_max: String(answers.budget) } : {}),
+      ...(priced ? {
+        price_unit: unit, currency: 'RSD', price_max: String(answers.budget),
+        service: BUDGET_SERVICES[answers.mode as 'in_person' | 'online'],
+      } : {}),
     },
   }
 }

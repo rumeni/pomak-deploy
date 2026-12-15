@@ -15,17 +15,19 @@ describe('answers become the existing filters', () => {
     const { filters, advanced } = matchFilters({ goal: 'weight_loss', mode: 'in_person', budget: 2500 })
     expect(filters).toEqual({ mode: 'in_person', specialty: 'weight_loss', sort: 'distance' })
     expect([advanced.accepting, advanced.price_unit, advanced.currency, advanced.price_max]).toEqual(['1', 'per_session', 'RSD', '2500'])
+    // The budget is about training sessions, not any service the coach offers.
+    expect(advanced.service).toBe('individual,group')
   })
 
   it('online: a monthly price; never mixing units', () => {
     const { filters, advanced } = matchFilters({ goal: '', mode: 'online', budget: 10000 })
     expect(filters.sort).toBe('recommended')
-    expect([advanced.price_unit, advanced.price_max]).toEqual(['monthly', '10000'])
+    expect([advanced.price_unit, advanced.price_max, advanced.service]).toEqual(['monthly', '10000', 'online_coaching'])
   })
 
   it('"either" has no common unit, so no price limit', () => {
     const { advanced } = matchFilters({ goal: 'strength', mode: '', budget: 2500 })
-    expect([advanced.price_unit, advanced.price_max, advanced.accepting]).toEqual(['', '', '1'])
+    expect([advanced.price_unit, advanced.price_max, advanced.accepting, advanced.service]).toEqual(['', '', '1', ''])
     expect(matchFilters(NO_ANSWERS).filters).toEqual({ mode: '', specialty: '', sort: 'recommended' })
   })
 })
