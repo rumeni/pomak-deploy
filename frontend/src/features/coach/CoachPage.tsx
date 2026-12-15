@@ -22,6 +22,8 @@ import { useMyRequests } from './directoryApi'
 import { CoachPreviewList } from './FindCoach'
 import { QrScanner } from './QrScanner'
 import { SharingOptions } from './SharingOptions'
+import { SharedLine } from './Connected'
+import { useCoachPlan } from '../diary/coachPlan'
 
 function dateLabel(value: string) {
   return new Date(value).toLocaleDateString(getFormatLocale(), { day: 'numeric', month: 'short', year: 'numeric' })
@@ -40,6 +42,7 @@ export function CoachPage() {
         {dashboard.isError && !dashboard.data && (
           <Card><FormError message={t('errors.loadFailed')} /><Button variant="secondary" onClick={() => void dashboard.refetch()}>{t('common.retry')}</Button></Card>
         )}
+        {data && !data.connection && <EndedByCoach rows={data.archived ?? []} />}
         {data && (data.connection
           ? <Collaboration connection={data.connection} coach={data.coach ?? null} notes={data.shared_notes ?? []} assignments={data.assignments}
               archived={data.archived ?? []} unread={data.unread_messages ?? 0} />
@@ -267,6 +270,11 @@ function Collaboration({ connection, coach, notes, assignments, archived, unread
 
       {tab === 'overview' && (
         <>
+          <Card>
+            <SharedLine connection={connection} who="coach" />
+            <button type="button" onClick={() => open('sharing')} className="mt-1 min-h-11 text-sm font-semibold text-brand-dark">{t('coach.shared.change')} ›</button>
+          </Card>
+          <CoachNutritionPlanLink />
           <MyPlanCard />
           <MyBookingsCard />
           <ServiceAgreements key={connection.id} connectionId={connection.id} />
@@ -290,6 +298,36 @@ function Collaboration({ connection, coach, notes, assignments, archived, unread
         </>
       )}
     </>
+  )
+}
+
+/** The nutrition plan the coach sent, one tap away. */
+function CoachNutritionPlanLink() {
+  const { t } = useTranslation()
+  const { data } = useCoachPlan()
+  if (!data?.plan) return null
+  return (
+    <Link to="/ishrana/plan" className="app-card flex min-h-14 items-center gap-3 !p-4 active:bg-brand-soft">
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">{t('coach.nutritionPlanFromCoach')}</span>
+        <span className="block text-sm text-muted">{t('coach.nutritionPlanHint')}</span>
+      </span>
+      <span aria-hidden className="text-xl text-accent">›</span>
+    </Link>
+  )
+}
+
+/** The coach ended the collaboration lately: say so, instead of the coach silently missing. */
+function EndedByCoach({ rows }: { rows: Connection[] }) {
+  const { t } = useTranslation()
+  const [now] = useState(() => Date.now())
+  const last = rows[0]
+  if (!last || last.ended_by !== 'coach' || !last.ended_at) return null
+  if (now - new Date(last.ended_at).getTime() > 30 * 24 * 3600 * 1000) return null
+  return (
+    <p role="status" className="rounded-2xl bg-card p-4 text-sm ring-1 ring-line">
+      {t('coach.endedByCoach', { name: last.coach.name, date: dateLabel(last.ended_at) })}
+    </p>
   )
 }
 

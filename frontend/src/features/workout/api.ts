@@ -11,6 +11,8 @@ import { forgetCachedSession } from './historyCache'
 
 export interface WorkoutSession {
   id: string
+  /** When the coach marked it as looked at (only in the single workout, from newer servers). */
+  coach_reviewed_at?: string | null
   routine_id: string | null
   name: string
   started_at: string

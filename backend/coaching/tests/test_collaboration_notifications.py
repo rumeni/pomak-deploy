@@ -73,6 +73,8 @@ class CollaborationNotificationTests(PushTestCase):
             response = self.client.post(f'/api/coach/clients/{self.ana.pk}/nutrition-target/', {
                 **body, 'valid_from': timezone.localdate().isoformat(), 'kcal': 2300}, format='json')
             self.assertEqual(response.status_code, 201)
+        self.as_user(self.ana)
+        self.assertIsNotNone(self.client.get(f'/api/training/sessions/{workout.pk}/').data['coach_reviewed_at'])
         reviewed, target = self.pushes(self.ana)
         self.assertEqual((reviewed['body'], reviewed['url']), ('Tvoj trening Upper je pregledan.', f'/trening/istorija/{workout.pk}'))
         self.assertEqual(target['body'], 'Novi dnevni cilj: 2300 kcal.')

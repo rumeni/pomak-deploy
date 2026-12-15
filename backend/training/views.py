@@ -176,6 +176,17 @@ class WorkoutSessionViewSet(
         session = self.get_queryset().get(pk=session.pk)
         return Response(self.get_serializer(session).data)
 
+    def retrieve(self, request, *args, **kwargs):
+        """One workout, with when the coach marked it as looked at (the client sees the coach saw it)."""
+        from coaching.models import CoachTask
+
+        response = super().retrieve(request, *args, **kwargs)
+        response.data['coach_reviewed_at'] = CoachTask.objects.filter(
+            connection__client=request.user, kind=CoachTask.Kind.WORKOUT_REVIEW, key=str(kwargs['pk']),
+            status=CoachTask.Status.DONE, auto_resolved=False,
+        ).order_by('-resolved_at').values_list('resolved_at', flat=True).first()
+        return response
+
     def get_queryset(self):
         return WorkoutSession.objects.filter(owner=self.request.user).prefetch_related(
             Prefetch('exercises', queryset=SessionExercise.objects.select_related('exercise').prefetch_related('sets')),

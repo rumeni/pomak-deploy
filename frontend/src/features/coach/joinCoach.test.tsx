@@ -14,6 +14,7 @@ vi.mock('./directoryApi', () => ({ useMyRequests: () => ({ data: [] }) }))
 vi.mock('./FindCoach', () => ({ CoachPreviewList: () => null }))
 vi.mock('../schedule/MyBookingsCard', () => ({ MyBookingsCard: () => null }))
 vi.mock('./MyPlanCard', () => ({ MyPlanCard: () => null }))
+vi.mock('../diary/coachPlan', () => ({ useCoachPlan: () => ({ data: undefined }) }))
 vi.mock('./CoachMessages', () => ({ CoachMessages: () => null }))
 // The camera itself is tested in qrScanner.test.tsx: here it "reads" a code when asked.
 vi.mock('./QrScanner', () => ({

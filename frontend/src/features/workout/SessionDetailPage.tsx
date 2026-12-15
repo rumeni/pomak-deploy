@@ -164,6 +164,11 @@ export function SessionDetailPage() {
           </p>
         )}
 
+        {remote.data?.coach_reviewed_at && (
+          <p className="rounded-xl bg-emerald-500/10 px-3 py-2 text-sm font-semibold text-emerald-700">
+            ✓ {t('history.coachReviewed', { date: new Date(remote.data.coach_reviewed_at).toLocaleDateString(getFormatLocale(), { day: 'numeric', month: 'short' }) })}
+          </p>
+        )}
         {session.status === 'sent' && me && !me.profile.is_coach && <WorkoutCoachComments workoutId={session.id} selfId={me.id} />}
 
         <FormError message={restoreError ?? discardError ?? (remove.isError ? errorMessage(remove.error) : null)} />

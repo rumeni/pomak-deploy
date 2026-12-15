@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { SharedLine } from './Connected'
 
 import { Button, Card, FormError, selectClass } from '../../components/ui'
 import { errorMessage } from '../../lib/api'
@@ -111,6 +112,7 @@ export function ClientDetail({ clientId }: { clientId: string }) {
           </p>
         </div>
       </div>
+      <SharedLine connection={connection} who="client" />
       <div className="flex flex-wrap gap-2">
         <Link to={`/trener/poruke/${connection.id}`} className="app-button app-button-primary inline-flex min-h-10 items-center justify-center bg-brand px-4 text-sm text-white">{t('coachSpace.client.message')}</Link>
         <StatusButton clientId={clientId} paused={connection.status === 'paused'} />
