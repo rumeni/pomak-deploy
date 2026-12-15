@@ -2,6 +2,8 @@ export interface Profile {
   display_name: string
   language: 'sr-latn' | 'en'
   is_coach: boolean
+  /** May edit the shared foods and exercises in Pomak Studio. Older servers omit it. */
+  is_content_editor?: boolean
   tracks_training: boolean
   tracks_nutrition: boolean
   onboarding_completed_at: string | null

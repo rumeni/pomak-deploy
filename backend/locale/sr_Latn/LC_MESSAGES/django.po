@@ -1294,6 +1294,32 @@ msgstr "Od ove nedelje nadalje"
 msgid "Again every week"
 msgstr "Svake nedelje iznova"
 
+msgid "Only content editors can open Pomak Studio."
+msgstr "Pomak Studio mogu da otvore samo urednici sadržaja."
+
+msgid "Choose a part of that muscle group."
+msgstr "Izaberi deo te mišićne grupe."
+
+#, python-format
+msgid "At most %(count)d categories."
+msgstr "Najviše %(count)d kategorija."
+
+msgid "This exercise is already used in workouts, so how it is measured cannot change. Add a new exercise instead."
+msgstr "Ova vežba se već koristi u treninzima, pa način merenja ne može da se menja. Umesto toga dodaj novu vežbu."
+
+msgid "Invalid number."
+msgstr "Neispravan broj."
+
+msgid "Invalid status."
+msgstr "Neispravan status."
+
+msgid "Someone else changed this item in the meantime. Reload it and edit again."
+msgstr "Neko drugi je u međuvremenu izmenio ovu stavku. Učitaj je ponovo, pa izmeni."
+
+#, python-format
+msgid "This exercise is part of suggested workouts (%(names)s), which would disappear without it."
+msgstr "Ova vežba je deo predloženih treninga (%(names)s), koji bi bez nje nestali."
+
 msgid "The program cannot end before its last week."
 msgstr "Program ne može da se završi pre svoje poslednje nedelje."
 

@@ -70,6 +70,11 @@ class Exercise(TimeStampedModel):
     instructions = models.TextField(blank=True)
     # Uputstvo na engleskom (zajednička biblioteka); prikazuje se po jeziku aplikacije kao i naziv.
     instructions_en = models.TextField(blank=True)
+    # Where the exercise is listed in the library besides its muscle group:
+    # [{"muscle": "chest", "focus": "upper_chest", "joint": "compound"}, ...]. Shared exercises only.
+    categories = models.JSONField(default=list, db_default=[], blank=True)
+    # Prepared in Pomak Studio and not published yet: only content editors see it.
+    is_draft = models.BooleanField(default=False, db_default=False)
     # Vežba se nikad ne briše: stari rezultati moraju da ostanu čitljivi.
     archived_at = models.DateTimeField(null=True, blank=True)
     # Klijentova kopija trenerove privatne vežbe, napravljena pri dodeli treninga. Pripada klijentu
@@ -103,7 +108,12 @@ class Exercise(TimeStampedModel):
 
     @classmethod
     def visible_to(cls, user):
-        return cls.objects.filter(Q(owner__isnull=True) | Q(owner=user))
+        return cls.objects.filter(Q(owner__isnull=True, is_draft=False) | Q(owner=user))
+
+    @classmethod
+    def published(cls):
+        """The shared library as everyone can use it now."""
+        return cls.objects.filter(owner__isnull=True, is_draft=False, archived_at__isnull=True)
 
 
 class Routine(TimeStampedModel):

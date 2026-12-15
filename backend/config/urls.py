@@ -25,4 +25,5 @@ urlpatterns = [
     path('api/nutrition/', include('nutrition.urls')),
     path('api/push/', include('notifications.urls')),
     path('api/schedule/', include('scheduling.urls')),
+    path('api/studio/', include('studio.urls')),
 ]

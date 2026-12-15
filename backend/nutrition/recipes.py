@@ -11,6 +11,7 @@ tadašnje vrednosti i kasnija izmena recepta ga ne menja (AC-04).
 
 from decimal import Decimal
 
+from django.db import transaction
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
@@ -60,8 +61,12 @@ def recompute(recipe: Food) -> None:
     )
 
 
-def recompute_recipes_using(food: Food) -> None:
-    """Izmena lične namirnice menja recepte u kojima je (ali ne i već upisane obroke)."""
+def recompute_recipes_using(food: Food, *, skip_invalid: bool = False) -> None:
+    """Izmena namirnice menja recepte u kojima je (ali ne i već upisane obroke).
+
+    `skip_invalid`: a correction of a shared food must not be refused because somebody's recipe
+    has an implausible cooked mass; that recipe keeps its previous values.
+    """
     # Serialize overlapping ingredient edits by locking each affected recipe
     # before reading its ingredients; the second writer then sees committed
     # values from both changes instead of overwriting with a stale snapshot.
@@ -70,4 +75,9 @@ def recompute_recipes_using(food: Food) -> None:
     ).order_by('pk').values_list('pk', flat=True).distinct())
     for pk in ids:
         recipe = Food.objects.select_for_update().get(pk=pk)
-        recompute(recipe)
+        try:
+            with transaction.atomic():
+                recompute(recipe)
+        except serializers.ValidationError:
+            if not skip_invalid:
+                raise

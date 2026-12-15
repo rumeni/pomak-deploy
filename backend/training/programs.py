@@ -320,3 +320,16 @@ SUGGESTED_WORKOUTS = [
     }
     for workout in STANDALONE_SOURCE
 ]
+
+
+def program_names_using(slug) -> list[dict]:
+    """Suggested programs and workouts with this exercise, as {'sr': ..., 'en': ...}; a program whose
+    exercise is missing from the library is not offered at all (see ProgramsView)."""
+    if not slug:
+        return []
+    names = [p['name'] for p in PROGRAMS if any(item['slug'] == slug for r in p['routines'] for item in r['exercises'])]
+    # A standalone workout is one routine under a generic program name.
+    names += [
+        r['name'] for w in SUGGESTED_WORKOUTS for r in w['routines'] if any(item['slug'] == slug for item in r['exercises'])
+    ]
+    return [name for index, name in enumerate(names) if name not in names[:index]]

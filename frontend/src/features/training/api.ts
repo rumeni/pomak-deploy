@@ -36,7 +36,7 @@ export interface Exercise {
   /** Done one side at a time: reps (or time) entered per side, shown "10 + 10". Missing before T6. */
   unilateral?: boolean
   muscle: Muscle
-  kal_categories?: { muscle: Muscle; focus: string; source_joint: string; joint: string }[]
+  kal_categories?: { muscle: Muscle; focus: string; joint: string }[]
   instructions: string
   is_custom: boolean
   /** The client's copy of a coach's private exercise: that coach's name. Empty or missing otherwise. */

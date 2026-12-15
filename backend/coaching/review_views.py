@@ -5,7 +5,6 @@ its own consent, the nutrition target only when the client let the coach guide n
 """
 
 from django.db import IntegrityError, transaction
-from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers, status
@@ -256,7 +255,7 @@ class CoachMealPlanSerializer(BoundSerializer):
             raise serializers.ValidationError(_('At most %(count)d foods in the meal plan.') % {'count': MealPlanItem.MAX_ITEMS})
         ids = {item['food_id'] for item in items}
         # Only shared foods: the client cannot see the coach's own foods or recipes.
-        foods = {f.pk: f for f in Food.objects.filter(pk__in=ids, owner__isnull=True, archived_at__isnull=True)}
+        foods = {f.pk: f for f in Food.published().filter(pk__in=ids)}
         if len(foods) != len(ids):
             raise serializers.ValidationError(_('Choose foods from the shared food database.'))
         for item in items:
@@ -360,7 +359,7 @@ class ClientInstructionsView(APIView):
         data = serializer.validated_data
         connection = active_connection_for(request, client_id, lock=True, expected=data['connection_id'])
         # A library exercise, or the client's own; never another person's.
-        exercise = Exercise.objects.filter(Q(owner__isnull=True) | Q(owner_id=connection.client_id), pk=data['exercise_id']).first()
+        exercise = Exercise.visible_to(connection.client).filter(pk=data['exercise_id']).first()
         if exercise is None:
             raise ValidationError({'exercise_id': _('That exercise is not available to this client.')})
         if data['text']:
