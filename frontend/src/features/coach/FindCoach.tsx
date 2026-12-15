@@ -26,6 +26,7 @@ import { FavoriteButton } from './FavoriteButton'
 import { activeCount, advancedQuery, NO_ADVANCED, type AdvancedFilters } from './filterModel'
 import { PriceList, PriceTag } from './PriceList'
 import { ResultsSection } from './CoachResults'
+import { CoachProjection } from './CoachProjection'
 import { priceText, startingLabel } from './pricing'
 import { bboxParam, ratingLabel, referencePoint } from './discovery'
 import { currentPoint, SERBIA, type LocationFix } from './geo'
@@ -434,6 +435,8 @@ function CoachPublicProfile({ id }: { id: string | undefined }) {
           </Card>
           {/* Results clients shared: what convinces most, so on the first tab. */}
           <div className="mt-3"><ResultsSection results={page.data.results} signedIn /></div>
+          {/* "How would it look for me": the viewer's own outline at this coach's real pace. */}
+          <div className="mt-3"><CoachProjection coachName={coach.name} results={page.data.results} /></div>
         </div>
         <div hidden={tab !== 'prices'}>
           {services.length > 0 ? <PriceList services={services} selectedId={selectedService?.id} onSelect={!waiting && !blocked ? setSelectedServiceId : undefined} /> : (

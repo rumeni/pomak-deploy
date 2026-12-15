@@ -1110,6 +1110,16 @@ export const en = {
       feature: 'On profile',
       withPhotos: 'with pictures',
     },
+    projection: {
+      title: 'How it could look for you',
+      intro: 'See an approximate picture of your body after working with {{name}}, based on the real results of their clients.',
+      show: 'Show',
+      missing: 'This needs your sex, height and at least one weight measurement.',
+      complete: 'Add your details',
+      notEnough: '{{name}} does not have enough shared client results yet (at least 5 are needed), so no projection can be shown.',
+      basis: 'Based on {{count}} clients of this coach who shared a result: on average {{change}} in {{weeks}} weeks.',
+      disclaimer: 'An approximate picture, not a promise. Results depend on how closely you follow the plan, and every body changes differently.',
+    },
     favorites: {
       title: 'Favorite coaches',
       add: 'Save to favorites: {{name}}',

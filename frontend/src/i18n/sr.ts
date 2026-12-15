@@ -1143,6 +1143,16 @@ export const sr = {
       feature: 'Na profilu',
       withPhotos: 'sa slikama',
     },
+    projection: {
+      title: 'Kako bi to izgledalo kod tebe',
+      intro: 'Pogledaj približan prikaz svog tela posle rada sa ovim trenerom ({{name}}), prema stvarnim rezultatima klijenata koji su ih podelili.',
+      show: 'Prikaži',
+      missing: 'Za prikaz su potrebni tvoj pol, visina i bar jedno merenje težine.',
+      complete: 'Dopuni podatke',
+      notEnough: '{{name}} još nema dovoljno podeljenih rezultata klijenata (potrebno je bar 5), pa prikaz kuda bi išao nije moguć.',
+      basis: 'Na osnovu {{count}} klijenata ovog trenera koji su podelili rezultat: u proseku {{change}} za {{weeks}} nedelja.',
+      disclaimer: 'Približan prikaz, ne obećanje. Rezultat zavisi od toga koliko se pridržavaš plana, a telo se kod svakoga menja drugačije.',
+    },
     favorites: {
       title: 'Omiljeni treneri',
       add: 'Sačuvaj u omiljene: {{name}}',
