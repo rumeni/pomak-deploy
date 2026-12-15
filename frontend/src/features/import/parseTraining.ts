@@ -80,7 +80,7 @@ const DETAILS: [keyof Pick<ReadExercise, 'weight' | 'rpe' | 'rest'> | 'rir' | 'm
   // Kept as written: a tempo has no number of its own in a plan, and a range of reps in reserve is no single RPE.
   ['note', /\btemp\w*\s*[:=]?\s*[\dx](?:\s*[-–/:]\s*[\dx]){2,3}\b/i],
   ['note', /\b(?:rir\s*[:=]?\s*\d{1,2}\s*[-–]\s*\d{1,2}|\d{1,2}\s*[-–]\s*\d{1,2}\s*(?:rir|u rezervi|ponavljanj\w* u rezervi|reps? in reserve))\b/i],
-  ['note', new RegExp(`\\\\bRPE\\\\s*[:=]?\\\\s*${N}\\\\s*[-–—]\\\\s*${N}\\\\b`, 'i')],
+  ['note', new RegExp(`\\bRPE\\s*[:=]?\\s*${N}\\s*[-–—]\\s*${N}\\b`, 'i')],
   ['rpe', new RegExp(`rpe\\s*[:=]?\\s*(${N})|@\\s*(${N})(?![.,]?\\d|\\s*(?:kg|%))`, 'i')],
   ['rir', /rir\s*[:=]?\s*(\d)|(\d)\s*rir/i],
   ['minutes', /(?:pauz\w*|odmor\w*|rest)\s*[:=]?\s*(\d{1,2})\s*(?:min\w*|')/i],
