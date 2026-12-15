@@ -23,5 +23,10 @@ describe('Vercel same-origin API rewrite', () => {
     expect(share).toBeGreaterThan(0)
     expect(share).toBeLessThan(rewrites.length - 1)
     expect(rewrites[share].destination).toBe('https://pomak-api.vercel.app/api/public/coaches/:id/share/')
+    // A printed poster's code counts its visits as QR; it must match before the plain link.
+    const qr = rewrites.findIndex((r) => r.source === '/t/:id/qr')
+    expect(qr).toBeGreaterThan(0)
+    expect(qr).toBeLessThan(share)
+    expect(rewrites[qr].destination).toBe('https://pomak-api.vercel.app/api/public/coaches/:id/share/?src=qr')
   })
 })

@@ -135,6 +135,13 @@ describe('the public price list', () => {
     expect(text).toContain('coachSpace.pricing.informative')
   })
 
+  it('shows an introductory offer with its last day', async () => {
+    await render(<PriceList services={[service({ id: 'a', name: 'Personalni', intro_offer: 'Prvi mesec −20%', intro_offer_until: '2027-01-31' })]} />)
+    const text = host.textContent ?? ''
+    expect(text).toContain('Prvi mesec −20%')
+    expect(text).toContain('coachSpace.pricing.introOfferUntilShort')
+  })
+
   it('without services shows nothing at all', async () => {
     await render(<PriceList services={[]} />)
     expect(host.textContent).toBe('')

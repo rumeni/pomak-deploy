@@ -169,7 +169,8 @@ jobs:
         run: |
           cd android
           chmod +x ./gradlew
-          args=(assembleDebug --no-daemon)
+          # Maven Central through its Google mirror (see the init script).
+          args=(assembleDebug --no-daemon --init-script "$GITHUB_WORKSPACE/.github/gradle/maven-central-mirror.gradle")
           if [ "$GITHUB_REF" = 'refs/heads/main' ]; then
             args+=(--no-build-cache)
           else

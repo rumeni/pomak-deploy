@@ -6,6 +6,10 @@
       "destination": "https://pomak-api.vercel.app/api/$1"
     },
     {
+      "source": "/t/:id/qr",
+      "destination": "https://pomak-api.vercel.app/api/public/coaches/:id/share/?src=qr"
+    },
+    {
       "source": "/t/:id",
       "destination": "https://pomak-api.vercel.app/api/public/coaches/:id/share/"
     },

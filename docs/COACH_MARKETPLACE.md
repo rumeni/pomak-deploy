@@ -214,3 +214,75 @@ counted again, because the link already was.
 - `totals` and `previous`;
 - `sources` (views per source);
 - `views_by_day`.
+
+## Advertising material and introductory offers
+
+**Story and poster** (`MarketingKit.tsx`, `marketingImage.ts`):
+- In his profile ("Materijal za reklamu"), a listed coach makes two pictures on the phone:
+  - an Instagram story, 1080×1920, dark;
+  - an A4 poster, 1240×1754 at 150 dpi, light.
+- Both show:
+  - his picture (or initials), name, specialties and place;
+  - rating, starting price and a running introductory offer;
+  - a QR code to his public profile.
+- The pictures are drawn on a canvas with the app's font. Nothing is uploaded, and they hold
+  only what the public profile already shows.
+- They are saved or shared with `saveFile`: a download on the web, the share sheet in the
+  Android app.
+
+**QR source.**
+- The story's code opens `/t/<id>`, counted as `link`.
+- The poster's code opens `/t/<id>/qr`, counted as `qr`:
+  - Vercel rewrites it to `/api/public/coaches/<id>/share/?src=qr`;
+  - the share page sends people on with `?src=qr`;
+  - the app also routes `/t/<id>/qr` itself.
+- A code read with a phone was checked to decode to these addresses.
+
+**Introductory offer** (`CoachService.intro_offer`, `intro_offer_until`):
+- The coach's own words, at most 60 characters ("Prvi mesec −20%"), and an optional last day,
+  today up to a year ahead.
+- Informative like every price: the app takes no payment.
+- A CHECK keeps a date only together with an offer.
+- Others see an offer only while it runs:
+  - the price list shows it as a badge;
+  - the card shows "Uvodna ponuda" (`pricing.intro_offer`).
+- The coach also sees an expired one (`intro_offer_active: false`), to renew it.
+- The fields have no defaults in the API, so an older app that edits a service without them
+  keeps the offer.
+
+## Client results on a coach's profile (`Transformation`)
+
+A client's result shows on his coach's profile only with the client's consent:
+- **Who may share.** Only after a confirmed collaboration of at least 14 days (the same rule
+  as reviews), from Coach tab › Deljenje.
+- **What the client chooses:**
+  - weight or waist;
+  - whether his first name shows (otherwise "Klijent");
+  - optionally a before and an after picture of his own.
+- **Withdrawing.** Possible at any time, also after the collaboration ended. It deletes the row,
+  and the result and pictures leave the profile at once.
+
+**The numbers are not typed by anyone.**
+- The server takes the client's last measurement on or before the collaboration started (or the
+  first after), and the latest, at least 14 days apart.
+- The coach only chooses which results his profile features, at most 6.
+
+**Who sees what:**
+| Viewer | Shown |
+|---|---|
+| Without an account (public link) | the change, how long, the first name if allowed. No pictures. |
+| Signed in | the same plus before and after pictures, if the client shared both |
+| With at least 5 shared weight results | also the average change and length |
+
+**Pictures.**
+- `GET /api/coach/transformations/<id>/photo/<before|after>/` serves a picture only while the
+  result is featured on a listed coach's profile, or to the client and the coach themselves.
+- Deleting a progress picture takes the pictures off the result.
+
+**API:**
+- `GET`, `PUT` and `DELETE /api/coach/transformation/?coach=<id>`: the client's consent.
+- `GET /api/coach/transformations/` and `PATCH /api/coach/transformations/<id>/ {featured}`:
+  the coach's side.
+- Profiles carry `results: {items, summary}`.
+
+Both the client's and the coach's export include the results.
