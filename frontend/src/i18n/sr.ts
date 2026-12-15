@@ -857,7 +857,8 @@ export const sr = {
   },
   body: {
     settingTitle: 'Prikaz tela (Kako izgledaš)',
-    settingText: 'Približan crtež tela u Napretku i na profilima trenera. Samo na ovom uređaju.',
+    settingText: 'Približan 3D prikaz tela u Napretku i na profilima trenera. Izbor važi na ovom uređaju.',
+    dragHint: 'Prevuci prstom da okreneš telo.',
     title: 'Kako izgledaš',
     linkOn: 'Kako se menjaš i kuda ideš, po tvojim merenjima',
     linkOff: 'Približan prikaz tela, samo ako želiš',
@@ -2218,6 +2219,7 @@ export const sr = {
     sources: 'Izvori podataka',
     sourceFoods: 'Namirnice: USDA FoodData Central (javno dobro, CC0).',
     sourceExercises: 'Crteži vežbi: Everkinetic (everkinetic.com), bez izmena,',
+    sourceBody: '3D model tela: MakeHuman (makehumancommunity.org), CC0.',
     sourcePhotos: 'Fotografije: Unsplash (Jason Grant, Brett Jordan, Marta Filipczyk, Paweł Bulwan, Salman Sidheek, Andrii Solok, Andrew Valdivia, Katie Smith), Unsplash licenca.',
     logout: 'Odjavi se',
   },

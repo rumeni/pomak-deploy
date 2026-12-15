@@ -7,7 +7,7 @@ import { useAuth } from '../../lib/auth'
 import { formatDecimal, getFormatLocale, toISODate } from '../../lib/format'
 import { useBodyData } from '../progress/bodyData'
 import { projectedBody, simulate } from '../progress/bodyModel'
-import { Silhouette } from '../progress/Silhouette'
+import { BodyFigures } from '../progress/BodyFigures'
 import { setSilhouette, useSilhouetteOn } from '../progress/silhouettePrefs'
 import { normalizeGoal, useTargets } from '../target/api'
 import { targetOn } from '../target/target'
@@ -122,19 +122,10 @@ export function CoachProjection({ coachName, results, services = [] }: { coachNa
           ))}
         </div>
       )}
-      <div className="grid grid-cols-2 gap-3">
-        <figure className="flex flex-col items-center">
-          <Silhouette body={now} className="h-44 w-auto" />
-          <figcaption className="mt-1 text-center text-sm"><span className="block font-semibold">{t('body.now')}</span><span className="block tabular-nums text-muted">{kg(w)}</span></figcaption>
-        </figure>
-        <figure className="flex flex-col items-center">
-          <Silhouette body={projectedBody(now, mid, chosen.weeks, goal, body.experience)} tone="then" compare={now} className="h-44 w-auto" />
-          <figcaption className="mt-1 text-center text-sm">
-            <span className="block font-semibold">{t('body.inWeeks', { count: chosen.weeks })}</span>
-            <span className="block tabular-nums text-muted">{t('body.range', { low: kg(Math.min(low, high)), high: kg(Math.max(low, high)) })}</span>
-          </figcaption>
-        </figure>
-      </div>
+      <BodyFigures height="h-64" figures={[{ body: now, tone: 'now' }, { body: projectedBody(now, mid, chosen.weeks, goal, body.experience), tone: 'then' }]} captions={[
+        <><span className="block font-semibold">{t('body.now')}</span><span className="block tabular-nums text-muted">{kg(w)}</span></>,
+        <><span className="block font-semibold">{t('body.inWeeks', { count: chosen.weeks })}</span><span className="block tabular-nums text-muted">{t('body.range', { low: kg(Math.min(low, high)), high: kg(Math.max(low, high)) })}</span></>,
+      ]} />
       <p className="mt-3 text-sm">
         {t(chosen.service ? 'coachSpace.projection.basisPackage' : 'coachSpace.projection.basis', {
           count: chosen.count, goal: t(`coachSpace.results.goal_${goal}`).toLowerCase(), package: chosen.service ? name(chosen.service) : '',

@@ -94,6 +94,7 @@ export function ProfilePage() {
             </a>
           </p>
           <p className="text-muted">{t('profile.sourcePhotos')}</p>
+          <p className="text-muted">{t('profile.sourceBody')}</p>
         </Card>
 
         <Button variant="secondary" className="mt-2" onClick={() => void onLogout()}>

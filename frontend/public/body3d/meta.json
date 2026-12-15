@@ -1,0 +1,83 @@
+{
+ "male": {
+  "vertices": 13380,
+  "indices": 80268,
+  "height": 17.304000000000002,
+  "minY": -8.1867,
+  "morphs": [
+   {
+    "name": "minmuscle-minweight",
+    "scale": 2.023377178258614e-05
+   },
+   {
+    "name": "minmuscle-averageweight",
+    "scale": 1.2939848017822809e-05
+   },
+   {
+    "name": "minmuscle-maxweight",
+    "scale": 3.445539719840083e-05
+   },
+   {
+    "name": "averagemuscle-minweight",
+    "scale": 7.38547929319132e-06
+   },
+   {
+    "name": "averagemuscle-maxweight",
+    "scale": 7.17184972685934e-06
+   },
+   {
+    "name": "maxmuscle-minweight",
+    "scale": 1.2359996337778863e-05
+   },
+   {
+    "name": "maxmuscle-averageweight",
+    "scale": 1.2207403790398877e-05
+   },
+   {
+    "name": "maxmuscle-maxweight",
+    "scale": 2.0813623462630086e-05
+   }
+  ]
+ },
+ "female": {
+  "vertices": 13380,
+  "indices": 80268,
+  "height": 15.897866666666665,
+  "minY": -8.182899999999998,
+  "morphs": [
+   {
+    "name": "minmuscle-minweight",
+    "scale": 1.9775994140446183e-05
+   },
+   {
+    "name": "minmuscle-averageweight",
+    "scale": 1.022370067445906e-05
+   },
+   {
+    "name": "minmuscle-maxweight",
+    "scale": 2.8565324869533373e-05
+   },
+   {
+    "name": "averagemuscle-minweight",
+    "scale": 8.453627124851224e-06
+   },
+   {
+    "name": "averagemuscle-maxweight",
+    "scale": 6.3783684804834125e-06
+   },
+   {
+    "name": "maxmuscle-minweight",
+    "scale": 9.643848994415113e-06
+   },
+   {
+    "name": "maxmuscle-averageweight",
+    "scale": 8.087405011139256e-06
+   },
+   {
+    "name": "maxmuscle-maxweight",
+    "scale": 1.757866145817438e-05
+   }
+  ]
+ },
+ "source": "MakeHuman (CC0), commit a8bc2d54ff0ac92e78ff71431b1023eda42bf482"
+}
