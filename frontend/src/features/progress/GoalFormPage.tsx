@@ -9,6 +9,10 @@ import { uuid } from '../../lib/uuid'
 import { GOAL_KINDS, useCreateGoal, useMeasurements, type GoalKind, type MeasurementKind } from './api'
 import { goalRange, goalValueInRange } from './goalLimits'
 import { goalAlreadySavedConflict } from './goalRetry'
+import { useAuth } from '../../lib/auth'
+import { atWeight } from './bodyModel'
+import { Silhouette } from './Silhouette'
+import { useSilhouetteOn } from './silhouettePrefs'
 
 /** Novi cilj napretka: telesna mera (polazna vrednost = poslednje merenje) ili broj treninga nedeljno. */
 export function GoalFormPage() {
@@ -108,6 +112,7 @@ function GoalForm({ kind, latest }: { kind: GoalKind; latest?: { value: number; 
         value={target}
         onChange={(e) => setTarget(e.target.value)}
       />
+      {kind === 'weight' && latest && <GoalPreview now={latest.value} goal={parseDecimal(target)} />}
       {!workouts && (
         <Field label={t('progress.targetDate')} name="until" type="date" min={addDays(toISODate(new Date()), 1)} value={until} onChange={(e) => setUntil(e.target.value)} />
       )}
@@ -116,5 +121,24 @@ function GoalForm({ kind, latest }: { kind: GoalKind; latest?: { value: number; 
         {create.isPending ? t('common.saving') : t('progress.saveGoal')}
       </Button>
     </form>
+  )
+}
+
+/** With the body outline turned on: now and at the goal weight, side by side. */
+function GoalPreview({ now, goal }: { now: number; goal: number | null }) {
+  const { t } = useTranslation()
+  const { me } = useAuth()
+  const on = useSilhouetteOn(me?.id)
+  const sex = me?.profile.sex
+  const height = me?.profile.height_cm ? Number(me.profile.height_cm) : null
+  if (!on || !sex || !height || goal === null || !goalValueInRange('weight', goal)) return null
+  const body = { sex, heightCm: height, weightKg: now }
+  return (
+    <div className="flex items-end justify-center gap-6 rounded-2xl bg-surface p-3" aria-hidden>
+      <figure className="flex flex-col items-center text-xs text-muted"><Silhouette body={body} className="h-28 w-auto" /><figcaption>{t('body.now')}</figcaption></figure>
+      <figure className="flex flex-col items-center text-xs text-muted">
+        <Silhouette body={atWeight(body, goal)} tone="then" compare={body} className="h-28 w-auto" /><figcaption>{t('body.goal')}</figcaption>
+      </figure>
+    </div>
   )
 }
