@@ -67,6 +67,16 @@ class MultiWeekTemplateTests(PlanTestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(len(ProgramTemplate.objects.get().week_notes), 3)
 
+    def test_an_app_from_before_weeks_cannot_save_over_notes_either(self):
+        a, body = self.imported()
+        body['program_weeks'] = body['program_weeks'][:1]
+        self.as_user(self.coach)
+        saved = self.client.post(URL, body, format='json').data
+        old = {'name': 'Snaga', 'notes': '', 'weeks': None, 'days': [{'weekday': 0, 'routine_id': a}]}
+        response = self.client.put(f"{URL}{saved['id']}/", old, format='json')
+        self.assertEqual(response.status_code, 400, response.data)
+        self.assertEqual(len(ProgramTemplate.objects.get().week_notes), 1)
+
     def test_another_coachs_workout_id_is_refused(self):
         theirs = Routine.objects.create(owner=self.other_coach, name='Tuđ')
         _a, body = self.imported()

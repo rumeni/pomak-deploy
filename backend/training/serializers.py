@@ -550,8 +550,9 @@ class ProgramWeekSerializer(ScheduleSerializer):
 
 def has_notes_everywhere(initial_weeks) -> bool:
     """Whether the request comes from an app that knows notes and workout-scoped changes: it sends
-    `notes` with every week. An older app would drop them when it saves the program again."""
-    return all(isinstance(week, dict) and 'notes' in week for week in initial_weeks or [])
+    `notes` with every week. An older app would drop them when it saves the program again. No weeks
+    at all (a coach's app that sends only `days`) is an older app too."""
+    return isinstance(initial_weeks, list) and bool(initial_weeks) and all(isinstance(week, dict) and 'notes' in week for week in initial_weeks)
 
 
 def check_program_targets(weeks):
