@@ -9,6 +9,7 @@ import { CoachCardView } from './CoachCardView'
 import { ReviewItem, VerifiedIcon } from './CoachReviews'
 import { ratingLabel } from './discovery'
 import { PriceList } from './PriceList'
+import { ResultsSection } from './CoachResults'
 import { usePublicCoach } from './publicApi'
 import { isCoachId, publicPhotoPath, savePendingCoach } from './publicProfile'
 import { ShareProfileButton } from './ShareProfile'
@@ -62,6 +63,7 @@ export function PublicCoachPage() {
           <p className="mt-3 text-xs text-muted">{t('coachSpace.directory.addressLater')}</p>
         </Card>
         <PriceList services={services} />
+        <ResultsSection results={page.data.results} signedIn={false} />
         <Card title={t('coachSpace.reviews.title')}>
           <div className="flex items-center gap-2">
             {average != null ? <>

@@ -29,6 +29,7 @@ from .location import distance_expression, nearby_params
 from . import stats
 from .models import CoachPhoto, CoachReview, CoachStat
 from .services import public_services, service_summary, visible_services_prefetch
+from .transformations import coach_results
 from .views import image_response, with_photo_versions
 
 PUBLIC_REVIEWS = 10
@@ -100,6 +101,8 @@ class PublicCoachView(PublicView):
             'coach': public_card(coach),
             'services': [service_summary(s) for s in public_services(coach)],
             'reviews': [public_review(r) for r in reviews],
+            # Without an account: the numbers only, never the pictures.
+            'results': coach_results(coach, signed_in=False),
         })
 
 

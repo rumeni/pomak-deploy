@@ -1,0 +1,104 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+
+import { api } from '../../lib/api'
+
+export type ResultKind = 'weight' | 'waist'
+
+/** A client's result as others see it on the coach's profile. */
+export interface CoachResult {
+  id: string
+  kind: ResultKind
+  unit: 'kg' | 'cm'
+  start_value: string
+  end_value: string
+  /** e.g. "-6.6" */
+  change: string
+  weeks: number
+  /** First name, only when the client allowed it. */
+  name: string | null
+  /** Whether before/after pictures can be shown (signed-in viewers only). */
+  photos: boolean
+}
+
+export interface CoachResults {
+  items: CoachResult[]
+  /** The average weight change, from at least five clients who shared. */
+  summary: { count: number; change: string; unit: 'kg'; weeks: number } | null
+}
+
+export interface ResultOption { kind: ResultKind; unit: 'kg' | 'cm'; start_value: string; end_value: string; start_date: string; end_date: string; change: string }
+
+export interface MyConsent extends CoachResult {
+  show_name: boolean
+  featured: boolean
+  start_date: string
+  end_date: string
+  before_photo: string | null
+  after_photo: string | null
+}
+
+export interface ConsentPage {
+  eligible: boolean
+  options: ResultOption[]
+  consent: MyConsent | null
+  photos: { id: string; taken_on: string; pose: string }[]
+}
+
+export function resultPhotoPath(id: string, which: 'before' | 'after'): string {
+  return `/coach/transformations/${id}/photo/${which}/`
+}
+
+const MINE = (coachId: string) => ['coach-result-consent', coachId]
+
+/** The client's consent for this coach, with what could be shared. */
+export function useMyConsent(coachId: string | undefined) {
+  return useQuery({
+    queryKey: MINE(coachId ?? ''),
+    queryFn: async () => (await api.get<ConsentPage>('/coach/transformation/', { params: { coach: coachId } })).data,
+    enabled: !!coachId,
+  })
+}
+
+export interface ConsentInput { kind: ResultKind; show_name: boolean; before_photo: string | null; after_photo: string | null }
+
+export function useSaveConsent(coachId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: ConsentInput) => (await api.put<MyConsent>('/coach/transformation/', { coach: coachId, ...input })).data,
+    onSettled: () => Promise.all([qc.invalidateQueries({ queryKey: MINE(coachId) }), qc.invalidateQueries({ queryKey: ['coach-directory'] })]),
+  })
+}
+
+export function useWithdrawConsent(coachId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async () => { await api.delete('/coach/transformation/', { params: { coach: coachId } }) },
+    onSettled: () => Promise.all([qc.invalidateQueries({ queryKey: MINE(coachId) }), qc.invalidateQueries({ queryKey: ['coach-directory'] })]),
+  })
+}
+
+export interface ReceivedResult extends MyConsent { client: string }
+
+/** The coach's received results: he chooses which ones his profile shows. */
+export function useReceivedResults(enabled = true) {
+  return useQuery({
+    queryKey: ['coach-results-received'],
+    queryFn: async () => (await api.get<{ items: ReceivedResult[]; max_featured: number }>('/coach/transformations/')).data,
+    enabled,
+  })
+}
+
+export function useFeatureResult() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, featured }: { id: string; featured: boolean }) => (await api.patch(`/coach/transformations/${id}/`, { featured })).data,
+    onSettled: () => qc.invalidateQueries({ queryKey: ['coach-results-received'] }),
+  })
+}
+
+/** "−6,6 kg" with the app's number format and a real minus sign. */
+export function resultChange(change: string, unit: string, locale: string): string {
+  const value = Number(change)
+  const text = Math.abs(value).toLocaleString(locale, { maximumFractionDigits: 1 })
+  return `${value < 0 ? '−' : value > 0 ? '+' : ''}${text} ${unit}`
+}

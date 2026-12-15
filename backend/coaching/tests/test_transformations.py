@@ -1,0 +1,173 @@
+import datetime
+from decimal import Decimal
+
+from django.db import IntegrityError, transaction
+from django.utils import timezone
+
+from accounts.export import collect
+from coaching.models import CoachConnection, CoachProfile, Transformation
+from coaching.tests.test_directory import DirectoryTestCase
+from progress.models import Measurement, ProgressPhoto
+
+TODAY = timezone.localdate()
+
+
+def days_ago(n):
+    return TODAY - datetime.timedelta(days=n)
+
+
+class TransformationTestCase(DirectoryTestCase):
+    def setUp(self):
+        super().setUp()
+        self.connection = CoachConnection.objects.create(coach=self.ana, client=self.athlete)
+        CoachConnection.objects.filter(pk=self.connection.pk).update(created_at=timezone.now() - datetime.timedelta(days=60))
+        for days, value in ((70, '92.0'), (58, '91.5'), (30, '88.0'), (2, '85.4')):
+            Measurement.objects.create(user=self.athlete, kind='weight', value=Decimal(value), measured_on=days_ago(days))
+        self.before = ProgressPhoto.objects.create(user=self.athlete, taken_on=days_ago(58), data=b'\xff\xd8before', width=1, height=1)
+        self.after = ProgressPhoto.objects.create(user=self.athlete, taken_on=days_ago(2), data=b'\xff\xd8after', width=1, height=1)
+        self.as_user(self.athlete)
+
+    def share(self, **extra):
+        return self.client.put('/api/coach/transformation/', {'coach': str(self.ana.pk), 'kind': 'weight', **extra}, format='json')
+
+    def feature(self, item_id, on=True):
+        self.as_user(self.ana)
+        response = self.client.patch(f'/api/coach/transformations/{item_id}/', {'featured': on}, format='json')
+        self.as_user(self.athlete)
+        return response
+
+
+class ClientConsentTests(TransformationTestCase):
+    def test_the_numbers_come_from_the_clients_own_measurements(self):
+        preview = self.client.get('/api/coach/transformation/', {'coach': str(self.ana.pk)}).data
+        self.assertTrue(preview['eligible'])
+        # Started 60 days ago: the last measurement before (92.0 kg, 70 days ago) to the latest.
+        self.assertEqual([(o['kind'], o['start_value'], o['end_value'], o['change']) for o in preview['options']], [('weight', '92.00', '85.40', '-6.6')])
+        response = self.share(start_value='50', end_value='40')  # whatever the app sends is ignored
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual((response.data['start_value'], response.data['end_value'], response.data['weeks']), ('92.00', '85.40', 10))
+
+    def test_only_after_14_days_of_working_together(self):
+        CoachConnection.objects.filter(pk=self.connection.pk).update(created_at=timezone.now() - datetime.timedelta(days=5))
+        self.assertFalse(self.client.get('/api/coach/transformation/', {'coach': str(self.ana.pk)}).data['eligible'])
+        self.assertEqual(self.share().status_code, 403)
+        # A coach the athlete never worked with, an unlisted one, or nonsense.
+        self.assertEqual(self.client.put('/api/coach/transformation/', {'coach': str(self.bojan.pk), 'kind': 'weight'}, format='json').status_code, 403)
+        self.assertEqual(self.client.put('/api/coach/transformation/', {'coach': str(self.hidden.pk), 'kind': 'weight'}, format='json').status_code, 404)
+        self.assertEqual(self.client.get('/api/coach/transformation/', {'coach': 'nope'}).status_code, 404)
+
+    def test_needs_two_measurements_two_weeks_apart(self):
+        response = self.share(kind='waist')
+        self.assertEqual(response.status_code, 400)
+
+    def test_pictures_are_the_clients_own_both_or_neither_and_in_order(self):
+        other = ProgressPhoto.objects.create(user=self.bojan, taken_on=days_ago(1), data=b'x', width=1, height=1)
+        for extra in ({'before_photo': str(self.before.pk)}, {'before_photo': str(self.after.pk), 'after_photo': str(self.before.pk)},
+                      {'before_photo': str(self.before.pk), 'after_photo': str(other.pk)}):
+            with self.subTest(extra=extra):
+                self.assertEqual(self.share(**extra).status_code, 400)
+        self.assertEqual(self.share(before_photo=str(self.before.pk), after_photo=str(self.after.pk)).status_code, 201)
+
+    def test_change_and_withdraw_at_any_time(self):
+        self.share()
+        self.assertEqual(self.share(show_name=True).status_code, 200)
+        self.assertEqual(Transformation.objects.get().show_name, True)
+        self.connection.ended_at = timezone.now()
+        self.connection.save()
+        self.assertEqual(self.client.delete(f'/api/coach/transformation/?coach={self.ana.pk}').status_code, 204)
+        self.assertFalse(Transformation.objects.exists())
+
+
+class ProfileResultsTests(TransformationTestCase):
+    def setUp(self):
+        super().setUp()
+        self.item = self.share(show_name=True, before_photo=str(self.before.pk), after_photo=str(self.after.pk)).data
+        self.other_athlete = self.user('treci@example.test', name='Treći')
+
+    def profile(self, anonymous=False):
+        if anonymous:
+            self.client.force_authenticate(None)
+            return self.client.get(f'/api/public/coaches/{self.ana.pk}/').data['results']
+        self.as_user(self.other_athlete)
+        return self.client.get(f'/api/coach/directory/{self.ana.pk}/').data['results']
+
+    def test_only_featured_results_show_and_pictures_only_for_signed_in_users(self):
+        self.assertEqual(self.profile()['items'], [])  # the coach has not chosen it yet
+        self.assertEqual(self.feature(self.item['id']).status_code, 200)
+        signed_in = self.profile()['items'][0]
+        self.assertEqual((signed_in['change'], signed_in['name'], signed_in['photos']), ('-6.6', 'Marko', True))
+        anonymous = self.profile(anonymous=True)['items'][0]
+        self.assertEqual((anonymous['change'], anonymous['photos']), ('-6.6', False))
+
+    def test_the_picture_endpoint_follows_the_same_rules(self):
+        url = f"/api/coach/transformations/{self.item['id']}/photo/before/"
+        self.as_user(self.other_athlete)
+        self.assertEqual(self.client.get(url).status_code, 404)  # not featured yet
+        self.feature(self.item['id'])
+        self.as_user(self.other_athlete)
+        self.assertEqual(self.client.get(url).status_code, 200)
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.get(url).status_code, 401)
+        self.as_user(self.athlete)
+        self.client.delete(f'/api/coach/transformation/?coach={self.ana.pk}')
+        self.as_user(self.other_athlete)
+        self.assertEqual(self.client.get(url).status_code, 404)  # withdrawn: gone at once
+
+    def test_no_name_without_consent_and_never_an_email(self):
+        self.share(show_name=False, before_photo=str(self.before.pk), after_photo=str(self.after.pk))
+        self.feature(self.item['id'])
+        self.assertIsNone(self.profile()['items'][0]['name'])
+        self.athlete.profile.display_name = ''
+        self.athlete.profile.save()
+        self.share(show_name=True)
+        self.assertIsNone(self.profile(anonymous=True)['items'][0]['name'])
+
+    def test_a_deleted_picture_takes_the_pictures_off(self):
+        self.feature(self.item['id'])
+        self.after.delete()
+        self.assertFalse(self.profile()['items'][0]['photos'])
+
+    def test_the_coach_chooses_but_cannot_change_anything_else(self):
+        self.as_user(self.ana)
+        mine = self.client.get('/api/coach/transformations/').data['items']
+        self.assertEqual((len(mine), mine[0]['client']), (1, 'Marko'))
+        response = self.client.patch(f"/api/coach/transformations/{self.item['id']}/", {'featured': True, 'end_value': '60'}, format='json')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(Transformation.objects.get().end_value, Decimal('85.40'))
+        # Another coach cannot touch it; an athlete has no list.
+        self.as_user(self.bojan)
+        self.assertEqual(self.client.patch(f"/api/coach/transformations/{self.item['id']}/", {'featured': False}, format='json').status_code, 404)
+        self.as_user(self.athlete)
+        self.assertEqual(self.client.get('/api/coach/transformations/').status_code, 403)
+
+    def test_at_most_six_featured(self):
+        self.feature(self.item['id'])
+        for i in range(Transformation.MAX_FEATURED - 1):
+            client = self.user(f'k{i}@example.test', name=f'K{i}')
+            Transformation.objects.create(client=client, coach=self.ana, kind='weight', start_value=90, end_value=85,
+                                          start_date=days_ago(60), end_date=days_ago(1), featured=True)
+        extra = Transformation.objects.create(client=self.user('k9@example.test'), coach=self.ana, kind='weight', start_value=90,
+                                              end_value=85, start_date=days_ago(60), end_date=days_ago(1))
+        self.assertEqual(self.feature(extra.pk).status_code, 400)
+
+    def test_the_average_needs_five_clients(self):
+        self.assertIsNone(self.profile()['summary'])
+        for i in range(4):
+            Transformation.objects.create(client=self.user(f's{i}@example.test'), coach=self.ana, kind='weight', start_value=Decimal('80'),
+                                          end_value=Decimal('76'), start_date=days_ago(84), end_date=days_ago(0))
+        summary = self.profile(anonymous=True)['summary']
+        self.assertEqual((summary['count'], summary['change'], summary['unit']), (5, '-4.5', 'kg'))
+
+    def test_export_and_account_deletion(self):
+        self.assertEqual(len(collect(self.athlete)['coaching']['shared_results']), 1)
+        self.assertEqual(len(collect(self.ana)['coaching']['received_results']), 1)
+        self.athlete.delete()
+        self.assertFalse(Transformation.objects.exists())
+
+    def test_database_rules(self):
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Transformation.objects.create(client=self.ana, coach=self.ana, kind='weight', start_value=1, end_value=1,
+                                          start_date=days_ago(30), end_date=days_ago(1))
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Transformation.objects.create(client=self.bojan, coach=self.ana, kind='weight', start_value=1, end_value=1,
+                                          start_date=days_ago(1), end_date=days_ago(1))

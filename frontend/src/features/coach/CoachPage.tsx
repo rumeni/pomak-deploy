@@ -22,6 +22,7 @@ import { useMyRequests } from './directoryApi'
 import { CoachPreviewList } from './FindCoach'
 import { QrScanner } from './QrScanner'
 import { SharingOptions } from './SharingOptions'
+import { ShareResultCard } from './CoachResults'
 
 function dateLabel(value: string) {
   return new Date(value).toLocaleDateString(getFormatLocale(), { day: 'numeric', month: 'short', year: 'numeric' })
@@ -285,6 +286,7 @@ function Collaboration({ connection, coach, notes, assignments, archived, unread
       )}
       {tab === 'sharing' && (
         <>
+          <ShareResultCard coachId={connection.coach.id} />
           <SharingAndEnd connection={connection} />
           {archived.length > 0 && <PastCollaborations rows={archived} />}
         </>

@@ -1382,3 +1382,22 @@ msgstr "Taj datum je prošao."
 
 msgid "An offer can run for at most a year."
 msgstr "Ponuda može da traje najviše godinu dana."
+
+msgid "You can share your results after at least 14 days of working together."
+msgstr "Rezultate možeš da podeliš posle najmanje 14 dana saradnje."
+
+msgid "There are not enough measurements yet (two, at least 14 days apart)."
+msgstr "Još nema dovoljno merenja (dva, sa razmakom od najmanje 14 dana)."
+
+msgid "This picture is not available."
+msgstr "Ova slika nije dostupna."
+
+msgid "Choose both a before and an after picture, or neither."
+msgstr "Izaberi i sliku pre i sliku posle, ili nijednu."
+
+msgid "The before picture must be the older one."
+msgstr "Slika „pre” mora da bude starija."
+
+#, python-format
+msgid "At most %(count)d results on your profile."
+msgstr "Najviše %(count)d rezultata na profilu."

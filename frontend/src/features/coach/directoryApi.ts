@@ -5,6 +5,7 @@ import type { BillingPeriod, ComparablePrice, CoachService, Currency, PricingSum
 import { api } from '../../lib/api'
 import type { Point } from './geo'
 import { type CoachCard, type Sharing, type Specialty, type WorkMode } from './api'
+import type { CoachResults } from './resultsApi'
 
 /** A coach in the directory: the public card (no street address) and whether they take clients. */
 export interface DirectoryCoach extends CoachCard {
@@ -121,6 +122,8 @@ export interface DirectoryCoachPage {
   services?: CoachService[]
   request: ConnectionRequest | null
   blocked: RequestBlock
+  /** Results clients chose to share; absent from older servers. */
+  results?: CoachResults
 }
 
 const DIRECTORY = ['coach-directory']

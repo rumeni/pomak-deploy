@@ -302,6 +302,8 @@ class DirectoryCoachView(APIView):
     """One listed coach's public card, with what this athlete can do about it."""
 
     def get(self, request, coach_id):
+        from .transformations import coach_results  # it builds on this module
+
         coach = with_favorite(with_ratings(listed_coaches().select_related('profile', 'coach_profile')), request.user).prefetch_related(
             visible_services_prefetch(),
         ).filter(pk=coach_id).first()
@@ -319,6 +321,8 @@ class DirectoryCoachView(APIView):
             'coach': directory_card(coach),
             # The visible price list, in the coach's order (informative: no payment or booking).
             'services': [service_summary(s) for s in public_services(coach)],
+            # Results his clients chose to share (pictures: signed-in users only, as here).
+            'results': coach_results(coach, signed_in=True),
             # This athlete's latest request to this coach, if any.
             'request': request_summary(own) if own else None,
             # Why a request is not possible right now, or null.
