@@ -188,6 +188,8 @@ export function errorMessage(error: unknown): string {
     if (!error.response) return i18n.t('errors.noConnection')
     const data = error.response.data as Record<string, unknown> | undefined
     if (data && typeof data === 'object') {
+      if (data.code === 'routine_in_active_template') return i18n.t('errors.routineInActiveTemplate')
+      if (data.code === 'template_has_archived_workouts') return i18n.t('errors.templateHasArchivedWorkouts')
       const first = Object.values(data)[0]
       if (Array.isArray(first) && typeof first[0] === 'string') return first[0]
       if (typeof first === 'string') return first

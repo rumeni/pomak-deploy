@@ -252,6 +252,8 @@ class TemplateView(APIView):
     @transaction.atomic
     def put(self, request, pk):
         require_object_body(request)
+        coach_only(request)
+        User.objects.select_for_update().filter(pk=request.user.pk).first()
         template = coach_template(request, pk, lock=True)
         serializer = TemplateSerializer(data=request.data, context={'request': request})
         serializer.is_valid(raise_exception=True)
@@ -275,12 +277,19 @@ class TemplateView(APIView):
 class TemplateRestoreView(APIView):
     """Undo a deletion."""
 
+    @transaction.atomic
     def post(self, request, pk):
         coach_only(request)
-        template = ProgramTemplate.objects.filter(pk=pk, coach=request.user).first()
+        User.objects.select_for_update().filter(pk=request.user.pk).first()
+        template = ProgramTemplate.objects.select_for_update().filter(pk=pk, coach=request.user).first()
         if template is None:
             raise NotFound()
         if template.archived_at is not None:
+            if template.days.filter(routine__archived_at__isnull=False).exists():
+                raise ValidationError({
+                    'detail': _('Restore the archived workouts before restoring this program.'),
+                    'code': 'template_has_archived_workouts',
+                })
             template.archived_at = None
             template.save(update_fields=['archived_at', 'updated_at'])
         return Response(template_summary(template))
