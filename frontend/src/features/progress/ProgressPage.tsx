@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+
+import { useBackTo } from '../../lib/backNavigation'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 
 import { Button, Card, EmptyState, PageHeader, ScreenHeader } from '../../components/ui'
@@ -241,12 +243,12 @@ function MoreLinks() {
 /** Every exercise the person has done, newest first. */
 export function ExercisesPage() {
   const { t } = useTranslation()
-  const navigate = useNavigate()
+  const back = useBackTo('/napredak')
   const { data, isLoading, isError } = usePerformedExercises()
   const today = toISODate(new Date())
   return (
     <>
-      <ScreenHeader title={t('progress.exercises')} onBack={() => navigate('/napredak')} />
+      <ScreenHeader title={t('progress.exercises')} onBack={back} />
       <div className="flex flex-col gap-2 px-4 pb-8 pt-2">
         {isLoading && <p className="py-2 text-center text-muted">{t('common.loading')}</p>}
         {isError && <p className="py-2 text-center text-danger">{t('progress.loadFailed')}</p>}
@@ -280,10 +282,10 @@ export function ExercisesPage() {
 /** Goals for body weight and measurements, the running ones and the ones before. */
 export function GoalsPage() {
   const { t } = useTranslation()
-  const navigate = useNavigate()
+  const back = useBackTo('/napredak')
   return (
     <>
-      <ScreenHeader title={t('progress.goals')} onBack={() => navigate('/napredak')} />
+      <ScreenHeader title={t('progress.goals')} onBack={back} />
       <div className="px-4 pb-8 pt-2"><GoalsSection /></div>
     </>
   )
