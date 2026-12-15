@@ -149,3 +149,38 @@ class ClientListWeekTests(PushTestCase):
         self.assertEqual((data['unread_messages'], data['connection_unread_messages']), (1, 0))
         CoachMessage.objects.create(connection=current, sender=current.coach, text='Nova')
         self.assertEqual(self.client.get('/api/coach/dashboard/').data['connection_unread_messages'], 1)
+
+
+@mock.patch.dict(os.environ, VAPID_ENV)
+@mock.patch('notifications.push.kick')
+class ReviewFromTaskListTests(PushTestCase):
+    def test_marking_the_review_task_done_tells_the_client_once(self, _kick):
+        from coaching.models import CoachTask
+
+        workout = self.ana.workout_sessions.create(name='Upper', started_at=timezone.now() - timedelta(hours=1), finished_at=timezone.now())
+        task = CoachTask.objects.create(connection=self.connection, kind=CoachTask.Kind.WORKOUT_REVIEW, key=str(workout.id),
+                                        event_at=workout.finished_at, data={'workout_id': str(workout.id), 'workout': 'Upper'})
+        self.subscribe(self.ana)
+        PushMessage.objects.all().delete()
+        self.as_user(self.coach)
+        with self.captureOnCommitCallbacks(execute=True):
+            for _ in range(2):
+                self.assertEqual(self.client.patch(f'/api/coach/tasks/{task.pk}/', {'action': 'done'}, format='json').status_code, 200)
+        [message] = [m.payload for m in PushMessage.objects.filter(user=self.ana)]
+        self.assertEqual((message['body'], message['url']), ('Tvoj trening Upper je pregledan.', f'/trening/istorija/{workout.id}'))
+
+
+class ClientOwnWeekTests(PushTestCase):
+    def test_the_week_starts_on_the_clients_own_monday(self):
+        from coaching.views import coach_client_rows
+        from training.models import SetLog
+
+        bench = Exercise.objects.filter(owner__isnull=True).first()
+        # Monday 03:00 in Belgrade is still Sunday 21:00 in New York.
+        now = timezone.datetime(2027, 1, 11, 2, 0, tzinfo=timezone.UTC)
+        start = timezone.datetime(2027, 1, 10, 20, 0, tzinfo=timezone.UTC)  # Sunday 15:00 in New York
+        session = self.ana.workout_sessions.create(name='T', started_at=start, finished_at=start + timedelta(hours=1), utc_offset_minutes=-300)
+        item = session.exercises.create(exercise=bench, position=0)
+        SetLog.objects.create(session_exercise=item, position=0, set_type='working', weight_kg=50, reps=5)
+        [row] = coach_client_rows([self.connection], now)
+        self.assertEqual(row['workouts_week'], 1)

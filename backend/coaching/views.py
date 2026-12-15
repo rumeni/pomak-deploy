@@ -205,6 +205,12 @@ def sharing_change_text(changed):
     return format_lazy(' '.join('{}' for _part in parts), *parts)
 
 
+def notify_workout_reviewed(connection, coach, workout_id, name):
+    """The client hears that the coach looked at a workout (from its page or from the task list)."""
+    notify(connection.client, title=display_name(coach), tag=f'reviewed-{workout_id}',
+           url=f'/trening/istorija/{workout_id}', body=format_lazy(_('Looked at your workout {name}.'), name=name))
+
+
 def notify_coach_of_workout(session):
     """A client finished a workout: his coach hears of it, unless he turned that off."""
     connection = CoachConnection.objects.filter(client_id=session.owner_id, ended_at__isnull=True) \
@@ -470,12 +476,18 @@ def coach_client_rows(connections, now, unread=None):
         .values('owner_id').annotate(n=Count('id')).values_list('owner_id', 'n')
     )
     # The client's own week (Monday to Sunday, finished workouts with sets), the number his app shows.
-    monday = monday_of(timezone.localdate(now, FALLBACK_ZONE))
-    calendar_week = Counter(
-        owner for owner, started, offset in valid_workouts_of(client_ids).filter(started_at__gte=now - timedelta(days=8))
-        .values_list('owner_id', 'started_at', 'utc_offset_minutes')
-        if local_day(started, offset) >= monday
+    # Monday on the client's calendar: his clock is the one his latest workout was saved with.
+    recent = sorted(
+        valid_workouts_of(client_ids).filter(started_at__gte=now - timedelta(days=9))
+        .values_list('owner_id', 'started_at', 'utc_offset_minutes'),
+        key=lambda row: row[1], reverse=True,
     )
+    mondays = {}
+    for owner, _started, offset in recent:
+        if owner not in mondays:
+            today = timezone.localdate(now, FALLBACK_ZONE) if offset is None else (now + timedelta(minutes=offset)).date()
+            mondays[owner] = monday_of(today)
+    calendar_week = Counter(owner for owner, started, offset in recent if local_day(started, offset) >= mondays[owner])
     open_tasks = dict(
         CoachTask.objects.filter(connection__in=connections, status=CoachTask.Status.OPEN)
         .filter(Q(snoozed_until__isnull=True) | Q(snoozed_until__lte=now))
@@ -968,6 +980,8 @@ class TaskView(APIView):
             raise NotFound()
         now = timezone.now()
         action = serializer.validated_data['action']
+        # Marked done by the coach before (not closed by itself): the client already heard of it.
+        was_reviewed = task.status == CoachTask.Status.DONE and not task.auto_resolved
         if action == 'done':
             task.status, task.resolved_at, task.snoozed_until = CoachTask.Status.DONE, now, None
         elif action == 'reopen':
@@ -977,6 +991,9 @@ class TaskView(APIView):
             task.snoozed_until = now + timedelta(days=serializer.validated_data['days'])
         task.auto_resolved = False
         task.save(update_fields=['status', 'resolved_at', 'auto_resolved', 'snoozed_until', 'updated_at'])
+        if action == 'done' and task.kind == CoachTask.Kind.WORKOUT_REVIEW and not was_reviewed:
+            data = task.data or {}
+            notify_workout_reviewed(connection, request.user, data.get('workout_id') or task.key, data.get('workout') or '')
         return Response(task_summary(task, now))
 
 
