@@ -1,3 +1,4 @@
+import uuid
 import datetime
 from decimal import Decimal
 
@@ -5,7 +6,8 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from accounts.export import collect
-from coaching.models import CoachConnection, CoachProfile, Transformation
+from coaching.models import CoachConnection, CoachProfile, CoachService, ServiceAgreement, Transformation
+from nutrition.models import NutritionTarget
 from coaching.tests.test_directory import DirectoryTestCase
 from progress.models import Measurement, ProgressPhoto
 
@@ -186,13 +188,124 @@ class ProfileResultsTests(TransformationTestCase):
                                               end_value=85, start_date=days_ago(60), end_date=days_ago(1))
         self.assertEqual(self.feature(extra.pk).status_code, 400)
 
-    def test_the_average_needs_five_clients(self):
+    def result(self, goal, start, end, service=None, weeks=12):
+        return Transformation.objects.create(
+            client=self.user(f'{uuid.uuid4().hex[:8]}@example.test'), coach=self.ana, kind='weight', start_value=Decimal(start),
+            end_value=Decimal(end), start_date=days_ago(weeks * 7), end_date=days_ago(0), goal=goal, service=service)
+
+    def test_results_spread_by_goal_only_from_ten_clients(self):
+        self.assertEqual(self.profile()['distributions'], [])
+        for i in range(9):
+            self.result('fat_loss', '100', str(100 - 2 - i))      # −2 % … −10 %
+        self.assertEqual(self.profile()['distributions'], [])  # nine are not enough
+        self.result('fat_loss', '100', '89')                    # −11 %
+        for i in range(10):
+            self.result('muscle_gain', '70', str(72 + i % 2))   # gaining never mixes with losing
+        dist = {d['goal']: d for d in self.profile(anonymous=True)['distributions']}
+        loss = dist['fat_loss']
+        self.assertEqual((loss['count'], loss['service'], loss['weeks'], loss['weeks_min'], loss['weeks_max']), (10, None, 12, 9, 16))
+        self.assertAlmostEqual(loss['median_pct'], -6.5)
+        self.assertAlmostEqual(loss['low_pct'], -8.75, delta=0.06)  # one decimal
+        self.assertAlmostEqual(loss['high_pct'], -4.25, delta=0.06)
+        self.assertGreater(dist['muscle_gain']['median_pct'], 0)
+
+    def test_results_without_a_goal_are_not_counted(self):
+        for _ in range(12):
+            self.result('', '90', '85')
+        self.assertEqual(self.profile()['distributions'], [])
+
+    def test_per_package_once_a_package_has_ten(self):
+        package = CoachService.objects.create(coach=self.ana, category='individual', name='Paket', price_type='fixed', price=2000,
+                                              billing_period='per_session')
+        for i in range(10):
+            self.result('fat_loss', '100', str(95 - i % 3), service=package)
+        for _ in range(3):
+            self.result('fat_loss', '100', '97')
+        dist = self.profile()['distributions']
+        self.assertEqual([(d['service'], d['count']) for d in dist], [(None, 13), (str(package.pk), 10)])
+
+    def test_very_different_lengths_are_never_compared(self):
+        # Five lost 2 % in 4 weeks, five lost 20 % in 40 weeks: no group of ten exists.
+        for _ in range(5):
+            self.result('fat_loss', '100', '98', weeks=4)
+            self.result('fat_loss', '100', '80', weeks=40)
+        self.assertEqual(self.profile()['distributions'], [])
+
+    def package(self, name='Paket'):
+        return CoachService.objects.create(coach=self.ana, category='individual', name=name, price_type='fixed', price=2000,
+                                           billing_period='per_session')
+
+    def agree(self, service, starts, ends=None, status='active'):
+        return ServiceAgreement.objects.create(connection=self.connection, service=service, name=service.name if service else 'X',
+                                               category='individual', billing_period='per_session', currency='RSD', price=2000,
+                                               status=status, starts_on=starts, ends_on=ends)
+
+    def target(self, goal, since):
+        NutritionTarget.objects.create(owner=self.athlete, valid_from=since, mode='app', kcal=2000, protein_g=150, carbs_g=200,
+                                       fat_g=60, method='msj-v1', inputs={'goal': goal})
+
+    def reshare(self, **extra):
+        self.as_user(self.athlete)
+        self.share(**extra)
+        return Transformation.objects.get(client=self.athlete)
+
+    def test_package_and_goal_recorded_when_they_held_over_the_whole_interval(self):
+        package = self.package()
+        self.agree(package, days_ago(80))
+        self.target('lose', days_ago(90))
+        item = self.reshare(goal='muscle_gain', service=str(uuid.uuid4()))  # sent values are ignored
+        self.assertEqual((item.service_id, item.goal), (package.pk, 'fat_loss'))
+
+    def test_a_changed_package_or_goal_during_the_interval_is_left_out(self):
+        a, b = self.package('A'), self.package('B')
+        self.agree(a, days_ago(80), days_ago(30), status='ended')
+        self.agree(b, days_ago(29))
+        self.target('fat_loss', days_ago(90))
+        self.target('muscle_gain', days_ago(10))
+        item = self.reshare()
+        self.assertEqual((item.service_id, item.goal), (None, ''))
+
+    def test_no_target_at_the_start_or_an_agreement_starting_later_is_ambiguous(self):
+        self.target('fat_loss', days_ago(20))            # began after the interval started
+        self.agree(self.package(), days_ago(-5))         # starts in the future
+        item = self.reshare()
+        self.assertEqual((item.service_id, item.goal), (None, ''))
+
+    def test_an_agreement_must_cover_the_whole_interval_without_gaps(self):
+        package = self.package()
+        self.target('fat_loss', days_ago(90))
+        # The measured interval runs from 70 days ago to 2 days ago.
+        for case, agreements, expected in (
+            ('starts midway', [(days_ago(40), None)], None),
+            ('ends early', [(days_ago(80), days_ago(20))], None),
+            ('a gap', [(days_ago(80), days_ago(50)), (days_ago(40), None)], None),
+            ('back to back', [(days_ago(80), days_ago(41)), (days_ago(40), None)], package.pk),
+        ):
+            with self.subTest(case):
+                ServiceAgreement.objects.all().delete()
+                for starts, ends in agreements:
+                    self.agree(package, starts, ends, status='ended' if ends else 'active')
+                self.assertEqual(self.reshare().service_id, expected)
+
+    def test_ended_collaboration_caps_open_ended_agreement(self):
+        package = self.package()
+        self.agree(package, days_ago(80))
+        self.target('fat_loss', days_ago(90))
+        self.assertEqual(self.reshare().service_id, package.pk)
+        # Ending collaboration does not update an agreement's ends_on.
+        CoachConnection.objects.filter(pk=self.connection.pk).update(
+            ended_at=timezone.now() - datetime.timedelta(days=20),
+        )
+        self.assertIsNone(self.reshare().service_id)
+
+    def test_legacy_summary_is_explicitly_disabled(self):
         self.assertIsNone(self.profile()['summary'])
-        for i in range(4):
-            Transformation.objects.create(client=self.user(f's{i}@example.test'), coach=self.ana, kind='weight', start_value=Decimal('80'),
-                                          end_value=Decimal('76'), start_date=days_ago(84), end_date=days_ago(0))
-        summary = self.profile(anonymous=True)['summary']
-        self.assertEqual((summary['count'], summary['change'], summary['unit']), (5, '-4.5', 'kg'))
+
+    def test_resharing_recomputes(self):
+        self.target('fat_loss', days_ago(90))
+        self.assertEqual(self.reshare().goal, 'fat_loss')
+        self.target('maintenance', days_ago(5))
+        self.assertEqual(self.reshare().goal, '')
 
     def test_export_and_account_deletion(self):
         self.assertEqual(len(collect(self.athlete)['coaching']['shared_results']), 1)

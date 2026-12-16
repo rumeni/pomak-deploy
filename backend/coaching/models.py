@@ -754,6 +754,10 @@ class Transformation(TimeStampedModel):
     before_photo = models.ForeignKey('progress.ProgressPhoto', null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
     after_photo = models.ForeignKey('progress.ProgressPhoto', null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
     featured = models.BooleanField(default=False)
+    # Set by the server when the client shares: the service of the client's agreement with this
+    # coach, and the goal of the client's nutrition target, so results compare like with like.
+    service = models.ForeignKey(CoachService, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    goal = models.CharField(max_length=20, blank=True, default='', db_default='')
 
     class Meta:
         ordering = ['-updated_at']

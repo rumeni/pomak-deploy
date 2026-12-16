@@ -67,21 +67,27 @@ describe('results on a coach profile', () => {
   })
 
   it('shows pictures and the average when there are enough clients', async () => {
-    const results: CoachResults = { items: [result()] as CoachResults['items'], summary: { count: 6, change: '-4.5', unit: 'kg', weeks: 11 } }
+    const results: CoachResults = { items: [result()] as CoachResults['items'], distributions: [
+      { service: null, goal: 'fat_loss', count: 12, median_pct: -6.5, low_pct: -8.8, high_pct: -4.2, weeks: 12, weeks_min: 9, weeks_max: 16 },
+      { service: 'p1', goal: 'fat_loss', count: 10, median_pct: -6, low_pct: -8, high_pct: -4, weeks: 12, weeks_min: 9, weeks_max: 16 },
+    ] }
     await render(<ResultsSection results={results} signedIn />)
     expect(host.textContent).toContain('−6,6 kg')
     expect(host.textContent).toContain('Marko')
     expect(host.querySelectorAll('img')).toHaveLength(2)
-    expect(host.textContent).toContain('coachSpace.results.summary(6,−4,5 kg,11)')
+    // Coach-wide spread by goal (a package's own spread belongs to the projection card).
+    expect(host.textContent).toContain('coachSpace.results.spread(−8,8 %,−4,2 %,12,−6,5 %)')
+    expect(host.textContent).toContain('coachSpace.results.bias')
+    expect(host.querySelectorAll('li.bg-brand-soft')).toHaveLength(1)
   })
 
   it('without consent to the name says "Client", and nothing at all without results', async () => {
-    await render(<ResultsSection results={{ items: [result({ name: null, photos: false })] as CoachResults['items'], summary: null }} signedIn={false} />)
+    await render(<ResultsSection results={{ items: [result({ name: null, photos: false })] as CoachResults['items'], distributions: [] }} signedIn={false} />)
     expect(host.textContent).toContain('coachSpace.results.anonymous')
     expect(host.querySelectorAll('img')).toHaveLength(0)
     expect(host.textContent).toContain('coachSpace.results.noteSignedOut')
     act(() => root!.unmount())
-    await render(<ResultsSection results={{ items: [], summary: null }} signedIn />)
+    await render(<ResultsSection results={{ items: [], distributions: [] }} signedIn />)
     expect(host.textContent).toBe('')
   })
 })
@@ -153,7 +159,7 @@ describe('result pictures', () => {
   it('ask again when the client changed the result', async () => {
     const { resultPhotoPath } = await import('./resultsApi')
     expect(resultPhotoPath('r1', 'after', 1765800000)).toBe('/coach/transformations/r1/photo/after/?v=1765800000')
-    await render(<ResultsSection results={{ items: [result({ version: 7 })] as CoachResults['items'], summary: null }} signedIn />)
+    await render(<ResultsSection results={{ items: [result({ version: 7 })] as CoachResults['items'], distributions: [] }} signedIn />)
     expect(host.querySelector('img')!.getAttribute('src')).toBe('blob:/coach/transformations/r1/photo/before/?v=7')
   })
 })

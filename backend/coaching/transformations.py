@@ -10,24 +10,28 @@ A client may share only after a confirmed collaboration of at least 14 days (as 
 """
 
 import uuid
+from datetime import timedelta
 from decimal import Decimal
 
 from django.db import transaction
+from django.db.models import Q
+from django.utils import timezone
 from django.utils.translation import gettext as _
 from rest_framework import serializers
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from nutrition.models import NutritionTarget
+from nutrition.targets import LEGACY_GOALS
 from progress.models import Measurement, ProgressPhoto
 from progress.photos import MAX_PHOTOS
 
 from .directory import first_name, listed_coaches, review_status
-from .models import CoachConnection, Transformation
+from .models import CoachConnection, ServiceAgreement, Transformation
 from .views import image_response
 
 UNITS = {'weight': 'kg', 'waist': 'cm'}
-MIN_SUMMARY = 5
 
 
 def collaboration_start(client, coach):
@@ -67,16 +71,107 @@ def result_summary(item: Transformation, *, photos: bool) -> dict:
     }
 
 
+MIN_GROUP = 10
+GOALS = ('fat_loss', 'muscle_gain', 'recomposition', 'maintenance')
+
+
+def quantile(values: list[float], q: float) -> float:
+    """Linear interpolation between closest ranks (the common default)."""
+    ordered = sorted(values)
+    pos = (len(ordered) - 1) * q
+    low = int(pos)
+    high = min(low + 1, len(ordered) - 1)
+    return ordered[low] + (ordered[high] - ordered[low]) * (pos - low)
+
+
+# Comparable follow-up lengths (weeks): results are only compared within one of these.
+DURATIONS = ((1, 8), (9, 16), (17, 30), (31, 60))
+
+
+def duration_of(weeks: int):
+    return next(((low, high) for low, high in DURATIONS if low <= weeks <= high), None)
+
+
+def distributions(coach) -> list[dict]:
+    """Weight results by goal and comparable length (coach-wide and per service): the median and
+    middle half of the relative change, and the median length. Only groups of at least MIN_GROUP
+    clients; goals are never mixed, and nothing is compared across very different lengths."""
+    rows = Transformation.objects.filter(coach=coach, kind='weight', goal__in=GOALS).values_list(
+        'service_id', 'goal', 'start_value', 'end_value', 'start_date', 'end_date')
+    groups: dict[tuple, list] = {}
+    for service_id, goal, start, end, start_date, end_date in rows:
+        weeks = max(1, round((end_date - start_date).days / 7))
+        span = duration_of(weeks)
+        if span is None:
+            continue
+        pct = float((end - start) / start * 100)
+        for key in ((None, goal, span), (service_id, goal, span)) if service_id else ((None, goal, span),):
+            groups.setdefault(key, []).append((pct, weeks))
+    result = []
+    for (service_id, goal, span), items in groups.items():
+        if len(items) < MIN_GROUP:
+            continue
+        pcts = [p for p, _ in items]
+        result.append({
+            'service': str(service_id) if service_id else None, 'goal': goal, 'count': len(items),
+            'weeks_min': span[0], 'weeks_max': span[1],
+            'median_pct': round(quantile(pcts, 0.5), 1), 'low_pct': round(quantile(pcts, 0.25), 1),
+            'high_pct': round(quantile(pcts, 0.75), 1), 'weeks': round(quantile([w for _, w in items], 0.5)),
+        })
+    return sorted(result, key=lambda d: (d['service'] is not None, d['goal'], d['weeks_min']))
+
+
 def coach_results(coach, *, signed_in: bool) -> dict:
-    """The featured results and, with enough consents, the average weight change."""
+    """The featured results, and how results spread by goal (and package) once there are enough."""
     featured = Transformation.objects.filter(coach=coach, featured=True).select_related('client__profile')[:Transformation.MAX_FEATURED]
-    weights = list(Transformation.objects.filter(coach=coach, kind='weight').values_list('start_value', 'end_value', 'start_date', 'end_date'))
-    summary = None
-    if len(weights) >= MIN_SUMMARY:
-        change = sum((end - start for start, end, _, _ in weights), Decimal(0)) / len(weights)
-        weeks = sum(max(1, round((e - s).days / 7)) for _, _, s, e in weights) / len(weights)
-        summary = {'count': len(weights), 'change': str(change.quantize(Decimal('0.1'))), 'unit': 'kg', 'weeks': round(weeks)}
-    return {'items': [result_summary(t, photos=signed_in) for t in featured], 'summary': summary}
+    return {'items': [result_summary(t, photos=signed_in) for t in featured], 'summary': None, 'distributions': distributions(coach), 'min_group': MIN_GROUP}
+
+
+def interval_service(client, coach, start, end):
+    """The one service the client had with this coach over the whole measured interval, or None.
+
+    Agreements overlapping the interval must all be for one service and, together, cover every day
+    from `start` to `end` with no gap (an agreement starting midway, ending early, or a pause in
+    between leaves the result unattributed)."""
+    agreements = ServiceAgreement.objects.filter(
+        connection__client=client, connection__coach=coach, status__in=('active', 'ended'),
+    ).filter(Q(ends_on__isnull=True) | Q(ends_on__gte=start), starts_on__lte=end).values_list(
+        'service_id', 'starts_on', 'ends_on', 'connection__ended_at',
+    )
+    rows = []
+    for service, starts, ends, connection_ended_at in agreements:
+        # Ending a connection also ends its agreements, even if ends_on is unset.
+        effective_end = ends or end
+        if connection_ended_at is not None:
+            effective_end = min(effective_end, timezone.localtime(connection_ended_at).date())
+        if effective_end < start or effective_end < starts:
+            continue
+        rows.append((service, starts, effective_end))
+    rows.sort(key=lambda row: row[1])
+    if not rows or any(service is None for service, _, _ in rows):
+        return None
+    if len({service for service, _, _ in rows}) != 1:
+        return None
+    covered = start - timedelta(days=1)  # the last day covered so far
+    for _, starts, ends in rows:
+        if starts > covered + timedelta(days=1):
+            return None  # a gap
+        covered = max(covered, ends)
+    return rows[0][0] if covered >= end else None
+
+
+def interval_goal(client, start, end) -> str:
+    """The client's nutrition goal when it was the same over the whole measured interval, else ''."""
+    targets = NutritionTarget.objects.filter(owner=client, valid_from__lte=end).order_by('-valid_from')
+    goals = []
+    for target in targets:
+        goal = (target.inputs or {}).get('goal', '')
+        goals.append(LEGACY_GOALS.get(goal, goal))
+        if target.valid_from <= start:
+            break
+    else:
+        return ''  # no target covering the start of the interval
+    return goals[0] if goals and len(set(goals)) == 1 and goals[0] in GOALS else ''
 
 
 class ConsentSerializer(serializers.Serializer):
@@ -170,7 +265,10 @@ class ClientTransformationView(APIView):
             raise ValidationError({'photo': _('The before picture must be the older one.')})
         start, end = span
         values = {'kind': data['kind'], 'start_value': start.value, 'end_value': end.value, 'start_date': start.measured_on,
-                  'end_date': end.measured_on, 'show_name': data['show_name'], 'before_photo': before, 'after_photo': after}
+                  'end_date': end.measured_on, 'show_name': data['show_name'], 'before_photo': before, 'after_photo': after,
+                  # Only when one service and one goal held over the whole measured interval.
+                  'service_id': interval_service(request.user, coach, start.measured_on, end.measured_on),
+                  'goal': interval_goal(request.user, start.measured_on, end.measured_on)}
         with transaction.atomic():
             item, created = Transformation.objects.select_for_update().get_or_create(client=request.user, coach=coach, defaults=values)
             if not created:

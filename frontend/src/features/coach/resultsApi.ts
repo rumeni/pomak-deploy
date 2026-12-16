@@ -20,10 +20,33 @@ export interface CoachResult {
   version?: number
 }
 
+export type ResultGoal = 'fat_loss' | 'muscle_gain' | 'recomposition' | 'maintenance'
+
+export interface ResultDistribution {
+  service: string | null
+  goal: ResultGoal
+  count: number
+  median_pct: number
+  low_pct: number
+  high_pct: number
+  /** Median length; results are only compared within weeks_min…weeks_max. */
+  weeks: number
+  weeks_min: number
+  weeks_max: number
+}
+
+/** "−6,5 %" with a real minus sign. */
+export function pctLabel(value: number, locale: string): string {
+  const text = Math.abs(value).toLocaleString(locale, { maximumFractionDigits: 1 })
+  return `${value < 0 ? '−' : value > 0 ? '+' : ''}${text} %`
+}
+
 export interface CoachResults {
   items: CoachResult[]
-  /** The average weight change, from at least five clients who shared. */
-  summary: { count: number; change: string; unit: 'kg'; weeks: number } | null
+  /** How weight results spread, by goal (coach-wide when `service` is null, else per package),
+   * only for groups of at least `min_group` clients. Percent of body weight. */
+  distributions?: ResultDistribution[]
+  min_group?: number
 }
 
 export interface ResultOption { kind: ResultKind; unit: 'kg' | 'cm'; start_value: string; end_value: string; start_date: string; end_date: string; change: string }
