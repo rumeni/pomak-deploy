@@ -5,7 +5,9 @@ import { Link, useParams } from 'react-router-dom'
 import { Button, Card, FormError, LoadingScreen, ScreenHeader } from '../../components/ui'
 import { useBackTo } from '../../lib/backNavigation'
 import { formatDecimal } from '../../lib/format'
-import { useRoutines, type Routine } from '../training/api'
+import { useRoutines } from '../training/api'
+import { assignedRoutine, needsLoadMode } from './assignedRoutine'
+import { AssignedWorkoutEditor } from './AssignedWorkoutEditor'
 import { useStartWorkout } from '../workout/useStartWorkout'
 import { bothSides } from '../training/labels'
 import { useClientGuard } from './guard'
@@ -41,12 +43,14 @@ export function CoachAssignedProgramPage() {
     versions={[]} selected={allowed ? selected : undefined} versionId={version} rawWeek={raw}
     details={allowed ? details.data : undefined}
     loading={!revoked && (query.isLoading || guard.state === 'stale' || detailGuard.state === 'stale' || (validWeek && details.isLoading))}
+    editContext={allowed && query.data?.access ? { clientId: id, connectionId: query.data.access.connection_id } : undefined}
     error={query.isError || details.isError || revoked} retry={() => { void query.refetch(); if (validWeek) void details.refetch() }} athlete={false} />
 }
 
-function ProgramView({ base, parent = '/trening', versions, selected, versionId, rawWeek, details, loading, error, retry, athlete }: {
+function ProgramView({ base, parent = '/trening', versions, selected, versionId, rawWeek, details, loading, error, retry, athlete, editContext }: {
   base: string; parent?: string; versions: PlanVersion[]; selected?: PlanVersion; versionId: string; rawWeek?: string
   details?: AssignedWeek; loading: boolean; error: boolean; retry: () => void; athlete: boolean
+  editContext?: { clientId: string; connectionId: string }
 }) {
   const { t } = useTranslation()
   const back = useBackTo(rawWeek ? `${base}/${versionId}` : versionId && athlete ? base : parent)
@@ -78,7 +82,9 @@ function ProgramView({ base, parent = '/trening', versions, selected, versionId,
                 const day = details.days.find((d) => d.weekday === weekday)
                 return <Card key={weekday}>
                   <p className="text-xs font-semibold text-muted">{t(`mySchedule.dayAria.${weekday}`)}</p>
-                  {day?.routine ? <WorkoutPreview routine={day.routine} canStart={athlete && current} />
+                  {day?.routine ? <><WorkoutPreview routine={day.routine} canStart={athlete && current} />
+                    {editContext && day.editable && details.revision && day.routine.exercises.length > 0 && <AssignedWorkoutEditor key={`${selected.id}:${week}:${weekday}`} {...editContext}
+                      version={selected.id} week={week} weekday={weekday} revision={details.revision} routine={day.routine} />}</>
                     : <p className="mt-1 text-sm text-muted">{day ? t('coachSpace.plan.routineGone') : t('coachSpace.templates.rest')}</p>}
                 </Card>
               })}
@@ -122,28 +128,9 @@ function WorkoutPreview({ routine, canStart }: { routine: PlanRoutine; canStart:
   </details>
 }
 
-/** Keep exercise metadata from the client's copy, but train the exact frozen prescription. */
-function assignedRoutine(source: Routine | undefined, prescription: PlanRoutine): Routine | null {
-  if (!source || source.id !== prescription.id || !prescription.exercises.length ||
-      source.exercises.length !== prescription.exercises.length ||
-      prescription.exercises.some((e, i) => source.exercises[i].exercise.id !== e.exercise_id ||
-        source.exercises[i].exercise.measurement !== e.measurement ||
-        (e.load_mode != null && source.exercises[i].exercise.load_mode !== e.load_mode) ||
-        (e.unilateral != null && !!source.exercises[i].exercise.unilateral !== e.unilateral))) return null
-  // A legacy snapshot never recorded the original load mode. Do not guess the units.
-  if (needsLoadMode(prescription)) return null
-  return { ...source, name: prescription.name, notes: prescription.notes ?? source.notes,
-    exercises: prescription.exercises.map((e, i) => ({ ...source.exercises[i], rest_seconds: e.rest_seconds,
-      notes: e.notes, superset: e.superset ?? null, sets: e.sets })) }
-}
-
-function needsLoadMode(prescription: PlanRoutine) {
-  return prescription.exercises.some((e) => e.load_mode == null && e.sets.some((s) => s.weight_kg != null && Number(s.weight_kg) !== 0))
-}
-
 function AthleteStart({ prescription }: { prescription: PlanRoutine }) {
   const { t } = useTranslation()
-  const routines = useRoutines()
+  const routines = useRoutines(true)
   const start = useStartWorkout()
   const [starting, setStarting] = useState(false)
   const routine = assignedRoutine(routines.data?.find((r) => r.id === prescription.id), prescription)

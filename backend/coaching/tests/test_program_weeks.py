@@ -86,6 +86,35 @@ class ProgramWeeksTests(PlanTestCase):
     def monday(self):
         return self.today + timedelta(days=7 - self.today.weekday())
 
+    def test_individual_edit_preserves_weekly_progression_and_is_idempotent(self):
+        saved = self.program([
+            self.week([(0, self.upper)]),
+            self.week([(0, self.upper)], [self.change(self.bench, weight_kg='5.00')]),
+            self.week([(0, self.upper)], [self.change(self.bench, weight_kg='5.00')]),
+        ], weeks=3)
+        self.assign(saved['id'], [self.ana], self.monday())
+        version = ClientPlanVersion.objects.get()
+        days = list(version.days.all())
+        before = days[0].prescription
+        sets = [dict(s, weight_kg='70.00') for s in days[1].prescription['exercises'][0]['sets']]
+        body = {'connection_id': self.connection_id(self.ana), 'revision': version.updated_at.isoformat(),
+                'request_id': str(uuid.uuid4()), 'scope': 'onward', 'exercise_index': 0,
+                'exercise_id': str(self.bench.pk), 'sets': sets}
+        url = f'/api/coach/clients/{self.ana.pk}/plan/{version.pk}/weeks/2/days/0/edit/'
+        self.as_user(self.coach)
+        result = self.client.post(url, body, format='json')
+        self.assertEqual(result.status_code, 200, result.data)
+        after = list(version.days.all())
+        self.assertEqual(after[0].prescription, before)
+        self.assertEqual([d.prescription['exercises'][0]['sets'][0]['weight_kg'] for d in after], ['60.00', '70.00', '75.00'])
+        self.assertEqual(len({d.routine_id for d in after}), 1)
+        self.assertEqual(self.client.post(url, body, format='json').status_code, 200)
+        self.assertEqual(list(version.days.all())[2].prescription['exercises'][0]['sets'][0]['weight_kg'], '75.00')
+        body['request_id'] = str(uuid.uuid4())
+        self.assertEqual(self.client.post(url, body, format='json').status_code, 409)
+        self.as_user(self.ana)
+        self.assertEqual(self.client.post(url, body, format='json').status_code, 403)
+
     def test_assigned_week_preview_is_frozen_and_private_even_before_start(self):
         saved = self.program([
             self.week([(0, self.upper)]),

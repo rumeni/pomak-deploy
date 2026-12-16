@@ -304,6 +304,7 @@ def prescription_of(routine) -> dict:
     """The routine as prescribed: name, exercises and planned sets (frozen on the plan day)."""
     return {
         'name': routine.name,
+        'notes': routine.notes,
         'exercises': [
             {
                 'exercise_id': str(item.exercise_id), 'name': item.exercise.name,

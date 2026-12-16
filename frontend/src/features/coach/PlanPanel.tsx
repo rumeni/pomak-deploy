@@ -54,7 +54,7 @@ export function PlanPanel({ clientId }: { clientId: string }) {
       ))}
       {cancel.isError && <FormError message={errorMessage(cancel.error)} />}
       <div className="mt-2 flex flex-wrap gap-2">
-        <Link to={`/trener/klijenti/${clientId}/plan`} className="app-button app-button-primary inline-flex min-h-10 items-center bg-brand px-4 text-sm text-white">
+        <Link to={current && (current.program_weeks?.length ?? 1) > 1 ? `/trener/klijenti/${clientId}/program/${current.id}` : `/trener/klijenti/${clientId}/plan`} className="app-button app-button-primary inline-flex min-h-10 items-center bg-brand px-4 text-sm text-white">
           {data ? t('coachSpace.plan.change') : t('coachSpace.plan.create')}
         </Link>
         <Link to={`/trener/programi/dodela?klijent=${clientId}`} className="app-button inline-flex min-h-10 items-center bg-brand-soft px-4 text-sm text-brand-dark">

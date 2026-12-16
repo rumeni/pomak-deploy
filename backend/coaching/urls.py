@@ -63,6 +63,7 @@ urlpatterns = [
     path('clients/<uuid:client_id>/plan/', plan_views.ClientPlanView.as_view(), name='coach-client-plan'),
     path('clients/<uuid:client_id>/plan/versions/', plan_views.ClientPlanVersionsView.as_view(), name='coach-client-plan-versions'),
     path('clients/<uuid:client_id>/plan/versions/<uuid:version_id>/cancel/', plan_views.CancelUpcomingPlanView.as_view(), name='coach-client-plan-cancel'),
+    path('clients/<uuid:client_id>/plan/<uuid:version_id>/weeks/<int:week>/days/<int:weekday>/edit/', plan_views.EditAssignedWorkoutView.as_view()),
     path('plan/', plan_views.MyPlanView.as_view(), name='coach-my-plan'),
     path('plan/<uuid:version_id>/weeks/<int:week>/', plan_views.MyAssignedWeekView.as_view()),
     path('clients/<uuid:client_id>/plan/<uuid:version_id>/weeks/<int:week>/', plan_views.ClientAssignedWeekView.as_view()),
