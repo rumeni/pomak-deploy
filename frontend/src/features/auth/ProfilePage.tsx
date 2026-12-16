@@ -8,7 +8,6 @@ import { Button, Card, FormError, ScreenHeader } from '../../components/ui'
 import { api, errorMessage } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import { ClientWorkoutsSetting, PushSetting } from './PushSetting'
-import { SilhouetteSetting } from './SilhouetteSetting'
 import { toISODate } from '../../lib/format'
 import { saveFile } from '../../lib/saveFile'
 import { ExactAlarmSetting } from '../workout/ExactAlarmSetting'
@@ -65,7 +64,6 @@ export function ProfilePage() {
         <Card>
           <TrackingSetting />
         </Card>
-        <SilhouetteSetting />
         <NavRow to="/profil/lozinka">{t('accountSecurity.changeTitle')}</NavRow>
         <NavRow to="/profil/obroci">{t('profile.mealsLink')}</NavRow>
         <NavRow to="/ishrana/cilj">{t('profile.targetLink')}</NavRow>
