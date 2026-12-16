@@ -139,6 +139,53 @@ class AssignTests(PlanTestCase):
         self.assertEqual(self.assign(template['id'], [self.ana], self.today - timedelta(days=1)).status_code, 400)
 
 
+class CancelUpcomingPlanTests(PlanTestCase):
+    def test_cancel_future_version_preserves_active_plan_and_assignment_receipt(self):
+        template = self.template(weeks=10)
+        future = self.today + timedelta(days=3)
+        request_id = str(uuid.uuid4())
+        self.assign(template['id'], [self.ana], self.today)
+        self.assign(template['id'], [self.ana], future, request_id)
+        versions = self.plan_of(self.ana)['versions']
+        active, upcoming = versions
+        self.assertEqual(active['valid_until'], future - timedelta(days=1))
+        url = f"/api/coach/clients/{self.ana.pk}/plan/versions/{upcoming['id']}/cancel/"
+        body = {'connection_id': self.connection_id(self.ana)}
+        routine_ids = list(Routine.objects.filter(owner=self.ana).values_list('id', flat=True))
+        response = self.client.post(url, body, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual([v['id'] for v in response.data['plan']['versions']], [active['id']])
+        self.assertEqual(response.data['plan']['versions'][0]['valid_until'], self.today + timedelta(weeks=10, days=-1))
+        self.assertEqual(set(Routine.objects.filter(owner=self.ana).values_list('id', flat=True)), set(routine_ids))
+        self.assertEqual(self.client.post(url, body, format='json').status_code, 200)
+        self.assertTrue(self.assign(template['id'], [self.ana], future, request_id).data['results'][0]['ok'])
+        self.assertEqual(len(self.plan_of(self.ana)['versions']), 1)
+
+    def test_cannot_cancel_current_or_past_or_another_collaborations_version(self):
+        template = self.template(weeks=10)
+        self.assign(template['id'], [self.ana], self.today)
+        self.assign(template['id'], [self.marko], self.today + timedelta(days=4))
+        current = self.plan_of(self.ana)['versions'][0]
+        foreign = self.plan_of(self.marko)['versions'][0]
+        base = f'/api/coach/clients/{self.ana.pk}/plan/versions/'
+        body = {'connection_id': self.connection_id(self.ana)}
+        url = f"{base}{current['id']}/cancel/"
+        self.assertEqual(self.client.post(url, body, format='json').status_code, 400)
+        with mock.patch('django.utils.timezone.localdate', return_value=self.today + timedelta(days=100)):
+            self.assertEqual(self.client.post(url, body, format='json').status_code, 400)
+        self.assertEqual(self.client.post(f"{base}{foreign['id']}/cancel/", body, format='json').status_code, 200)
+        self.assertTrue(ClientPlanVersion.objects.filter(pk=foreign['id']).exists())
+        self.as_user(self.ana)
+        self.assertEqual(self.client.post(url, body, format='json').status_code, 403)
+        self.as_user(self.other_coach)
+        self.assertEqual(self.client.post(url, body, format='json').status_code, 409)
+        self.as_user(self.coach)
+        old = self.connection_id(self.ana)
+        CoachConnection.objects.filter(pk=old).update(ended_at=timezone.now())
+        CoachConnection.objects.create(coach=self.coach, client=self.ana)
+        self.assertEqual(self.client.post(url, body, format='json').status_code, 409)
+
+
 class PrivateExerciseTests(PlanTestCase):
     """A coach's private exercise reaches each client as the client's own labelled copy."""
 

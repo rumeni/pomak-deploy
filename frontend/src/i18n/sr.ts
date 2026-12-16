@@ -1633,6 +1633,8 @@ export const sr = {
       change: 'Izmeni plan',
       create: 'Napravi plan',
       assignProgram: 'Dodeli program',
+      cancelUpcoming: 'Otkaži dodeljeni program',
+      cancelUpcomingConfirm: 'Otkaži program „{{name}}“ zakazan za {{date}}? Aktivni plan i istorija treninga ostaju netaknuti.',
       singleRoutine: 'Pojedinačni trening',
       history_one: 'Ranija verzija ({{count}})',
       history_few: 'Ranije verzije ({{count}})',

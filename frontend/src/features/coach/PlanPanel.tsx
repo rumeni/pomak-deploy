@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom'
 
 import { Button, Card, FormError } from '../../components/ui'
 import { useClientGuard } from './guard'
-import { useClientPlan } from './plansApi'
+import { useCancelUpcomingPlan, useClientPlan } from './plansApi'
+import { errorMessage } from '../../lib/api'
+import { planDate } from './plans'
 import { PlanWeek } from './PlanWeek'
 
 /** The coach's view of a client's plan: current and upcoming versions, recent history. */
@@ -11,6 +13,7 @@ export function PlanPanel({ clientId }: { clientId: string }) {
   const { t } = useTranslation()
   const plan = useClientPlan(clientId)
   const guard = useClientGuard(clientId, plan)
+  const cancel = useCancelUpcomingPlan(clientId)
   if (guard.state === 'revoked') return null
   const data = plan.data?.plan
   const versions = data?.versions ?? []
@@ -38,8 +41,18 @@ export function PlanPanel({ clientId }: { clientId: string }) {
         <div key={version.id} className="mb-3 border-t border-line pt-3">
           <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">{t('coachSpace.plan.upcoming')}</p>
           <PlanWeek version={version} />
+          {guard.state === 'ok' && plan.data?.access && (
+            <Button variant="ghost" className="mt-2 text-danger" disabled={cancel.isPending || plan.isError}
+              onClick={() => {
+                const connectionId = plan.data?.access.connection_id
+                if (connectionId && window.confirm(t('coachSpace.plan.cancelUpcomingConfirm', { name: version.name, date: planDate(version.valid_from) }))) {
+                  cancel.mutate({ versionId: version.id, connectionId })
+                }
+              }}>{t('coachSpace.plan.cancelUpcoming')}</Button>
+          )}
         </div>
       ))}
+      {cancel.isError && <FormError message={errorMessage(cancel.error)} />}
       <div className="mt-2 flex flex-wrap gap-2">
         <Link to={`/trener/klijenti/${clientId}/plan`} className="app-button app-button-primary inline-flex min-h-10 items-center bg-brand px-4 text-sm text-white">
           {data ? t('coachSpace.plan.change') : t('coachSpace.plan.create')}
