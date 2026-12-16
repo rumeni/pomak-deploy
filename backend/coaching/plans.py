@@ -242,7 +242,7 @@ def record_request(connection, request_id, operation, digest):
     PlanRequest.objects.create(connection=connection, request_id=request_id, operation=operation, payload_hash=digest)
 
 
-def kept_workout(connection, plan, routine, valid_from):
+def kept_workout(connection, plan, routine, valid_from, *, sequential=False):
     """A workout of the plan carried into a change of it: (client routine, prescription).
 
     What was prescribed is kept, not whatever the client has since changed in his copy. In a program
@@ -254,17 +254,34 @@ def kept_workout(connection, plan, routine, valid_from):
     version = version_on(versions, valid_from)
     if version not in holding:
         version = holding[-1]
-    week = week_on(version, valid_from)
+    by_completion = sequential and sequential_program(version)
+    next_day = None
+    if by_completion:
+        # A future effective date cannot imply future completions. Carry the
+        # prescription reached when the coach actually saves the change.
+        slots, cursor = sequence_progress(version, min(valid_from, timezone.localdate()))
+        next_day, _ = sequence_slot(version, slots, cursor)
+        week = next_day.week if next_day else version.program_weeks
+    else:
+        week = week_on(version, valid_from)
     days = [d for d in version.days.all() if d.routine_id == routine.pk]
-    # Not trained in that very week: as it was last, or as it will be first.
-    day = max((d for d in days if d.week <= week), key=lambda d: d.week, default=None) or min(days, key=lambda d: d.week)
+    # Prefer the exact upcoming occurrence when the same routine occurs twice.
+    # Otherwise use the current week's prescription (or nearest earlier/first).
+    day = next_day if next_day and next_day.routine_id == routine.pk else (
+        max((d for d in days if d.week <= week), key=lambda d: d.week, default=None) or min(days, key=lambda d: d.week))
     reached = changes_in_week(version.changes, day.prescription.get('progression_week', day.week))
     exercise_ids = {item['exercise_id'] for item in day.prescription.get('exercises', [])}
-    if not any(c['exercise_id'] in (None, *exercise_ids) for c in reached):
+    if not by_completion and not any(c['exercise_id'] in (None, *exercise_ids) for c in reached):
         return routine, day.prescription
-    prescribed = routine_from(day.prescription, connection.client, notes=routine.notes)
+    # A new calendar plan owns its own copy; old occurrence identity belongs
+    # to the original version, not to this new schedule.
+    prescription = day.prescription
+    if by_completion:
+        prescription = {key: value for key, value in prescription.items()
+                        if key not in ('previous_routine_ids', 'progression_week', 'edit_group', 'individual_edit')}
+    prescribed = routine_from(prescription, connection.client, notes=prescription.get('notes', routine.notes) if by_completion else routine.notes)
     attribute(connection, prescribed)
-    return prescribed, day.prescription
+    return prescribed, prescription
 
 
 def routine_from(prescription, owner, *, notes='') -> Routine:

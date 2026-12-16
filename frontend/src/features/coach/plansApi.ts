@@ -223,7 +223,7 @@ export function useSavePlanVersion(clientId: string) {
   const qc = useQueryClient()
   return useMutation({
     networkMode: 'always',
-    mutationFn: async (body: PlanVersionInput) => (await api.post<ClientPlanResponse>(`/coach/clients/${clientId}/plan/versions/`, body)).data,
+    mutationFn: async (body: PlanVersionInput) => (await api.post<ClientPlanResponse>(`/coach/clients/${clientId}/plan/versions/`, body, { params: { sequential: 1 } })).data,
     onSuccess: (plan) => {
       qc.setQueryData(planKey(clientId), plan)
       return Promise.all([qc.invalidateQueries({ queryKey: ['coach-client', clientId] }), qc.invalidateQueries({ queryKey: planKey(clientId) })])

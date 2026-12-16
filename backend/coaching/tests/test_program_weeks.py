@@ -451,6 +451,38 @@ class ProgramWeeksTests(PlanTestCase):
         self.assertEqual(self.client.post(f"{URL}{saved['id']}/restore/").status_code, 200)
         self.assertEqual(self.client.get(URL).data[0]['program_weeks'], saved['program_weeks'])
 
+    def test_sequential_schedule_change_keeps_the_reached_prescription(self):
+        from datetime import datetime, time
+
+        start = self.monday()
+        saved = self.program([
+            self.week([(0, self.upper)]),
+            self.week([(0, self.upper)], [self.change(self.bench, weight_kg='5.00')]),
+        ])
+        self.assign(saved['id'], [self.ana, self.marko], start)
+        today = start + timedelta(days=10)
+        for athlete, finished, weight in ((self.ana, False, '60.00'), (self.marko, True, '65.00')):
+            with self.subTest(finished=finished):
+                version = ClientPlanVersion.objects.get(plan__connection__client=athlete)
+                routine = version.days.get(week=1).routine
+                if finished:
+                    stamp = timezone.make_aware(datetime.combine(start, time(12)))
+                    WorkoutSession.objects.create(owner=athlete, routine=routine, name=routine.name,
+                        started_at=stamp, finished_at=stamp + timedelta(hours=1),
+                        plan_snapshot={'assigned_slot': {'version_id': str(version.id), 'index': 0}})
+                self.as_user(self.coach)
+                url = f'/api/coach/clients/{athlete.pk}/plan/versions/?sequential=1'
+                with mock.patch('django.utils.timezone.localdate', return_value=today):
+                    response = self.client.post(url, {
+                        'connection_id': self.connection_id(athlete), 'request_id': str(uuid.uuid4()),
+                        'weeks': None, 'name': '', 'valid_from': (today + timedelta(days=7)).isoformat(),
+                        'days': [{'weekday': 1, 'keep_routine_id': str(routine.pk)}],
+                    }, format='json')
+                self.assertEqual(response.status_code, 201, response.data)
+                day = version.plan.versions.get(valid_from=today + timedelta(days=7)).days.get()
+                self.assertEqual(day.prescription['exercises'][0]['sets'][0]['weight_kg'], weight)
+                self.assertEqual(day.routine.exercises.get().sets.get().weight_kg, float(weight))
+
     def test_changing_the_plan_midway_keeps_the_weights_reached(self):
         start = self.today
         saved = self.program([

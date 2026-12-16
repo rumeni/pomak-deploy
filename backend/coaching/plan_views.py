@@ -449,9 +449,11 @@ class ClientPlanVersionsView(APIView):
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
         connection = active_connection_for(request, client_id, lock=True, expected=data['connection_id'])
-        digest = payload_hash({k: v for k, v in request.data.items() if k != 'request_id'})
+        sequential = request.query_params.get('sequential') == '1'
+        payload = {k: v for k, v in request.data.items() if k != 'request_id'}
+        digest = payload_hash({'sequential': True, 'payload': payload} if sequential else payload)
         if prior_request(connection, data['request_id'], PlanRequest.Operation.CHANGE, digest):
-            return Response(plan_response(connection))
+            return Response(plan_response(connection, sequential=sequential))
         check_valid_from(data['valid_from'])
         plan = ClientPlan.objects.filter(connection=connection).first()
         kept = plan_routine_ids(plan) if plan else set()
@@ -462,7 +464,7 @@ class ClientPlanVersionsView(APIView):
                 if day['keep_routine_id'] not in kept or routine is None:
                     raise ValidationError({'days': _('That workout is not part of this plan any more.')})
                 if routine.pk not in carried:
-                    carried[routine.pk] = kept_workout(connection, plan, routine, data['valid_from'])
+                    carried[routine.pk] = kept_workout(connection, plan, routine, data['valid_from'], sequential=sequential)
                 routine, prescription = carried[routine.pk]
             elif 'routine_id' in day:
                 source = assignable_routine(request.user, day['routine_id'])
@@ -480,7 +482,7 @@ class ClientPlanVersionsView(APIView):
             name=data['name'] or current_name or str(_('Plan')), reason=data['reason'], template=None, days=days,
         )
         record_request(connection, data['request_id'], PlanRequest.Operation.CHANGE, digest)
-        return Response(plan_response(connection), status=status.HTTP_201_CREATED)
+        return Response(plan_response(connection, sequential=sequential), status=status.HTTP_201_CREATED)
 
 
 class MyPlanView(APIView):
