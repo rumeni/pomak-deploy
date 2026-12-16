@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
 
@@ -106,6 +106,8 @@ function MeasureForm({ missing, female }: { missing: NeededMeasurement[]; female
   const { t } = useTranslation()
   const add = useAddMeasurement()
   const [values, setValues] = useState<Partial<Record<NeededMeasurement, string>>>({})
+  // Keep each measurement's identity and date stable until the form is finished.
+  const attempts = useRef<Partial<Record<NeededMeasurement, { id: string; measured_on: string }>>>({})
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const save = async () => {
@@ -115,7 +117,10 @@ function MeasureForm({ missing, female }: { missing: NeededMeasurement[]; female
     setSaving(true)
     try {
       const today = toISODate(new Date())
-      for (const { m, n } of rows) await add.mutateAsync({ id: uuid(), kind: KIND_OF[m], value: String(n), measured_on: today })
+      for (const { m, n } of rows) {
+        const attempt = attempts.current[m] ??= { id: uuid(), measured_on: today }
+        await add.mutateAsync({ ...attempt, kind: KIND_OF[m], value: String(n) })
+      }
     } catch (e) {
       setError(errorMessage(e))
     } finally {

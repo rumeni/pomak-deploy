@@ -14,6 +14,8 @@ const state = vi.hoisted(() => ({
   asked: [] as [string, boolean][],
   saved: [] as { kind: string; value: string }[],
   failing: '' as string,
+  writes: [] as { id: string; kind: string; value: string; measured_on: string }[],
+  failSave: false,
 }))
 
 vi.mock('../../lib/auth', () => ({ useAuth: () => ({ me: { id: 'u1', profile: state.profile } }) }))
@@ -25,7 +27,11 @@ vi.mock('./api', () => ({
     return { data: enabled && !failed ? state.lists[kind] ?? [] : undefined, isLoading: false, isError: failed, error: failed ? new Error('500') : null, refetch: async () => {} }
   },
   useGoals: () => ({ data: state.goals }),
-  useAddMeasurement: () => ({ mutateAsync: async (b: { kind: string; value: string }) => { state.saved.push({ kind: b.kind, value: b.value }) } }),
+  useAddMeasurement: () => ({ mutateAsync: async (b: { id: string; kind: string; value: string; measured_on: string }) => {
+    state.writes.push(b)
+    if (state.failSave) { state.failSave = false; throw new Error('response lost') }
+    state.saved.push({ kind: b.kind, value: b.value })
+  } }),
 }))
 vi.mock('../target/api', () => ({ useTargets: () => ({ data: state.targets, isLoading: false }), normalizeGoal: (g: string) => g }))
 vi.mock('react-i18next', () => ({
@@ -59,6 +65,8 @@ beforeEach(() => {
   state.asked = []
   state.saved = []
   state.failing = ''
+  state.writes = []
+  state.failSave = false
   host = document.createElement('div')
   document.body.appendChild(host)
 })
@@ -93,6 +101,24 @@ describe('how you look', () => {
     await act(async () => { set(inputs[0] as HTMLInputElement, '100'); set(inputs[1] as HTMLInputElement, '33') })
     await act(async () => { button('body.measureSave').click() })
     expect(state.saved).toEqual([{ kind: 'hips', value: '100' }, { kind: 'neck', value: '33' }])
+  })
+
+  it('reuses the measurement ID and date when a save response is lost', async () => {
+    localStorage.setItem('pomak.silhouette.u1', 'on')
+    delete state.lists.neck
+    state.failSave = true
+    await render()
+    const input = host.querySelector('input') as HTMLInputElement
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, '33')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await act(async () => { button('body.measureSave').click() })
+    expect(text()).toContain('greška')
+    await act(async () => { button('body.measureSave').click() })
+    expect(state.writes).toHaveLength(2)
+    expect(state.writes[0].kind).toBe('neck')
+    expect(state.writes[1]).toEqual(state.writes[0])
   })
 
   it('shows body fat by the Navy method, and how the body changed', async () => {
