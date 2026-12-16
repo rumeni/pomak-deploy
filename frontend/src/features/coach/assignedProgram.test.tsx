@@ -8,13 +8,13 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import type { Routine } from '../training/api'
 import type { PlanVersion } from './plansApi'
 
-const server = vi.hoisted(() => ({ state: 'upcoming', requested: [] as string[] }))
+const server = vi.hoisted(() => ({ state: 'upcoming', requested: [] as string[], incompatible: false }))
 const start = vi.hoisted(() => vi.fn(async () => undefined))
 vi.mock('../../lib/api', () => ({ api: { get: vi.fn(async (url: string) => {
   server.requested.push(url)
   if (url === '/coach/plan/') return { data: { id: 'plan', today: null, current_version_id: server.state === 'current' ? 'v1' : null, versions: [{ ...version, state: server.state }] } }
   if (url === '/coach/plan/v1/weeks/2/') return { data: { week: 2, days: [{ weekday: 0, routine: prescription }] } }
-  if (url === '/training/routines/') return { data: [source] }
+  if (url === '/training/routines/') return { data: [server.incompatible ? { ...source, exercises: source.exercises.map((e) => ({ ...e, exercise: { ...e.exercise, measurement: 'duration' } })) } : source] }
   throw new Error(url)
 }) } }))
 vi.mock('./guard', () => ({ useClientGuard: () => ({ state: 'ok' }) }))
@@ -62,7 +62,7 @@ async function open(path: string) {
 beforeAll(async () => { await i18n.changeLanguage('sr') })
 beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-  server.state = 'upcoming'; server.requested = []; start.mockClear()
+  server.state = 'upcoming'; server.requested = []; server.incompatible = false; start.mockClear()
   host = document.createElement('div'); document.body.appendChild(host)
 })
 afterEach(() => { act(() => root.unmount()); host.remove() })
@@ -88,4 +88,14 @@ it('starts an active-week workout with the frozen prescription rather than the b
   expect(routine.exercises[0].sets[0]).toEqual(prescription.exercises[0].sets[0])
   expect(routine.notes).toBe('Kontrolisan tempo')
   expect(opts).toEqual({ planFirst: true })
+})
+
+it('does not start a frozen prescription if its exercise measurement type changed', async () => {
+  server.state = 'current'
+  server.incompatible = true
+  await open('/trening/od-trenera/v1/nedelja/2')
+  await tap('PUSH')
+  expect(host.textContent).toContain('Ovaj trening više nije dostupan za pokretanje')
+  expect(host.textContent).not.toContain('Započni trening')
+  expect(start).not.toHaveBeenCalled()
 })

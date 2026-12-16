@@ -120,10 +120,11 @@ function WorkoutPreview({ routine, canStart }: { routine: PlanRoutine; canStart:
 }
 
 /** Keep exercise metadata from the client's copy, but train the exact frozen prescription. */
-export function assignedRoutine(source: Routine | undefined, prescription: PlanRoutine): Routine | null {
+function assignedRoutine(source: Routine | undefined, prescription: PlanRoutine): Routine | null {
   if (!source || source.id !== prescription.id || !prescription.exercises.length ||
       source.exercises.length !== prescription.exercises.length ||
-      prescription.exercises.some((e, i) => source.exercises[i].exercise.id !== e.exercise_id)) return null
+      prescription.exercises.some((e, i) => source.exercises[i].exercise.id !== e.exercise_id ||
+        source.exercises[i].exercise.measurement !== e.measurement)) return null
   return { ...source, name: prescription.name, notes: prescription.notes ?? source.notes,
     exercises: prescription.exercises.map((e, i) => ({ ...source.exercises[i], rest_seconds: e.rest_seconds,
       notes: e.notes, superset: e.superset ?? null, sets: e.sets })) }
