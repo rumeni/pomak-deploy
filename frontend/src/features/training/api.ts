@@ -68,6 +68,8 @@ export interface Routine {
   name: string
   notes: string
   program_key?: string
+  /** Exact occurrence in an assigned sequential program, stored in the finished snapshot. */
+  assigned_slot?: { version_id: string; index: number }
   /** Set by the athlete's current coach: it can be trained and copied, not changed. */
   from_coach?: boolean
   exercises: RoutineExercise[]

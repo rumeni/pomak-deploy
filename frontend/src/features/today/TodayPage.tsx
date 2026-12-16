@@ -212,20 +212,29 @@ function useTodayTraining() {
   const ownToday = !ownPlan ? undefined : program.data && programStatus(program.data, today).state !== 'upcoming'
     ? fromProgram && (fromProgram.routine?.id ?? null)
     : scheduledToday(own.data, weekdayOf(new Date()))
+  const currentVersion = plan.data?.versions.find((v) => v.state === 'current')
+  const sequence = !!currentVersion?.sequential
+  const sequenceComplete = !!currentVersion?.sequence_complete
+  const slot = planToday?.assigned_slot
+  // While the server has not acknowledged this exact completion, don't suggest it again.
+  const sequencePending = sequence && !!slot && (pending ?? []).some((row) => !row.deleteRequested && !row.error &&
+    row.payload.plan_snapshot?.assigned_slot?.version_id === slot.version_id && row.payload.plan_snapshot.assigned_slot.index === slot.index)
   const plannedId = coachPlan ? planToday?.routine?.id ?? null : ownToday ?? null
-  const restDay = coachPlan ? !!planToday && !planToday.routine : ownToday === null
-  const plannedDone = !!plannedId && doneToday.some((s) => s.routine_id === plannedId)
+  const restDay = sequence ? false : coachPlan ? !!planToday && !planToday.routine : ownToday === null
+  const plannedDone = !sequence && !!plannedId && doneToday.some((s) => s.routine_id === plannedId)
   const prescribed = routines?.find((r) => r.id === plannedId)
   // A coach's program over several weeks: the client's copy with what this week changes.
   const coachWeeks = plan.data?.versions.find((v) => v.state === 'current')?.program_weeks?.length ?? 1
   const byWeek = coachPlan && coachWeeks > 1
-  const planned = plannedId && !plannedDone
+  const exact = sequence && planToday?.routine && slot ? assignedRoutine(prescribed, planToday.routine) : null
+  const planned = sequence ? exact && slot && !sequencePending ? { ...exact, assigned_slot: slot } : null : plannedId && !plannedDone
     ? fromProgram?.routine
       ?? (planToday?.routine?.individual_edit ? assignedRoutine(prescribed, planToday.routine) : prescribed && byWeek ? withPlanNotes(routineInWeek(prescribed, [{ days: [], changes: (planToday?.changes ?? []).map((c) => ({ ...c, scope: 'once' })) }], 1), planToday?.routine)
         : prescribed && coachPlan ? withPlanNotes(prescribed, planToday?.routine) : prescribed)
       ?? null
     : null
-  const next = planned ?? (planToday?.routine?.individual_edit && !plannedDone ? null : routines ? nextRoutine(routines, recent) : null)
+  const planUnknown = !!me && !me.profile.is_coach && (!plan.isFetched || (plan.isError && plan.data === undefined))
+  const next = planUnknown ? null : sequence ? planned : planned ?? (planToday?.routine?.individual_edit && !plannedDone ? null : routines ? nextRoutine(routines, recent) : null)
   const onStart = async (routine: Parameters<typeof start>[0]) => {
     setStarting(true)
     try {
@@ -235,14 +244,14 @@ function useTodayTraining() {
       setStarting(false)
     }
   }
-  return { routines, isLoading, doneToday, restDay, coachPlan, fromProgram, planned, planToday, byWeek, next, starting, onStart }
+  return { routines, isLoading, doneToday, restDay, coachPlan, fromProgram, planned, planToday, byWeek, next, starting, onStart, sequence, sequenceComplete, sequencePending, planUnknown, planError: plan.isError, retryPlan: plan.refetch }
 }
 
 type TodayTraining = ReturnType<typeof useTodayTraining>
 
 function TrainingCard({ training }: { training: TodayTraining }) {
   const { t } = useTranslation()
-  const { routines, isLoading, doneToday, restDay, coachPlan, fromProgram, planned, planToday, byWeek, next, starting, onStart } = training
+  const { routines, isLoading, doneToday, restDay, coachPlan, fromProgram, planned, planToday, byWeek, next, starting, onStart, sequence, sequenceComplete, sequencePending, planUnknown, planError, retryPlan } = training
   return (
     <Card>
       <h2 className="sr-only">{t('today.training')}</h2>
@@ -258,7 +267,7 @@ function TrainingCard({ training }: { training: TodayTraining }) {
       {next ? (
         <>
           {restDay && doneToday.length === 0 && <p className="mt-4 text-sm text-muted">{t(coachPlan ? 'today.planRestDay' : fromProgram ? 'today.programRestDay' : 'today.scheduleRestDay')}</p>}
-          <p className="text-xs font-bold uppercase tracking-widest text-muted">{planned ? (fromProgram ? t('today.programWorkout', { week: fromProgram.week }) : t(coachPlan ? 'today.plannedWorkout' : 'today.scheduledWorkout') + (byWeek ? ` · ${t('myProgram.week', { week: planToday?.week })}` : '')) : t('today.nextWorkout')}</p>
+          <p className="text-xs font-bold uppercase tracking-widest text-muted">{planned ? (sequence ? t('today.nextWorkout') + ` · ${t('myProgram.week', { week: planToday?.week })}` : fromProgram ? t('today.programWorkout', { week: fromProgram.week }) : t(coachPlan ? 'today.plannedWorkout' : 'today.scheduledWorkout') + (byWeek ? ` · ${t('myProgram.week', { week: planToday?.week })}` : '')) : t('today.nextWorkout')}</p>
           <p className="mt-1 text-2xl font-bold tracking-tight">{next.name}</p>
           <p className="truncate text-sm text-muted">{next.exercises.map((e) => e.exercise.name).join(' · ')}</p>
           <Button className="mt-3 w-full" onClick={() => void onStart(next)} disabled={starting}>
@@ -273,6 +282,12 @@ function TrainingCard({ training }: { training: TodayTraining }) {
             </Link>
           </div>
         </>
+      ) : planUnknown ? (
+        <><p className="mt-2 text-sm text-muted">{t(planError ? 'errors.loadFailed' : 'common.loading')}</p>
+          {planError && <Button variant="secondary" onClick={() => void retryPlan()}>{t('common.retry')}</Button>}</>
+      ) : sequence ? (
+        <><p className="mt-2 text-sm text-muted">{t(sequenceComplete ? 'today.assignedComplete' : sequencePending ? 'today.assignedSync' : 'trainingHub.assignedUnavailable')}</p>
+          <Link to="/trening/od-trenera" className={linkClass}>{t('trainingHub.assignedProgram')}</Link></>
       ) : (
         routines && (
           <>

@@ -404,15 +404,15 @@ def active_connection_for(request, client_id, *, lock=False, expected=None):
     return connection
 
 
-def plan_response(connection):
+def plan_response(connection, *, sequential=False):
     """The plan (or null) with the access facts it was read under."""
     plan = ClientPlan.objects.filter(connection=connection).first()
-    return {'access': access_facts(connection), 'plan': plan_summary(plan) if plan else None}
+    return {'access': access_facts(connection), 'plan': plan_summary(plan, sequential=sequential) if plan else None}
 
 
 class ClientPlanView(APIView):
     def get(self, request, client_id):
-        return Response(plan_response(active_connection_for(request, client_id)))
+        return Response(plan_response(active_connection_for(request, client_id), sequential=request.query_params.get('sequential') == '1'))
 
 
 class CancelUpcomingPlanSerializer(serializers.Serializer):
@@ -449,9 +449,11 @@ class ClientPlanVersionsView(APIView):
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
         connection = active_connection_for(request, client_id, lock=True, expected=data['connection_id'])
-        digest = payload_hash({k: v for k, v in request.data.items() if k != 'request_id'})
+        sequential = request.query_params.get('sequential') == '1'
+        payload = {k: v for k, v in request.data.items() if k != 'request_id'}
+        digest = payload_hash({'sequential': True, 'payload': payload} if sequential else payload)
         if prior_request(connection, data['request_id'], PlanRequest.Operation.CHANGE, digest):
-            return Response(plan_response(connection))
+            return Response(plan_response(connection, sequential=sequential))
         check_valid_from(data['valid_from'])
         plan = ClientPlan.objects.filter(connection=connection).first()
         kept = plan_routine_ids(plan) if plan else set()
@@ -462,7 +464,7 @@ class ClientPlanVersionsView(APIView):
                 if day['keep_routine_id'] not in kept or routine is None:
                     raise ValidationError({'days': _('That workout is not part of this plan any more.')})
                 if routine.pk not in carried:
-                    carried[routine.pk] = kept_workout(connection, plan, routine, data['valid_from'])
+                    carried[routine.pk] = kept_workout(connection, plan, routine, data['valid_from'], sequential=sequential)
                 routine, prescription = carried[routine.pk]
             elif 'routine_id' in day:
                 source = assignable_routine(request.user, day['routine_id'])
@@ -480,7 +482,7 @@ class ClientPlanVersionsView(APIView):
             name=data['name'] or current_name or str(_('Plan')), reason=data['reason'], template=None, days=days,
         )
         record_request(connection, data['request_id'], PlanRequest.Operation.CHANGE, digest)
-        return Response(plan_response(connection), status=status.HTTP_201_CREATED)
+        return Response(plan_response(connection, sequential=sequential), status=status.HTTP_201_CREATED)
 
 
 class MyPlanView(APIView):
@@ -489,10 +491,10 @@ class MyPlanView(APIView):
     def get(self, request):
         connection = CoachConnection.objects.filter(client=request.user, ended_at__isnull=True).first()
         plan = ClientPlan.objects.filter(connection=connection).first() if connection else None
-        return Response(plan_summary(plan) if plan else None)
+        return Response(plan_summary(plan, sequential=request.query_params.get('sequential') == '1') if plan else None)
 
 
-def assigned_week(connection, version_id, week):
+def assigned_week(connection, version_id, week, *, sequential=False):
     """Read the frozen prescription for just one week, within this collaboration."""
     version = ClientPlanVersion.objects.filter(pk=version_id, plan__connection=connection).first() if connection else None
     if version is None or not 1 <= week <= version.program_weeks:
@@ -500,7 +502,7 @@ def assigned_week(connection, version_id, week):
     days = version.days.filter(week=week).select_related('routine')
     result = []
     for day in days:
-        occurrence = next_occurrence(version, day)
+        occurrence = next_occurrence(version, day, sequential=sequential)
         result.append({'weekday': day.weekday, 'routine': _day_summary(day),
                        'editable': occurrence is not None, 'occurrence_date': occurrence})
     return {'week': week, 'revision': version.updated_at, 'days': result}
@@ -509,13 +511,13 @@ def assigned_week(connection, version_id, week):
 class MyAssignedWeekView(APIView):
     def get(self, request, version_id, week):
         connection = CoachConnection.objects.filter(client=request.user, ended_at__isnull=True).first()
-        return Response(assigned_week(connection, version_id, week))
+        return Response(assigned_week(connection, version_id, week, sequential=request.query_params.get('sequential') == '1'))
 
 
 class ClientAssignedWeekView(APIView):
     def get(self, request, client_id, version_id, week):
         connection = active_connection_for(request, client_id)
-        return Response({'access': access_facts(connection), **assigned_week(connection, version_id, week)})
+        return Response({'access': access_facts(connection), **assigned_week(connection, version_id, week, sequential=request.query_params.get('sequential') == '1')})
 
 
 class EditAssignedWorkoutView(APIView):

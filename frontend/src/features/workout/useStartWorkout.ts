@@ -5,6 +5,7 @@ import type { Routine } from '../training/api'
 import { getCurrentUserId } from '../../lib/currentUser'
 import { startEmpty, startFromRoutine } from './model'
 import { loadPrevious } from './previous'
+import { pendingSessions } from './outbox'
 import { cancelRestEnd } from './restNotification'
 import { getActiveWorkoutRow, startWorkoutIfUnchanged } from './store'
 import { startConfirmedReplacement } from './startReplacement'
@@ -21,6 +22,16 @@ export function useStartWorkout() {
     const current = await getActiveWorkoutRow()
     const ownerId = current?.ownerId ?? getCurrentUserId()
     if (!ownerId) return
+    const slot = routine?.assigned_slot
+    if (slot) {
+      const pending = await pendingSessions(ownerId)
+      if (pending.some((row) => !row.deleteRequested && !row.error &&
+        row.payload.plan_snapshot?.assigned_slot?.version_id === slot.version_id &&
+        row.payload.plan_snapshot.assigned_slot.index === slot.index)) {
+        window.alert(t('today.assignedSync'))
+        return
+      }
+    }
     if (current) {
       if (!window.confirm(t('workout.replaceConfirm', { name: current.workout.name }))) return
     }

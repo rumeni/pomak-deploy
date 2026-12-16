@@ -14,7 +14,7 @@ from training.serializers import RoutineSetSerializer
 from notifications.push import notify
 from .models import ClientPlanDay, ClientPlanVersion, PlanRequest
 from .plans import (RequestConflict, attribute, client_exercise, payload_hash, prior_request,
-                    record_request, routine_from, version_end)
+                    record_request, routine_from, sequence_progress, sequence_slot, sequential_program, version_end)
 
 
 class AssignedWorkoutEditSerializer(serializers.Serializer):
@@ -40,11 +40,28 @@ def effective_end(version):
     return min(ends) if ends else None
 
 
-def next_occurrence(version, day, *, today=None):
+def next_occurrence(version, day, *, today=None, sequential=False, progress=None, repeat=True):
     """The displayed final week is a repeating pattern until the version ends."""
     if not day.routine_id or not day.prescription.get('exercises') or day.routine.archived_at is not None:
         return None
     today = today or timezone.localdate()
+    if sequential and sequential_program(version):
+        if version.plan.versions.filter(valid_from__gt=version.valid_from, valid_from__lte=today).exists():
+            return None
+        slots, cursor = progress if progress is not None else sequence_progress(version, today)
+        position = next((i for i, candidate in enumerate(slots) if candidate.pk == day.pk), None)
+        if position is None:
+            return None
+        if position < cursor:
+            if not repeat or day.week != version.program_weeks:
+                return None
+            last_count = sum(d.week == version.program_weeks for d in slots)
+            position += ((cursor - position + last_count - 1) // last_count) * last_count
+        candidate, logical_week = sequence_slot(version, slots, position)
+        if candidate is None or candidate.pk != day.pk:
+            return None
+        # A stable slot reference for the existing edit protocol, not a deadline.
+        return scheduled_date(version, day) + timedelta(weeks=logical_week - day.week)
     date = scheduled_date(version, day)
     if date < today and day.week == version.program_weeks:
         date += timedelta(weeks=((today - date).days + 6) // 7)
@@ -56,7 +73,7 @@ def editable_day(version, day, *, today=None):
     return next_occurrence(version, day, today=today) is not None
 
 
-def materialize_repetitions(version, days, selected, occurrence, scope):
+def materialize_repetitions(version, days, selected, occurrence, scope, *, sequential=False):
     """Write the repeated pattern out only when editing it, keeping elapsed occurrences unchanged.
 
     A one-off edit also needs an untouched following week so the edit cannot become the
@@ -68,7 +85,8 @@ def materialize_repetitions(version, days, selected, occurrence, scope):
     target_week = (occurrence - version.valid_from).days // 7 + 1
     last_week = target_week
     end = effective_end(version)
-    if scope == 'once' and (end is None or occurrence + timedelta(weeks=1) < end):
+    can_repeat = (version.weeks is None or target_week < version.weeks) if sequential else (end is None or occurrence + timedelta(weeks=1) < end)
+    if scope == 'once' and can_repeat:
         last_week += 1
     if last_week <= original_week:
         return days, selected
@@ -148,12 +166,15 @@ def edit_assigned_workout(request, connection, version_id, week, weekday, data):
     days = list(version.days.select_related('routine'))
     selected = next((d for d in days if d.week == week and d.weekday == weekday), None)
     today = timezone.localdate()
-    occurrence = next_occurrence(version, selected, today=today) if selected is not None else None
+    sequential = request.query_params.get('sequential') == '1' and sequential_program(version)
+    progress = sequence_progress(version, today) if sequential else None
+    occurrence = next_occurrence(version, selected, today=today, sequential=sequential, progress=progress) if selected is not None else None
     if occurrence is None:
         raise ValidationError({'detail': _('Only a scheduled workout from today onward can be changed.')})
     if data.get('occurrence_date', occurrence) != occurrence:
         raise RequestConflict(_('The workout date changed. Reload it before editing.'))
-    days, selected = materialize_repetitions(version, days, selected, occurrence, data['scope'])
+    days, selected = materialize_repetitions(version, days, selected, occurrence, data['scope'], sequential=sequential)
+    progress = sequence_progress(version, today) if sequential else None
     week = selected.week
     index = data['exercise_index']
     source = selected.prescription['exercises']
@@ -165,7 +186,8 @@ def edit_assigned_workout(request, connection, version_id, week, weekday, data):
         d for d in days if d.weekday == weekday
         and d.prescription.get('edit_group', str(d.routine_id)) == group
         and (data['scope'] == 'future' or d.week >= week)
-        and editable_day(version, d, today=today)]
+        and (next_occurrence(version, d, today=today, sequential=True, progress=progress, repeat=False) is not None
+             if sequential else editable_day(version, d, today=today))]
     replacement = None
     if 'replacement_id' in data:
         replacement = Exercise.objects.filter(pk=data['replacement_id'], archived_at__isnull=True, is_draft=False).first()
@@ -174,7 +196,7 @@ def edit_assigned_workout(request, connection, version_id, week, weekday, data):
         replacement = client_exercise(replacement, connection.client, request.user)
     copies = {}
     for day in targets:
-        if scheduled_date(version, day) == today and WorkoutSession.objects.filter(
+        if not sequential and scheduled_date(version, day) == today and WorkoutSession.objects.filter(
             owner=connection.client, routine_id=day.routine_id, started_at__date=today).exists():
             raise ValidationError({'detail': _('This workout has already been logged today. Edit a future workout instead.')})
         prescription = deepcopy(day.prescription)
@@ -196,6 +218,11 @@ def edit_assigned_workout(request, connection, version_id, week, weekday, data):
             if key not in copies:
                 copies[key] = routine_from(prescription, connection.client, notes=prescription.get('notes', day.routine.notes))
                 attribute(connection, copies[key])
+            # Preserve the identity of workouts already started from this slot.
+            # Scope the history to this prescription, not the entire program.
+            previous_ids = set(prescription.get('previous_routine_ids', []))
+            previous_ids.add(str(day.routine_id))
+            prescription['previous_routine_ids'] = sorted(previous_ids)
             day.routine = copies[key]
         prescription['edit_group'] = group
         prescription['individual_edit'] = True

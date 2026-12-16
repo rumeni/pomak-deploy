@@ -27,7 +27,7 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework import status
 from rest_framework.exceptions import APIException, ValidationError
 
-from training.models import Exercise, Routine, RoutineExercise, RoutineSet
+from training.models import Exercise, Routine, RoutineExercise, RoutineSet, WorkoutSession
 from training.progression import applies, changed_sets, changes_in_week
 from training.serializers import RoutineSerializer
 
@@ -242,7 +242,7 @@ def record_request(connection, request_id, operation, digest):
     PlanRequest.objects.create(connection=connection, request_id=request_id, operation=operation, payload_hash=digest)
 
 
-def kept_workout(connection, plan, routine, valid_from):
+def kept_workout(connection, plan, routine, valid_from, *, sequential=False):
     """A workout of the plan carried into a change of it: (client routine, prescription).
 
     What was prescribed is kept, not whatever the client has since changed in his copy. In a program
@@ -254,17 +254,34 @@ def kept_workout(connection, plan, routine, valid_from):
     version = version_on(versions, valid_from)
     if version not in holding:
         version = holding[-1]
-    week = week_on(version, valid_from)
+    by_completion = sequential and sequential_program(version)
+    next_day = None
+    if by_completion:
+        # A future effective date cannot imply future completions. Carry the
+        # prescription reached when the coach actually saves the change.
+        slots, cursor = sequence_progress(version, min(valid_from, timezone.localdate()))
+        next_day, _ = sequence_slot(version, slots, cursor)
+        week = next_day.week if next_day else version.program_weeks
+    else:
+        week = week_on(version, valid_from)
     days = [d for d in version.days.all() if d.routine_id == routine.pk]
-    # Not trained in that very week: as it was last, or as it will be first.
-    day = max((d for d in days if d.week <= week), key=lambda d: d.week, default=None) or min(days, key=lambda d: d.week)
+    # Prefer the exact upcoming occurrence when the same routine occurs twice.
+    # Otherwise use the current week's prescription (or nearest earlier/first).
+    day = next_day if next_day and next_day.routine_id == routine.pk else (
+        max((d for d in days if d.week <= week), key=lambda d: d.week, default=None) or min(days, key=lambda d: d.week))
     reached = changes_in_week(version.changes, day.prescription.get('progression_week', day.week))
     exercise_ids = {item['exercise_id'] for item in day.prescription.get('exercises', [])}
-    if not any(c['exercise_id'] in (None, *exercise_ids) for c in reached):
+    if not by_completion and not any(c['exercise_id'] in (None, *exercise_ids) for c in reached):
         return routine, day.prescription
-    prescribed = routine_from(day.prescription, connection.client, notes=routine.notes)
+    # A new calendar plan owns its own copy; old occurrence identity belongs
+    # to the original version, not to this new schedule.
+    prescription = day.prescription
+    if by_completion:
+        prescription = {key: value for key, value in prescription.items()
+                        if key not in ('previous_routine_ids', 'progression_week', 'edit_group', 'individual_edit')}
+    prescribed = routine_from(prescription, connection.client, notes=prescription.get('notes', routine.notes) if by_completion else routine.notes)
     attribute(connection, prescribed)
-    return prescribed, day.prescription
+    return prescribed, prescription
 
 
 def routine_from(prescription, owner, *, notes='') -> Routine:
@@ -326,11 +343,96 @@ def _day_summary(day):
     return {**day.prescription, 'id': str(day.routine_id) if usable else None}
 
 
-def plan_summary(plan, today=None):
+def sequential_program(version):
+    """Only originally multi-week programs advance by completion.
+
+    Materialized repeats retain their original progression_week in the frozen
+    prescription. A repeat of week one is still a single-week calendar plan,
+    even when editing has expanded its stored program_weeks. Do not consult
+    the mutable (or deleted) source template.
+    """
+    return version.program_weeks > 1 and not any(
+        day.week > 1 and day.prescription.get('progression_week') == 1
+        for day in version.days.all()
+    )
+
+
+def slot_routine_ids(day):
+    """Current and prior routine IDs authorized for this frozen slot."""
+    ids = set(day.prescription.get('previous_routine_ids', []))
+    if day.routine_id is not None:
+        ids.add(str(day.routine_id))
+    return ids
+
+
+def sequence_slots(version):
+    # Include unavailable prescriptions so an archived/missing routine never silently skips a slot.
+    return [d for d in version.days.all() if d.prescription]
+
+
+def sequence_slot(version, slots, index):
+    """Return the prescribed day and logical week for an absolute zero-based position."""
+    if index < len(slots):
+        day = slots[index]
+        return day, day.week
+    last = [d for d in slots if d.week == version.program_weeks]
+    if not last:
+        return None, version.program_weeks
+    repeats, offset = divmod(index - len(slots), len(last))
+    week = version.program_weeks + repeats + 1
+    if version.weeks is not None and week > version.weeks:
+        return None, version.program_weeks
+    return last[offset], week
+
+
+def sequence_progress(version, today):
+    """Replay only finished sessions, once each, in order. New sessions identify their exact slot;
+    legacy sessions can advance only when they match the next assigned routine. No calendar skip."""
+    slots = sequence_slots(version)
+    if not slots or today < version.valid_from:
+        return slots, 0
+    routine_ids = set().union(*(slot_routine_ids(d) for d in slots))
+    sessions = WorkoutSession.objects.filter(
+        owner_id=version.plan.connection.client_id, routine_id__in=routine_ids,
+        started_at__date__gte=version.valid_from - timedelta(days=1),
+        started_at__date__lte=today + timedelta(days=1),
+    ).order_by('started_at', 'id').values_list('routine_id', 'started_at', 'utc_offset_minutes', 'plan_snapshot')
+    index = 0
+    for routine_id, started_at, offset, snapshot in sessions.iterator():
+        day = (started_at + timedelta(minutes=offset)).date() if offset is not None else timezone.localtime(started_at).date()
+        if not version.valid_from <= day <= today:
+            continue
+        expected, _logical_week = sequence_slot(version, slots, index)
+        if expected is None:
+            break
+        marker = snapshot.get('assigned_slot') if isinstance(snapshot, dict) else None
+        if marker is not None:
+            if (not isinstance(marker, dict) or marker.get('version_id') != str(version.id)
+                    or type(marker.get('index')) is not int or marker['index'] != index):
+                continue
+            # A coach may have replaced an exercise since this session started.
+            # Accept the old routine only with the matching exact occurrence.
+            if str(routine_id) in slot_routine_ids(expected):
+                index += 1
+        elif routine_id == expected.routine_id:
+            index += 1
+    return slots, index
+
+
+def plan_summary(plan, today=None, *, sequential=False):
     """Versions (recent past, current, upcoming) and today's planned routine."""
     today = today or timezone.localdate()
     versions = list(plan.versions.prefetch_related('days__routine').order_by('valid_from', 'created_at'))
     current = version_on(versions, today)
+    latest = next((v for v in reversed(versions) if v.valid_from <= today), None)
+    sequence = bool(sequential and latest is not None and sequential_program(latest))
+    if sequence:
+        # A missed calendar week cannot expire an unfinished assigned program.
+        current = latest
+        slots, index = sequence_progress(current, today)
+        next_day, _logical_week = sequence_slot(current, slots, index)
+    else:
+        index, next_day = 0, None
     past = [v for v in versions if v.valid_from <= today and v is not current]
     shown = past[-PAST_VERSIONS_SHOWN:] + [v for v in versions if v not in past]
 
@@ -341,7 +443,7 @@ def plan_summary(plan, today=None):
 
     def until(version):
         # Its own length, or the day before the next version starts, whichever is first.
-        ends = [e for e in (version_end(version),) if e]
+        ends = [] if sequential and sequential_program(version) else [e for e in (version_end(version),) if e]
         later = [v.valid_from for v in versions if v.valid_from > version.valid_from]
         if later:
             ends.append(min(later))
@@ -350,7 +452,7 @@ def plan_summary(plan, today=None):
     def shown_week(version):
         """This week's of the current version, the first of an upcoming and the last of a past one."""
         if version is current:
-            return week_on(version, today)
+            return (next_day.week if next_day else version.program_weeks) if sequence else week_on(version, today)
         return 1 if version.valid_from > today else version.program_weeks
 
     def summary(version):
@@ -362,6 +464,8 @@ def plan_summary(plan, today=None):
             'created_at': version.created_at, 'state': state(version),
             # One week, as the app knew it before programs had weeks.
             'week': shown_week(version),
+            **({'sequential': True, 'next_weekday': next_day.weekday if next_day else None,
+                'sequence_index': index, 'sequence_complete': next_day is None} if version is current and sequence else {}),
             'days': [{'weekday': d.weekday, 'routine': _day_summary(d)} for d in days if d.week == shown_week(version)],
             'program_weeks': [
                 [{'weekday': d.weekday, 'name': d.prescription.get('name', '')} for d in days if d.week == week]
@@ -371,10 +475,11 @@ def plan_summary(plan, today=None):
 
     today_day = None
     if current is not None:
-        day = plan_day_on(current, today)
-        week = week_on(current, today)
+        day = next_day if sequence else plan_day_on(current, today)
+        week = shown_week(current)
         today_day = {
-            'weekday': today.weekday(), 'routine': _day_summary(day) if day else None, 'week': week,
+            'weekday': day.weekday if sequence and day else today.weekday(), 'routine': _day_summary(day) if day else None, 'week': week,
+            **({'assigned_slot': {'version_id': str(current.id), 'index': index}} if sequence and day else {}),
             # What this week adds to the client's own copy of the workout when he starts it.
             'changes': changes_in_week(current.changes, day.prescription.get('progression_week', week) if day else week),
         }

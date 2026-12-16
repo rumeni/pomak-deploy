@@ -82,9 +82,9 @@ function ProgramView({ base, parent = '/trening', versions, selected, versionId,
                 const day = details.days.find((d) => d.weekday === weekday)
                 return <Card key={weekday}>
                   <p className="text-xs font-semibold text-muted">{t(`mySchedule.dayAria.${weekday}`)}</p>
-                  {day?.routine ? <><WorkoutPreview routine={day.routine} canStart={athlete && current} />
+                  {day?.routine ? <><WorkoutPreview routine={day.routine} canStart={athlete && current && (!selected.sequential || (!selected.sequence_complete && selected.next_weekday === weekday))} assignedSlot={selected.sequential && selected.sequence_index != null ? { version_id: selected.id, index: selected.sequence_index } : undefined} />
                     {editContext && day.editable && details.revision && day.routine.exercises.length > 0 && <AssignedWorkoutEditor key={`${selected.id}:${week}:${weekday}`} {...editContext}
-                      version={selected.id} week={week} weekday={weekday} revision={details.revision} occurrenceDate={day.occurrence_date ?? undefined} routine={day.routine} />}</>
+                      version={selected.id} week={week} weekday={weekday} revision={details.revision} occurrenceDate={day.occurrence_date ?? undefined} sequential={selected.sequential || (selected.program_weeks?.length ?? 1) > 1} routine={day.routine} />}</>
                     : <p className="mt-1 text-sm text-muted">{day ? t('coachSpace.plan.routineGone') : t('coachSpace.templates.rest')}</p>}
                 </Card>
               })}
@@ -109,7 +109,7 @@ function setLabel(s: PlanSet, e: PlanRoutine['exercises'][number], t: ReturnType
     s.rpe == null ? null : `RPE ${formatDecimal(Number(s.rpe))}`].filter(Boolean).join(' · ')
 }
 
-function WorkoutPreview({ routine, canStart }: { routine: PlanRoutine; canStart: boolean }) {
+function WorkoutPreview({ routine, canStart, assignedSlot }: { routine: PlanRoutine; canStart: boolean; assignedSlot?: { version_id: string; index: number } }) {
   const { t, i18n } = useTranslation()
   return <details className="mt-1">
     <summary className="min-h-11 cursor-pointer py-2 font-semibold">{routine.name} <span className="text-xs font-normal text-muted">· {t('training.exercises', { count: routine.exercises.length })}</span></summary>
@@ -124,11 +124,11 @@ function WorkoutPreview({ routine, canStart }: { routine: PlanRoutine; canStart:
         </ul>
       </li>)}
     </ul>
-    {canStart && <AthleteStart prescription={routine} />}
+    {canStart && <AthleteStart prescription={routine} assignedSlot={assignedSlot} />}
   </details>
 }
 
-function AthleteStart({ prescription }: { prescription: PlanRoutine }) {
+function AthleteStart({ prescription, assignedSlot }: { prescription: PlanRoutine; assignedSlot?: { version_id: string; index: number } }) {
   const { t } = useTranslation()
   const routines = useRoutines(true)
   const start = useStartWorkout()
@@ -139,6 +139,6 @@ function AthleteStart({ prescription }: { prescription: PlanRoutine }) {
   if (!routine || routines.isError) return <p className="text-sm text-muted">{t('trainingHub.assignedUnavailable')}</p>
   return <Button className="mt-3 w-full" disabled={starting} onClick={async () => {
     setStarting(true)
-    try { await start(routine, { planFirst: true }) } finally { setStarting(false) }
+    try { await start(assignedSlot ? { ...routine, assigned_slot: assignedSlot } : routine, { planFirst: true }) } finally { setStarting(false) }
   }}>{t('myProgram.startWorkout')}</Button>
 }

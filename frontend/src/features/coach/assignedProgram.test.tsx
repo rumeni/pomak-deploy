@@ -8,11 +8,11 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import type { Routine } from '../training/api'
 import type { PlanVersion } from './plansApi'
 
-const server = vi.hoisted(() => ({ state: 'upcoming', requested: [] as string[], incompatible: false, wrongMode: false, legacy: false, perSide: false }))
+const server = vi.hoisted(() => ({ state: 'upcoming', requested: [] as string[], incompatible: false, wrongMode: false, legacy: false, perSide: false, sequential: false, nextWeekday: 0 }))
 const start = vi.hoisted(() => vi.fn(async () => undefined))
 vi.mock('../../lib/api', () => ({ api: { get: vi.fn(async (url: string) => {
   server.requested.push(url)
-  if (url === '/coach/plan/') return { data: { id: 'plan', today: null, current_version_id: server.state === 'current' ? 'v1' : null, versions: [{ ...version, state: server.state }] } }
+  if (url === '/coach/plan/') return { data: { id: 'plan', today: null, current_version_id: server.state === 'current' ? 'v1' : null, versions: [{ ...version, state: server.state, ...(server.sequential ? { sequential: true, next_weekday: server.nextWeekday, sequence_index: 3 } : {}) }] } }
   if (url === '/coach/plan/v1/weeks/2/') return { data: { week: 2, days: [{ weekday: 0, routine: server.legacy ? { ...prescription, exercises: prescription.exercises.map((e) => ({ ...e, load_mode: undefined })) } : server.perSide ? { ...prescription, exercises: prescription.exercises.map((e) => ({ ...e, load_mode: 'per_side', unilateral: true })) } : prescription }] } }
   if (url === '/training/routines/') return { data: [{ ...source, exercises: source.exercises.map((e) => ({ ...e, exercise: { ...e.exercise, measurement: server.incompatible ? 'duration' : e.exercise.measurement, load_mode: server.wrongMode ? 'per_side' : e.exercise.load_mode } })) }] }
   throw new Error(url)
@@ -62,7 +62,7 @@ async function open(path: string) {
 beforeAll(async () => { await i18n.changeLanguage('sr') })
 beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-  server.state = 'upcoming'; server.requested = []; server.incompatible = false; server.wrongMode = false; server.legacy = false; server.perSide = false; start.mockClear()
+  server.state = 'upcoming'; server.requested = []; server.incompatible = false; server.wrongMode = false; server.legacy = false; server.perSide = false; server.sequential = false; server.nextWeekday = 0; start.mockClear()
   host = document.createElement('div'); document.body.appendChild(host)
 })
 afterEach(() => { act(() => root.unmount()); host.remove() })
@@ -124,4 +124,23 @@ it('labels per-side reps and weights in the preview', async () => {
   await tap('PUSH')
   expect(host.textContent).toContain('12 + 12 pon.')
   expect(host.textContent).toContain('65 kg po strani')
+})
+
+it('only starts the next sequential slot from the assigned-week preview', async () => {
+  server.state = 'current'
+  server.sequential = true
+  server.nextWeekday = 2
+  await open('/trening/od-trenera/v1/nedelja/2')
+  await tap('PUSH')
+  expect(host.textContent).not.toContain('Započni trening')
+})
+
+it('tags the exact assigned occurrence when starting from the preview', async () => {
+  server.state = 'current'
+  server.sequential = true
+  await open('/trening/od-trenera/v1/nedelja/2')
+  await tap('PUSH')
+  await tap('Započni trening')
+  const [routine] = start.mock.calls[0] as unknown as [Routine]
+  expect(routine.assigned_slot).toEqual({ version_id: 'v1', index: 3 })
 })

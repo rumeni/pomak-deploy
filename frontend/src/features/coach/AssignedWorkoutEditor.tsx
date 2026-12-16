@@ -17,7 +17,7 @@ const rowsOf = (e: PlanRoutine['exercises'][number]): Row[] => e.sets.map((s) =>
   weight: s.weight_kg ?? '', rpe: s.rpe ?? '', seconds: s.duration_seconds == null ? '' : String(s.duration_seconds),
   distance: s.distance_m == null ? '' : String(s.distance_m),
 }))
-type Props = { clientId: string; connectionId: string; version: string; week: number; weekday: Weekday; revision: string; occurrenceDate?: string; routine: PlanRoutine }
+type Props = { clientId: string; connectionId: string; version: string; week: number; weekday: Weekday; revision: string; occurrenceDate?: string; sequential?: boolean; routine: PlanRoutine }
 
 export function AssignedWorkoutEditor(props: Props) {
   const { t } = useTranslation()
@@ -26,7 +26,7 @@ export function AssignedWorkoutEditor(props: Props) {
     : <Button variant="secondary" className="mt-2 w-full" onClick={() => setOpen(true)}>{t('coachSpace.plan.editWorkout')}</Button>
 }
 
-function Editor({ clientId, connectionId, version, week, weekday, revision, occurrenceDate, routine, onClose }: Props & { onClose: () => void }) {
+function Editor({ clientId, connectionId, version, week, weekday, revision, occurrenceDate, sequential, routine, onClose }: Props & { onClose: () => void }) {
   const { t } = useTranslation()
   const [base] = useState({ revision, occurrenceDate, routine })
   const [index, setIndex] = useState(0)
@@ -74,7 +74,7 @@ function Editor({ clientId, connectionId, version, week, weekday, revision, occu
     : e.measurement === 'bodyweight_reps' ? ['reps', 'rpe'] as const : ['reps', 'weight', 'rpe'] as const
   return <div className="mt-3 flex flex-col gap-3 rounded-2xl border border-line p-3">
     {saved ? <><p role="status" className="text-sm font-semibold">{t('coachSpace.plan.editSaved')}</p><Button onClick={onClose}>{t('common.close')}</Button></> : <>
-      {base.occurrenceDate && <p className="text-sm text-muted">{planDate(base.occurrenceDate)}</p>}
+      {base.occurrenceDate && !sequential && <p className="text-sm text-muted">{planDate(base.occurrenceDate)}</p>}
       <label className="text-sm font-semibold">{t('coachSpace.plan.editExercise')}
         <select className={`${selectClass} mt-1 w-full`} value={index} disabled={save.isPending} onChange={(event) => choose(Number(event.target.value))}>
           {base.routine.exercises.map((item, i) => <option key={i} value={i}>{item.name}</option>)}

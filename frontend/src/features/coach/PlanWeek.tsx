@@ -25,7 +25,7 @@ export function PlanWeek({ version, highlightToday = false, previewTo }: { versi
         <ul className="mt-2 grid grid-cols-1 gap-1 text-sm">
           {WEEKDAYS.map((weekday) => {
             const day = version.days.find((d) => d.weekday === weekday)
-            const isToday = highlightToday && weekday === today
+            const isToday = highlightToday && weekday === (version.sequential ? version.next_weekday : today)
             return (
               <li key={weekday} className={`flex gap-2 rounded-lg px-2 py-1 ${isToday ? 'bg-brand-soft font-semibold' : ''}`}>
                 <span className="w-10 shrink-0 text-muted">{t(`coachSpace.weekdayShort.${weekday}`)}</span>
