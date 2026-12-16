@@ -1585,6 +1585,8 @@ export const en = {
       change: 'Change plan',
       create: 'Create plan',
       assignProgram: 'Assign program',
+      cancelUpcoming: 'Cancel assigned program',
+      cancelUpcomingConfirm: 'Cancel “{{name}}” scheduled for {{date}}? The active plan and workout history are unchanged.',
       singleRoutine: 'Single workout',
       history_one: 'Earlier version ({{count}})',
       history_other: 'Earlier versions ({{count}})',

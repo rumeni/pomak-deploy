@@ -225,6 +225,23 @@ export function useSavePlanVersion(clientId: string) {
   })
 }
 
+/** Cancels a single future version in the collaboration displayed on screen. */
+export function useCancelUpcomingPlan(clientId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ versionId, connectionId }: { versionId: string; connectionId: string }) =>
+      (await api.post<ClientPlanResponse>(`/coach/clients/${clientId}/plan/versions/${versionId}/cancel/`, { connection_id: connectionId })).data,
+    onSuccess: (plan) => {
+      qc.setQueryData(planKey(clientId), plan)
+      return Promise.all([
+        qc.invalidateQueries({ queryKey: planKey(clientId) }),
+        qc.invalidateQueries({ queryKey: ['coach-client', clientId] }),
+      ])
+    },
+    onError: () => qc.invalidateQueries({ queryKey: planKey(clientId) }),
+  })
+}
+
 /** The client's plan from his coach (null without one). */
 export function useMyPlan(enabled: boolean, live = false) {
   return useQuery({
