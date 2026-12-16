@@ -258,7 +258,7 @@ export function useMyPlan(enabled: boolean, live = false) {
 export interface AssignedWeek {
   week: number
   revision?: string
-  days: (PlanVersion['days'][number] & { editable?: boolean })[]
+  days: (PlanVersion['days'][number] & { editable?: boolean; occurrence_date?: string | null })[]
 }
 
 export function useMyAssignedWeek(version: string, week: number, enabled: boolean) {
@@ -287,6 +287,7 @@ export interface AssignedEditInput {
   replacement_id?: string
   sets: PlanSet[]
   confirm_legacy: boolean
+  occurrence_date?: string
 }
 
 export function useEditAssignedWorkout(clientId: string, version: string, week: number, weekday: Weekday) {

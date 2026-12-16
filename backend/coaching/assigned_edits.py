@@ -12,7 +12,7 @@ from rest_framework.exceptions import NotFound, ValidationError
 from training.models import Exercise, WorkoutSession
 from training.serializers import RoutineSetSerializer
 from notifications.push import notify
-from .models import ClientPlanVersion, PlanRequest
+from .models import ClientPlanDay, ClientPlanVersion, PlanRequest
 from .plans import (RequestConflict, attribute, client_exercise, payload_hash, prior_request,
                     record_request, routine_from, version_end)
 
@@ -27,19 +27,68 @@ class AssignedWorkoutEditSerializer(serializers.Serializer):
     replacement_id = serializers.UUIDField(required=False)
     sets = RoutineSetSerializer(many=True, min_length=1, max_length=20)
     confirm_legacy = serializers.BooleanField(default=False)
+    occurrence_date = serializers.DateField(required=False)
 
 
 def scheduled_date(version, day):
     return version.valid_from + timedelta(days=(day.week - 1) * 7 + (day.weekday - version.valid_from.weekday()) % 7)
 
 
-def editable_day(version, day, *, today=None):
-    if not day.routine_id or not day.prescription.get('exercises') or day.routine.archived_at is not None:
-        return False
+def effective_end(version):
     ends = [d for d in (version_end(version), version.plan.versions.filter(valid_from__gt=version.valid_from)
                        .order_by('valid_from').values_list('valid_from', flat=True).first()) if d is not None]
+    return min(ends) if ends else None
+
+
+def next_occurrence(version, day, *, today=None):
+    """The displayed final week is a repeating pattern until the version ends."""
+    if not day.routine_id or not day.prescription.get('exercises') or day.routine.archived_at is not None:
+        return None
+    today = today or timezone.localdate()
     date = scheduled_date(version, day)
-    return date >= (today or timezone.localdate()) and (not ends or date < min(ends))
+    if date < today and day.week == version.program_weeks:
+        date += timedelta(weeks=((today - date).days + 6) // 7)
+    end = effective_end(version)
+    return date if date >= today and (end is None or date < end) else None
+
+
+def editable_day(version, day, *, today=None):
+    return next_occurrence(version, day, today=today) is not None
+
+
+def materialize_repetitions(version, days, selected, occurrence, scope):
+    """Write the repeated pattern out only when editing it, keeping elapsed occurrences unchanged.
+
+    A one-off edit also needs an untouched following week so the edit cannot become the
+    new repeating pattern. The copied prescriptions already contain the final week's numbers.
+    """
+    if selected.week != version.program_weeks:
+        return days, selected
+    original_week = version.program_weeks
+    target_week = (occurrence - version.valid_from).days // 7 + 1
+    last_week = target_week
+    end = effective_end(version)
+    if scope == 'once' and (end is None or occurrence + timedelta(weeks=1) < end):
+        last_week += 1
+    if last_week <= original_week:
+        return days, selected
+    # Bound one request even for a very old open-ended assignment.
+    if last_week - original_week > 520:
+        raise ValidationError({'detail': _('This plan has repeated for too long. Assign a new plan before editing.')})
+    pattern = [day for day in days if day.week == original_week]
+    copies = []
+    for week in range(original_week + 1, last_week + 1):
+        for day in pattern:
+            prescription = deepcopy(day.prescription)
+            if prescription:
+                prescription.setdefault('progression_week', original_week)
+            copies.append(ClientPlanDay(version=version, week=week, weekday=day.weekday,
+                                        routine=day.routine, prescription=prescription))
+    ClientPlanDay.objects.bulk_create(copies)
+    version.program_weeks = last_week
+    days = list(version.days.select_related('routine'))
+    selected = next(d for d in days if d.week == target_week and d.weekday == selected.weekday)
+    return days, selected
 
 
 def json_set(row):
@@ -99,8 +148,13 @@ def edit_assigned_workout(request, connection, version_id, week, weekday, data):
     days = list(version.days.select_related('routine'))
     selected = next((d for d in days if d.week == week and d.weekday == weekday), None)
     today = timezone.localdate()
-    if selected is None or not editable_day(version, selected, today=today):
+    occurrence = next_occurrence(version, selected, today=today) if selected is not None else None
+    if occurrence is None:
         raise ValidationError({'detail': _('Only a scheduled workout from today onward can be changed.')})
+    if data.get('occurrence_date', occurrence) != occurrence:
+        raise RequestConflict(_('The workout date changed. Reload it before editing.'))
+    days, selected = materialize_repetitions(version, days, selected, occurrence, data['scope'])
+    week = selected.week
     index = data['exercise_index']
     source = selected.prescription['exercises']
     if index >= len(source) or source[index]['exercise_id'] != str(data['exercise_id']):
@@ -147,6 +201,6 @@ def edit_assigned_workout(request, connection, version_id, week, weekday, data):
         prescription['individual_edit'] = True
         day.prescription = prescription
         day.save(update_fields=['prescription', 'routine', 'updated_at'])
-    version.save(update_fields=['updated_at'])
+    version.save(update_fields=['program_weeks', 'updated_at'])
     record_request(connection, data['request_id'], PlanRequest.Operation.CHANGE, digest)
     transaction.on_commit(lambda: notify(connection.client, title='POMAK', body=_('Your coach updated your plan.'), url='/trener', tag=f'plan-{connection.id}'))

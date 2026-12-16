@@ -6,6 +6,7 @@ import { uuid } from '../../lib/uuid'
 import { parseDecimal } from '../../lib/format'
 import { ExercisePicker } from '../training/ExercisePicker'
 import type { Exercise } from '../training/api'
+import { planDate } from './plans'
 import { parseRepRange } from '../training/draft'
 import { parseRpe } from '../workout/rpe'
 import { useEditAssignedWorkout, type AssignedEditInput, type PlanRoutine, type PlanSet, type Weekday } from './plansApi'
@@ -16,7 +17,7 @@ const rowsOf = (e: PlanRoutine['exercises'][number]): Row[] => e.sets.map((s) =>
   weight: s.weight_kg ?? '', rpe: s.rpe ?? '', seconds: s.duration_seconds == null ? '' : String(s.duration_seconds),
   distance: s.distance_m == null ? '' : String(s.distance_m),
 }))
-type Props = { clientId: string; connectionId: string; version: string; week: number; weekday: Weekday; revision: string; routine: PlanRoutine }
+type Props = { clientId: string; connectionId: string; version: string; week: number; weekday: Weekday; revision: string; occurrenceDate?: string; routine: PlanRoutine }
 
 export function AssignedWorkoutEditor(props: Props) {
   const { t } = useTranslation()
@@ -25,9 +26,9 @@ export function AssignedWorkoutEditor(props: Props) {
     : <Button variant="secondary" className="mt-2 w-full" onClick={() => setOpen(true)}>{t('coachSpace.plan.editWorkout')}</Button>
 }
 
-function Editor({ clientId, connectionId, version, week, weekday, revision, routine, onClose }: Props & { onClose: () => void }) {
+function Editor({ clientId, connectionId, version, week, weekday, revision, occurrenceDate, routine, onClose }: Props & { onClose: () => void }) {
   const { t } = useTranslation()
-  const [base] = useState({ revision, routine })
+  const [base] = useState({ revision, occurrenceDate, routine })
   const [index, setIndex] = useState(0)
   const [rows, setRows] = useState(() => rowsOf(base.routine.exercises[0]))
   const [scope, setScope] = useState<AssignedEditInput['scope']>('once')
@@ -40,7 +41,7 @@ function Editor({ clientId, connectionId, version, week, weekday, revision, rout
   const save = useEditAssignedWorkout(clientId, version, week, weekday)
   const e = base.routine.exercises[index]
   const legacy = base.routine.exercises.some((item) => item.load_mode == null || item.unilateral == null)
-  const stale = revision !== base.revision
+  const stale = revision !== base.revision || occurrenceDate !== base.occurrenceDate
   const choose = (i: number) => { setIndex(i); setRows(rowsOf(base.routine.exercises[i])); setReplacement(null); setError(null) }
   const submit = () => {
     setError(null)
@@ -61,7 +62,8 @@ function Editor({ clientId, connectionId, version, week, weekday, revision, rout
           duration_seconds: number(r.seconds, 86400, true), distance_m: number(r.distance, 500000, true) }
       })
       const body = { connection_id: connectionId, revision: base.revision, scope, exercise_index: index, exercise_id: e.exercise_id,
-        ...(replacement ? { replacement_id: replacement.id } : {}), sets, confirm_legacy: confirmed }
+        ...(replacement ? { replacement_id: replacement.id } : {}), sets, confirm_legacy: confirmed,
+        ...(base.occurrenceDate ? { occurrence_date: base.occurrenceDate } : {}) }
       const signature = JSON.stringify(body)
       const id = attempt?.signature === signature ? attempt.id : uuid()
       setAttempt({ signature, id })
@@ -72,6 +74,7 @@ function Editor({ clientId, connectionId, version, week, weekday, revision, rout
     : e.measurement === 'bodyweight_reps' ? ['reps', 'rpe'] as const : ['reps', 'weight', 'rpe'] as const
   return <div className="mt-3 flex flex-col gap-3 rounded-2xl border border-line p-3">
     {saved ? <><p role="status" className="text-sm font-semibold">{t('coachSpace.plan.editSaved')}</p><Button onClick={onClose}>{t('common.close')}</Button></> : <>
+      {base.occurrenceDate && <p className="text-sm text-muted">{planDate(base.occurrenceDate)}</p>}
       <label className="text-sm font-semibold">{t('coachSpace.plan.editExercise')}
         <select className={`${selectClass} mt-1 w-full`} value={index} disabled={save.isPending} onChange={(event) => choose(Number(event.target.value))}>
           {base.routine.exercises.map((item, i) => <option key={i} value={i}>{item.name}</option>)}

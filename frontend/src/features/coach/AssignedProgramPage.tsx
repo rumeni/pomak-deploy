@@ -84,7 +84,7 @@ function ProgramView({ base, parent = '/trening', versions, selected, versionId,
                   <p className="text-xs font-semibold text-muted">{t(`mySchedule.dayAria.${weekday}`)}</p>
                   {day?.routine ? <><WorkoutPreview routine={day.routine} canStart={athlete && current} />
                     {editContext && day.editable && details.revision && day.routine.exercises.length > 0 && <AssignedWorkoutEditor key={`${selected.id}:${week}:${weekday}`} {...editContext}
-                      version={selected.id} week={week} weekday={weekday} revision={details.revision} routine={day.routine} />}</>
+                      version={selected.id} week={week} weekday={weekday} revision={details.revision} occurrenceDate={day.occurrence_date ?? undefined} routine={day.routine} />}</>
                     : <p className="mt-1 text-sm text-muted">{day ? t('coachSpace.plan.routineGone') : t('coachSpace.templates.rest')}</p>}
                 </Card>
               })}
