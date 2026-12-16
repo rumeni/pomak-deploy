@@ -81,6 +81,10 @@ export interface PlanVersion {
   /** Which of the program's weeks `days` is: this week's while the version is current. */
   week?: number
   days: { weekday: Weekday; routine: PlanRoutine | null }[]
+  sequential?: boolean
+  next_weekday?: Weekday | null
+  sequence_index?: number
+  sequence_complete?: boolean
   /** All its weeks, names only. */
   program_weeks?: { weekday: Weekday; name: string }[][]
 }
@@ -97,6 +101,7 @@ export interface ClientPlan {
     weekday: Weekday
     routine: PlanRoutine | null
     week?: number
+    assigned_slot?: { version_id: string; index: number }
     /** What this week adds to the client's own copy of the workout. */
     changes?: Omit<ProgramChange, 'scope'>[]
   } | null
@@ -207,7 +212,7 @@ export function useAssignTemplate() {
 export function useClientPlan(clientId: string) {
   return useQuery({
     queryKey: planKey(clientId),
-    queryFn: async () => (await api.get<ClientPlanResponse>(`/coach/clients/${clientId}/plan/`)).data,
+    queryFn: async () => (await api.get<ClientPlanResponse>(`/coach/clients/${clientId}/plan/`, { params: { sequential: 1 } })).data,
     retry: false,
     // Notice a revoked collaboration while the screen is open.
     refetchInterval: 30_000,
@@ -221,7 +226,7 @@ export function useSavePlanVersion(clientId: string) {
     mutationFn: async (body: PlanVersionInput) => (await api.post<ClientPlanResponse>(`/coach/clients/${clientId}/plan/versions/`, body)).data,
     onSuccess: (plan) => {
       qc.setQueryData(planKey(clientId), plan)
-      return Promise.all([qc.invalidateQueries({ queryKey: ['coach-client', clientId] }), qc.invalidateQueries({ queryKey: [...planKey(clientId), 'week'] })])
+      return Promise.all([qc.invalidateQueries({ queryKey: ['coach-client', clientId] }), qc.invalidateQueries({ queryKey: planKey(clientId) })])
     },
   })
 }
@@ -248,7 +253,7 @@ export function useMyPlan(enabled: boolean, live = false) {
   return useQuery({
     queryKey: MY_PLAN,
     // Without a plan the server answers with an empty body, which arrives as ''.
-    queryFn: async () => (await api.get<ClientPlan | ''>('/coach/plan/')).data || null,
+    queryFn: async () => (await api.get<ClientPlan | ''>('/coach/plan/', { params: { sequential: 1 } })).data || null,
     enabled,
     staleTime: 60_000,
     ...(live ? { refetchOnMount: 'always' as const, refetchInterval: 30_000 } : {}),

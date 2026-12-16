@@ -133,6 +133,8 @@ export const en = {
     year: 'Year',
   },
   today: {
+    assignedComplete: 'Assigned program completed.',
+    assignedSync: 'Workout saved. Waiting for sync before the next assigned workout.',
     plannedWorkout: 'Today in your coach\'s plan',
     scheduledWorkout: 'Today in your week',
     scheduleRestDay: 'Your week has a rest day today.',

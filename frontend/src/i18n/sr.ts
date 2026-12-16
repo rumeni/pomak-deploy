@@ -136,6 +136,8 @@ export const sr = {
     year: 'Godina',
   },
   today: {
+    assignedComplete: 'Dodeljeni program je završen.',
+    assignedSync: 'Trening je sačuvan. Čeka se sinhronizacija pre sledećeg treninga.',
     plannedWorkout: 'Po planu trenera danas',
     scheduledWorkout: 'Po tvom rasporedu danas',
     scheduleRestDay: 'Po tvom rasporedu danas je odmor.',

@@ -10,7 +10,7 @@ from django.utils import timezone
 from coaching.models import ClientPlanVersion, CoachConnection, ProgramTemplate
 from coaching.plans import prescription_of
 from progress.weekly import _plan
-from training.models import Routine
+from training.models import Routine, WorkoutSession
 from training.progression import changed_sets, changes_in_week
 
 from .test_plans import PlanTestCase
@@ -302,6 +302,48 @@ class ProgramWeeksTests(PlanTestCase):
         self.assertEqual([d['weekday'] for d in plan['versions'][0]['days']], [0, 3])
         # Thursday is trained only in week 2, also in the weekly review.
         self.assertEqual([_plan(self.ana, start + timedelta(days=d))['planned'] for d in (0, 7, 14)], [1, 2, 1])
+
+    def test_sequential_program_does_not_skip_missed_workouts_or_weeks(self):
+        start = self.monday()
+        saved = self.program([
+            self.week([(0, self.upper), (2, self.lower)]),
+            self.week([(0, self.upper), (2, self.lower)], [self.change(self.bench, weight_kg='5.00')]),
+        ], weeks=2)
+        self.assign(saved['id'], [self.ana], start)
+        version = ClientPlanVersion.objects.get()
+        days = list(version.days.all())
+        self.as_user(self.ana)
+        late = start + timedelta(days=25)
+
+        def plan():
+            with mock.patch('django.utils.timezone.localdate', return_value=late):
+                return self.client.get('/api/coach/plan/?sequential=1').data
+
+        def log(day, index, n, marker=True):
+            from datetime import datetime, time
+            stamp = timezone.make_aware(datetime.combine(start + timedelta(days=n), time(12)))
+            return WorkoutSession.objects.create(owner=self.ana, routine=day.routine, name=day.routine.name,
+                started_at=stamp, finished_at=stamp + timedelta(hours=1),
+                plan_snapshot={'assigned_slot': {'version_id': str(version.id), 'index': index}} if marker else None)
+
+        first = plan()
+        self.assertEqual(first['current_version_id'], str(version.id))
+        self.assertEqual((first['today']['week'], first['today']['routine']['id']), (1, str(days[0].routine_id)))
+        log(days[1], 1, 1)  # out of order: cannot skip the first slot
+        self.assertEqual(plan()['today']['assigned_slot']['index'], 0)
+        log(days[0], 0, 2, marker=False)  # a legacy finished workout still counts
+        self.assertEqual(plan()['today']['assigned_slot']['index'], 1)
+        log(days[1], 1, 3)
+        current = plan()['today']
+        self.assertEqual((current['week'], current['assigned_slot']['index']), (2, 2))
+        self.assertEqual(current['routine']['exercises'][0]['sets'][0]['weight_kg'], '65.00')
+        log(days[0], 0, 4)  # retry/extra workout with stale slot cannot advance week 2
+        self.assertEqual(plan()['today']['assigned_slot']['index'], 2)
+        third = log(days[2], 2, 5)
+        log(days[3], 3, 6)
+        self.assertTrue(plan()['versions'][0]['sequence_complete'])
+        third.delete()
+        self.assertEqual(plan()['today']['assigned_slot']['index'], 2)
 
     def test_a_program_that_ends(self):
         start = self.monday()

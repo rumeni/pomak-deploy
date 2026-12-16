@@ -404,15 +404,15 @@ def active_connection_for(request, client_id, *, lock=False, expected=None):
     return connection
 
 
-def plan_response(connection):
+def plan_response(connection, *, sequential=False):
     """The plan (or null) with the access facts it was read under."""
     plan = ClientPlan.objects.filter(connection=connection).first()
-    return {'access': access_facts(connection), 'plan': plan_summary(plan) if plan else None}
+    return {'access': access_facts(connection), 'plan': plan_summary(plan, sequential=sequential) if plan else None}
 
 
 class ClientPlanView(APIView):
     def get(self, request, client_id):
-        return Response(plan_response(active_connection_for(request, client_id)))
+        return Response(plan_response(active_connection_for(request, client_id), sequential=request.query_params.get('sequential') == '1'))
 
 
 class CancelUpcomingPlanSerializer(serializers.Serializer):
@@ -489,7 +489,7 @@ class MyPlanView(APIView):
     def get(self, request):
         connection = CoachConnection.objects.filter(client=request.user, ended_at__isnull=True).first()
         plan = ClientPlan.objects.filter(connection=connection).first() if connection else None
-        return Response(plan_summary(plan) if plan else None)
+        return Response(plan_summary(plan, sequential=request.query_params.get('sequential') == '1') if plan else None)
 
 
 def assigned_week(connection, version_id, week):
