@@ -327,8 +327,25 @@ def _day_summary(day):
 
 
 def sequential_program(version):
-    """Explicit multi-week programs advance by completed workouts, not calendar days."""
-    return version.program_weeks > 1
+    """Only originally multi-week programs advance by completion.
+
+    Materialized repeats retain their original progression_week in the frozen
+    prescription. A repeat of week one is still a single-week calendar plan,
+    even when editing has expanded its stored program_weeks. Do not consult
+    the mutable (or deleted) source template.
+    """
+    return version.program_weeks > 1 and not any(
+        day.week > 1 and day.prescription.get('progression_week') == 1
+        for day in version.days.all()
+    )
+
+
+def slot_routine_ids(day):
+    """Current and prior routine IDs authorized for this frozen slot."""
+    ids = set(day.prescription.get('previous_routine_ids', []))
+    if day.routine_id is not None:
+        ids.add(str(day.routine_id))
+    return ids
 
 
 def sequence_slots(version):
@@ -357,7 +374,7 @@ def sequence_progress(version, today):
     slots = sequence_slots(version)
     if not slots or today < version.valid_from:
         return slots, 0
-    routine_ids = {d.routine_id for d in slots if d.routine_id is not None}
+    routine_ids = set().union(*(slot_routine_ids(d) for d in slots))
     sessions = WorkoutSession.objects.filter(
         owner_id=version.plan.connection.client_id, routine_id__in=routine_ids,
         started_at__date__gte=version.valid_from - timedelta(days=1),
@@ -372,10 +389,15 @@ def sequence_progress(version, today):
         if expected is None:
             break
         marker = snapshot.get('assigned_slot') if isinstance(snapshot, dict) else None
-        if marker is not None and (not isinstance(marker, dict) or marker.get('version_id') != str(version.id)
-                                   or marker.get('index') != index):
-            continue
-        if routine_id == expected.routine_id:
+        if marker is not None:
+            if (not isinstance(marker, dict) or marker.get('version_id') != str(version.id)
+                    or type(marker.get('index')) is not int or marker['index'] != index):
+                continue
+            # A coach may have replaced an exercise since this session started.
+            # Accept the old routine only with the matching exact occurrence.
+            if str(routine_id) in slot_routine_ids(expected):
+                index += 1
+        elif routine_id == expected.routine_id:
             index += 1
     return slots, index
 

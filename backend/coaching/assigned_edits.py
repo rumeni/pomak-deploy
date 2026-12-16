@@ -218,6 +218,11 @@ def edit_assigned_workout(request, connection, version_id, week, weekday, data):
             if key not in copies:
                 copies[key] = routine_from(prescription, connection.client, notes=prescription.get('notes', day.routine.notes))
                 attribute(connection, copies[key])
+            # Preserve the identity of workouts already started from this slot.
+            # Scope the history to this prescription, not the entire program.
+            previous_ids = set(prescription.get('previous_routine_ids', []))
+            previous_ids.add(str(day.routine_id))
+            prescription['previous_routine_ids'] = sorted(previous_ids)
             day.routine = copies[key]
         prescription['edit_group'] = group
         prescription['individual_edit'] = True
