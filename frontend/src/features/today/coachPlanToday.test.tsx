@@ -112,3 +112,27 @@ it('a plan with the same week all along, also from an older server, offers what 
   await press()
   expect(start).toHaveBeenCalledWith(upper, { planFirst: true })
 })
+
+it('uses the exact next sequential slot and frozen prescription, not the calendar routine', async () => {
+  const slot = { version_id: 'v', index: 0 }
+  const sets = [{ ...upper.exercises[0].sets[0], weight_kg: '65.00' }]
+  server.routines = [{ ...upper, exercises: upper.exercises.map((e) => ({ ...e, exercise: { ...e.exercise, load_mode: 'total' } })) }]
+  server.plan = { ...plan(2, []), today: { weekday: 0, week: 1, assigned_slot: slot,
+    routine: { id: 'upper', name: 'Upper', notes: 'Coach notes', exercises: [{ exercise_id: 'bench', measurement: 'weight_reps', load_mode: 'total', rest_seconds: 90, notes: '', sets }] } },
+    versions: [{ id: 'v', state: 'current', sequential: true, sequence_index: 0, next_weekday: 0, program_weeks: [[], []], days: [] }] }
+  await open()
+  expect(host.textContent).toContain('Nedelja 1')
+  await press()
+  const [routine, options] = start.mock.calls[0] as [Routine, unknown]
+  expect(routine.assigned_slot).toEqual(slot)
+  expect(routine.exercises[0].sets[0].weight_kg).toBe('65.00')
+  expect(options).toEqual({ planFirst: true })
+})
+
+it('does not fall back to arbitrary routines after a sequential program is completed', async () => {
+  server.plan = { ...plan(2, []), today: { weekday: 0, week: 2, routine: null },
+    versions: [{ id: 'v', state: 'current', sequential: true, sequence_complete: true, program_weeks: [[], []], days: [] }] }
+  await open()
+  expect(host.textContent).toContain('Dodeljeni program je završen.')
+  expect(host.textContent).not.toContain('Upper')
+})

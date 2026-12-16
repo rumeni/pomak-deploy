@@ -233,7 +233,8 @@ function useTodayTraining() {
         : prescribed && coachPlan ? withPlanNotes(prescribed, planToday?.routine) : prescribed)
       ?? null
     : null
-  const next = sequence ? planned : planned ?? (planToday?.routine?.individual_edit && !plannedDone ? null : routines ? nextRoutine(routines, recent) : null)
+  const planUnknown = !!me && !me.profile.is_coach && (!plan.isFetched || (plan.isError && plan.data === undefined))
+  const next = planUnknown ? null : sequence ? planned : planned ?? (planToday?.routine?.individual_edit && !plannedDone ? null : routines ? nextRoutine(routines, recent) : null)
   const onStart = async (routine: Parameters<typeof start>[0]) => {
     setStarting(true)
     try {
@@ -243,14 +244,14 @@ function useTodayTraining() {
       setStarting(false)
     }
   }
-  return { routines, isLoading, doneToday, restDay, coachPlan, fromProgram, planned, planToday, byWeek, next, starting, onStart, sequence, sequenceComplete, sequencePending }
+  return { routines, isLoading, doneToday, restDay, coachPlan, fromProgram, planned, planToday, byWeek, next, starting, onStart, sequence, sequenceComplete, sequencePending, planUnknown, planError: plan.isError, retryPlan: plan.refetch }
 }
 
 type TodayTraining = ReturnType<typeof useTodayTraining>
 
 function TrainingCard({ training }: { training: TodayTraining }) {
   const { t } = useTranslation()
-  const { routines, isLoading, doneToday, restDay, coachPlan, fromProgram, planned, planToday, byWeek, next, starting, onStart, sequence, sequenceComplete, sequencePending } = training
+  const { routines, isLoading, doneToday, restDay, coachPlan, fromProgram, planned, planToday, byWeek, next, starting, onStart, sequence, sequenceComplete, sequencePending, planUnknown, planError, retryPlan } = training
   return (
     <Card>
       <h2 className="sr-only">{t('today.training')}</h2>
@@ -281,6 +282,9 @@ function TrainingCard({ training }: { training: TodayTraining }) {
             </Link>
           </div>
         </>
+      ) : planUnknown ? (
+        <><p className="mt-2 text-sm text-muted">{t(planError ? 'errors.loadFailed' : 'common.loading')}</p>
+          {planError && <Button variant="secondary" onClick={() => void retryPlan()}>{t('common.retry')}</Button>}</>
       ) : sequence ? (
         <><p className="mt-2 text-sm text-muted">{t(sequenceComplete ? 'today.assignedComplete' : sequencePending ? 'today.assignedSync' : 'trainingHub.assignedUnavailable')}</p>
           <Link to="/trening/od-trenera" className={linkClass}>{t('trainingHub.assignedProgram')}</Link></>
