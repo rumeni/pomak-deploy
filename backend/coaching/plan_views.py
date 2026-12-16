@@ -414,6 +414,30 @@ class ClientPlanView(APIView):
         return Response(plan_response(active_connection_for(request, client_id)))
 
 
+class CancelUpcomingPlanSerializer(serializers.Serializer):
+    connection_id = serializers.UUIDField()
+
+
+class CancelUpcomingPlanView(APIView):
+    """Cancel only a future assignment; keep current/past plans and workout history."""
+
+    @transaction.atomic
+    def post(self, request, client_id, version_id):
+        serializer = CancelUpcomingPlanSerializer(data=require_object_body(request))
+        serializer.is_valid(raise_exception=True)
+        connection = active_connection_for(request, client_id, lock=True, expected=serializer.validated_data['connection_id'])
+        plan = ClientPlan.objects.filter(connection=connection).first()
+        version = plan.versions.filter(pk=version_id).first() if plan else None
+        # Idempotent: a lost response or a concurrent replacement must never cancel another version.
+        if version is None:
+            return Response(plan_response(connection))
+        if version.valid_from <= timezone.localdate():
+            raise ValidationError({'detail': _('Only a future plan can be cancelled.')})
+        # Leave workout copies and request receipts untouched, including any already logged sessions.
+        version.delete()
+        return Response(plan_response(connection))
+
+
 class ClientPlanVersionsView(APIView):
     """A change of the client's plan, valid from today or later (a pause when it has no days)."""
 
