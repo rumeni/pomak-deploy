@@ -287,6 +287,20 @@ class ProfileResultsTests(TransformationTestCase):
                     self.agree(package, starts, ends, status='ended' if ends else 'active')
                 self.assertEqual(self.reshare().service_id, expected)
 
+    def test_ended_collaboration_caps_open_ended_agreement(self):
+        package = self.package()
+        self.agree(package, days_ago(80))
+        self.target('fat_loss', days_ago(90))
+        self.assertEqual(self.reshare().service_id, package.pk)
+        # Ending collaboration does not update an agreement's ends_on.
+        CoachConnection.objects.filter(pk=self.connection.pk).update(
+            ended_at=timezone.now() - datetime.timedelta(days=20),
+        )
+        self.assertIsNone(self.reshare().service_id)
+
+    def test_legacy_summary_is_explicitly_disabled(self):
+        self.assertIsNone(self.profile()['summary'])
+
     def test_resharing_recomputes(self):
         self.target('fat_loss', days_ago(90))
         self.assertEqual(self.reshare().goal, 'fat_loss')

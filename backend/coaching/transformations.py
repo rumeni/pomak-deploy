@@ -15,6 +15,7 @@ from decimal import Decimal
 
 from django.db import transaction
 from django.db.models import Q
+from django.utils import timezone
 from django.utils.translation import gettext as _
 from rest_framework import serializers
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
@@ -123,7 +124,7 @@ def distributions(coach) -> list[dict]:
 def coach_results(coach, *, signed_in: bool) -> dict:
     """The featured results, and how results spread by goal (and package) once there are enough."""
     featured = Transformation.objects.filter(coach=coach, featured=True).select_related('client__profile')[:Transformation.MAX_FEATURED]
-    return {'items': [result_summary(t, photos=signed_in) for t in featured], 'distributions': distributions(coach), 'min_group': MIN_GROUP}
+    return {'items': [result_summary(t, photos=signed_in) for t in featured], 'summary': None, 'distributions': distributions(coach), 'min_group': MIN_GROUP}
 
 
 def interval_service(client, coach, start, end):
@@ -132,11 +133,22 @@ def interval_service(client, coach, start, end):
     Agreements overlapping the interval must all be for one service and, together, cover every day
     from `start` to `end` with no gap (an agreement starting midway, ending early, or a pause in
     between leaves the result unattributed)."""
-    rows = sorted(ServiceAgreement.objects.filter(
+    agreements = ServiceAgreement.objects.filter(
         connection__client=client, connection__coach=coach, status__in=('active', 'ended'),
-    ).filter(Q(ends_on__isnull=True) | Q(ends_on__gte=start), starts_on__lte=end).values_list('service_id', 'starts_on', 'ends_on'),
-        key=lambda r: r[1] or end)
-    if not rows or any(service is None or starts is None for service, starts, _ in rows):
+    ).filter(Q(ends_on__isnull=True) | Q(ends_on__gte=start), starts_on__lte=end).values_list(
+        'service_id', 'starts_on', 'ends_on', 'connection__ended_at',
+    )
+    rows = []
+    for service, starts, ends, connection_ended_at in agreements:
+        # Ending a connection also ends its agreements, even if ends_on is unset.
+        effective_end = ends or end
+        if connection_ended_at is not None:
+            effective_end = min(effective_end, timezone.localtime(connection_ended_at).date())
+        if effective_end < start or effective_end < starts:
+            continue
+        rows.append((service, starts, effective_end))
+    rows.sort(key=lambda row: row[1])
+    if not rows or any(service is None for service, _, _ in rows):
         return None
     if len({service for service, _, _ in rows}) != 1:
         return None
@@ -144,7 +156,7 @@ def interval_service(client, coach, start, end):
     for _, starts, ends in rows:
         if starts > covered + timedelta(days=1):
             return None  # a gap
-        covered = max(covered, ends or end)
+        covered = max(covered, ends)
     return rows[0][0] if covered >= end else None
 
 
