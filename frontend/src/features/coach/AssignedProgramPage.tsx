@@ -15,7 +15,7 @@ const BASE = '/trening/od-trenera'
 
 export function AssignedProgramPage() {
   const { version = '', week: raw } = useParams()
-  const query = useMyPlan(true)
+  const query = useMyPlan(true, true)
   const selected = query.data?.versions.find((v) => v.id === version)
   const week = Number(raw)
   const validWeek = !!selected && Number.isInteger(week) && week >= 1 && week <= (selected.program_weeks?.length ?? 1)
@@ -93,10 +93,10 @@ function dateLabel(v: PlanVersion, t: ReturnType<typeof useTranslation>['t']) {
     : t('coachSpace.plan.from', { from: planDate(v.valid_from) })
 }
 
-function setLabel(s: PlanSet) {
+function setLabel(s: PlanSet, repsUnit: string) {
   const min = s.reps_min ?? s.reps_max
   const reps = min == null ? null : s.reps_max != null && s.reps_max !== min ? `${min}–${s.reps_max}` : String(min)
-  return [reps, s.weight_kg == null ? null : `${formatDecimal(Number(s.weight_kg))} kg`,
+  return [reps == null ? null : `${reps} ${repsUnit}`, s.weight_kg == null ? null : `${formatDecimal(Number(s.weight_kg))} kg`,
     s.duration_seconds == null ? null : `${s.duration_seconds} s`, s.distance_m == null ? null : `${s.distance_m} m`,
     s.rpe == null ? null : `RPE ${formatDecimal(Number(s.rpe))}`].filter(Boolean).join(' · ')
 }
@@ -111,7 +111,7 @@ function WorkoutPreview({ routine, canStart }: { routine: PlanRoutine; canStart:
         <p className="font-semibold">{i18n.language === 'en' && e.name_en ? e.name_en : e.name}</p>
         {e.notes && <p className="whitespace-pre-line text-sm text-muted">{e.notes}</p>}
         <ul className="mt-1 space-y-1 text-sm tabular-nums">
-          {e.sets.map((s, j) => <li key={j}>{j + 1}. {s.set_type === 'warmup' ? `${t('routine.warmupShort')} · ` : ''}{setLabel(s) || '—'}</li>)}
+          {e.sets.map((s, j) => <li key={j}>{j + 1}. {s.set_type === 'warmup' ? `${t('routine.warmupShort')} · ` : ''}{setLabel(s, t('myProgram.unitReps')) || '—'}</li>)}
         </ul>
       </li>)}
     </ul>

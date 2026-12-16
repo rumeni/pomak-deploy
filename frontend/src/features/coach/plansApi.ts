@@ -223,13 +223,14 @@ export function useSavePlanVersion(clientId: string) {
 }
 
 /** The client's plan from his coach (null without one). */
-export function useMyPlan(enabled: boolean) {
+export function useMyPlan(enabled: boolean, live = false) {
   return useQuery({
     queryKey: MY_PLAN,
     // Without a plan the server answers with an empty body, which arrives as ''.
     queryFn: async () => (await api.get<ClientPlan | ''>('/coach/plan/')).data || null,
     enabled,
     staleTime: 60_000,
+    ...(live ? { refetchOnMount: 'always' as const, refetchInterval: 30_000 } : {}),
   })
 }
 

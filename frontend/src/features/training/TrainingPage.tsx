@@ -31,7 +31,7 @@ export function TrainingPage() {
   const { me } = useAuth()
   const { data: routines } = useRoutines()
   const { data: program } = useMyProgram()
-  const coachPlan = useMyPlan(!!me && !me.profile.is_coach)
+  const coachPlan = useMyPlan(!!me && !me.profile.is_coach, true)
   const assigned = coachPlan.data?.versions.find((v) => v.state === 'current') ?? coachPlan.data?.versions.find((v) => v.state === 'upcoming')
   const suggestionsHidden = useProgramsHidden(me?.id)
   // Loaded here too, so the copy on the phone is fresh before the history is opened offline.
@@ -54,7 +54,7 @@ export function TrainingPage() {
       <div className="flex flex-col gap-3 px-4 pb-8">
         <RoutineFeedback scope="/trening" />
         <ActiveWorkoutBanner />
-        {assigned && <HubLink to="/trening/od-trenera" icon={ICONS.program} title={t('trainingHub.assignedProgram')}
+        {assigned && !coachPlan.isError && <HubLink to="/trening/od-trenera" icon={ICONS.program} title={t('trainingHub.assignedProgram')}
           text={`${assigned.name} · ${assigned.state === 'upcoming' ? t('coachSpace.plan.from', { from: planDate(assigned.valid_from) }) : t('trainingHub.programWeek', { week: assigned.week ?? 1, count: assigned.program_weeks?.length ?? 1 })}`} accent />}
         <HubLink to="/trening/program" icon={ICONS.program} title={t('trainingHub.program')} text={programText} accent />
         <HubLink to="/trening/moji" icon={ICONS.workouts} title={t('trainingHub.workouts')}

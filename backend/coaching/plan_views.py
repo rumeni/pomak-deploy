@@ -471,7 +471,7 @@ def assigned_week(connection, version_id, week):
     """Read the frozen prescription for just one week, within this collaboration."""
     version = ClientPlanVersion.objects.filter(pk=version_id, plan__connection=connection).first() if connection else None
     if version is None or not 1 <= week <= version.program_weeks:
-        raise NotFound()
+        raise NotFound({'detail': _('Not found.'), 'code': 'assigned_week_not_found'})
     days = version.days.filter(week=week).select_related('routine')
     return {'week': week, 'days': [{'weekday': day.weekday, 'routine': _day_summary(day)} for day in days]}
 
