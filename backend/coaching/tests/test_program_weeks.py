@@ -102,6 +102,8 @@ class ProgramWeeksTests(PlanTestCase):
         routine = result.data['days'][0]['routine']
         self.assertEqual(routine['exercises'][0]['sets'][0]['reps_min'], 10)
         self.assertEqual(routine['exercises'][0]['sets'][0]['weight_kg'], '65.00')
+        self.assertEqual(routine['exercises'][0]['load_mode'], self.bench.load_mode)
+        self.assertEqual(routine['exercises'][0]['unilateral'], self.bench.unilateral)
         self.assertEqual(self.client.get(url.replace('/2/', '/3/')).status_code, 404)
         self.as_user(self.coach)
         self.assertEqual(self.client.get(coach_url).data['days'], result.data['days'])

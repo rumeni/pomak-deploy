@@ -124,10 +124,18 @@ function assignedRoutine(source: Routine | undefined, prescription: PlanRoutine)
   if (!source || source.id !== prescription.id || !prescription.exercises.length ||
       source.exercises.length !== prescription.exercises.length ||
       prescription.exercises.some((e, i) => source.exercises[i].exercise.id !== e.exercise_id ||
-        source.exercises[i].exercise.measurement !== e.measurement)) return null
+        source.exercises[i].exercise.measurement !== e.measurement ||
+        (e.load_mode != null && source.exercises[i].exercise.load_mode !== e.load_mode) ||
+        (e.unilateral != null && !!source.exercises[i].exercise.unilateral !== e.unilateral))) return null
+  // A legacy snapshot never recorded the original load mode. Do not guess the units.
+  if (needsLoadMode(prescription)) return null
   return { ...source, name: prescription.name, notes: prescription.notes ?? source.notes,
     exercises: prescription.exercises.map((e, i) => ({ ...source.exercises[i], rest_seconds: e.rest_seconds,
       notes: e.notes, superset: e.superset ?? null, sets: e.sets })) }
+}
+
+function needsLoadMode(prescription: PlanRoutine) {
+  return prescription.exercises.some((e) => e.load_mode == null && e.sets.some((s) => s.weight_kg != null && Number(s.weight_kg) !== 0))
 }
 
 function AthleteStart({ prescription }: { prescription: PlanRoutine }) {
@@ -137,6 +145,7 @@ function AthleteStart({ prescription }: { prescription: PlanRoutine }) {
   const [starting, setStarting] = useState(false)
   const routine = assignedRoutine(routines.data?.find((r) => r.id === prescription.id), prescription)
   if (routines.isLoading) return <p className="text-sm text-muted">{t('common.loading')}</p>
+  if (needsLoadMode(prescription)) return <p className="text-sm text-muted">{t('trainingHub.assignedLegacyPreview')}</p>
   if (!routine || routines.isError) return <p className="text-sm text-muted">{t('trainingHub.assignedUnavailable')}</p>
   return <Button className="mt-3 w-full" disabled={starting} onClick={async () => {
     setStarting(true)

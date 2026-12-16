@@ -56,6 +56,9 @@ export interface PlanRoutine {
     name: string
     name_en: string
     measurement: string
+    /** Older frozen prescriptions lack these configuration fields. */
+    load_mode?: 'total' | 'per_side'
+    unilateral?: boolean
     rest_seconds: number | null
     notes: string
     /** Missing in plan days frozen before supersets. */
