@@ -27,7 +27,7 @@ export interface Me {
 
 export interface Measurement {
   id: string
-  kind: 'weight' | 'waist' | 'chest' | 'hips' | 'arm' | 'thigh'
+  kind: 'weight' | 'waist' | 'chest' | 'hips' | 'arm' | 'thigh' | 'neck'
   value: string
   unit: string
   measured_on: string

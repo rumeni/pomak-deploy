@@ -102,10 +102,11 @@ export function changedEstimate(error: unknown): Estimate | null {
   return data?.status === 409 && data.data?.code === 'estimate_changed' ? data.data.estimate ?? null : null
 }
 
-export function useTargets() {
+export function useTargets(enabled = true) {
   return useQuery({
     queryKey: ['targets'],
     queryFn: async () => (await api.get<Target[]>('/nutrition/targets/')).data,
+    enabled,
   })
 }
 

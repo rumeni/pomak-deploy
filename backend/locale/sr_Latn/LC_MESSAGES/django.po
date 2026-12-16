@@ -1449,3 +1449,5 @@ msgstr "Ovaj program ima napomene ili promene za pojedine treninge. Ažuriraj ap
 
 msgid "Too many workouts in one program."
 msgstr "Previše treninga u jednom programu."
+msgid "Neck"
+msgstr "Vrat"

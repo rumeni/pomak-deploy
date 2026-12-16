@@ -12,6 +12,7 @@ from .models import Goal, Measurement
 # Razumne granice po vrsti merenja; štite od grešaka u kucanju (npr. 785 umesto 78,5).
 LIMITS = {
     Measurement.Kind.WEIGHT: (Decimal('25'), Decimal('350')),
+    Measurement.Kind.NECK: (Decimal('20'), Decimal('70')),
 }
 DEFAULT_LIMITS = (Decimal('10'), Decimal('250'))
 
