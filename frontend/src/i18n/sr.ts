@@ -2461,6 +2461,8 @@ export const sr = {
     assignedReadOnly: 'Ovo je plan koji je trener dodelio. Izmene programa pravi trener.',
     assignedPreview: 'Pregled programa — trening možeš započeti u aktivnoj nedelji.',
     assignedUnavailable: 'Ovaj trening više nije dostupan za pokretanje. Kontaktiraj trenera.',
+    assignedKgPerSide: 'kg po strani',
+    assignedUnitsUnknown: 'Stariji plan: nije zabeleženo da li su vrednosti ukupne ili po strani.',
     assignedLegacyPreview: 'Plan je dodeljen u starijoj verziji aplikacije. Pregled je dostupan; za pokretanje odavde trener treba ponovo da dodeli program.',
     suggestions: 'Predlozi',
     suggestionsText: 'Gotovi programi i pojedinačni treninzi.',
