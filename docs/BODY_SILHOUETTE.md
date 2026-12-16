@@ -1,4 +1,4 @@
-# "Kako izgledaš": body outline, version 2
+# "Kako izgledaš": body model, version 2 (3D)
 
 An approximate drawing of the body from the person's own measurements: how it changed and where
 it is heading. It is opt-in, computed on the phone, and uses no photos. Version 2 answers the
@@ -87,3 +87,26 @@ categories, no "ideal" body, no comparisons and no blame.
   - The viewer's own goal is shown first, and a package with its own results can be chosen.
 - **The card says so:** results are shared by clients who choose to, more often by those who
   did well.
+
+## 3D model
+- **Source.** MakeHuman's base mesh and its "universal" shape targets (min, average or max
+  muscle × min, average or max weight, young adult, per sex), released as **CC0** in 2020.
+- **Build.** `tools/body3d/build_body_model.py` downloads them from one pinned commit, keeps only
+  the body surface (13 380 vertices), averages the three young-adult ethnic targets into a neutral
+  base, and writes `frontend/public/body3d/{male,female}.bin` (float32 base, uint16 triangles,
+  int16 shape deltas; about 0.4 MB compressed each) and `meta.json`. The license is in
+  `public/body3d/LICENSE.txt`, and the credit in Profil › Izvori podataka.
+- **Sliders** (`body3dModel.ts`):
+  - **"weight"** follows fat mass against a reference body (BMI 22; 18 % or 28 % fat);
+  - **"muscle"** follows the fat-free mass index against what is usual at that fat percentage,
+    so a strong lean person and a heavy untrained one look different.
+  The blending of the eight shapes is MakeHuman's own (each slider spreads over min, average
+  and max).
+- **Rendering** (`Body3D.tsx`, three.js): one canvas for one or two bodies.
+  - Clay material and soft studio light with a floor shadow, in both themes.
+  - Turned by dragging, while vertical swipes still scroll. Rendered only on change.
+  - It frees the GPU when it leaves the screen. Bodies are spaced by their real width.
+- **Loading.** three.js loads only with this screen (a separate chunk, about 130 KB compressed);
+  the model is fetched on demand and not precached.
+- **Fallback.** Without WebGL, or if the model cannot be fetched, the flat outline is shown
+  (`BodyFigures`).

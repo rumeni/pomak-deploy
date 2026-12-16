@@ -12,7 +12,7 @@ import { goalAlreadySavedConflict } from './goalRetry'
 import { useAuth } from '../../lib/auth'
 import { useBodyData } from './bodyData'
 import { atWeight } from './bodyModel'
-import { Silhouette } from './Silhouette'
+import { BodyFigures } from './BodyFigures'
 import { useSilhouetteOn } from './silhouettePrefs'
 
 /** Novi cilj napretka: telesna mera (polazna vrednost = poslednje merenje) ili broj treninga nedeljno. */
@@ -134,11 +134,9 @@ function GoalPreview({ goal }: { goal: number | null }) {
   if (!on || !now || goal === null || !goalValueInRange('weight', goal)) return null
   const type = goal < now.weightKg ? 'fat_loss' : goal > now.weightKg ? 'muscle_gain' : 'maintenance'
   return (
-    <div className="flex items-end justify-center gap-6 rounded-2xl bg-surface p-3" aria-hidden>
-      <figure className="flex flex-col items-center text-xs text-muted"><Silhouette body={now} className="h-28 w-auto" /><figcaption>{t('body.now')}</figcaption></figure>
-      <figure className="flex flex-col items-center text-xs text-muted">
-        <Silhouette body={atWeight(now, goal, type, experience)} tone="then" compare={now} className="h-28 w-auto" /><figcaption>{t('body.goal')}</figcaption>
-      </figure>
+    <div className="rounded-2xl bg-surface p-3">
+      <BodyFigures height="h-48" figures={[{ body: now, tone: 'now' }, { body: atWeight(now, goal, type, experience), tone: 'then' }]}
+        captions={[<span key="n" className="text-xs text-muted">{t('body.now')}</span>, <span key="g" className="text-xs text-muted">{t('body.goal')}</span>]} />
     </div>
   )
 }

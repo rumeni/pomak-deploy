@@ -835,7 +835,8 @@ export const en = {
   },
   body: {
     settingTitle: 'Body picture (How you look)',
-    settingText: 'An approximate body drawing in Progress and on coach profiles. On this device only.',
+    settingText: 'An approximate 3D body view in Progress and on coach profiles. The choice applies on this device.',
+    dragHint: 'Drag to turn the body.',
     title: 'How you look',
     linkOn: 'How you change and where you are heading, from your measurements',
     linkOff: 'An approximate body outline, only if you want it',
@@ -2151,6 +2152,7 @@ export const en = {
     sources: 'Data sources',
     sourceFoods: 'Foods: USDA FoodData Central (public domain, CC0).',
     sourceExercises: 'Exercise illustrations: Everkinetic (everkinetic.com), unmodified,',
+    sourceBody: '3D body model: MakeHuman (makehumancommunity.org), CC0.',
     sourcePhotos: 'Photos: Unsplash (Jason Grant, Brett Jordan, Marta Filipczyk, Paweł Bulwan, Salman Sidheek, Andrii Solok, Andrew Valdivia, Katie Smith), Unsplash License.',
     logout: 'Log out',
   },

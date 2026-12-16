@@ -15,7 +15,7 @@ import {
   composition, planRate, projectedBody, simulate, trendForecast, weightTrend, withComposition,
   type BodyInput, type GoalType,
 } from './bodyModel'
-import { Silhouette } from './Silhouette'
+import { BodyFigures } from './BodyFigures'
 import { setSilhouette, useSilhouetteOn } from './silhouettePrefs'
 
 const WEEKS = [4, 8, 12, 16] as const
@@ -177,7 +177,12 @@ function ChangeView({ now, days, bodyOn, bodyMeasuredOn }: {
   const { t } = useTranslation()
   const [index, setIndex] = useState(0)
   if (days.length < 2) {
-    return <Card><div className="flex items-center gap-4"><Silhouette body={now} className="h-40 w-auto shrink-0" /><p className="text-sm text-muted">{t('body.oneMeasurement')}</p></div></Card>
+    return (
+      <Card>
+        <BodyFigures figures={[{ body: now, tone: 'now' }]} captions={[<span key="now" className="text-muted">{kg(now.weightKg)}</span>]} />
+        <p className="mt-2 text-sm text-muted">{t('body.oneMeasurement')}</p>
+      </Card>
+    )
   }
   const at = Math.min(index, days.length - 1)
   const day = days[at]
@@ -191,22 +196,11 @@ function ChangeView({ now, days, bodyOn, bodyMeasuredOn }: {
   const delta = now.weightKg - then.weightKg
   return (
     <Card>
-      <div className="grid grid-cols-2 gap-3">
-        <figure className="flex flex-col items-center">
-          <Silhouette body={then} tone="then" compare={now} className="h-56 w-auto" />
-          <figcaption className="mt-1 text-center text-sm">
-            <span className="block font-semibold">{formatShortDate(day)}</span>
-            <span className="block tabular-nums text-muted">{kg(then.weightKg)} · {own ? '' : '~'}{formatDecimal(Math.round(thenFat.fatPct))} %</span>
-          </figcaption>
-        </figure>
-        <figure className="flex flex-col items-center">
-          <Silhouette body={now} className="h-56 w-auto" />
-          <figcaption className="mt-1 text-center text-sm">
-            <span className="block font-semibold">{t('body.now')}</span>
-            <span className="block tabular-nums text-muted">{kg(now.weightKg)}</span>
-          </figcaption>
-        </figure>
-      </div>
+      <BodyFigures figures={[{ body: then, tone: 'then' }, { body: now, tone: 'now' }]} captions={[
+        <><span className="block font-semibold">{formatShortDate(day)}</span><span className="block tabular-nums text-muted">{kg(then.weightKg)} · {own ? '' : '~'}{formatDecimal(Math.round(thenFat.fatPct))} %</span></>,
+        <><span className="block font-semibold">{t('body.now')}</span><span className="block tabular-nums text-muted">{kg(now.weightKg)}</span></>,
+      ]} />
+      <p className="mt-1 text-center text-xs text-muted">{t('body.dragHint')}</p>
       <input type="range" min={0} max={days.length - 1} value={at} onChange={(e) => setIndex(Number(e.target.value))}
         aria-label={t('body.pickDay')} className="mt-3 w-full accent-[var(--color-accent)]" />
       <p className="mt-1 text-center text-sm">
@@ -248,23 +242,14 @@ function AheadView({ now, weights, today, experience, goalWeight, target }: {
         ))}
       </div>
       <Card>
-        <div className="grid grid-cols-2 gap-3">
-          <figure className="flex flex-col items-center">
-            <Silhouette body={now} className="h-56 w-auto" />
-            <figcaption className="mt-1 text-center text-sm"><span className="block font-semibold">{t('body.now')}</span><span className="block tabular-nums text-muted">{kg(now.weightKg)}</span></figcaption>
-          </figure>
-          <figure className="flex flex-col items-center">
-            {shows && middle !== null ? <Silhouette body={projectedBody(now, middle, weeks, goal, experience)} tone="then" compare={now} className="h-56 w-auto" />
-              : <div aria-hidden className="h-56 w-full rounded-2xl border border-dashed border-line" />}
-            <figcaption className="mt-1 text-center text-sm">
-              <span className="block font-semibold">{t('body.inWeeks', { count: weeks })}</span>
-              <span className="block tabular-nums text-muted">
-                {forecast ? t('body.range', { low: kg(forecast.low), high: kg(forecast.high) })
-                  : shows && planned !== null ? t('body.about', { value: kg(planned) }) : t('body.noDirection')}
-              </span>
-            </figcaption>
-          </figure>
-        </div>
+        <BodyFigures
+          figures={shows && middle !== null ? [{ body: now, tone: 'now' }, { body: projectedBody(now, middle, weeks, goal, experience), tone: 'then' }] : [{ body: now, tone: 'now' }]}
+          captions={[
+            <><span className="block font-semibold">{t('body.now')}</span><span className="block tabular-nums text-muted">{kg(now.weightKg)}</span></>,
+            ...(shows && middle !== null ? [<><span className="block font-semibold">{t('body.inWeeks', { count: weeks })}</span><span className="block tabular-nums text-muted">
+              {forecast ? t('body.range', { low: kg(forecast.low), high: kg(forecast.high) }) : planned !== null ? t('body.about', { value: kg(planned) }) : ''}</span></>] : []),
+          ]} />
+        {!(shows && middle !== null) && <p className="mt-2 text-center text-sm text-muted">{t('body.noDirection')}</p>}
       </Card>
       <Card>
         <p className="text-sm">

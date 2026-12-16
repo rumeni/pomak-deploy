@@ -21,8 +21,6 @@ import { WeekDays, WeeklyStreakSection } from './WeeklyGoal'
 import { WeightSheet } from './WeightEntry'
 import { mondayOf } from './week'
 import { ExerciseThumb } from '../training/ExerciseImage'
-import { useBodyData } from './bodyData'
-import { Silhouette } from './Silhouette'
 import { useSilhouetteOn } from './silhouettePrefs'
 
 /** Napredak at a glance: this week, the streak, the body weight and new records; everything else one tap away. */
@@ -107,11 +105,8 @@ type Period = (typeof PERIODS)[number]['key']
 function BodyLink({ ownerId }: { ownerId: string }) {
   const { t } = useTranslation()
   const on = useSilhouetteOn(ownerId)
-  // Measurements load only once the person turned the outline on.
-  const { now } = useBodyData(on)
   return (
     <Link to="/napredak/telo" className="mt-3 flex min-h-12 items-center gap-3 rounded-2xl bg-surface px-3 py-2 active:bg-brand-soft">
-      {on && now && <Silhouette body={now} className="h-12 w-auto shrink-0" />}
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-semibold">{t('body.title')}</span>
         <span className="block text-xs text-muted">{on ? t('body.linkOn') : t('body.linkOff')}</span>
