@@ -150,7 +150,7 @@ export function FinishWorkout({
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl bg-card p-3 text-center ring-1 ring-line/60">
-      <dt className="text-xs font-medium uppercase text-muted">{label}</dt>
+      <dt className="text-xs font-medium text-muted">{label}</dt>
       <dd className="mt-1 text-lg font-bold tabular-nums">{value}</dd>
     </div>
   )

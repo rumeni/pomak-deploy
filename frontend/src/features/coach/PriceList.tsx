@@ -58,7 +58,7 @@ export function PriceList({ services, selectedId, onSelect }: {
       <div className="flex flex-col gap-5">
         {groupServices(services).map(({ group, items }) => (
           <section key={group} aria-labelledby={`prices-${group}`} className="flex flex-col gap-2">
-            <h3 id={`prices-${group}`} className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-muted">
+            <h3 id={`prices-${group}`} className="flex items-center gap-2 text-sm font-bold text-muted">
               <GroupIcon group={group} />{t(`coachSpace.pricing.group_${group}`)}
             </h3>
             <ul className="flex flex-col gap-2">

@@ -68,7 +68,7 @@ export function CoachPlanRow({ ownerId, date, meal, entries, onNotice }: { owner
     [item.food?.name ?? (item.name || t('coachSpace.weekNutrition.unavailable')), item.portion_name || (item.grams && `${formatDecimal(Number(item.grams))} g`)].filter(Boolean).join(' ')
   return (
     <section className="rounded-2xl bg-card p-4 ring-1 ring-accent/50">
-      <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t('diary.coachPlan', { name: data.coach_name })}</p>
+      <p className="text-xs font-semibold text-muted">{t('diary.coachPlan', { name: data.coach_name })}</p>
       <p className="mt-1 font-semibold">{items[0].meal_name} <span className="font-normal text-muted tabular-nums">{items[0].meal_name && '· '}{itemsTotals(chosen.filter((item) => item !== null)).kcal} {t('nutrition.kcal')}</span></p>
       {items.map((item, i) => (item.alternatives?.length ? (
         <label key={i} className="mt-2 block text-sm">

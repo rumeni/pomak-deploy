@@ -102,7 +102,7 @@ export function DirectoryFilterSheet({ value, onApply, onClose }: { value: Advan
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="text-sm font-bold uppercase tracking-wide text-muted">{title}</h3>
+      <h3 className="text-sm font-bold text-muted">{title}</h3>
       {hint && <p className="-mt-1 text-xs text-muted">{hint}</p>}
       {children}
     </section>

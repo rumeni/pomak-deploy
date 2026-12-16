@@ -58,7 +58,7 @@ export function ProfilePage() {
 
         {me?.profile.is_content_editor && <NavRow to="/studio">{t('studio.title')}</NavRow>}
 
-        <h2 className="mt-2 text-sm font-semibold uppercase tracking-wide text-muted">{t('profile.settings')}</h2>
+        <h2 className="mt-2 text-sm font-semibold text-muted">{t('profile.settings')}</h2>
         <LanguageMenu variant="row" />
         <ThemeSetting />
         <Card>
@@ -72,7 +72,7 @@ export function ProfilePage() {
         <PushSetting />
         {me?.profile.is_coach && <ClientWorkoutsSetting />}
 
-        <h2 className="mt-2 text-sm font-semibold uppercase tracking-wide text-muted">{t('profile.yourData')}</h2>
+        <h2 className="mt-2 text-sm font-semibold text-muted">{t('profile.yourData')}</h2>
         <Card className="flex flex-col gap-2">
           <p className="font-medium">{t('profile.exportTitle')}</p>
           <p className="text-sm text-muted">{t('profile.exportText')}</p>

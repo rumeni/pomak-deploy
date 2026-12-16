@@ -31,7 +31,8 @@ export function CoachHomePage() {
     <>
       <CoachHeader title={t('coachSpace.overviewTitle')} />
       <div className="flex flex-col gap-3 px-4 pb-8">
-        <div className="grid grid-cols-2 gap-2 min-[560px]:grid-cols-4" aria-live="polite">
+        <div className="hero-panel grid grid-cols-2 gap-2 !p-3 min-[560px]:grid-cols-4" aria-live="polite">
+          <span className="topo-layer" aria-hidden />
           <Stat value={data ? activeClients : null} label={t('coachSpace.stats.activeClients')} to="/trener/klijenti" />
           <Stat value={data?.workouts_today ?? null} label={t('coachSpace.stats.workoutsToday')} />
           <Stat value={tasks.data ? groups.open.length : null} label={t('coachSpace.stats.toReview')} />
@@ -105,11 +106,11 @@ export function CoachHomePage() {
 function Stat({ value, label, to }: { value: number | null; label: string; to?: string }) {
   const body = (
     <>
-      <span className="block text-2xl font-extrabold tracking-tight">{value ?? '–'}</span>
-      <span className="block text-xs leading-tight text-muted">{label}</span>
+      <span className="font-display block text-3xl leading-none text-white tabular-nums">{value ?? '–'}</span>
+      <span className="mt-1.5 block text-xs leading-tight text-muted">{label}</span>
     </>
   )
-  const className = 'app-card !p-3 block min-h-20'
+  const className = 'relative block min-h-20 rounded-2xl bg-white/8 p-3 transition-colors hover:bg-white/12 active:bg-white/16'
   return to ? <Link to={to} className={className}>{body}</Link> : <div className={className}>{body}</div>
 }
 

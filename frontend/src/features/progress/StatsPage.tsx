@@ -239,7 +239,7 @@ function TopLifts({ data }: { data: TrainingStats }) {
                 </span>
               </span>
               {lift.personal_best && (
-                <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-semibold uppercase">{t('stats.personalBest')}</span>
+                <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-semibold">{t('stats.personalBest')}</span>
               )}
               <span className="font-display text-xl tabular-nums">
                 {formatDecimal(Number(lift.e1rm))} <span className="text-xs font-normal text-muted">kg{lift.per_side ? ` ${t('stats.perSide')}` : ''}</span>

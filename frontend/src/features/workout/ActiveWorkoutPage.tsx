@@ -210,10 +210,22 @@ export function ActiveWorkoutPage() {
           </Button>
         }
       />
-      <p className="mx-auto flex max-w-xl flex-wrap justify-between gap-x-4 px-4 pt-2 text-sm font-medium tabular-nums text-muted">
-        <span>{t('workout.duration')}: {formatDuration(elapsed)}</span>
-        <span aria-live="polite">{t('workout.setsProgress', { done: progress.done, total: progress.total })}</span>
-      </p>
+      <div className="mx-auto max-w-xl px-4 pt-3">
+        <div className="hero-panel !rounded-3xl !p-4">
+          <div className="flex items-end justify-between gap-4">
+            <p>
+              <span className="block text-sm font-medium text-[#a9c4b6]">{t('workout.duration')}</span>
+              <span className="font-display block text-4xl leading-none text-white tabular-nums">{formatDuration(elapsed)}</span>
+            </p>
+            <p className="text-right text-sm font-semibold tabular-nums text-white" aria-live="polite">
+              {t('workout.setsProgress', { done: progress.done, total: progress.total })}
+            </p>
+          </div>
+          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/15" aria-hidden>
+            <div className="h-full rounded-full bg-[#5fe3a8] transition-[width] duration-500" style={{ width: `${progress.total ? (progress.done / progress.total) * 100 : 0}%` }} />
+          </div>
+        </div>
+      </div>
 
       <div className="mx-auto flex max-w-xl flex-col gap-3 p-4">
         <ConfirmSetsHint ownerId={row.ownerId} />
@@ -419,7 +431,7 @@ function WorkoutExerciseCard({
   ].filter(Boolean).join(' + ')
 
   return (
-    <section id={`exercise-${item.key}`} className="scroll-mt-20 rounded-2xl bg-card p-3 shadow-sm ring-1 ring-line/60">
+    <section id={`exercise-${item.key}`} className="app-card scroll-mt-20 !p-3">
       <div className="flex items-start gap-1 px-1">
         <ExerciseHeading exercise={exercise} superset={superset}>
           <p className="text-xs font-semibold tabular-nums text-brand-dark">{t('workout.setsProgress', { done: doneSets, total: item.sets.length })}</p>
@@ -454,7 +466,7 @@ function WorkoutExerciseCard({
         <div className="mt-2 flex flex-col gap-0.5 rounded-xl bg-surface px-3 py-2 text-xs">
           {planText && (
             <p>
-              <span className="font-semibold uppercase tracking-wide text-muted">{t('workout.plan')}</span>{' '}
+              <span className="font-semibold text-muted">{t('workout.plan')}</span>{' '}
               <span className="font-semibold tabular-nums">{planText}</span>
             </p>
           )}
@@ -488,7 +500,7 @@ function WorkoutExerciseCard({
             rows={2}
             maxLength={MAX_EXERCISE_NOTES}
             placeholder={t('workout.exerciseNotesPlaceholder')}
-            className="mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm outline-none focus:border-brand focus:bg-card"
+            className="mt-1 w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm outline-none focus:border-brand focus:bg-card"
           />
         </label>
       )}
@@ -629,7 +641,7 @@ function SetRow({
   const { t } = useTranslation()
   const isWarmup = set.set_type === 'warmup'
 
-  const rowTone = set.done ? 'bg-brand-soft' : ''
+  const rowTone = set.done ? 'bg-accent/10' : ''
   return (
     <>
       <button
@@ -641,11 +653,11 @@ function SetRow({
           onRemove()
         }}
         aria-label={isWarmup ? t('routine.warmupAria') : t('routine.setAria', { n: label })}
-        className={`min-h-11 rounded-lg text-sm font-bold ${isWarmup ? 'bg-accent/20' : set.done ? 'bg-brand-soft' : 'bg-surface'}`}
+        className={`min-h-11 rounded-xl text-sm font-bold tabular-nums ${isWarmup ? 'bg-[#b58a14]/15 text-ink' : set.done ? 'bg-accent/15 text-brand-dark' : 'bg-surface'}`}
       >
         {label}
       </button>
-      <span className={`flex min-h-11 min-w-0 flex-col items-center justify-center rounded-lg text-center text-sm tabular-nums leading-tight text-muted ${rowTone}`}>
+      <span className={`flex min-h-11 min-w-0 flex-col items-center justify-center rounded-xl text-center text-sm tabular-nums leading-tight text-muted ${rowTone}`}>
         <span className="max-w-full truncate">{previous}</span>
         {previousRpe !== null && <span className="text-[11px] leading-none">@{formatRpe(previousRpe)}</span>}
       </span>
@@ -659,7 +671,7 @@ function SetRow({
           aria-label={f.label}
           title={hintFromRpe && f.field === 'weight' ? t('rpe.fromRpe') : undefined}
           disabled={set.done}
-          className="min-h-11 w-full min-w-0 rounded-lg border border-line bg-surface px-1 text-center text-base tabular-nums outline-none placeholder:text-muted/60 focus:border-brand focus:bg-card disabled:border-transparent disabled:bg-brand-soft disabled:font-semibold disabled:text-ink"
+          className="min-h-11 w-full min-w-0 rounded-xl border border-line bg-surface px-1 text-center text-base font-medium tabular-nums outline-none placeholder:text-muted/60 focus:border-brand focus:bg-card focus:ring-2 focus:ring-brand/20 disabled:border-transparent disabled:bg-accent/10 disabled:font-semibold disabled:text-ink"
         />
       ))}
       {showRpe && (
@@ -668,7 +680,7 @@ function SetRow({
           type="button"
           onClick={onOpenRpe}
           aria-label={t('rpe.setAria', { n: label })}
-          className={`min-h-11 rounded-lg text-sm tabular-nums ${
+          className={`min-h-11 rounded-xl text-sm tabular-nums ${
             typeof set.rpe === 'number'
               ? 'bg-accent/15 font-bold text-ink ring-1 ring-accent/40'
               : 'bg-surface text-muted ring-1 ring-line'
@@ -687,7 +699,7 @@ function SetRow({
         {/* Not confirmed: an empty box. Confirmed: a filled box with a check. */}
         <span
           data-confirmed={set.done ? 'true' : 'false'}
-          className={`flex size-8 items-center justify-center rounded-md border-2 ${set.done ? 'border-brand bg-brand text-white' : 'border-muted/60 bg-card'}`}
+          className={`flex size-9 items-center justify-center rounded-full border-2 transition-colors ${set.done ? 'border-accent bg-accent text-white' : 'border-line bg-card'}`}
         >
           {set.done && (
             <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -718,24 +730,26 @@ function RestTimer({ rest, now, update }: { rest: NonNullable<ActiveWorkout['res
 
   const progress = Math.min(1, Math.max(0, remaining / rest.totalSeconds))
   return (
-    <div className="pb-safe fixed inset-x-0 bottom-0 z-20 border-t border-line bg-card shadow-lg" role="timer" aria-live="off">
-      <div className="h-1 bg-brand transition-[width] duration-1000 ease-linear" style={{ width: `${progress * 100}%` }} />
-      <div className="mx-auto flex max-w-xl items-center gap-2 p-3">
-        <div className="flex-1">
-          <p className="text-xs font-medium uppercase text-muted">{t('workout.rest')}</p>
-          <p className="text-2xl font-bold tabular-nums">
-            {formatDuration(Math.max(0, remaining))} <span className="text-sm font-normal text-muted">{t('workout.restLeft')}</span>
+    <div className="pb-safe fixed inset-x-0 bottom-0 z-20 px-3 pb-3" role="timer" aria-live="off">
+      <div className="hero-panel mx-auto flex max-w-xl items-center gap-2 !rounded-3xl !p-3">
+        <div className="min-w-0 flex-1 pl-1">
+          <p className="text-sm font-medium text-[#a9c4b6]">{t('workout.rest')}</p>
+          <p className="font-display text-3xl leading-none text-white tabular-nums">
+            {formatDuration(Math.max(0, remaining))} <span className="font-sans text-sm font-normal tracking-normal text-white/70">{t('workout.restLeft')}</span>
           </p>
+          <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/15" aria-hidden>
+            <div className="h-full rounded-full bg-[#5fe3a8] transition-[width] duration-1000 ease-linear" style={{ width: `${progress * 100}%` }} />
+          </div>
         </div>
-        <Button variant="secondary" className="min-h-11 px-3 text-sm" onClick={() => shift(-15)}>
+        <button type="button" className="min-h-11 rounded-full bg-white/12 px-3 text-sm font-semibold text-white active:bg-white/20" onClick={() => shift(-15)}>
           {t('workout.minus15')}
-        </Button>
-        <Button variant="secondary" className="min-h-11 px-3 text-sm" onClick={() => shift(15)}>
+        </button>
+        <button type="button" className="min-h-11 rounded-full bg-white/12 px-3 text-sm font-semibold text-white active:bg-white/20" onClick={() => shift(15)}>
           {t('workout.plus15')}
-        </Button>
-        <Button className="min-h-11 px-3 text-sm" onClick={() => update((w) => ({ ...w, rest: null }))}>
+        </button>
+        <button type="button" className="hero-panel-action !min-h-11 px-4 text-sm" onClick={() => update((w) => ({ ...w, rest: null }))}>
           {t('workout.skipRest')}
-        </Button>
+        </button>
       </div>
     </div>
   )

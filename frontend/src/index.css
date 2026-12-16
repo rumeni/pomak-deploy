@@ -37,6 +37,10 @@
   --panel-gradient: linear-gradient(150deg, #1d5a3f 0%, #123826 48%, #0c2419 100%);
   /* Photo overlays: deep green toward graphite, so stock photos read as one set. */
   --photo-shade: 8, 28, 19;
+  /* Protein, carbs, fat: a categorical set checked for colour-vision deficiency on both themes. */
+  --color-macro-protein: #0f8a55;
+  --color-macro-carbs: #2f78c4;
+  --color-macro-fat: #b58a14;
   /* Film grain: tiny SVG noise keeps flat fills from looking synthetic. */
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
@@ -62,6 +66,9 @@
   --color-danger: #ff8a80;
   --color-dark-panel: #123826;
   --color-on-accent: #03170d;
+  --color-macro-protein: #2fb878;
+  --color-macro-carbs: #4f9fdc;
+  --color-macro-fat: #b8952f;
   --shadow-card: inset 0 1px 0 rgba(255, 255, 255, .045), 0 14px 32px -20px rgba(0, 0, 0, .9);
   --shadow-strong: 0 24px 60px rgba(0, 0, 0, .55);
 }
@@ -529,3 +536,42 @@ a, button { -webkit-tap-highlight-color: transparent; }
  */
 .exercise-art { background: #e7f1ec; }
 .exercise-art img { mix-blend-mode: multiply; }
+
+/* Signature panel (today's workout): deep green in both themes, white text, mint action. */
+.hero-panel {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 28px;
+  padding: 20px;
+  background: var(--panel-gradient) var(--color-dark-panel);
+  color: #fff;
+  box-shadow: 0 20px 44px -22px rgba(6, 40, 25, .9);
+}
+.hero-panel .topo-layer { color: #bff5da; opacity: .09; }
+.hero-panel-action {
+  display: flex;
+  min-height: 52px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 999px;
+  background: #5fe3a8;
+  color: #03170d;
+  font-weight: 650;
+  transition: transform .15s ease, filter .15s ease;
+}
+.hero-panel-action:not(:disabled):active { transform: scale(.98); }
+.hero-panel-action:not(:disabled):hover { filter: brightness(1.05); }
+.hero-panel-action:disabled { opacity: .6; }
+.hero-panel-link { display: flex; min-height: 44px; align-items: center; font-size: 14px; font-weight: 600; color: #cfe9dc; }
+.hero-panel-link:hover { color: #fff; }
+/* Shared pieces placed on the deep green panel take its light-on-dark colours. */
+.hero-panel .text-muted { color: rgba(255, 255, 255, .68); }
+.hero-panel .text-ink { color: #fff; }
+.hero-panel .bg-line\/70 { background: rgba(255, 255, 255, .14); }
+.hero-panel .border-line { border-color: rgba(255, 255, 255, .28); }
+.hero-panel .bg-accent { background: #5fe3a8; }
+.hero-panel .bg-accent.text-white { color: #03170d; }
+.hero-panel .ring-ink { --tw-ring-color: #fff; }
+.hero-panel .ring-offset-card { --tw-ring-offset-color: var(--color-dark-panel); }

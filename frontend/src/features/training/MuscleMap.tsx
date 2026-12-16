@@ -63,7 +63,7 @@ export function MuscleMap({view,zoom,title,onChange,onPick,onBack,onResults,foot
     <main className="muscle-browser-main">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h2 className="font-display text-2xl uppercase">{zoom?t('anatomy.area'):t('anatomy.title')}</h2>
+          <h2 className="font-display text-2xl">{zoom?t('anatomy.area'):t('anatomy.title')}</h2>
           <p className="mt-1 text-sm text-muted">{zoom?t('anatomy.emphasis'):t('anatomy.hint')}</p>
         </div>
         {zoom&&<button type="button" className="min-h-11 shrink-0 text-sm font-semibold text-ink underline" onClick={onBack}>{t('anatomy.wholeBody')}</button>}

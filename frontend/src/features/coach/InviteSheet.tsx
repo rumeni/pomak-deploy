@@ -192,7 +192,7 @@ function CodeAndShare({ code, link }: { code: string; link: string }) {
     <div className="flex w-full flex-col gap-2">
       <button type="button" onClick={() => void copy('code')} aria-label={t('coachSpace.invite.copyCodeAria', { code: formatInviteCode(code) })}
         className="group flex min-h-16 w-full flex-col items-center justify-center rounded-2xl border border-dashed border-line bg-card px-4 py-2 active:bg-brand-soft">
-        <span className="text-xs font-semibold uppercase tracking-wide text-muted">{t('coachSpace.invite.codeLabel')}</span>
+        <span className="text-xs font-semibold text-muted">{t('coachSpace.invite.codeLabel')}</span>
         <span className="font-mono text-3xl font-bold tracking-[0.18em]">{formatInviteCode(code)}</span>
         <span className="text-xs text-muted" aria-live="polite">{copied === 'code' ? `✓ ${t('coachSpace.invite.copied')}` : t('coachSpace.invite.tapToCopy')}</span>
       </button>

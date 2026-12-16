@@ -114,7 +114,7 @@ function Confirm({ preview, sharing, onSharing, pending, error, onConfirm, onDec
   return (
     <>
       <section className="app-card flex flex-col items-center gap-3 !p-6 text-center" aria-labelledby="join-coach-name">
-        <p className="text-sm font-semibold uppercase tracking-wide text-muted">{t('coachSpace.join.invitedBy')}</p>
+        <p className="text-sm font-semibold text-muted">{t('coachSpace.join.invitedBy')}</p>
         <Avatar name={coach.name || '?'} size="lg" photo={coachPhotoPath(coach)} />
         <h2 id="join-coach-name" className="text-2xl font-bold">{coach.name}</h2>
         {rating?.average != null ? (

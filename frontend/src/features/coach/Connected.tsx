@@ -41,7 +41,7 @@ export function CoachLine({ place }: { place: 'top' | 'bottom' }) {
       className={`flex min-h-16 items-center gap-3 rounded-3xl bg-card px-4 py-2 ring-1 active:bg-brand-soft ${unread ? 'ring-2 ring-accent' : 'ring-line/60'}`}>
       <Avatar name={name} photo={data.coach ? coachPhotoPath(data.coach) : null} />
       <span className="min-w-0 flex-1">
-        <span className="block text-xs font-semibold uppercase tracking-wide text-muted">{t('coach.myCoach')}</span>
+        <span className="block text-xs font-semibold text-muted">{t('coach.myCoach')}</span>
         <span className="block truncate font-semibold">{name}</span>
       </span>
       {unread > 0

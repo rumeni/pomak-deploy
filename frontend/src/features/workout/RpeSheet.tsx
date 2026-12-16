@@ -59,7 +59,7 @@ export function RpeSheet({
                 <span className="font-display w-10 shrink-0 text-xl tabular-nums">{formatRpe(rpe)}</span>
                 <span className={`flex-1 text-sm ${selected ? 'text-white/85' : 'text-muted'}`}>{describe(rpe)}</span>
                 {target === rpe && (
-                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold uppercase ${selected ? 'bg-white/20' : 'bg-accent/15 text-ink'}`}>
+                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${selected ? 'bg-white/20' : 'bg-accent/15 text-ink'}`}>
                     {t('rpe.planned')}
                   </span>
                 )}

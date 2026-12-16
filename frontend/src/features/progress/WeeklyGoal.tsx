@@ -88,7 +88,7 @@ export function WeekDays({ summary }: { summary: StreakSummary }) {
           <li key={day.date} className="flex flex-col items-center gap-1 text-xs text-muted"
             aria-label={`${long.format(date)}: ${day.count ? t('streak.dayDone', { count: day.count }) : future ? t('streak.dayAhead') : t('streak.dayRest')}`}>
             <span aria-hidden className={`grid size-8 place-items-center rounded-full text-[11px] font-bold ${
-              day.count ? 'bg-accent text-black' : future ? 'border border-dashed border-line' : 'bg-line/70'} ${today ? 'ring-2 ring-ink ring-offset-2 ring-offset-card' : ''}`}>
+              day.count ? 'bg-accent text-white' : future ? 'border border-dashed border-line' : 'bg-line/70'} ${today ? 'ring-2 ring-ink ring-offset-2 ring-offset-card' : ''}`}>
               {day.count > 1 ? day.count : ''}
             </span>
             <span aria-hidden className={today ? 'font-bold text-ink' : ''}>{weekday.format(date)}</span>
@@ -181,7 +181,7 @@ export function WeeklyStreakSection({ ownerId }: { ownerId: string | undefined }
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-2xl bg-surface p-3">
-      <p className="text-xs font-semibold uppercase tracking-wide text-muted">{label}</p>
+      <p className="text-xs font-semibold text-muted">{label}</p>
       <p className="mt-0.5 font-display text-xl font-bold tabular-nums">{value}</p>
     </div>
   )
@@ -215,14 +215,14 @@ function WeeksBars({ summary }: { summary: StreakSummary }) {
   if (weeks.length < 2) return null
   return (
     <div className="mt-4">
-      <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t('streak.lastWeeks', { count: weeks.length })}</p>
+      <p className="text-xs font-semibold text-muted">{t('streak.lastWeeks', { count: weeks.length })}</p>
       <ol className="mt-2 flex h-14 items-end gap-1">
         {weeks.map((w) => {
           const share = w.target ? Math.min(1, w.count / w.target) : w.count ? 0.5 : 0
           const text = w.target === null ? t('streak.noGoalWeek', { count: w.count }) : `${w.count}/${w.target}${w.met ? ' ✓' : ''}`
           return (
             <li key={w.week_start} className="flex h-full flex-1 items-end" aria-label={`${formatShortDate(w.week_start)}: ${text}`} title={text}>
-              <span className={`block w-full rounded-md ${w.met ? 'bg-emerald-500' : w.count ? 'bg-accent/70' : 'bg-line'} ${w.current ? 'ring-2 ring-ink ring-offset-1 ring-offset-card' : ''}`}
+              <span className={`block w-full rounded-md ${w.met ? 'bg-accent' : w.count ? 'bg-accent/70' : 'bg-line'} ${w.current ? 'ring-2 ring-ink ring-offset-1 ring-offset-card' : ''}`}
                 style={{ height: `${Math.max(8, Math.round(share * 100))}%` }} />
             </li>
           )

@@ -44,7 +44,7 @@ export function PrivateReviewSection({ coachId }: { coachId: string }) {
 }
 
 export function VerifiedIcon() {
-  return <svg aria-hidden className="size-4 shrink-0 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>
+  return <svg aria-hidden className="size-4 shrink-0 text-brand-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>
 }
 
 export function ReviewItem({ review }: { review: CoachReview }) {
@@ -56,7 +56,7 @@ export function ReviewItem({ review }: { review: CoachReview }) {
         <span className="text-sm font-semibold">{review.author || t('coachSpace.reviews.anonymous')}</span>
         <span className="text-xs text-muted">{day(review.updated_at)}</span>
       </div>
-      {review.verified && <p className="mt-1 flex items-center gap-1 text-xs font-medium text-emerald-700"><VerifiedIcon />{t('coachSpace.reviews.verified')}</p>}
+      {review.verified && <p className="mt-1 flex items-center gap-1 text-xs font-medium text-brand-dark"><VerifiedIcon />{t('coachSpace.reviews.verified')}</p>}
       {review.text && <p className="mt-1 whitespace-pre-wrap text-sm">{review.text}</p>}
       {review.reply && <div className="mt-2 rounded-xl bg-surface p-3 text-sm">
         <p className="text-xs font-semibold text-muted">{t('coachSpace.reviews.coachReply')}</p>

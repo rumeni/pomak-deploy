@@ -2,7 +2,9 @@ import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 
-import { Button, Card, PageHeader } from '../../components/ui'
+import { Card, PageHeader } from '../../components/ui'
+import { MacroBar, Segments, Sparkline } from '../../components/Viz'
+import { MACRO_COLORS } from '../../components/macroColors'
 import { useAuth } from '../../lib/auth'
 import { formatDecimal, formatLongDate, toISODate } from '../../lib/format'
 import { totals } from '../diary/model'
@@ -27,7 +29,6 @@ import { useMyProgram } from '../training/myProgramApi'
 import { SpaceSwitch } from '../coach/SpaceSwitch'
 import { CoachLine } from '../coach/Connected'
 
-const linkClass = 'flex min-h-11 items-center text-sm font-semibold text-brand-dark'
 
 /** Home on one screen: today's workout first, then this week in three numbers and the days of the week. */
 export function TodayPage() {
@@ -81,7 +82,7 @@ function WithTraining({ ownerId, tracksNutrition }: { ownerId: string | undefine
 
 type Mark = 'done' | 'partly' | 'open'
 
-interface DayRow { key: string; mark: Mark; title: string; detail: string; action?: ReactNode; onClick?: () => void }
+interface DayRow { key: string; mark: Mark; title: string; detail: string; action?: ReactNode; onClick?: () => void; extra?: ReactNode; aside?: ReactNode }
 
 /** Today's few things, each ticked once it is done: the workout, the meals, the weight. */
 function DayList({ ownerId, training, tracksNutrition }: { ownerId: string | undefined; training: TodayTraining | null; tracksNutrition: boolean }) {
@@ -91,7 +92,8 @@ function DayList({ ownerId, training, tracksNutrition }: { ownerId: string | und
   const { data: weights } = useMeasurements('weight')
   const [weighing, setWeighing] = useState(false)
   const latest = weights?.[0]
-  const kcal = day ? totals(day.entries).kcal : 0
+  const sums = day ? totals(day.entries) : null
+  const kcal = sums ? sums.kcal : 0
   const target = day?.target ? Number(day.target.kcal) : null
   const rows: DayRow[] = []
   if (training) {
@@ -110,6 +112,13 @@ function DayList({ ownerId, training, tracksNutrition }: { ownerId: string | und
       mark: day.status === 'complete' || (target !== null && kcal >= target * 0.9) ? 'done' : day.entries.length ? 'partly' : 'open',
       title: t('today.nutritionShort'),
       detail: target ? `${kcal} / ${formatDecimal(target)} kcal` : `${kcal} kcal`,
+      extra: sums && day.target ? (
+        <span className="mt-2 grid grid-cols-3 gap-2">
+          <MacroBar label={t('nutrition.protein')} value={sums.protein.value} target={day.target.protein_g === null ? null : Number(day.target.protein_g)} color={MACRO_COLORS.protein} />
+          <MacroBar label={t('nutrition.carbsShortLabel')} value={sums.carbs.value} target={day.target.carbs_g === null ? null : Number(day.target.carbs_g)} color={MACRO_COLORS.carbs} />
+          <MacroBar label={t('nutrition.fat')} value={sums.fat.value} target={day.target.fat_g === null ? null : Number(day.target.fat_g)} color={MACRO_COLORS.fat} />
+        </span>
+      ) : undefined,
       action: (
         <Link to={`/ishrana?datum=${today}`} aria-label={t('today.addMeal')}
           className="grid size-11 shrink-0 place-items-center rounded-full bg-brand-soft text-xl font-bold text-brand-dark active:bg-line">+</Link>
@@ -123,16 +132,21 @@ function DayList({ ownerId, training, tracksNutrition }: { ownerId: string | und
     title: t('progress.bodyWeight'),
     detail: weighed ? t('today.weighed', { value: formatDecimal(Number(latest.value)) }) : t('today.weighIn'),
     onClick: () => setWeighing(true),
+    // The last two weeks of weigh-ins as a small trend; the values themselves are on the Progress tab.
+    aside: weights && weights.length > 2
+      ? <Sparkline values={weights.slice(0, 14).map((w) => Number(w.value)).reverse()} width={84} height={30} />
+      : undefined,
   })
   const done = rows.filter((r) => r.mark === 'done').length
 
   return (
-    <Card>
+    <Card className="!p-4">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-xs font-bold uppercase tracking-widest text-muted">{t('today.yourDay')}</h2>
+        <h2 className="text-base font-semibold tracking-tight">{t('today.yourDay')}</h2>
         <span className="text-sm font-semibold tabular-nums text-muted">{done}/{rows.length}</span>
       </div>
-      <ul className="mt-1 flex flex-col divide-y divide-line">
+      <Segments done={done} total={rows.length} className="mt-2" />
+      <ul className="mt-2 flex flex-col divide-y divide-line">
         {rows.map((row) => {
           const inner = (
             <>
@@ -140,7 +154,9 @@ function DayList({ ownerId, training, tracksNutrition }: { ownerId: string | und
               <span className="min-w-0 flex-1 text-left">
                 <span className="block font-semibold">{row.title}</span>
                 <span className="block truncate text-sm text-muted tabular-nums">{row.detail}</span>
+                {row.extra}
               </span>
+              {row.aside}
             </>
           )
           return (
@@ -154,7 +170,7 @@ function DayList({ ownerId, training, tracksNutrition }: { ownerId: string | und
         })}
       </ul>
       {done === rows.length && (
-        <p className="mt-2 rounded-2xl bg-emerald-500/10 px-3 py-2 text-sm font-semibold text-emerald-700" aria-live="polite">✓ {t('today.dayDone')}</p>
+        <p className="mt-2 rounded-2xl bg-accent/12 px-3 py-2 text-sm font-semibold text-brand-dark" aria-live="polite">✓ {t('today.dayDone')}</p>
       )}
       {weighing && <WeightSheet onClose={() => setWeighing(false)} />}
     </Card>
@@ -166,7 +182,7 @@ function MarkIcon({ mark }: { mark: Mark }) {
   return (
     <span role="img" aria-label={t(`today.mark_${mark}`)}
       className={`grid size-8 shrink-0 place-items-center rounded-full text-sm font-bold ${
-        mark === 'done' ? 'bg-emerald-500 text-white' : mark === 'partly' ? 'bg-accent/25 text-ink ring-2 ring-accent' : 'ring-2 ring-line'}`}>
+        mark === 'done' ? 'bg-accent text-white' : mark === 'partly' ? 'bg-accent/20 text-ink ring-2 ring-accent' : 'ring-2 ring-line'}`}>
       {mark === 'done' ? '✓' : ''}
     </span>
   )
@@ -253,59 +269,61 @@ function TrainingCard({ training }: { training: TodayTraining }) {
   const { t } = useTranslation()
   const { routines, isLoading, doneToday, restDay, coachPlan, fromProgram, planned, planToday, byWeek, next, starting, onStart, sequence, sequenceComplete, sequencePending, planUnknown, planError, retryPlan } = training
   return (
-    <Card>
-      <h2 className="sr-only">{t('today.training')}</h2>
+    <section className="hero-panel" aria-labelledby="today-training-title">
+      <span className="topo-layer" aria-hidden />
+      <h2 id="today-training-title" className="sr-only">{t('today.training')}</h2>
       {doneToday.length > 0 && (
-        <p className="mt-1 text-sm text-brand-dark">
+        <p className="mb-2 inline-flex rounded-full bg-white/12 px-3 py-1 text-sm font-medium text-white">
           ✓{' '}
           {t('today.doneToday', {
             name: doneToday.map((s) => s.name).join(', '),
           })}
         </p>
       )}
-      {isLoading && <p className="py-2 text-muted">{t('common.loading')}</p>}
+      {isLoading && <p className="py-2 text-white/70">{t('common.loading')}</p>}
       {next ? (
         <>
-          {restDay && doneToday.length === 0 && <p className="mt-4 text-sm text-muted">{t(coachPlan ? 'today.planRestDay' : fromProgram ? 'today.programRestDay' : 'today.scheduleRestDay')}</p>}
-          <p className="text-xs font-bold uppercase tracking-widest text-muted">{planned ? (sequence ? t('today.nextWorkout') + ` · ${t('myProgram.week', { week: planToday?.week })}` : fromProgram ? t('today.programWorkout', { week: fromProgram.week }) : t(coachPlan ? 'today.plannedWorkout' : 'today.scheduledWorkout') + (byWeek ? ` · ${t('myProgram.week', { week: planToday?.week })}` : '')) : t('today.nextWorkout')}</p>
-          <p className="mt-1 text-2xl font-bold tracking-tight">{next.name}</p>
-          <p className="truncate text-sm text-muted">{next.exercises.map((e) => e.exercise.name).join(' · ')}</p>
-          <Button className="mt-3 w-full" onClick={() => void onStart(next)} disabled={starting}>
+          {restDay && doneToday.length === 0 && <p className="mb-2 text-sm text-white/75">{t(coachPlan ? 'today.planRestDay' : fromProgram ? 'today.programRestDay' : 'today.scheduleRestDay')}</p>}
+          <p className="text-sm font-medium text-[#a9c4b6]">{planned ? (sequence ? t('today.nextWorkout') + ` · ${t('myProgram.week', { week: planToday?.week })}` : fromProgram ? t('today.programWorkout', { week: fromProgram.week }) : t(coachPlan ? 'today.plannedWorkout' : 'today.scheduledWorkout') + (byWeek ? ` · ${t('myProgram.week', { week: planToday?.week })}` : '')) : t('today.nextWorkout')}</p>
+          <p className="font-display mt-1 text-3xl leading-tight">{next.name}</p>
+          <p className="mt-1 truncate text-sm text-white/70">
+            {t('today.exerciseCount', { count: next.exercises.length })}
+            {next.exercises.length ? `: ${next.exercises.map((e) => e.exercise.name).join(', ')}` : ''}
+          </p>
+          <button type="button" className="hero-panel-action mt-4 w-full" onClick={() => void onStart(next)} disabled={starting}>
+            <svg viewBox="0 0 24 24" className="size-4" fill="currentColor" aria-hidden><path d="M7 4.5v15l12-7.5z" /></svg>
             {t('today.start', { name: next.name })}
-          </Button>
+          </button>
           <div className="mt-1 flex justify-between">
-            <button type="button" className={linkClass} onClick={() => void onStart(null)} disabled={starting}>
+            <button type="button" className="hero-panel-link" onClick={() => void onStart(null)} disabled={starting}>
               {t('today.emptyWorkout')}
             </button>
-            <Link to="/trening" className={linkClass}>
+            <Link to="/trening" className="hero-panel-link">
               {t('today.allRoutines')}
             </Link>
           </div>
         </>
       ) : planUnknown ? (
-        <><p className="mt-2 text-sm text-muted">{t(planError ? 'errors.loadFailed' : 'common.loading')}</p>
-          {planError && <Button variant="secondary" onClick={() => void retryPlan()}>{t('common.retry')}</Button>}</>
+        <><p className="text-sm text-white/75">{t(planError ? 'errors.loadFailed' : 'common.loading')}</p>
+          {planError && <button type="button" className="hero-panel-action mt-3 w-full" onClick={() => void retryPlan()}>{t('common.retry')}</button>}</>
       ) : sequence ? (
-        <><p className="mt-2 text-sm text-muted">{t(sequenceComplete ? 'today.assignedComplete' : sequencePending ? 'today.assignedSync' : 'trainingHub.assignedUnavailable')}</p>
-          <Link to="/trening/od-trenera" className={linkClass}>{t('trainingHub.assignedProgram')}</Link></>
+        <><p className="text-sm text-white/75">{t(sequenceComplete ? 'today.assignedComplete' : sequencePending ? 'today.assignedSync' : 'trainingHub.assignedUnavailable')}</p>
+          <Link to="/trening/od-trenera" className="hero-panel-link">{t('trainingHub.assignedProgram')}</Link></>
       ) : (
         routines && (
           <>
-            <p className="mt-2 text-sm text-muted">{t('today.noRoutines')}</p>
-            <div className="mt-3 flex flex-col gap-2">
-              <Link
-                to="/trening/rutine/nova"
-                className="flex min-h-12 items-center justify-center rounded-xl bg-brand font-semibold text-white active:bg-brand-dark"
-              >
+            <p className="text-sm text-white/75">{t('today.noRoutines')}</p>
+            <div className="mt-3 flex flex-col gap-1">
+              <Link to="/trening/rutine/nova" className="hero-panel-action">
                 {t('training.newRoutine')}
               </Link>
-              <Button variant="ghost" onClick={() => void onStart(null)} disabled={starting}>
+              <button type="button" className="hero-panel-link justify-center" onClick={() => void onStart(null)} disabled={starting}>
                 {t('today.emptyWorkout')}
-              </Button>
+              </button>
             </div>
           </>
         )
       )}
-    </Card>
+    </section>
   )
 }

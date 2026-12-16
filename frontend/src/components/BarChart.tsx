@@ -29,9 +29,9 @@ export function BarChart({ bars, format, label }: { bars: Bar[]; format: (value:
     <figure className="flex flex-col gap-2">
       <p className="min-h-5 text-sm tabular-nums" aria-live="polite">
         <span className="font-semibold">{format(shown.value)}</span>{' '}
-        <span className="text-muted">· {shown.title}</span>
+        <span className="text-muted">{shown.title}</span>
       </p>
-      <div className="flex h-36 items-end gap-[2px]" role="img" aria-label={label} onPointerLeave={() => setActiveKey(null)}>
+      <div className="flex h-36 items-end gap-1 border-b border-line" role="img" aria-label={label} onPointerLeave={() => setActiveKey(null)}>
         {bars.map((bar, i) => {
           const height = max > 0 ? Math.max((bar.value / max) * 100, bar.value > 0 ? 3 : 0) : 0
           const current = i === bars.length - 1
@@ -46,14 +46,14 @@ export function BarChart({ bars, format, label }: { bars: Bar[]; format: (value:
               className="flex h-full min-w-0 flex-1 items-end"
             >
               <span
-                className={`block w-full rounded-t-[4px] ${current ? 'bg-accent' : 'bg-accent/45'} ${bar.key === activeKey ? 'ring-2 ring-ink/70' : ''}`}
+                className={`block w-full rounded-t-[6px] transition-[height] duration-500 ${current ? 'bg-accent' : bar.key === activeKey ? 'bg-accent/70' : 'bg-accent/35'}`}
                 style={{ height: `${height}%` }}
               />
             </button>
           )
         })}
       </div>
-      <div className="flex gap-[2px] text-[10px] text-muted tabular-nums">
+      <div className="flex gap-1 text-[11px] text-muted tabular-nums">
         {bars.map((bar, i) => (
           <span key={bar.key} className="min-w-0 flex-1 overflow-visible whitespace-nowrap text-center">
             {labelled(i) ? bar.label : ''}

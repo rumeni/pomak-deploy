@@ -61,7 +61,7 @@ export function OnboardingPage() {
     <div className="pt-safe pb-safe flex min-h-full">
       <main className="mx-auto flex w-full max-w-md flex-col px-5 py-8">
         <div className="flex items-center justify-between gap-3">
-          <p className="text-sm font-semibold uppercase tracking-wide text-brand">
+          <p className="text-sm font-semibold text-brand">
             {t('onboarding.stepOf', { current: position, total: steps.length })}
           </p>
           <LanguageMenu />

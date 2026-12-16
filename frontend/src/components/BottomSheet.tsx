@@ -56,7 +56,7 @@ export function BottomSheet({
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            {kicker && <p className="truncate text-xs font-semibold uppercase tracking-wide text-muted">{kicker}</p>}
+            {kicker && <p className="truncate text-xs font-semibold text-muted">{kicker}</p>}
             <h2 className="text-lg font-semibold">{title}</h2>
           </div>
           <button type="button" onClick={onClose} aria-label={t('common.close')} className="-mr-2 -mt-1 flex size-11 shrink-0 items-center justify-center rounded-full text-muted active:bg-line">

@@ -39,7 +39,7 @@ export function MyBookingsCard() {
       </ul>
       {recent.length > 0 && (
         <>
-          <h3 className="mb-1 mt-3 text-xs font-semibold uppercase tracking-wide text-muted">{t('schedule.mine.recent')}</h3>
+          <h3 className="mb-1 mt-3 text-xs font-semibold text-muted">{t('schedule.mine.recent')}</h3>
           <ul className="flex flex-col gap-2">
             {recent.map((b) => <MyBookingRow key={b.id} booking={b} />)}
           </ul>
