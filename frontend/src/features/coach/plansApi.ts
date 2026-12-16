@@ -217,7 +217,7 @@ export function useSavePlanVersion(clientId: string) {
     mutationFn: async (body: PlanVersionInput) => (await api.post<ClientPlanResponse>(`/coach/clients/${clientId}/plan/versions/`, body)).data,
     onSuccess: (plan) => {
       qc.setQueryData(planKey(clientId), plan)
-      return qc.invalidateQueries({ queryKey: ['coach-client', clientId] })
+      return Promise.all([qc.invalidateQueries({ queryKey: ['coach-client', clientId] }), qc.invalidateQueries({ queryKey: [...planKey(clientId), 'week'] })])
     },
   })
 }
@@ -230,5 +230,26 @@ export function useMyPlan(enabled: boolean) {
     queryFn: async () => (await api.get<ClientPlan | ''>('/coach/plan/')).data || null,
     enabled,
     staleTime: 60_000,
+  })
+}
+
+export interface AssignedWeek {
+  week: number
+  days: PlanVersion['days']
+}
+
+export function useMyAssignedWeek(version: string, week: number, enabled: boolean) {
+  return useQuery({
+    queryKey: [...MY_PLAN, 'week', version, week],
+    queryFn: async () => (await api.get<AssignedWeek>(`/coach/plan/${version}/weeks/${week}/`)).data,
+    enabled, retry: false, refetchOnMount: 'always', refetchInterval: 30_000,
+  })
+}
+
+export function useClientAssignedWeek(clientId: string, version: string, week: number, enabled: boolean) {
+  return useQuery({
+    queryKey: [...planKey(clientId), 'week', version, week],
+    queryFn: async () => (await api.get<AssignedWeek & { access: ServerAccess }>(`/coach/clients/${clientId}/plan/${version}/weeks/${week}/`)).data,
+    enabled, retry: false, refetchOnMount: 'always', refetchInterval: 30_000,
   })
 }

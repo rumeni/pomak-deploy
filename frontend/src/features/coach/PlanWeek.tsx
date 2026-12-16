@@ -1,16 +1,17 @@
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 
 import { planDate, weekdayOf } from './plans'
 import { WEEKDAYS, type PlanVersion } from './plansApi'
 
 /** One plan version: its dates, the reason for it, and the week (today highlighted when current). */
-export function PlanWeek({ version, highlightToday = false }: { version: PlanVersion; highlightToday?: boolean }) {
+export function PlanWeek({ version, highlightToday = false, previewTo }: { version: PlanVersion; highlightToday?: boolean; previewTo?: string }) {
   const { t } = useTranslation()
   const today = weekdayOf(new Date())
   const weeks = version.program_weeks ?? []
   return (
     <div>
-      <p className="font-semibold">{version.name}</p>
+      {previewTo ? <Link to={previewTo} className="block min-h-11 py-2 font-semibold text-brand-dark underline">{version.name} ›</Link> : <p className="font-semibold">{version.name}</p>}
       <p className="text-xs text-muted">
         {version.valid_until
           ? t('coachSpace.plan.range', { from: planDate(version.valid_from), until: planDate(version.valid_until) })

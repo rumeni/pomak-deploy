@@ -86,6 +86,33 @@ class ProgramWeeksTests(PlanTestCase):
     def monday(self):
         return self.today + timedelta(days=7 - self.today.weekday())
 
+    def test_assigned_week_preview_is_frozen_and_private_even_before_start(self):
+        saved = self.program([
+            self.week([(0, self.upper)]),
+            self.week([(0, self.upper)], [self.change(self.bench, reps=2, weight_kg='5.00')]),
+        ])
+        self.assign(saved['id'], [self.ana], self.monday())
+        version = ClientPlanVersion.objects.get()
+        url = f'/api/coach/plan/{version.pk}/weeks/2/'
+        coach_url = f'/api/coach/clients/{self.ana.pk}/plan/{version.pk}/weeks/2/'
+        self.as_user(self.ana)
+        result = self.client.get(url)
+        self.assertEqual(result.status_code, 200, result.data)
+        self.assertEqual(result.data['week'], 2)
+        routine = result.data['days'][0]['routine']
+        self.assertEqual(routine['exercises'][0]['sets'][0]['reps_min'], 10)
+        self.assertEqual(routine['exercises'][0]['sets'][0]['weight_kg'], '65.00')
+        self.assertEqual(self.client.get(url.replace('/2/', '/3/')).status_code, 404)
+        self.as_user(self.coach)
+        self.assertEqual(self.client.get(coach_url).data['days'], result.data['days'])
+        self.as_user(self.marko)
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.as_user(self.other_coach)
+        self.assertEqual(self.client.get(coach_url).status_code, 404)
+        CoachConnection.objects.filter(coach=self.coach, client=self.ana).update(ended_at=timezone.now())
+        self.as_user(self.ana)
+        self.assertEqual(self.client.get(url).status_code, 404)
+
     def test_weeks_are_saved_as_the_athlete_saves_his_own(self):
         weeks = [self.week([(0, self.upper)]), self.week([(0, self.upper), (3, self.lower)], [self.change(self.bench, weight_kg='2.50')])]
         saved = self.program(weeks)

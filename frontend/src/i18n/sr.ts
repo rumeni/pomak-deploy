@@ -2457,6 +2457,10 @@ export const sr = {
     coachPlanText: 'Plan koji ti je poslao trener.',
   },
   trainingHub: {
+    assignedProgram: 'Program od trenera',
+    assignedReadOnly: 'Ovo je plan koji je trener dodelio. Izmene programa pravi trener.',
+    assignedPreview: 'Pregled programa — trening možeš započeti u aktivnoj nedelji.',
+    assignedUnavailable: 'Ovaj trening više nije dostupan za pokretanje. Kontaktiraj trenera.',
     suggestions: 'Predlozi',
     suggestionsText: 'Gotovi programi i pojedinačni treninzi.',
     tabPrograms: 'Programi',

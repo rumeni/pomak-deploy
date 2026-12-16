@@ -48,6 +48,7 @@ import { ExercisesPage, GoalsPage, ProgressPage } from '../features/progress/Pro
 import { TodayPage } from '../features/today/TodayPage'
 import { RoutineEditorPage } from '../features/training/RoutineEditorPage'
 import { MyProgramPage } from '../features/training/MyProgramPage'
+import { AssignedProgramPage, CoachAssignedProgramPage } from '../features/coach/AssignedProgramPage'
 import { MyWorkoutsPage } from '../features/training/MyWorkoutsPage'
 import { ProgramWeekPage } from '../features/training/ProgramWeekPage'
 import { ProgramWorkoutPage } from '../features/training/ProgramWorkoutPage'
@@ -216,6 +217,11 @@ export function App() {
       <Route path="/ishrana/cilj/novi" element={<TargetSetupPage />} />
       <Route path="/ishrana/recepti/:id" element={<RecipePage />} />
       <Route path="/trening/program" element={<MyProgramPage />} />
+      <Route path="/trening/od-trenera" element={<AssignedProgramPage />} />
+      <Route path="/trening/od-trenera/:version" element={<AssignedProgramPage />} />
+      <Route path="/trening/od-trenera/:version/nedelja/:week" element={<AssignedProgramPage />} />
+      <Route path="/trener/klijenti/:id/program/:version" element={<CoachOnly><CoachAssignedProgramPage /></CoachOnly>} />
+      <Route path="/trener/klijenti/:id/program/:version/nedelja/:week" element={<CoachOnly><CoachAssignedProgramPage /></CoachOnly>} />
       <Route path="/trening/program/progresija" element={<ProgressionPage />} />
       <Route path="/trening/program/nedelja/:week" element={<ProgramWeekPage />} />
       <Route path="/trening/program/nedelja/:week/:weekday" element={<ProgramWorkoutPage />} />
