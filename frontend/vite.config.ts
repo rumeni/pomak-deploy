@@ -72,8 +72,8 @@ export default defineConfig({
         short_name: 'POMAK',
         description: 'Tvoj trening. Tvoja ishrana. Tvoj napredak.',
         lang: 'sr-Latn',
-        theme_color: '#141615',
-        background_color: '#f2efe9',
+        theme_color: '#10291d',
+        background_color: '#edf1ee',
         display: 'standalone',
         start_url: '/',
         icons: [

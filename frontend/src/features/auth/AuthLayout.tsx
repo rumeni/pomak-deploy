@@ -30,7 +30,7 @@ export function AuthLayout({ title, compact = false, fit = false, children }: { 
           <span className="brand-wordmark text-ink">POMAK</span>
           <p className="mt-4 max-w-xs text-sm leading-relaxed text-muted">{t('common.tagline')}</p>
         </div>
-        <h1 className="auth-panel-title font-display mb-6 text-4xl uppercase">{title}</h1>
+        <h1 className="auth-panel-title font-display mb-6 text-4xl">{title}</h1>
         {children}
       </main>
     </div>

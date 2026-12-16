@@ -12,8 +12,8 @@ export function Stars({ value, size = 16 }: { value: number; size?: number }) {
         const fill = half >= n ? 1 : half >= n - 0.5 ? 0.5 : 0
         return (
           <svg key={n} aria-hidden width={size} height={size} viewBox="0 0 24 24">
-            <defs><linearGradient id={`star-${n}-${fill}`}><stop offset={`${fill * 100}%`} stopColor="var(--color-accent, #ff5a1f)" /><stop offset={`${fill * 100}%`} stopColor="transparent" /></linearGradient></defs>
-            <path d={STAR} fill={`url(#star-${n}-${fill})`} stroke="var(--color-accent, #ff5a1f)" strokeWidth="1.5" strokeLinejoin="round" />
+            <defs><linearGradient id={`star-${n}-${fill}`}><stop offset={`${fill * 100}%`} stopColor="var(--color-accent, #0f7a4e)" /><stop offset={`${fill * 100}%`} stopColor="transparent" /></linearGradient></defs>
+            <path d={STAR} fill={`url(#star-${n}-${fill})`} stroke="var(--color-accent, #0f7a4e)" strokeWidth="1.5" strokeLinejoin="round" />
           </svg>
         )
       })}
@@ -30,7 +30,7 @@ export function StarPicker({ value, onChange, disabled = false }: { value: numbe
         <button key={n} type="button" role="radio" aria-checked={value === n} aria-label={t('coachSpace.reviews.starsLabel', { value: n })}
           disabled={disabled} onClick={() => onChange(n)} className="grid size-11 place-items-center disabled:opacity-50">
           <svg aria-hidden width="30" height="30" viewBox="0 0 24 24">
-            <path d={STAR} fill={n <= value ? 'var(--color-accent, #ff5a1f)' : 'transparent'} stroke="var(--color-accent, #ff5a1f)" strokeWidth="1.5" strokeLinejoin="round" />
+            <path d={STAR} fill={n <= value ? 'var(--color-accent, #0f7a4e)' : 'transparent'} stroke="var(--color-accent, #0f7a4e)" strokeWidth="1.5" strokeLinejoin="round" />
           </svg>
         </button>
       ))}

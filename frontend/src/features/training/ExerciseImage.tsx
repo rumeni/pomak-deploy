@@ -9,7 +9,7 @@ export function ExerciseThumb({ exercise, size = 'md' }: { exercise: WithSlug; s
   const urls = exerciseImageUrls(exercise)
   const box = size === 'sm' ? 'size-11' : 'size-14'
   return (
-    <span className={`${box} flex shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white ring-1 ring-line`} aria-hidden>
+    <span className={`${box} flex shrink-0 items-center justify-center overflow-hidden exercise-art rounded-xl ring-1 ring-line`} aria-hidden>
       {urls ? (
         <RevealImage src={urls[0]} alt="" loading="lazy" className="size-full" imageClassName="object-contain p-0.5" fallback={<FallbackIcon cardio={exercise.muscle === 'cardio'} />} />
       ) : (
@@ -21,7 +21,7 @@ export function ExerciseThumb({ exercise, size = 'md' }: { exercise: WithSlug; s
 
 function FallbackIcon({ cardio }: { cardio: boolean }) {
   return (
-    <svg viewBox="0 0 24 24" className="size-6 text-brand" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+    <svg viewBox="0 0 24 24" className="size-6 text-[#0f7a4e]" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
       {cardio ? (
         <path d="M3 12h4l2-5 4 10 2-5h6" />
       ) : (
@@ -51,7 +51,7 @@ export function ExerciseDemo({ exercise, compact = false }: { exercise: WithSlug
   if (!urls) return null
   return (
     <figure className="flex flex-col gap-1">
-      <div className="overflow-hidden rounded-2xl bg-white ring-1 ring-line/60">
+      <div className="exercise-art overflow-hidden rounded-2xl ring-1 ring-line/60">
         {reduced ? (
           <div className="grid grid-cols-2">
             {urls.map((u) => (
