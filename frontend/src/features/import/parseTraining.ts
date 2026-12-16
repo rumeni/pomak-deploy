@@ -65,6 +65,10 @@ export function repeatedWeek(text: string): number | null {
 /** A line about how a workout is done rather than an exercise: a circuit, rounds, a superset. */
 const NOTE_WORDS = /\b(krug\w*|kruzn\w*|circuit|rounds?|superset\w*|super serij\w*|giant set|dropset\w*|zagrevanj\w*|warm ?up|napomen\w*|note|deload|tempo|rir|po zelji)\b/
 
+/** Explicit progression deltas are instructions, not workout or exercise names. */
+const isProgressionNote = (line: string): boolean =>
+  /^(?:ponavljanj[ae]|ponavlj\.?|pon\.?|reps?|repetitions?|serij[ae]|sets?|tezina|težina|kilaza|kilaža|kg|weight|load|rpe)\s*[:=]?\s*[+\-−–]\s*\d/i.test(toLatin(line).trim())
+
 /** Word turns the marks of 30" and 2' into curly quotes. */
 const straight = (text: string) => text.replace(/[“”„″]/g, '"').replace(/[‘’′]/g, "'")
 const number = (text: string) => Number(text.replace(',', '.'))
@@ -262,6 +266,12 @@ class Reader {
   line(line: string, next?: string) {
     const week = weekHeading(line)
     if (week) { this.startWeek(week); return }
+    if (isProgressionNote(line)) {
+      const owner = this.current ?? this.after
+      if (owner) owner.notes.push(line.trim())
+      else if (this.week !== null) this.weeks.get(this.week)!.notes.push(line.trim())
+      return
+    }
     const typed = this.typedColumns(line)
     if (typed) return
     const exercises = readExercises(line)
@@ -397,10 +407,20 @@ export function readTraining(blocks: Block[]): ReadWorkout[] {
 export function readProgram(blocks: Block[]): ReadProgram {
   const reader = new Reader()
   const titles = new Map<ReadWorkout, string>()
+  let tableNotes: string[] = []
+  const nextContent = (i: number) => {
+    let j = i + 1
+    while (blocks[j]?.kind === 'text' && isProgressionNote((blocks[j] as { text: string }).text)) j++
+    return blocks[j]
+  }
   blocks.forEach((block, i) => {
     if (block.kind === 'text') {
       const next = blocks[i + 1]
-      if (next?.kind === 'table') reader.title = isProse(block.text) ? '' : block.text.trim()
+      if (isProgressionNote(block.text) && nextContent(i)?.kind === 'table' && reader.title) {
+        tableNotes.push(block.text.trim())
+        return
+      }
+      if (nextContent(i)?.kind === 'table' && !isProgressionNote(block.text)) reader.title = isProse(block.text) ? '' : block.text.trim()
       reader.line(block.text, next?.kind === 'text' ? next.text : undefined)
       return
     }
@@ -412,6 +432,11 @@ export function readProgram(blocks: Block[]): ReadProgram {
     for (const workout of added) titles.set(workout, title)
     reader.end()
     const filled = added.filter((w) => w.exercises.length)
+    if (tableNotes.length) {
+      // For a single workout the note belongs to it; for a shared table, preserve it on each workout.
+      for (const workout of filled) workout.notes.unshift(...tableNotes)
+      tableNotes = []
+    }
     reader.after = filled.length === 1 ? filled[0] : null
     reader.title = ''
   })

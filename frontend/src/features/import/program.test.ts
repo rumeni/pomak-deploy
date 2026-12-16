@@ -260,3 +260,30 @@ it('imports the 14-week Word fixture with Ponavlj. and RPE ranges, preserving ev
   expect(trained(built, 1, names)[0].exercises[0].notes).toBe('RPE 4–6')
   expect(trained(built, 2, names)[0].exercises[0].notes).toBe('RPE 7–9')
 })
+
+
+it('keeps progression instructions before workout tables as notes instead of routine names', () => {
+  const table = (name: string, reps: string): Block => ({
+    kind: 'table', rows: [['Vežba', 'Serije', 'Ponavljanja'], [name, '3', reps]],
+  })
+  const blocks: Block[] = [
+    ...text(['Nedelja 1', 'Trening 1']), table('Benč', '10'),
+    ...text(['Trening 2']), table('Čučanj', '8'),
+    ...text(['Nedelja 2', 'Trening 1', 'Ponavljanja +2: 1, 3, 5, 6']), table('Benč', '12'),
+    ...text(['Trening 2', 'Ponavljanja +2: 1, 2, 7, 8; −4 i +5 kg: 5']), table('Čučanj', '10'),
+  ]
+  const read = readProgram(blocks)
+  expect(read.workouts.map(w => w.name)).toEqual(['Trening 1', 'Trening 2', 'Trening 1', 'Trening 2'])
+  expect(read.workouts[2].notes).toEqual(['Ponavljanja +2: 1, 3, 5, 6'])
+  expect(read.workouts[3].notes).toEqual(['Ponavljanja +2: 1, 2, 7, 8; −4 i +5 kg: 5'])
+  const built = build(blocks)
+  expect(built.routines.map(r => r.name)).toEqual(['Trening 1', 'Trening 2'])
+  expect(trained(built, 2, ['Benč', 'Čučanj']).map(w => w.exercises[0].reps)).toEqual([12, 10])
+})
+
+it('keeps inline progression instructions out of workout and exercise names', () => {
+  const read = readProgram(text(['Nedelja 1', 'Trening 1', 'Benč 3x10', 'Nedelja 2', 'Trening 1', 'Ponavljanja +2: 1, 3, 5, 6', 'Benč 3x12']))
+  expect(read.workouts.map(w => w.name)).toEqual(['Trening 1', 'Trening 1'])
+  expect(read.workouts[1].notes).toEqual(['Ponavljanja +2: 1, 3, 5, 6'])
+  expect(read.workouts[1].exercises.map(e => e.name)).toEqual(['Benč'])
+})
