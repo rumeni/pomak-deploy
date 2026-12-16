@@ -327,12 +327,16 @@ class ProgramWeeksTests(PlanTestCase):
                 plan_snapshot={'assigned_slot': {'version_id': str(version.id), 'index': index}} if marker else None)
 
         first = plan()
+        from coaching.assigned_edits import next_occurrence
+        self.assertIsNotNone(next_occurrence(version, days[0], today=late, sequential=True))
         self.assertEqual(first['current_version_id'], str(version.id))
         self.assertEqual((first['today']['week'], first['today']['routine']['id']), (1, str(days[0].routine_id)))
         log(days[1], 1, 1)  # out of order: cannot skip the first slot
         self.assertEqual(plan()['today']['assigned_slot']['index'], 0)
         log(days[0], 0, 2, marker=False)  # a legacy finished workout still counts
         self.assertEqual(plan()['today']['assigned_slot']['index'], 1)
+        self.assertIsNone(next_occurrence(version, days[0], today=late, sequential=True))
+        self.assertIsNotNone(next_occurrence(version, days[1], today=late, sequential=True))
         log(days[1], 1, 3)
         current = plan()['today']
         self.assertEqual((current['week'], current['assigned_slot']['index']), (2, 2))

@@ -492,7 +492,7 @@ class MyPlanView(APIView):
         return Response(plan_summary(plan, sequential=request.query_params.get('sequential') == '1') if plan else None)
 
 
-def assigned_week(connection, version_id, week):
+def assigned_week(connection, version_id, week, *, sequential=False):
     """Read the frozen prescription for just one week, within this collaboration."""
     version = ClientPlanVersion.objects.filter(pk=version_id, plan__connection=connection).first() if connection else None
     if version is None or not 1 <= week <= version.program_weeks:
@@ -500,7 +500,7 @@ def assigned_week(connection, version_id, week):
     days = version.days.filter(week=week).select_related('routine')
     result = []
     for day in days:
-        occurrence = next_occurrence(version, day)
+        occurrence = next_occurrence(version, day, sequential=sequential)
         result.append({'weekday': day.weekday, 'routine': _day_summary(day),
                        'editable': occurrence is not None, 'occurrence_date': occurrence})
     return {'week': week, 'revision': version.updated_at, 'days': result}
@@ -509,13 +509,13 @@ def assigned_week(connection, version_id, week):
 class MyAssignedWeekView(APIView):
     def get(self, request, version_id, week):
         connection = CoachConnection.objects.filter(client=request.user, ended_at__isnull=True).first()
-        return Response(assigned_week(connection, version_id, week))
+        return Response(assigned_week(connection, version_id, week, sequential=request.query_params.get('sequential') == '1'))
 
 
 class ClientAssignedWeekView(APIView):
     def get(self, request, client_id, version_id, week):
         connection = active_connection_for(request, client_id)
-        return Response({'access': access_facts(connection), **assigned_week(connection, version_id, week)})
+        return Response({'access': access_facts(connection), **assigned_week(connection, version_id, week, sequential=request.query_params.get('sequential') == '1')})
 
 
 class EditAssignedWorkoutView(APIView):

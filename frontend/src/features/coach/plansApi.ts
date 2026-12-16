@@ -269,7 +269,7 @@ export interface AssignedWeek {
 export function useMyAssignedWeek(version: string, week: number, enabled: boolean) {
   return useQuery({
     queryKey: [...MY_PLAN, 'week', version, week],
-    queryFn: async () => (await api.get<AssignedWeek>(`/coach/plan/${version}/weeks/${week}/`)).data,
+    queryFn: async () => (await api.get<AssignedWeek>(`/coach/plan/${version}/weeks/${week}/`, { params: { sequential: 1 } })).data,
     enabled, retry: false, refetchOnMount: 'always', refetchInterval: 30_000,
   })
 }
@@ -277,7 +277,7 @@ export function useMyAssignedWeek(version: string, week: number, enabled: boolea
 export function useClientAssignedWeek(clientId: string, version: string, week: number, enabled: boolean) {
   return useQuery({
     queryKey: [...planKey(clientId), 'week', version, week],
-    queryFn: async () => (await api.get<AssignedWeek & { access: ServerAccess }>(`/coach/clients/${clientId}/plan/${version}/weeks/${week}/`)).data,
+    queryFn: async () => (await api.get<AssignedWeek & { access: ServerAccess }>(`/coach/clients/${clientId}/plan/${version}/weeks/${week}/`, { params: { sequential: 1 } })).data,
     enabled, retry: false, refetchOnMount: 'always', refetchInterval: 30_000,
   })
 }
@@ -298,7 +298,7 @@ export interface AssignedEditInput {
 export function useEditAssignedWorkout(clientId: string, version: string, week: number, weekday: Weekday) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (body: AssignedEditInput) => (await api.post<ClientPlanResponse>(`/coach/clients/${clientId}/plan/${version}/weeks/${week}/days/${weekday}/edit/`, body)).data,
+    mutationFn: async (body: AssignedEditInput) => (await api.post<ClientPlanResponse>(`/coach/clients/${clientId}/plan/${version}/weeks/${week}/days/${weekday}/edit/`, body, { params: { sequential: 1 } })).data,
     onSuccess: async () => {
       await Promise.all([qc.invalidateQueries({ queryKey: planKey(clientId) }), qc.invalidateQueries({ queryKey: ['coach-client', clientId] })])
     },

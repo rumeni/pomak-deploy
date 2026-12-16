@@ -227,7 +227,7 @@ function useTodayTraining() {
   const coachWeeks = plan.data?.versions.find((v) => v.state === 'current')?.program_weeks?.length ?? 1
   const byWeek = coachPlan && coachWeeks > 1
   const exact = sequence && planToday?.routine && slot ? assignedRoutine(prescribed, planToday.routine) : null
-  const planned = sequence ? exact && !sequencePending ? { ...exact, assigned_slot: slot } : null : plannedId && !plannedDone
+  const planned = sequence ? exact && slot && !sequencePending ? { ...exact, assigned_slot: slot } : null : plannedId && !plannedDone
     ? fromProgram?.routine
       ?? (planToday?.routine?.individual_edit ? assignedRoutine(prescribed, planToday.routine) : prescribed && byWeek ? withPlanNotes(routineInWeek(prescribed, [{ days: [], changes: (planToday?.changes ?? []).map((c) => ({ ...c, scope: 'once' })) }], 1), planToday?.routine)
         : prescribed && coachPlan ? withPlanNotes(prescribed, planToday?.routine) : prescribed)
