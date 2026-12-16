@@ -77,8 +77,6 @@ vi.mock('../../lib/api', () => ({
   errorMessage: () => 'Neuspelo.',
 }))
 vi.mock('./pictures', () => ({ usePictureUrl: () => ({ url: null, failed: false }), coachPhotoPath: () => null }))
-// The viewer's own projection needs the signed-in profile; covered in coachProjection.test.tsx.
-vi.mock('./CoachProjection', () => ({ CoachProjection: () => null }))
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string, o?: Record<string, unknown>) => (o ? `${key}(${Object.values(o).join('|')})` : key), i18n: { language: 'sr' } }),
   initReactI18next: { type: '3rdParty', init: () => {} },
