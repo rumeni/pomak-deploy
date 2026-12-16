@@ -15,10 +15,10 @@ from training.progression import changes_in_week
 from training.serializers import ProgramWeekSerializer, check_program_targets, has_notes_everywhere
 from training.views import create_imported_routines, requested_target
 
-from .models import ClientPlan, CoachConnection, PlanRequest, ProgramTemplate, ProgramTemplateDay
+from .models import ClientPlan, ClientPlanVersion, CoachConnection, PlanRequest, ProgramTemplate, ProgramTemplateDay
 from .plans import (
     ClientExerciseConfigurationMismatch, assignable_routine, attribute, check_valid_from, copy_routine, kept_workout, payload_hash, plan_routine_ids,
-    plan_summary, prescription_in_week, prescription_of, prior_request, record_request, save_version, tailored_routine, with_contents,
+    _day_summary, plan_summary, prescription_in_week, prescription_of, prior_request, record_request, save_version, tailored_routine, with_contents,
 )
 from .errors import CollaborationChanged, collaboration_not_found
 from .tasks import lock_active
@@ -489,3 +489,24 @@ class MyPlanView(APIView):
         connection = CoachConnection.objects.filter(client=request.user, ended_at__isnull=True).first()
         plan = ClientPlan.objects.filter(connection=connection).first() if connection else None
         return Response(plan_summary(plan) if plan else None)
+
+
+def assigned_week(connection, version_id, week):
+    """Read the frozen prescription for just one week, within this collaboration."""
+    version = ClientPlanVersion.objects.filter(pk=version_id, plan__connection=connection).first() if connection else None
+    if version is None or not 1 <= week <= version.program_weeks:
+        raise NotFound({'detail': _('Not found.'), 'code': 'assigned_week_not_found'})
+    days = version.days.filter(week=week).select_related('routine')
+    return {'week': week, 'days': [{'weekday': day.weekday, 'routine': _day_summary(day)} for day in days]}
+
+
+class MyAssignedWeekView(APIView):
+    def get(self, request, version_id, week):
+        connection = CoachConnection.objects.filter(client=request.user, ended_at__isnull=True).first()
+        return Response(assigned_week(connection, version_id, week))
+
+
+class ClientAssignedWeekView(APIView):
+    def get(self, request, client_id, version_id, week):
+        connection = active_connection_for(request, client_id)
+        return Response({'access': access_facts(connection), **assigned_week(connection, version_id, week)})

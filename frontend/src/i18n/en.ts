@@ -2383,6 +2383,13 @@ export const en = {
     coachPlanText: 'The plan your coach sent you.',
   },
   trainingHub: {
+    assignedProgram: 'Program from coach',
+    assignedReadOnly: 'This is the plan assigned by the coach. The coach makes changes to it.',
+    assignedPreview: 'Program preview — you can start a workout in the active week.',
+    assignedUnavailable: 'This workout is no longer available to start. Contact your coach.',
+    assignedKgPerSide: 'kg per side',
+    assignedUnitsUnknown: 'Older plan: total or per-side units were not recorded.',
+    assignedLegacyPreview: 'This plan was assigned in an older app version. You can preview it; to start here, ask your coach to assign it again.',
     suggestions: 'Suggestions',
     suggestionsText: 'Ready programs and single workouts.',
     tabPrograms: 'Programs',

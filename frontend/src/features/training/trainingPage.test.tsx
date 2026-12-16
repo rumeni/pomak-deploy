@@ -4,7 +4,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeAll, expect, it, vi } from 'vitest'
 
-const unsent = vi.hoisted(() => ({ rows: [] as unknown[] }))
+const unsent = vi.hoisted(() => ({ rows: [] as unknown[], plan: null as unknown }))
+vi.mock('../coach/plansApi', () => ({ useMyPlan: () => ({ data: unsent.plan }) }))
 vi.mock('../../lib/api', () => ({ api: { get: vi.fn(() => new Promise(() => undefined)) } }))
 vi.mock('../../lib/auth', () => ({ useAuth: () => ({ me: { id: 'u1', profile: { is_coach: false } } }) }))
 vi.mock('../workout/outbox', () => ({ usePendingSessions: () => unsent.rows }))
@@ -28,4 +29,14 @@ it('leads to the program, own workouts, suggestions and the history, in this ord
 it('says when a finished workout has not been sent yet', () => {
   unsent.rows = [{}, {}]
   expect(html()).toContain('Još nije poslato: 2')
+})
+
+it('puts an upcoming assigned program before the personal program', () => {
+  unsent.plan = { versions: [{ id: 'v1', name: 'P99', state: 'upcoming', valid_from: '2026-12-21', program_weeks: [[]] }] }
+  try {
+    const content = html()
+    expect(content).toContain('Program od trenera')
+    expect(content).toContain('P99')
+    expect(content.indexOf('href="/trening/od-trenera"')).toBeLessThan(content.indexOf('href="/trening/program"'))
+  } finally { unsent.plan = null }
 })

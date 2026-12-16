@@ -34,13 +34,13 @@ export function PlanPanel({ clientId }: { clientId: string }) {
       {current && (
         <div className="mb-3">
           <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">{t('coachSpace.plan.current')}</p>
-          <PlanWeek version={current} highlightToday />
+          <PlanWeek version={current} highlightToday previewTo={`/trener/klijenti/${clientId}/program/${current.id}`} />
         </div>
       )}
       {upcoming.map((version) => (
         <div key={version.id} className="mb-3 border-t border-line pt-3">
           <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">{t('coachSpace.plan.upcoming')}</p>
-          <PlanWeek version={version} />
+          <PlanWeek version={version} previewTo={`/trener/klijenti/${clientId}/program/${version.id}`} />
           {guard.state === 'ok' && plan.data?.access && (
             <Button variant="ghost" className="mt-2 text-danger" disabled={cancel.isPending || plan.isError}
               onClick={() => {
@@ -65,7 +65,7 @@ export function PlanPanel({ clientId }: { clientId: string }) {
         <details className="mt-4">
           <summary className="cursor-pointer text-sm font-semibold">{t('coachSpace.plan.history', { count: past.length })}</summary>
           <div className="mt-2 flex flex-col gap-3">
-            {past.map((version) => <div key={version.id} className="border-t border-line pt-2 opacity-80"><PlanWeek version={version} /></div>)}
+            {past.map((version) => <div key={version.id} className="border-t border-line pt-2 opacity-80"><PlanWeek version={version} previewTo={`/trener/klijenti/${clientId}/program/${version.id}`} /></div>)}
           </div>
         </details>
       )}

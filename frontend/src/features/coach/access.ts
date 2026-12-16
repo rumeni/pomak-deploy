@@ -31,7 +31,7 @@ export function isAccessRevoked(error: unknown): boolean {
 /** The server says only this one item is gone (code "workout_not_found"); access is intact. */
 export function isMissingResource(error: unknown): boolean {
   if (!axios.isAxiosError(error) || error.response?.status !== 404) return false
-  return (error.response.data as { code?: string } | undefined)?.code === 'workout_not_found'
+  return ['workout_not_found', 'assigned_week_not_found'].includes((error.response.data as { code?: string } | undefined)?.code ?? '')
 }
 
 /** A write meant for a collaboration that is no longer the active one (409 "collaboration_changed"). */

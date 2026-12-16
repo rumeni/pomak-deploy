@@ -64,6 +64,8 @@ urlpatterns = [
     path('clients/<uuid:client_id>/plan/versions/', plan_views.ClientPlanVersionsView.as_view(), name='coach-client-plan-versions'),
     path('clients/<uuid:client_id>/plan/versions/<uuid:version_id>/cancel/', plan_views.CancelUpcomingPlanView.as_view(), name='coach-client-plan-cancel'),
     path('plan/', plan_views.MyPlanView.as_view(), name='coach-my-plan'),
+    path('plan/<uuid:version_id>/weeks/<int:week>/', plan_views.MyAssignedWeekView.as_view()),
+    path('clients/<uuid:client_id>/plan/<uuid:version_id>/weeks/<int:week>/', plan_views.ClientAssignedWeekView.as_view()),
     path('clients/<uuid:client_id>/workouts/<uuid:workout_id>/', review_views.ClientWorkoutView.as_view(), name='coach-client-workout'),
     path('clients/<uuid:client_id>/workouts/<uuid:workout_id>/reviewed/', review_views.WorkoutReviewedView.as_view(), name='coach-client-workout-reviewed'),
     path('clients/<uuid:client_id>/stats/', review_views.ClientStatsView.as_view(), name='coach-client-stats'),

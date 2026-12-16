@@ -56,6 +56,9 @@ export interface PlanRoutine {
     name: string
     name_en: string
     measurement: string
+    /** Older frozen prescriptions lack these configuration fields. */
+    load_mode?: 'total' | 'per_side'
+    unilateral?: boolean
     rest_seconds: number | null
     notes: string
     /** Missing in plan days frozen before supersets. */
@@ -217,7 +220,7 @@ export function useSavePlanVersion(clientId: string) {
     mutationFn: async (body: PlanVersionInput) => (await api.post<ClientPlanResponse>(`/coach/clients/${clientId}/plan/versions/`, body)).data,
     onSuccess: (plan) => {
       qc.setQueryData(planKey(clientId), plan)
-      return qc.invalidateQueries({ queryKey: ['coach-client', clientId] })
+      return Promise.all([qc.invalidateQueries({ queryKey: ['coach-client', clientId] }), qc.invalidateQueries({ queryKey: [...planKey(clientId), 'week'] })])
     },
   })
 }
@@ -240,12 +243,34 @@ export function useCancelUpcomingPlan(clientId: string) {
 }
 
 /** The client's plan from his coach (null without one). */
-export function useMyPlan(enabled: boolean) {
+export function useMyPlan(enabled: boolean, live = false) {
   return useQuery({
     queryKey: MY_PLAN,
     // Without a plan the server answers with an empty body, which arrives as ''.
     queryFn: async () => (await api.get<ClientPlan | ''>('/coach/plan/')).data || null,
     enabled,
     staleTime: 60_000,
+    ...(live ? { refetchOnMount: 'always' as const, refetchInterval: 30_000 } : {}),
+  })
+}
+
+export interface AssignedWeek {
+  week: number
+  days: PlanVersion['days']
+}
+
+export function useMyAssignedWeek(version: string, week: number, enabled: boolean) {
+  return useQuery({
+    queryKey: [...MY_PLAN, 'week', version, week],
+    queryFn: async () => (await api.get<AssignedWeek>(`/coach/plan/${version}/weeks/${week}/`)).data,
+    enabled, retry: false, refetchOnMount: 'always', refetchInterval: 30_000,
+  })
+}
+
+export function useClientAssignedWeek(clientId: string, version: string, week: number, enabled: boolean) {
+  return useQuery({
+    queryKey: [...planKey(clientId), 'week', version, week],
+    queryFn: async () => (await api.get<AssignedWeek & { access: ServerAccess }>(`/coach/clients/${clientId}/plan/${version}/weeks/${week}/`)).data,
+    enabled, retry: false, refetchOnMount: 'always', refetchInterval: 30_000,
   })
 }

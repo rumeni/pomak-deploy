@@ -308,6 +308,7 @@ def prescription_of(routine) -> dict:
             {
                 'exercise_id': str(item.exercise_id), 'name': item.exercise.name,
                 'name_en': getattr(item.exercise, 'name_en', '') or '', 'measurement': item.exercise.measurement,
+                'load_mode': item.exercise.load_mode, 'unilateral': item.exercise.unilateral,
                 'rest_seconds': item.rest_seconds, 'notes': item.notes, 'superset': item.superset,
                 'sets': [set_values(s) for s in item.sets.all()],
             }
