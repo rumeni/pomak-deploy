@@ -105,10 +105,11 @@ export function useCreateExercise() {
   })
 }
 
-export function useRoutines() {
+export function useRoutines(live = false) {
   return useQuery({
     queryKey: ['routines'],
     queryFn: async () => (await api.get<Routine[]>('/training/routines/')).data,
+    ...(live ? { refetchOnMount: 'always' as const, refetchInterval: 30_000 } : {}),
   })
 }
 

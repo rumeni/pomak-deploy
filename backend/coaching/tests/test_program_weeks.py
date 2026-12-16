@@ -86,6 +86,118 @@ class ProgramWeeksTests(PlanTestCase):
     def monday(self):
         return self.today + timedelta(days=7 - self.today.weekday())
 
+    def test_individual_edit_preserves_weekly_progression_and_is_idempotent(self):
+        saved = self.program([
+            self.week([(0, self.upper)]),
+            self.week([(0, self.upper)], [self.change(self.bench, weight_kg='5.00')]),
+            self.week([(0, self.upper)], [self.change(self.bench, weight_kg='5.00')]),
+        ], weeks=3)
+        self.assign(saved['id'], [self.ana], self.monday())
+        version = ClientPlanVersion.objects.get()
+        days = list(version.days.all())
+        before = days[0].prescription
+        sets = [dict(s, weight_kg='70.00') for s in days[1].prescription['exercises'][0]['sets']]
+        body = {'connection_id': self.connection_id(self.ana), 'revision': version.updated_at.isoformat(),
+                'request_id': str(uuid.uuid4()), 'scope': 'onward', 'exercise_index': 0,
+                'exercise_id': str(self.bench.pk), 'sets': sets}
+        url = f'/api/coach/clients/{self.ana.pk}/plan/{version.pk}/weeks/2/days/0/edit/'
+        self.as_user(self.coach)
+        result = self.client.post(url, body, format='json')
+        self.assertEqual(result.status_code, 200, result.data)
+        after = list(version.days.all())
+        self.assertEqual(after[0].prescription, before)
+        self.assertEqual([d.prescription['exercises'][0]['sets'][0]['weight_kg'] for d in after], ['60.00', '70.00', '75.00'])
+        self.assertEqual(len({d.routine_id for d in after}), 1)
+        self.assertEqual(self.client.post(url, body, format='json').status_code, 200)
+        self.assertEqual(list(version.days.all())[2].prescription['exercises'][0]['sets'][0]['weight_kg'], '75.00')
+        body['request_id'] = str(uuid.uuid4())
+        self.assertEqual(self.client.post(url, body, format='json').status_code, 409)
+        self.as_user(self.ana)
+        self.assertEqual(self.client.post(url, body, format='json').status_code, 403)
+
+    def test_individual_edit_once_and_future_scopes_leave_prior_days_intact(self):
+        saved = self.program([self.week([(0, self.upper)]) for _ in range(3)], weeks=3)
+        start = self.monday()
+        self.assign(saved['id'], [self.ana], start)
+        version = ClientPlanVersion.objects.get()
+        url = f'/api/coach/clients/{self.ana.pk}/plan/{version.pk}/weeks/3/days/0/edit/'
+        self.as_user(self.coach)
+        def body(scope, weight):
+            version.refresh_from_db()
+            source = version.days.get(week=3)
+            return {'connection_id': self.connection_id(self.ana), 'revision': version.updated_at.isoformat(),
+                    'request_id': str(uuid.uuid4()), 'scope': scope, 'exercise_index': 0,
+                    'exercise_id': str(self.bench.pk),
+                    'sets': [dict(s, weight_kg=weight) for s in source.prescription['exercises'][0]['sets']]}
+        def weights():
+            return [d.prescription['exercises'][0]['sets'][0]['weight_kg'] for d in version.days.all()]
+        response = self.client.post(url, body('once', '65.00'), format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(weights(), ['60.00', '60.00', '65.00'])
+        with mock.patch('django.utils.timezone.localdate', return_value=start + timedelta(days=1)):
+            response = self.client.post(url, body('future', '70.00'), format='json')
+            self.assertEqual(response.status_code, 200, response.data)
+            self.assertEqual(weights(), ['60.00', '65.00', '70.00'])
+            response = self.client.post(url.replace('/weeks/3/', '/weeks/1/'), body('once', '80.00'), format='json')
+            self.assertEqual(response.status_code, 400, response.data)
+        self.assertEqual(weights(), ['60.00', '65.00', '70.00'])
+
+    def test_repeating_week_once_materializes_history_and_restores_pattern(self):
+        from coaching.plans import plan_day_on, plan_summary
+
+        saved = self.program([
+            self.week([(0, self.upper)]),
+            self.week([(0, self.upper)], [self.change(self.bench, weight_kg='5.00')]),
+        ])
+        start = self.monday()
+        self.assign(saved['id'], [self.ana], start)
+        version = ClientPlanVersion.objects.get()
+        original = version.days.get(week=2).prescription
+        url = f'/api/coach/clients/{self.ana.pk}/plan/{version.pk}/weeks/2/days/0/edit/'
+        self.as_user(self.coach)
+        today = start + timedelta(weeks=3)
+        with mock.patch('django.utils.timezone.localdate', return_value=today):
+            preview = self.client.get(url.split('/days/')[0] + '/')
+            self.assertTrue(preview.data['days'][0]['editable'])
+            self.assertEqual(preview.data['days'][0]['occurrence_date'], today)
+            body = {'connection_id': self.connection_id(self.ana), 'revision': version.updated_at.isoformat(),
+                    'request_id': str(uuid.uuid4()), 'scope': 'once', 'exercise_index': 0,
+                    'exercise_id': str(self.bench.pk), 'occurrence_date': today.isoformat(),
+                    'sets': [dict(s, weight_kg='70.00') for s in original['exercises'][0]['sets']]}
+            response = self.client.post(url, body, format='json')
+            self.assertEqual(response.status_code, 200, response.data)
+            self.assertEqual(self.client.post(url, body, format='json').status_code, 200)
+        version.refresh_from_db()
+        self.assertEqual(version.program_weeks, 5)
+        self.assertEqual(version.days.get(week=2).prescription, original)
+        for offset, weight in ((1, '65.00'), (2, '65.00'), (3, '70.00'), (4, '65.00'), (8, '65.00')):
+            day = plan_day_on(version, start + timedelta(weeks=offset))
+            self.assertEqual(day.prescription['exercises'][0]['sets'][0]['weight_kg'], weight)
+        self.assertEqual(plan_summary(version.plan, start + timedelta(weeks=4))['today']['changes'][0]['weight_kg'], '5.00')
+
+    def test_repeating_week_onward_preserves_elapsed_occurrences(self):
+        from coaching.plans import plan_day_on
+
+        saved = self.program([self.week([(0, self.upper)])])
+        start = self.monday()
+        self.assign(saved['id'], [self.ana], start)
+        version = ClientPlanVersion.objects.get()
+        source = version.days.get(week=1).prescription
+        today = start + timedelta(weeks=2, days=1)
+        url = f'/api/coach/clients/{self.ana.pk}/plan/{version.pk}/weeks/1/days/0/edit/'
+        self.as_user(self.coach)
+        body = {'connection_id': self.connection_id(self.ana), 'revision': version.updated_at.isoformat(),
+                'request_id': str(uuid.uuid4()), 'scope': 'onward', 'exercise_index': 0,
+                'exercise_id': str(self.bench.pk), 'occurrence_date': (today + timedelta(days=6)).isoformat(),
+                'sets': [dict(s, weight_kg='70.00') for s in source['exercises'][0]['sets']]}
+        with mock.patch('django.utils.timezone.localdate', return_value=today):
+            response = self.client.post(url, body, format='json')
+            self.assertEqual(response.status_code, 200, response.data)
+        version.refresh_from_db()
+        self.assertEqual(version.program_weeks, 4)
+        for offset, weight in ((0, '60.00'), (2, '60.00'), (3, '70.00'), (10, '70.00')):
+            self.assertEqual(plan_day_on(version, start + timedelta(weeks=offset)).prescription['exercises'][0]['sets'][0]['weight_kg'], weight)
+
     def test_assigned_week_preview_is_frozen_and_private_even_before_start(self):
         saved = self.program([
             self.week([(0, self.upper)]),

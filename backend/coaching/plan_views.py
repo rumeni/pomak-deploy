@@ -21,6 +21,7 @@ from .plans import (
     _day_summary, plan_summary, prescription_in_week, prescription_of, prior_request, record_request, save_version, tailored_routine, with_contents,
 )
 from .errors import CollaborationChanged, collaboration_not_found
+from .assigned_edits import AssignedWorkoutEditSerializer, edit_assigned_workout, next_occurrence
 from .tasks import lock_active
 from .views import access_facts, coach_only, display_name
 
@@ -497,7 +498,12 @@ def assigned_week(connection, version_id, week):
     if version is None or not 1 <= week <= version.program_weeks:
         raise NotFound({'detail': _('Not found.'), 'code': 'assigned_week_not_found'})
     days = version.days.filter(week=week).select_related('routine')
-    return {'week': week, 'days': [{'weekday': day.weekday, 'routine': _day_summary(day)} for day in days]}
+    result = []
+    for day in days:
+        occurrence = next_occurrence(version, day)
+        result.append({'weekday': day.weekday, 'routine': _day_summary(day),
+                       'editable': occurrence is not None, 'occurrence_date': occurrence})
+    return {'week': week, 'revision': version.updated_at, 'days': result}
 
 
 class MyAssignedWeekView(APIView):
@@ -510,3 +516,14 @@ class ClientAssignedWeekView(APIView):
     def get(self, request, client_id, version_id, week):
         connection = active_connection_for(request, client_id)
         return Response({'access': access_facts(connection), **assigned_week(connection, version_id, week)})
+
+
+class EditAssignedWorkoutView(APIView):
+    @transaction.atomic
+    def post(self, request, client_id, version_id, week, weekday):
+        serializer = AssignedWorkoutEditSerializer(data=require_object_body(request))
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        connection = active_connection_for(request, client_id, lock=True, expected=data['connection_id'])
+        edit_assigned_workout(request, connection, version_id, week, weekday, data)
+        return Response(plan_response(connection))

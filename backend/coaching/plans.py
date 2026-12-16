@@ -258,7 +258,7 @@ def kept_workout(connection, plan, routine, valid_from):
     days = [d for d in version.days.all() if d.routine_id == routine.pk]
     # Not trained in that very week: as it was last, or as it will be first.
     day = max((d for d in days if d.week <= week), key=lambda d: d.week, default=None) or min(days, key=lambda d: d.week)
-    reached = changes_in_week(version.changes, day.week)
+    reached = changes_in_week(version.changes, day.prescription.get('progression_week', day.week))
     exercise_ids = {item['exercise_id'] for item in day.prescription.get('exercises', [])}
     if not any(c['exercise_id'] in (None, *exercise_ids) for c in reached):
         return routine, day.prescription
@@ -304,6 +304,7 @@ def prescription_of(routine) -> dict:
     """The routine as prescribed: name, exercises and planned sets (frozen on the plan day)."""
     return {
         'name': routine.name,
+        'notes': routine.notes,
         'exercises': [
             {
                 'exercise_id': str(item.exercise_id), 'name': item.exercise.name,
@@ -375,7 +376,7 @@ def plan_summary(plan, today=None):
         today_day = {
             'weekday': today.weekday(), 'routine': _day_summary(day) if day else None, 'week': week,
             # What this week adds to the client's own copy of the workout when he starts it.
-            'changes': changes_in_week(current.changes, week),
+            'changes': changes_in_week(current.changes, day.prescription.get('progression_week', week) if day else week),
         }
     return {
         'id': str(plan.id),

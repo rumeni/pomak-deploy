@@ -20,6 +20,7 @@ import { useStartWorkout } from '../workout/useStartWorkout'
 import { nextRoutine, sessionsWithPending } from './next'
 import { useMyPlan, type PlanRoutine } from '../coach/plansApi'
 import { weekdayOf } from '../coach/plans'
+import { assignedRoutine } from '../coach/assignedRoutine'
 import { scheduledToday, useSchedule } from '../training/schedule'
 import { programStatus, programToday, routineInWeek } from '../training/myProgram'
 import { useMyProgram } from '../training/myProgramApi'
@@ -186,7 +187,7 @@ function withPlanNotes(routine: Routine, day: PlanRoutine | null | undefined): R
   return { ...routine, exercises, ...(day.notes ? { notes: day.notes } : {}) }
 }
 function useTodayTraining() {
-  const { data: routines, isLoading } = useRoutines()
+  const { data: routines, isLoading } = useRoutines(true)
   const { me } = useAuth()
   const { data: pages } = useSessions(me?.id)
   const sessions = pages?.pages.flat() ?? []
@@ -198,7 +199,7 @@ function useTodayTraining() {
 
   const doneToday = recent.filter((s) => workoutDay(s.started_at, s.utc_offset_minutes) === today)
   // A coach's plan decides today's workout; without one (or once trained today) the usual next routine.
-  const plan = useMyPlan(!!me && !me.profile.is_coach)
+  const plan = useMyPlan(!!me && !me.profile.is_coach, true)
   const planToday = plan.data?.today ?? null
   // Without a coach's plan, the athlete's own week (Training tab) says what today is.
   const coachPlan = !!plan.data?.current_version_id
@@ -220,11 +221,11 @@ function useTodayTraining() {
   const byWeek = coachPlan && coachWeeks > 1
   const planned = plannedId && !plannedDone
     ? fromProgram?.routine
-      ?? (prescribed && byWeek ? withPlanNotes(routineInWeek(prescribed, [{ days: [], changes: (planToday?.changes ?? []).map((c) => ({ ...c, scope: 'once' })) }], 1), planToday?.routine)
+      ?? (planToday?.routine?.individual_edit ? assignedRoutine(prescribed, planToday.routine) : prescribed && byWeek ? withPlanNotes(routineInWeek(prescribed, [{ days: [], changes: (planToday?.changes ?? []).map((c) => ({ ...c, scope: 'once' })) }], 1), planToday?.routine)
         : prescribed && coachPlan ? withPlanNotes(prescribed, planToday?.routine) : prescribed)
       ?? null
     : null
-  const next = planned ?? (routines ? nextRoutine(routines, recent) : null)
+  const next = planned ?? (planToday?.routine?.individual_edit && !plannedDone ? null : routines ? nextRoutine(routines, recent) : null)
   const onStart = async (routine: Parameters<typeof start>[0]) => {
     setStarting(true)
     try {

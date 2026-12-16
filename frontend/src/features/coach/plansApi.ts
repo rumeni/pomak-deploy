@@ -51,6 +51,7 @@ export interface PlanRoutine {
   name: string
   /** The week's words for this day (a deload, a circuit), when the program has them. */
   notes?: string
+  individual_edit?: boolean
   exercises: {
     exercise_id: string
     name: string
@@ -256,7 +257,8 @@ export function useMyPlan(enabled: boolean, live = false) {
 
 export interface AssignedWeek {
   week: number
-  days: PlanVersion['days']
+  revision?: string
+  days: (PlanVersion['days'][number] & { editable?: boolean; occurrence_date?: string | null })[]
 }
 
 export function useMyAssignedWeek(version: string, week: number, enabled: boolean) {
@@ -272,5 +274,29 @@ export function useClientAssignedWeek(clientId: string, version: string, week: n
     queryKey: [...planKey(clientId), 'week', version, week],
     queryFn: async () => (await api.get<AssignedWeek & { access: ServerAccess }>(`/coach/clients/${clientId}/plan/${version}/weeks/${week}/`)).data,
     enabled, retry: false, refetchOnMount: 'always', refetchInterval: 30_000,
+  })
+}
+
+export interface AssignedEditInput {
+  connection_id: string
+  revision: string
+  request_id: string
+  scope: 'once' | 'onward' | 'future'
+  exercise_index: number
+  exercise_id: string
+  replacement_id?: string
+  sets: PlanSet[]
+  confirm_legacy: boolean
+  occurrence_date?: string
+}
+
+export function useEditAssignedWorkout(clientId: string, version: string, week: number, weekday: Weekday) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: AssignedEditInput) => (await api.post<ClientPlanResponse>(`/coach/clients/${clientId}/plan/${version}/weeks/${week}/days/${weekday}/edit/`, body)).data,
+    onSuccess: async () => {
+      await Promise.all([qc.invalidateQueries({ queryKey: planKey(clientId) }), qc.invalidateQueries({ queryKey: ['coach-client', clientId] })])
+    },
+    onError: () => qc.invalidateQueries({ queryKey: planKey(clientId) }),
   })
 }
