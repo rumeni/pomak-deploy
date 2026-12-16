@@ -71,7 +71,7 @@ function Editor({ clientId, connectionId, version, week, weekday, revision, rout
   const fields = e.measurement === 'duration' ? ['seconds'] as const : e.measurement === 'distance_duration' ? ['distance', 'seconds'] as const
     : e.measurement === 'bodyweight_reps' ? ['reps', 'rpe'] as const : ['reps', 'weight', 'rpe'] as const
   return <div className="mt-3 flex flex-col gap-3 rounded-2xl border border-line p-3">
-    {saved ? <><p role="status" className="text-sm font-semibold">{t('coachSpace.plan.editSaved')}</p><Button onClick={onClose}>{t('common.done')}</Button></> : <>
+    {saved ? <><p role="status" className="text-sm font-semibold">{t('coachSpace.plan.editSaved')}</p><Button onClick={onClose}>{t('common.close')}</Button></> : <>
       <label className="text-sm font-semibold">{t('coachSpace.plan.editExercise')}
         <select className={`${selectClass} mt-1 w-full`} value={index} disabled={save.isPending} onChange={(event) => choose(Number(event.target.value))}>
           {base.routine.exercises.map((item, i) => <option key={i} value={i}>{item.name}</option>)}
@@ -97,7 +97,7 @@ function Editor({ clientId, connectionId, version, week, weekday, revision, rout
       </fieldset>
       <FormError message={stale ? t('coachSpace.plan.staleEdit') : error ?? (save.isError ? errorMessage(save.error) : null)} />
       <Button disabled={save.isPending || stale || !rows.length || (legacy && !confirmed)} onClick={submit}>{t(save.isPending ? 'common.saving' : 'coachSpace.plan.save')}</Button>
-      <Button variant="ghost" disabled={save.isPending} onClick={onClose}>{t('common.cancel')}</Button>
+      <Button variant="ghost" disabled={save.isPending} onClick={onClose}>{t('common.back')}</Button>
     </>}
     {picking && <ExercisePicker mode="replace" onClose={() => setPicking(false)} onAdd={(chosen) => {
       const next = chosen[0]

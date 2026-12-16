@@ -1800,6 +1800,7 @@ export const sr = {
     programs: {
       holdHint: 'Zadrži prst na programu ili treningu za brisanje i druge opcije.',
       title: 'Biblioteka programa',
+      libraryHint: 'Ovde čuvaš šablone za više klijenata. Dodeljeni program menjaš u profilu konkretnog klijenta.',
       routines: 'Treninzi',
       explanation: 'Treninzi koje koristiš u programima. Tvoje lične vežbe klijent dobija kao svoje, uz oznaku da su od tebe.',
       new: 'Novi trening',

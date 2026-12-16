@@ -115,6 +115,33 @@ class ProgramWeeksTests(PlanTestCase):
         self.as_user(self.ana)
         self.assertEqual(self.client.post(url, body, format='json').status_code, 403)
 
+    def test_individual_edit_once_and_future_scopes_leave_prior_days_intact(self):
+        saved = self.program([self.week([(0, self.upper)]) for _ in range(3)], weeks=3)
+        start = self.monday()
+        self.assign(saved['id'], [self.ana], start)
+        version = ClientPlanVersion.objects.get()
+        url = f'/api/coach/clients/{self.ana.pk}/plan/{version.pk}/weeks/3/days/0/edit/'
+        self.as_user(self.coach)
+        def body(scope, weight):
+            version.refresh_from_db()
+            source = version.days.get(week=3)
+            return {'connection_id': self.connection_id(self.ana), 'revision': version.updated_at.isoformat(),
+                    'request_id': str(uuid.uuid4()), 'scope': scope, 'exercise_index': 0,
+                    'exercise_id': str(self.bench.pk),
+                    'sets': [dict(s, weight_kg=weight) for s in source.prescription['exercises'][0]['sets']]}
+        def weights():
+            return [d.prescription['exercises'][0]['sets'][0]['weight_kg'] for d in version.days.all()]
+        response = self.client.post(url, body('once', '65.00'), format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(weights(), ['60.00', '60.00', '65.00'])
+        with mock.patch('django.utils.timezone.localdate', return_value=start + timedelta(days=1)):
+            response = self.client.post(url, body('future', '70.00'), format='json')
+            self.assertEqual(response.status_code, 200, response.data)
+            self.assertEqual(weights(), ['60.00', '65.00', '70.00'])
+            response = self.client.post(url.replace('/weeks/3/', '/weeks/1/'), body('once', '80.00'), format='json')
+            self.assertEqual(response.status_code, 400, response.data)
+        self.assertEqual(weights(), ['60.00', '65.00', '70.00'])
+
     def test_assigned_week_preview_is_frozen_and_private_even_before_start(self):
         saved = self.program([
             self.week([(0, self.upper)]),

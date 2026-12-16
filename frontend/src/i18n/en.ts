@@ -1745,6 +1745,7 @@ export const en = {
     programs: {
       holdHint: 'Press and hold a program or a workout to delete it or see more options.',
       title: 'Program library',
+      libraryHint: 'Keep reusable templates here. Edit assigned programs on the individual client’s profile.',
       routines: 'Workouts',
       explanation: 'Workouts you use in programs. Clients receive your own exercises as theirs, marked as coming from you.',
       new: 'New workout',

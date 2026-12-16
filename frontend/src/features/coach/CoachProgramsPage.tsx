@@ -42,6 +42,7 @@ export function CoachProgramsPage() {
       <CoachHeader title={t('coachSpace.programs.title')} />
       <div className="flex flex-col gap-3 px-4 pb-8">
         <RoutineFeedback scope="/trener/programi" />
+        <p className="text-sm text-muted">{t('coachSpace.programs.libraryHint')}</p>
         <HubLink to="/trener/programi/unos" icon={IMPORT_ICON} title={t('importPlan.training.title')} text={t('importPlan.files')} accent />
         <section className="flex flex-col gap-2" aria-labelledby="templates-title">
           <div className="flex items-center justify-between gap-2">
