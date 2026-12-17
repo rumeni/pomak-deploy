@@ -68,9 +68,29 @@ export function StreakLine({ ownerId }: { ownerId: string | undefined }) {
  */
 export function WeekTile({ ownerId }: { ownerId: string | undefined }) {
   const { t } = useTranslation()
-  const { data, isError } = useWeeklyStreak(ownerId)
+  const { data, isError, refetch, isFetching } = useWeeklyStreak(ownerId)
   useGoalReachedFeedback(ownerId, data)
-  if (isError || !data) return <div className="app-card min-h-40" aria-hidden />
+  if (!data && isError) {
+    return (
+      <div className="app-card flex min-w-0 flex-col justify-between gap-2 !p-4" role="alert">
+        <span className="text-sm font-medium text-muted">{t('progress.thisWeek')}</span>
+        <span className="text-xs text-muted">{t('errors.loadFailed')}</span>
+        <button type="button" onClick={() => void refetch()} disabled={isFetching}
+          className="min-h-9 self-start rounded-full bg-brand-soft px-3.5 text-sm font-semibold text-brand-dark disabled:opacity-60">
+          {t('common.retry')}
+        </button>
+      </div>
+    )
+  }
+  if (!data) {
+    return (
+      <div className="app-card flex min-w-0 flex-col gap-3 !p-4" aria-busy="true" aria-label={t('common.loading')}>
+        <span className="h-3.5 w-24 animate-pulse rounded-full bg-brand-soft" />
+        <span className="h-8 w-16 animate-pulse rounded-lg bg-brand-soft" />
+        <span className="mt-auto h-10 animate-pulse rounded-lg bg-brand-soft" />
+      </div>
+    )
+  }
   const weekday = new Intl.DateTimeFormat(getFormatLocale(), { weekday: 'narrow' })
   const long = new Intl.DateTimeFormat(getFormatLocale(), { weekday: 'long' })
   const target = data.goal ? data.week.target : null

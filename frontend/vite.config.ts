@@ -55,9 +55,19 @@ export default defineConfig({
         // After the first online scan, CacheFirst keeps the worker, selected LSTM core
         // and language model locally for later offline use.
         globPatterns: ['**/*.{js,css,html,ico,png,svg,webp}'],
-        globIgnores: ['ocr/**', '**/ocr/**'],
+        // RepDB exercise illustrations (3.4 MB) are cached on first view, not at install:
+        // the precached Everkinetic drawings cover them offline until then.
+        globIgnores: ['ocr/**', '**/ocr/**', 'exercises/repdb/**'],
         maximumFileSizeToCacheInBytes: 20 * 1024 * 1024,
         runtimeCaching: [{
+          urlPattern: /\/exercises\/repdb\/[a-z0-9-]+\.webp$/,
+          handler: 'CacheFirst',
+          options: {
+            cacheName: 'pomak-exercise-illustrations-v1',
+            cacheableResponse: { statuses: [200] },
+            expiration: { maxEntries: 400, maxAgeSeconds: 180 * 24 * 60 * 60 },
+          },
+        }, {
           urlPattern: /\/ocr\/[a-f0-9]{16}\//,
           handler: 'CacheFirst',
           options: {

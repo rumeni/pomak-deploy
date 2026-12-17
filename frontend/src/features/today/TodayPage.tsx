@@ -151,13 +151,13 @@ function DayBoard({ ownerId, training, tracksNutrition, hero }: { ownerId: strin
       <div className="flex min-w-0 flex-col gap-3">
         {tracksNutrition && day && sums && (
           <section className="app-card !p-4" aria-labelledby="today-nutrition-title">
-            <div className="flex items-center gap-4">
-              <Arc value={kcal} max={target ?? 0} size={124} stroke={11} label={target ? `${kcal} / ${formatDecimal(target)} kcal` : `${kcal} kcal`}>
-                <span className="font-display text-[26px] leading-none tabular-nums">{kcal}</span>
+            <div className="flex items-center gap-3 min-[360px]:gap-4">
+              <Arc value={kcal} max={target ?? 0} size={112} stroke={10} label={target ? `${kcal} / ${formatDecimal(target)} kcal` : `${kcal} kcal`}>
+                <span className="font-display text-2xl leading-none tabular-nums">{kcal}</span>
                 <span className="mt-1 text-[11px] leading-tight text-muted">{target ? t('today.ofTarget', { target: formatDecimal(target) }) : 'kcal'}</span>
               </Arc>
               <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
                   <h2 id="today-nutrition-title" className="flex items-center gap-1.5 font-semibold">
                     <svg aria-hidden viewBox="0 0 24 24" className="size-4 text-brand-dark" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M7 3v8M4 3v5a3 3 0 0 0 6 0V3M7 11v10M17 21V3c-2.5 1-4 4-4 8h4" /></svg>
                     {t('today.nutritionShort')}
@@ -168,16 +168,17 @@ function DayBoard({ ownerId, training, tracksNutrition, hero }: { ownerId: strin
                   </Link>
                 </div>
                 <div className="mt-2.5 flex flex-col gap-2">
-                  <MacroBar row label={t('nutrition.protein')} value={sums.protein.value} target={goal(day.target?.protein_g)} color={MACRO_COLORS.protein} />
-                  <MacroBar row label={t('nutrition.carbs')} value={sums.carbs.value} target={goal(day.target?.carbs_g)} color={MACRO_COLORS.carbs} />
-                  <MacroBar row label={t('nutrition.fat')} value={sums.fat.value} target={goal(day.target?.fat_g)} color={MACRO_COLORS.fat} />
+                  <MacroBar row label={t('nutrition.protein')} value={sums.protein.value} target={goal(day.target?.protein_g)} color={MACRO_COLORS.protein} incomplete={sums.protein.unknown ? t('diary.unknownMacro', { count: sums.protein.unknown }) : null} />
+                  <MacroBar row label={t('nutrition.carbs')} value={sums.carbs.value} target={goal(day.target?.carbs_g)} color={MACRO_COLORS.carbs} incomplete={sums.carbs.unknown ? t('diary.unknownMacro', { count: sums.carbs.unknown }) : null} />
+                  <MacroBar row label={t('nutrition.fat')} value={sums.fat.value} target={goal(day.target?.fat_g)} color={MACRO_COLORS.fat} incomplete={sums.fat.unknown ? t('diary.unknownMacro', { count: sums.fat.unknown }) : null} />
                 </div>
               </div>
             </div>
           </section>
         )}
-        <div className="grid grid-cols-2 gap-3">
-          <div className={`app-card flex min-w-0 flex-col !p-4 ${training ? '' : 'col-span-2'}`}>
+        {/* Side by side from 360 px; on the narrowest phones each tile gets the full width. */}
+        <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
+          <div className={`app-card flex min-w-0 flex-col !p-4 ${training ? '' : 'min-[360px]:col-span-2'}`}>
             <div className="flex items-center justify-between gap-2">
               <span className="truncate text-sm font-medium text-muted">{t('today.weightTitle')}</span>
               <button type="button" onClick={() => setWeighing(true)} className="min-h-9 shrink-0 rounded-full bg-accent px-3.5 text-sm font-semibold text-white active:scale-95">

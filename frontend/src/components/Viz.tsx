@@ -16,7 +16,8 @@ export function Sparkline({ values, width = 96, height = 32, className = '' }: {
   const line = points.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ')
   const [lx, ly] = points[points.length - 1]
   return (
-    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className={`overflow-visible text-accent ${className}`} aria-hidden>
+    // Fills the width it is given up to `width`; the height follows the aspect ratio, so it never overflows a narrow tile.
+    <svg viewBox={`0 0 ${width} ${height}`} className={`block h-auto w-full overflow-visible text-accent ${className}`} style={{ maxWidth: '100%', width }} aria-hidden>
       <defs>
         <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
           <stop offset="0" stopColor="currentColor" stopOpacity=".25" />
@@ -30,12 +31,16 @@ export function Sparkline({ values, width = 96, height = 32, className = '' }: {
   )
 }
 
-/** A macro against its goal. `row` puts the label and value on one line above a longer bar. */
-export function MacroBar({ label, value, target, color, row = false }: { label: string; value: number; target: number | null; color: string; row?: boolean }) {
+/**
+ * A macro against its goal. `row` puts the label and value on one line above a longer bar.
+ * `incomplete` (e.g. "1 unknown") marks a subtotal that leaves out foods without this value: the
+ * number gets a "+" and the note, and no progress bar is drawn, so a partial sum never reads as reached.
+ */
+export function MacroBar({ label, value, target, color, row = false, incomplete }: { label: string; value: number; target: number | null; color: string; row?: boolean; incomplete?: string | null }) {
   const pct = target ? Math.min(100, (value / target) * 100) : 0
   const amount = (
     <span className={`${row ? 'shrink-0 text-xs' : 'mt-0.5 block text-sm'} font-semibold tabular-nums`}>
-      {Math.round(value)}
+      {Math.round(value)}{incomplete ? '+' : ''}
       {target ? <span className="font-normal text-muted">/{Math.round(target)} g</span> : ' g'}
     </span>
   )
@@ -48,7 +53,9 @@ export function MacroBar({ label, value, target, color, row = false }: { label: 
         </span>
         {amount}
       </div>
-      {target ? (
+      {incomplete ? (
+        <p className="mt-0.5 text-[11px] text-muted">{incomplete}</p>
+      ) : target ? (
         <div className={`${row ? 'mt-1 h-2' : 'mt-1 h-1.5'} overflow-hidden rounded-full bg-brand-soft`} aria-hidden>
           <div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${pct}%`, background: color }} />
         </div>

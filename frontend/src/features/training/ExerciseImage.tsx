@@ -14,7 +14,10 @@ export function ExerciseThumb({ exercise, size = 'md', round = false }: { exerci
   return (
     <span className={`${box} flex shrink-0 items-center justify-center overflow-hidden exercise-art ring-1 ring-line/70`} aria-hidden>
       {urls ? (
-        <RevealImage src={urls[0]} alt="" loading="lazy" className="size-full" imageClassName={fit} fallback={<FallbackIcon cardio={exercise.muscle === 'cardio'} />} />
+        <RevealImage src={urls[0]} alt="" loading="lazy" className="size-full" imageClassName={fit} fallback={<FallbackIcon cardio={exercise.muscle === 'cardio'} />}
+          errorFallback={images?.fallback
+            ? <RevealImage src={images.fallback[0]} alt="" className="size-full" imageClassName="object-contain p-0.5" fallback={<FallbackIcon cardio={exercise.muscle === 'cardio'} />} />
+            : <FallbackIcon cardio={exercise.muscle === 'cardio'} />} />
       ) : (
         <FallbackIcon cardio={exercise.muscle === 'cardio'} />
       )}
@@ -40,7 +43,10 @@ function FallbackIcon({ cardio }: { cardio: boolean }) {
  */
 export function ExerciseDemo({ exercise, compact = false }: { exercise: WithSlug; compact?: boolean }) {
   const { t } = useTranslation()
-  const images = exerciseImages(exercise)
+  const found = exerciseImages(exercise)
+  // A RepDB picture that cannot load (offline, never cached) gives way to the precached drawing.
+  const [failed, setFailed] = useState(false)
+  const images = failed && found?.fallback ? { urls: found.fallback, source: 'everkinetic' as const, fallback: null } : found
   const urls = images?.urls ?? null
   const [frame, setFrame] = useState(0)
   const [reduced] = useState(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false)
@@ -60,7 +66,7 @@ export function ExerciseDemo({ exercise, compact = false }: { exercise: WithSlug
         {reduced && animated ? (
           <div className="grid grid-cols-2">
             {urls.map((u) => (
-              <img key={u} src={u} alt="" className="aspect-square w-full object-contain p-2" />
+              <img key={u} src={u} alt="" onError={() => setFailed(true)} className="aspect-square w-full object-contain p-2" />
             ))}
           </div>
         ) : (
@@ -69,6 +75,7 @@ export function ExerciseDemo({ exercise, compact = false }: { exercise: WithSlug
               <img
                 key={u}
                 src={u}
+                onError={() => setFailed(true)}
                 alt={i === 0 ? t('exerciseInfo.startPosition', { name: exercise.name }) : t('exerciseInfo.endPosition', { name: exercise.name })}
                 className={`absolute inset-0 size-full ${images?.source === 'repdb' ? 'object-cover' : 'object-contain p-2'} transition-opacity duration-300 ${frame === i ? 'opacity-100' : 'opacity-0'}`}
               />

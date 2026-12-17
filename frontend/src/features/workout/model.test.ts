@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { Exercise, Routine } from '../training/api'
 import {
   confirmSet,
+  doneVolume,
   finishTimeForWorkout,
   describeLogged,
   previousSet,
@@ -173,6 +174,32 @@ describe('kraj treninga', () => {
       exercisesWithSets: 2,
       volumeKg: Math.round(62.5 * 9 + 12.5 * 12 * 2),
     })
+  })
+})
+
+describe('doneVolume (live workout card) matches the finish summary', () => {
+  const row = (exercise: Exercise, sets: Partial<ActiveSet>[]): ActiveExercise => ({
+    key: exercise.id, exercise, restSeconds: 60, notes: '',
+    sets: sets.map((set, i) => ({ ...emptyActiveSet(), key: `${exercise.id}-${i}`, done: true, ...set })),
+  })
+  const workoutOf = (...exercises: ActiveExercise[]) => ({ ...start(), exercises })
+
+  it('counts both sides of per-side and unilateral exercises', () => {
+    const lunge: Exercise = { ...bench, id: 'lunge', name: 'Iskorak', unilateral: true }
+    const w = workoutOf(row(curl, [{ weight: '10', reps: '10' }]), row(lunge, [{ weight: '20', reps: '8' }]))
+    expect(doneVolume(w)).toBe(10 * 10 * 2 + 20 * 8 * 2)
+    expect(summarize(w, t0).volumeKg).toBe(doneVolume(w))
+  })
+
+  it('leaves out warm-ups, unconfirmed sets and exercises that are not weight and reps', () => {
+    const plank: Exercise = { ...bench, id: 'plank', name: 'Plank', measurement: 'duration' }
+    const w = workoutOf(
+      row(bench, [{ set_type: 'warmup', weight: '40', reps: '10' }, { weight: '60', reps: '5' }, { weight: '70', reps: '5', done: false }]),
+      row(pullup, [{ weight: '10', reps: '8' }]),
+      row(plank, [{ duration: '60' }]),
+    )
+    expect(doneVolume(w)).toBe(60 * 5)
+    expect(summarize(w, t0).volumeKg).toBe(300)
   })
 })
 
