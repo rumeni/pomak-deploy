@@ -79,6 +79,7 @@ import { ManualEntryPage } from '../features/diary/ManualEntryPage'
 import { MealSettingsPage } from '../features/diary/MealSettingsPage'
 import { useOutboxSync } from '../features/workout/sync'
 import { useAuth } from '../lib/auth'
+import { AthletesPage } from '../features/site/AthletesPage'
 import { CoachesSitePage } from '../features/site/CoachesSitePage'
 import { DownloadPage } from '../features/site/DownloadPage'
 import { FaqPage } from '../features/site/FaqPage'
@@ -120,6 +121,7 @@ export function App() {
         {/* The public site; the installed app (Android, home screen) opens straight on login. */}
         <Route path="/" element={isInstalledApp() ? <Navigate to="/prijava" replace /> : <LandingPage />} />
         <Route path="/o-pomaku" element={<LandingPage />} />
+        <Route path="/za-vezbace" element={<AthletesPage />} />
         <Route path="/za-trenere" element={<CoachesSitePage />} />
         <Route path="/preuzmi" element={<DownloadPage />} />
         <Route path="/pitanja" element={<FaqPage />} />
@@ -236,6 +238,7 @@ export function App() {
       {/* The public site stays readable when logged in (its header then offers to open the app);
           `/` opens the app, so the site's home lives on /o-pomaku. */}
       <Route path="/o-pomaku" element={<LandingPage />} />
+      <Route path="/za-vezbace" element={<AthletesPage />} />
       <Route path="/za-trenere" element={<CoachesSitePage />} />
       <Route path="/preuzmi" element={<DownloadPage />} />
       <Route path="/pitanja" element={<FaqPage />} />

@@ -52,6 +52,22 @@ describe('public site', () => {
     expect(document.title).toBe('site.meta.home')
   })
 
+  it('opens on a home page with a way in for athletes and for coaches', async () => {
+    const { LandingPage } = await import('./LandingPage')
+    await show(<LandingPage />)
+    const doors = [...host.querySelectorAll('a.site-path')].map((a) => a.getAttribute('href'))
+    expect(doors).toEqual(['/za-vezbace', '/za-trenere'])
+    // No menu item is marked current on the home page.
+    expect(host.querySelector('[aria-current=page]')).toBeNull()
+  })
+
+  it('marks For athletes as the current page on its own page', async () => {
+    const { AthletesPage } = await import('./AthletesPage')
+    await act(async () => root.render(<MemoryRouter initialEntries={['/za-vezbace']}><AthletesPage /></MemoryRouter>))
+    expect(host.querySelector('[aria-current=page]')?.getAttribute('href')).toBe('/za-vezbace')
+    expect(host.textContent).toContain('site.library.title')
+  })
+
   it('switches the hero screen when a tagline line is picked', async () => {
     const { LandingPage } = await import('./LandingPage')
     await show(<LandingPage />)

@@ -3138,6 +3138,7 @@ export const en = {
     meta: {
       home: 'Pomak: training, nutrition and progress in one place',
       faq: 'Pomak: questions',
+      athletes: 'Pomak for athletes: training, nutrition and progress',
       coaches: 'Pomak for coaches: clients, plans and bookings',
       download: 'Get Pomak for Android, iPhone and desktop',
     },
@@ -3160,6 +3161,15 @@ export const en = {
       chipScanValue: '+420 kcal',
       chipStreak: '6 weeks in a row',
       chipWeight: '−1.6 kg this month',
+    },
+    paths: {
+      title: 'Who Pomak is for',
+      athletes: 'For athletes',
+      athletesText: 'Workouts, meals and measurements in one place, with a coach or without one.',
+      athletesCta: 'See what you get',
+      coaches: 'For coaches',
+      coachesText: 'Clients, plans, bookings and messages, in the app your clients already use.',
+      coachesCta: 'See what you get',
     },
     library: {
       title: '237 exercises, each with a picture and instructions',

@@ -3237,6 +3237,7 @@ export const sr = {
     meta: {
       home: 'Pomak: trening, ishrana i napredak na jednom mestu',
       faq: 'Pomak: česta pitanja',
+      athletes: 'Pomak za vežbače: trening, ishrana i napredak',
       coaches: 'Pomak za trenere: klijenti, planovi i termini',
       download: 'Preuzmi Pomak za Android, iPhone i računar',
     },
@@ -3259,6 +3260,15 @@ export const sr = {
       chipScanValue: '+420 kcal',
       chipStreak: '6 nedelja zaredom',
       chipWeight: '−1,6 kg za mesec',
+    },
+    paths: {
+      title: 'Za koga je Pomak',
+      athletes: 'Za vežbače',
+      athletesText: 'Treninzi, obroci i merenja na jednom mestu, sa trenerom ili bez njega.',
+      athletesCta: 'Pogledaj šta dobijaš',
+      coaches: 'Za trenere',
+      coachesText: 'Klijenti, planovi, termini i poruke, u aplikaciji koju klijenti već koriste.',
+      coachesCta: 'Pogledaj šta dobijaš',
     },
     library: {
       title: '237 vežbi, uz svaku slika i uputstvo',

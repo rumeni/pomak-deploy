@@ -1,16 +1,14 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 
 import authPhoto from '../../assets/photos/auth.webp'
-import nutritionPhoto from '../../assets/photos/nutrition.webp'
-import progressPhoto from '../../assets/photos/progress.webp'
 import trainingPhoto from '../../assets/photos/training.webp'
 import coachPhoto from '../../assets/photos/coach.webp'
-import { REPDB_IMAGES } from '../training/exerciseIllustrations'
-import { MacroCard, NutritionScreen, Phone, ProgressScreen, TodayScreen, WeightCard, WorkoutScreen } from './Mockups'
+import cardTrainingPhoto from '../../assets/photos/card-training.webp'
+import { NutritionScreen, Phone, ProgressScreen, WorkoutScreen } from './Mockups'
 import { SiteLayout } from './SiteLayout'
-import { ClosingBand, DownloadPanel, Icon, PhotoHero, QrCard, Steps } from './SitePieces'
+import { ClosingBand, DownloadPanel, Icon, PhotoHero, QrCard } from './SitePieces'
 import { ANDROID_APK_URL } from './siteConfig'
 import { icons } from './siteIcons'
 import { usePageMeta } from './usePageMeta'
@@ -92,51 +90,6 @@ function Showcase() {
   )
 }
 
-/** A few of the most common exercises with their real illustrations; hover shows the other position. */
-function ExerciseShowcase() {
-  const { t } = useTranslation()
-  const raw: unknown = t('site.library.ex', { returnObjects: true })
-  const names = raw && typeof raw === 'object' ? (raw as Record<string, string>) : {}
-  return (
-    <section id="vezbaci" className="site-section site-anchor">
-      <div className="site-wrap">
-        <div className="max-w-2xl">
-          <h2 className="site-h2">{t('site.library.title')}</h2>
-          <p className="site-lead">{t('site.training.text')}</p>
-        </div>
-        <div className="site-library-grid">
-          {Object.entries(names).map(([slug, name], i) => {
-            const [start, peak] = REPDB_IMAGES[slug] ?? []
-            if (!peak) return null
-            return (
-              <figure key={slug} className="site-exercise" style={{ '--rep-delay': `${i * -0.7}s` } as CSSProperties}>
-                <div className="site-exercise-art">
-                  <img src={`/exercises/repdb/${peak}.webp`} alt="" loading="lazy" decoding="async" />
-                  <img src={`/exercises/repdb/${start}.webp`} alt="" loading="lazy" decoding="async" className="site-exercise-alt" />
-                </div>
-                <figcaption>{name}</figcaption>
-              </figure>
-            )
-          })}
-        </div>
-      </div>
-    </section>
-  )
-}
-
-function PhotoCard({ photo, title, text, card }: { photo: string; title: string; text: string; card: ReactNode }) {
-  return (
-    <article className="site-photo-card">
-      <img src={photo} alt="" loading="lazy" decoding="async" />
-      <div className="site-photo-card-body">
-        <h3 className="site-h3">{title}</h3>
-        <p className="mt-3 max-w-md text-white/75">{text}</p>
-        <div className="site-photo-card-widget">{card}</div>
-      </div>
-    </article>
-  )
-}
-
 /**
  * Offline in one picture: three sets wait on the phone while there is no signal, then go out
  * one after another once it returns. Loops quietly; static (all sent) with reduced motion.
@@ -179,12 +132,27 @@ export function LandingPage() {
         <Showcase />
       </PhotoHero>
 
-      <ExerciseShowcase />
-
-      <section className="site-section !pt-0">
-        <div className="site-wrap site-duo">
-          <PhotoCard photo={nutritionPhoto} title={t('site.nutrition.title')} text={t('site.nutrition.text')} card={<MacroCard />} />
-          <PhotoCard photo={progressPhoto} title={t('site.progress.title')} text={t('site.progress.text')} card={<WeightCard />} />
+      <section className="site-section">
+        <div className="site-wrap">
+          <h2 className="site-h2">{t('site.paths.title')}</h2>
+          <div className="site-paths">
+            <Link to="/za-vezbace" className="site-path">
+              <img src={trainingPhoto} alt="" loading="lazy" decoding="async" />
+              <span className="site-path-body">
+                <span className="site-h3 block">{t('site.paths.athletes')}</span>
+                <span className="mt-3 block max-w-sm text-white/75">{t('site.paths.athletesText')}</span>
+                <span className="site-path-cta">{t('site.paths.athletesCta')}<Icon path="M5 12h14M13 6l6 6-6 6" className="size-5" /></span>
+              </span>
+            </Link>
+            <Link to="/za-trenere" className="site-path">
+              <img src={coachPhoto} alt="" loading="lazy" decoding="async" />
+              <span className="site-path-body">
+                <span className="site-h3 block">{t('site.paths.coaches')}</span>
+                <span className="mt-3 block max-w-sm text-white/75">{t('site.paths.coachesText')}</span>
+                <span className="site-path-cta">{t('site.paths.coachesCta')}<Icon path="M5 12h14M13 6l6 6-6 6" className="size-5" /></span>
+              </span>
+            </Link>
+          </div>
         </div>
       </section>
 
@@ -199,20 +167,6 @@ export function LandingPage() {
         </div>
       </section>
 
-      <section className="site-section site-coach">
-        <img className="site-coach-photo" src={coachPhoto} alt="" loading="lazy" decoding="async" />
-        <span className="topo-layer" aria-hidden />
-        <div className="site-wrap site-coach-grid">
-          <div>
-            <h2 className="site-h2 text-white">{t('site.coach.title')}</h2>
-            <p className="site-lead !text-white/70">{t('site.coach.lead')}</p>
-            <Steps tone="dark" steps={(['s1', 's2', 's3'] as const).map((s) => ({ title: t(`site.coach.${s}`), text: t(`site.coach.${s}Text`) }))} />
-            <Link to="/za-trenere" className="site-btn site-btn--glass mt-10">{t('site.coach.forCoaches')}</Link>
-          </div>
-          <div className="site-coach-art"><Phone><TodayScreen /></Phone></div>
-        </div>
-      </section>
-
       <section id="preuzmi" className="site-section site-anchor">
         <div className="site-wrap site-download-grid">
           <div>
@@ -224,7 +178,7 @@ export function LandingPage() {
         </div>
       </section>
 
-      <ClosingBand photo={trainingPhoto} title={t('site.closing.title')} text={t('site.closing.text')} cta={t('site.hero.start')} to="/registracija" />
+      <ClosingBand photo={cardTrainingPhoto} title={t('site.closing.title')} text={t('site.closing.text')} cta={t('site.hero.start')} to="/registracija" />
     </SiteLayout>
   )
 }

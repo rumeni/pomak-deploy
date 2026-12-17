@@ -51,7 +51,7 @@ export function SiteLayout({ children }: { children: ReactNode }) {
   // Logged in, `/` opens the app (Today), so the site's own home is /o-pomaku.
   const home = me ? '/o-pomaku' : '/'
   const links = [
-    { to: home, label: t('site.nav.athletes') },
+    { to: '/za-vezbace', label: t('site.nav.athletes') },
     { to: '/za-trenere', label: t('site.nav.coaches') },
     { to: '/preuzmi', label: t('site.nav.download') },
     { to: '/pitanja', label: t('site.nav.faq') },
