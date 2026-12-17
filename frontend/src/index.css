@@ -827,25 +827,11 @@ a, button { -webkit-tap-highlight-color: transparent; }
 .site-paths { margin-top: 48px; display: grid; gap: 16px; }
 @media (min-width: 900px) { .site-paths { grid-template-columns: 1fr 1fr; gap: 20px; } }
 .site-path { position: relative; isolation: isolate; display: flex; min-height: 460px; overflow: hidden; border-radius: 36px; color: #fff; background: #0a1a12; }
-@media (min-width: 900px) { .site-path { min-height: 640px; } }
+@media (min-width: 900px) { .site-path { min-height: 560px; } }
 .site-path > img { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; filter: grayscale(.35); transition: transform .9s var(--site-ease, ease), filter .9s ease; }
 .site-path::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(10, 26, 18, .05) 0%, rgba(10, 26, 18, .5) 45%, rgba(10, 26, 18, .95) 100%); }
 .site-path:hover > img { transform: scale(1.04); filter: grayscale(0); }
 .site-path { flex-direction: column; }
-.site-path-preview { position: relative; display: block; height: 230px; margin: 28px 28px 0; }
-.site-path-card { position: absolute; display: block; color: var(--color-ink); text-align: left; transition: transform .6s var(--site-ease, ease); }
-.site-path-card .app-card { box-shadow: 0 30px 60px -28px rgba(0, 0, 0, .7); }
-.site-path-card--a { top: 0; left: 0; width: 150px; rotate: -4deg; }
-.site-path-card--b { top: 40px; right: 0; width: 246px; rotate: 3deg; }
-.site-path-card--c { top: 10px; left: 0; width: min(300px, 100%); rotate: -3deg; }
-.site-path:hover .site-path-card--a { transform: translateY(-6px); }
-.site-path:hover .site-path-card--b, .site-path:hover .site-path-card--c { transform: translateY(-10px); }
-@media (min-width: 900px) {
-  .site-path-preview { position: absolute; top: 36px; right: 36px; left: auto; width: 320px; margin: 0; }
-  .site-path-card--a { left: 0; }
-  .site-path-card--b { right: -8px; width: 250px; }
-  .site-path-card--c { left: auto; right: 0; }
-}
 .site-path-points { margin-top: 22px; display: grid; gap: 10px; max-width: 26rem; font-size: 15px; color: rgba(255, 255, 255, .88); }
 .site-path-points > span { position: relative; padding-left: 20px; }
 .site-path-points > span::before { content: ''; position: absolute; left: 0; top: .55em; width: 8px; height: 8px; border-radius: 3px; background: #5fe3a8; }
@@ -985,8 +971,7 @@ a, button { -webkit-tap-highlight-color: transparent; }
   .site-exercise-alt, .site-exercise:hover .site-exercise-alt { animation: none; }
   .site-exercise:hover .site-exercise-alt { opacity: 1; }
   .site-exercise:hover .site-exercise-art { transform: none; }
-  .site-label-scan { animation: none; }
-  .site-flow-step, .site-flow-steps::after, .site-path-card { transition: none; }
+  .site-flow-step, .site-flow-steps::after { transition: none; }
   .site-sync-off, .site-sync-pending { animation: none; opacity: 0; }
   .site-sync-on, .site-sync-done { animation: none; opacity: 1; }
 }
@@ -1033,9 +1018,7 @@ a, button { -webkit-tap-highlight-color: transparent; }
 .site-tile--offline .site-sync { color: var(--color-ink); }
 .site-tile-moves { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .site-tile-moves .site-exercise-art { border-radius: 18px; }
-.site-label { position: relative; overflow: hidden; display: grid; gap: 6px; max-width: 220px; padding: 14px; border-radius: 18px; background: var(--color-surface); box-shadow: inset 0 0 0 1px var(--color-line); }
-.site-label-scan { position: absolute; left: 10px; right: 10px; top: 12px; height: 2px; border-radius: 2px; background: var(--color-accent); box-shadow: 0 0 12px 2px var(--color-accent); animation: site-label-scan 2.6s ease-in-out infinite alternate; }
-@keyframes site-label-scan { to { transform: translateY(118px); } }
+.site-label { position: relative; overflow: hidden; display: grid; gap: 6px; max-width: 220px; padding: 16px 18px; border-radius: 18px; background: var(--color-surface); box-shadow: inset 0 0 0 1px var(--color-line); }
 .site-toggle { position: relative; display: inline-block; width: 36px; height: 22px; border-radius: 999px; background: var(--color-line); transition: background .3s ease; }
 .site-toggle > span { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .25); }
 .site-toggle.is-on { background: var(--color-accent); }

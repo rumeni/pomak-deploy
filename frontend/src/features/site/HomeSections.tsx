@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom'
 import coachPhoto from '../../assets/photos/coach.webp'
 import trainingPhoto from '../../assets/photos/training.webp'
 import { REPDB_IMAGES } from '../training/exerciseIllustrations'
-import { ChatScreen, ClientsCard, ExerciseTile, MacroCard, Phone, ProgressScreen, TodayScreen, WorkoutScreen } from './Mockups'
+import { ChatScreen, Phone, ProgressScreen, TodayScreen, WorkoutScreen } from './Mockups'
 import { Icon, QrCard } from './SitePieces'
 import { ANDROID_APK_URL } from './siteConfig'
 import { icons } from './siteIcons'
@@ -65,13 +65,12 @@ export function WeekFlow() {
 
 const arrow = 'M5 12h14M13 6l6 6-6 6'
 
-function Door({ to, photo, title, text, points, cta, preview }: {
-  to: string; photo: string; title: string; text: string; points: string[]; cta: string; preview: ReactNode
+function Door({ to, photo, title, text, points, cta }: {
+  to: string; photo: string; title: string; text: string; points: string[]; cta: string
 }) {
   return (
     <Link to={to} className="site-path">
       <img src={photo} alt="" loading="lazy" decoding="async" />
-      <span className="site-path-preview" aria-hidden>{preview}</span>
       <span className="site-path-body">
         <span className="site-h3 block">{title}</span>
         <span className="mt-3 block max-w-sm text-white/75">{text}</span>
@@ -84,7 +83,7 @@ function Door({ to, photo, title, text, points, cta, preview }: {
   )
 }
 
-/** The two ways in, each with a piece of what that side of the app looks like. */
+/** The two ways in, each with what that side of the app gives. */
 export function PathDoors() {
   const { t } = useTranslation()
   return (
@@ -96,16 +95,11 @@ export function PathDoors() {
             to="/za-vezbace" photo={trainingPhoto}
             title={t('site.paths.athletes')} text={t('site.paths.athletesText')} cta={t('site.paths.athletesCta')}
             points={[t('site.paths.athletesP1'), t('site.paths.athletesP2'), t('site.paths.athletesP3')]}
-            preview={<>
-              <span className="site-path-card site-path-card--a"><ExerciseTile start="squat-start" peak="squat-peak" name={t('site.benefits.squat')} /></span>
-              <span className="site-path-card site-path-card--b"><MacroCard /></span>
-            </>}
           />
           <Door
             to="/za-trenere" photo={coachPhoto}
             title={t('site.paths.coaches')} text={t('site.paths.coachesText')} cta={t('site.paths.coachesCta')}
             points={[t('site.paths.coachesP1'), t('site.paths.coachesP2'), t('site.paths.coachesP3')]}
-            preview={<span className="site-path-card site-path-card--c"><ClientsCard /></span>}
           />
         </div>
       </div>
@@ -191,8 +185,7 @@ export function Benefits() {
           <Tile
             title={t('site.benefits.scan')} text={t('site.benefits.scanText')}
             art={<div className="site-label">
-              <span className="site-label-scan" />
-              <p className="text-[11px] font-semibold">{t('site.benefits.label')}</p>
+                <p className="text-[11px] font-semibold">{t('site.benefits.label')}</p>
               {[['kcal', '245'], ['P', '12 g'], ['UH', '31 g'], ['M', '8 g']].map(([k, v]) => (
                 <p key={k} className="flex justify-between border-t border-line pt-1 text-[11px] tabular-nums"><span className="text-muted">{k}</span><span className="font-semibold">{v}</span></p>
               ))}

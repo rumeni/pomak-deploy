@@ -251,31 +251,6 @@ export function ChatScreen() {
   )
 }
 
-/** A short client list with each client's workouts this week, for the coach door on the home page. */
-export function ClientsCard() {
-  const { t } = useTranslation()
-  const clients = [['JP', 'c1', 3, '#0f7a4e'], ['NM', 'c2', 4, '#2b6cb0'], ['SK', 'c3', 2, '#b7791f']] as const
-  return (
-    <div className="app-card !p-3.5">
-      <div className="flex items-baseline justify-between">
-        <span className="text-sm font-semibold">{t('site.mock.clients')}</span>
-        <span className="text-[11px] text-muted">{t('site.mock.week')}</span>
-      </div>
-      <div className="mt-2.5 grid gap-2">
-        {clients.map(([initials, key, done, color]) => (
-          <div key={key} className="flex items-center gap-2.5">
-            <span className="grid size-8 shrink-0 place-items-center rounded-full text-[10px] font-bold text-white" style={{ background: color }}>{initials}</span>
-            <span className="min-w-0 flex-1 truncate text-[12px] font-semibold">{t(`site.mock.${key}`)}</span>
-            <span className="flex gap-0.5">
-              {[0, 1, 2, 3].map((i) => <span key={i} className={`h-4 w-1.5 rounded-full ${i < done ? 'bg-accent' : 'bg-brand-soft'}`} />)}
-            </span>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-
 /** Tomorrow's bookings, one waiting for the coach's confirmation. */
 export function BookingCard() {
   const { t } = useTranslation()
