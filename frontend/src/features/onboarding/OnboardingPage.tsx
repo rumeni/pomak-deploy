@@ -12,6 +12,7 @@ import { formatDecimal, parseDecimal, toISODate } from '../../lib/format'
 import type { Me, Profile } from '../../lib/types'
 import { uuid } from '../../lib/uuid'
 import { LanguageMenu } from '../../components/LanguageMenu'
+import { SpaceSwitch } from '../coach/SpaceSwitch'
 import { athleteToday } from '../progress/streakModel'
 import { STREAK } from '../progress/streakApi'
 
@@ -50,6 +51,7 @@ export function OnboardingPage() {
     },
   })
 
+  const coach = !!me?.profile.is_coach
   const tracksTraining = tracking !== 'nutrition'
   const steps: Step[] = tracksTraining ? ['tracking', 'body', 'training'] : ['tracking', 'body']
   const position = steps.indexOf(step) + 1
@@ -65,10 +67,12 @@ export function OnboardingPage() {
       <main className="mx-auto flex w-full max-w-md flex-col px-5 py-8">
         <div className="flex items-center justify-between gap-3">
           <p className="text-sm font-semibold text-brand">
-            {t('onboarding.stepOf', { current: position, total: steps.length })}
+            {t(coach ? 'onboarding.personalStepOf' : 'onboarding.stepOf', { current: position, total: steps.length })}
           </p>
-          <LanguageMenu />
+          {/* A coach got here by opening the personal space: the way back stays in reach. */}
+          {coach ? <SpaceSwitch /> : <LanguageMenu />}
         </div>
+        {coach && step === 'tracking' && <p className="mt-4 rounded-2xl bg-brand-soft p-3 text-sm text-brand-dark">{t('onboarding.personalIntro')}</p>}
         {step === 'tracking' && (
           <TrackingStep
             value={tracking}

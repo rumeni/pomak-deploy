@@ -31,8 +31,10 @@ export function GoogleReturnPage() {
       navigate(purpose.returnTo, { replace: true, state: { googleProof: { credential, nonce } } })
       return
     }
+    // Back where a password sign-in lands: signed in, that address opens the user's own space
+    // (a coach's space for a coach), not the public site that `/` shows in a browser.
     loginWithGoogle(credential, purpose.accountType, nonce)
-      .then(() => navigate('/', { replace: true }))
+      .then(() => navigate('/prijava', { replace: true }))
       .catch((cause: unknown) => setFailure(errorMessage(cause)))
   }, [answer, loginWithGoogle, navigate])
 

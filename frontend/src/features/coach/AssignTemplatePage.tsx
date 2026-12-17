@@ -7,6 +7,7 @@ import { errorMessage } from '../../lib/api'
 import { toISODate } from '../../lib/format'
 import { uuid } from '../../lib/uuid'
 import { useCoachDashboard } from './api'
+import { NoClientsYet } from './NoClientsYet'
 import { nextMonday, planDate } from './plans'
 import { useAssignTemplate, useTemplates, type AssignResult } from './plansApi'
 
@@ -97,7 +98,10 @@ export function AssignTemplatePage() {
         {step === 'clients' && (
           <Card title={t('coachSpace.assign.chooseClients')}>
             {template && <p className="mb-3 text-sm text-muted">{template.name}</p>}
-            {clients.length === 0 && <p className="text-muted">{t('coach.noClients')}</p>}
+            {/* The chosen program comes back with the coach after the invitation. */}
+            {dashboard.data?.role === 'coach' && clients.length === 0 && (
+              <NoClientsYet text={t('coachSpace.assign.noClientsYet')} returnTo={`/trener/programi/dodela?sablon=${encodeURIComponent(templateId)}`} />
+            )}
             <div className="flex flex-col gap-2">
               {clients.map((c) => (
                 <label key={c.client.id} className="flex min-h-12 items-center gap-3 rounded-2xl border border-line bg-card px-3">
@@ -112,7 +116,7 @@ export function AssignTemplatePage() {
             </div>
             <div className="mt-3 flex gap-2">
               <Button variant="secondary" onClick={() => setStep('template')}>{t('common.back')}</Button>
-              <Button className="flex-1" disabled={!selected.length} onClick={() => setStep('date')}>{t('common.continue')}</Button>
+              {clients.length > 0 && <Button className="flex-1" disabled={!selected.length} onClick={() => setStep('date')}>{t('common.continue')}</Button>}
             </div>
           </Card>
         )}

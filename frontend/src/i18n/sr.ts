@@ -106,6 +106,8 @@ export const sr = {
   },
   onboarding: {
     stepOf: 'Početak · korak {{current}} od {{total}}',
+    personalStepOf: 'Lični prostor · korak {{current}} od {{total}}',
+    personalIntro: 'Ovde pratiš svoj trening, ishranu i merenja. Klijenti ovo ne vide.',
     trackingTitle: 'Šta želiš da pratiš?',
     trackingText: 'Ovo možeš kasnije da promeniš u podešavanjima.',
     trackingLegend: 'Izbor praćenja',
@@ -1627,7 +1629,16 @@ export const sr = {
       ends: 'Program se završava',
       afterLast: 'Posle poslednje nedelje',
       lastRepeats: 'poslednja se ponavlja',
-      addWorkoutFirst: 'Dodaj trening bar u jedan dan, pa možeš da ga dodeliš klijentima.',
+      saveState: {
+        auto: 'Izmene se čuvaju same',
+        saving: 'Čuva se…',
+        saved: 'Sačuvano',
+      },
+      firstWorkout: {
+        title: 'Sledeći korak: prvi trening',
+        text: 'Otvori prvu nedelju i izaberi dan. Možeš da dodaš svoj trening ili gotov iz predloga.',
+        action: 'Dodaj prvi trening',
+      },
       delete: 'Obriši program',
       deleted: 'Program je obrisan',
       deleteConfirm: 'Obrisati program „{{name}}“? Planovi klijenata ostaju kakvi jesu.',
@@ -1641,6 +1652,7 @@ export const sr = {
       step: { template: 'Program', clients: 'Klijenti', date: 'Početak' },
       chooseTemplate: 'Izaberi program',
       chooseClients: 'Kome dodeljuješ',
+      noClientsYet: 'Program se dodeljuje povezanim klijentima. Pozovi klijenta, a izabrani program te čeka kad se vratiš.',
       chooseDate: 'Od kog dana',
       startDate: 'Početak',
       summary_one: '„{{template}}“ za {{count}} klijenta.',
@@ -1744,6 +1756,12 @@ export const sr = {
       done: 'Ovde su zadaci završeni u poslednje dve nedelje.',
     },
     inviteFirstClient: 'Pozovi prvog klijenta',
+    inviteClient: 'Pozovi klijenta',
+    firstClient: {
+      text: 'Pošalji link ili QR kod. Kad klijent prihvati, ovde vidiš njegove treninge i poruke i šta treba da pregledaš.',
+      reviewTitle: 'Za sada nema ničeg za pregled',
+      reviewText: 'Kad klijenti počnu da treniraju, ovde se pojavljuju njihovi treninzi za pregled i upozorenja.',
+    },
     openClient: 'Otvori klijenta',
     markDone: 'Gotovo',
     snooze: 'Odloži',
@@ -1845,7 +1863,7 @@ export const sr = {
     },
     inbox: {
       title: 'Poruke',
-      empty: 'Još nema razgovora. Razgovor počinje kad se klijent poveže.',
+      empty: 'Još nema razgovora. Razgovor sa klijentom se otvara čim prihvati tvoju pozivnicu.',
       archived: 'Arhivirani razgovori',
       you: 'Ti',
       openClient: 'Profil klijenta',
@@ -1988,8 +2006,14 @@ export const sr = {
     profile: {
       title: 'Moj trenerski profil',
       step: 'Korak {{current}} od {{total}}',
+      intro: {
+        title: 'Tri kratka koraka do prve pozivnice',
+        needed: 'Potrebno je ime, koliko godina radiš, čime se baviš i kako radiš (uživo ili online, uz grad za rad uživo). Slika i opis su opcioni.',
+        sees: 'Klijent pre prihvatanja vidi samo tvoj trenerski profil. Tvoj lični trening, ishranu i merenja ne vidi.',
+      },
+      name: 'Ime koje klijenti vide',
       wizard: {
-        0: { title: 'Tvoje iskustvo', text: 'Klijenti ovo vide pre nego što prihvate tvoju pozivnicu.' },
+        0: { title: 'Ko si i šta radiš', text: 'Klijenti ovo vide pre nego što prihvate tvoju pozivnicu.' },
         1: { title: 'Gde i kako radiš', text: 'Uživo, online ili oba. Za rad uživo upiši grad.' },
         2: { title: 'Nešto o tebi', text: 'Opciono. Možeš da dopuniš kasnije u profilu.' },
       },
@@ -2012,6 +2036,7 @@ export const sr = {
       photoRemoved: 'Slika profila je uklonjena.',
       account: 'Nalog i podešavanja',
       errors: {
+        name: 'Upiši ime koje klijenti vide.',
         years: 'Upiši koliko godina radiš kao trener.',
         specialties: 'Izaberi bar jednu oblast.',
         workMode: 'Izaberi kako radiš sa klijentima.',
@@ -2055,6 +2080,7 @@ export const sr = {
       decline: 'Odbij',
       client: 'Klijent',
       chooseClient: 'Izaberi klijenta',
+      noClientsYet: 'Termin se zakazuje za povezanog klijenta. Prvo pozovi klijenta.',
       noTypes: 'Još nema vrsta termina. Dodaj ih u podešavanjima termina.',
       day: 'Dan',
       time: 'Vreme',

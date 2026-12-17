@@ -8,6 +8,24 @@ export function isCoachSpacePath(pathname: string): boolean {
   return pathname === '/trener' || pathname.startsWith('/trener/')
 }
 
+/** The personal space's own screens: where a coach is asked the personal starting questions. */
+export function isPersonalSpacePath(pathname: string): boolean {
+  return ['/danas', '/trening', '/ishrana', '/napredak'].some((base) => pathname === base || pathname.startsWith(`${base}/`))
+}
+
+/**
+ * "Invite a client" from another coach screen. With `returnTo`, closing the invitation goes back
+ * there (e.g. assigning a program, with the program still chosen).
+ */
+export function inviteClientPath(returnTo?: string): string {
+  return returnTo ? `/trener/klijenti?dodaj=1&nazad=${encodeURIComponent(returnTo)}` : '/trener/klijenti?dodaj=1'
+}
+
+/** Only a path inside the coach space is followed back, never another site. */
+export function coachReturnPath(value: string | null): string | null {
+  return value && isCoachSpacePath(value.split(/[?#]/)[0]) && !value.startsWith('//') ? value : null
+}
+
 const LAST_SPACE = 'pomak.coachSpace.'
 
 /** Remembers which space a coach used last, so the app reopens there (per account). */

@@ -7,6 +7,7 @@ import { errorMessage } from '../../lib/api'
 import { uuid } from '../../lib/uuid'
 import { useCoachDashboard } from '../coach/api'
 import { CoachHeader } from '../coach/SpaceSwitch'
+import { NoClientsYet } from '../coach/NoClientsYet'
 import { useBookingAction, useCalendar, useCreateBooking, useSessionTypes, type Booking, type NewBooking, type ScheduleException } from './api'
 import { BookingStatusChip } from './BookingStatusChip'
 import { ZoneNote } from './ZoneNote'
@@ -169,6 +170,11 @@ function CoachBookingForm({ defaultDay, onDone }: { defaultDay: string; onDone: 
     const request = same ? pending : { id: uuid(), ...body }
     setPending(request)
     create.mutate(request, { onSuccess: () => { setPending(null); onDone() } })
+  }
+
+  // A session is booked for a connected client: without one, the way to invite comes first.
+  if (dashboard.data?.role === 'coach' && clients.length === 0) {
+    return <Card title={t('schedule.calendar.newBooking')}><NoClientsYet text={t('schedule.calendar.noClientsYet')} returnTo="/trener/kalendar" /></Card>
   }
 
   return (

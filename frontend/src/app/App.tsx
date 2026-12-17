@@ -26,7 +26,7 @@ import { ComparePage } from '../features/coach/ComparePage'
 import { usePendingCoachRedirect } from '../features/coach/pendingCoach'
 import { PublicCoachPage } from '../features/coach/PublicCoachPage'
 import { CoachPublicPage, FindCoachPage } from '../features/coach/FindCoach'
-import { appHome } from '../features/coach/workspace'
+import { appHome, isPersonalSpacePath } from '../features/coach/workspace'
 import { LoginPage } from '../features/auth/LoginPage'
 import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage, EmailVerificationPendingPage } from '../features/auth/AccountEmailPages'
 import { ChangePasswordPage } from '../features/auth/ChangePasswordPage'
@@ -105,7 +105,7 @@ export function App() {
   const { t } = useTranslation()
   useOutboxSync(me?.id)
   // Choose exactly one post-login destination, prioritizing a client's private invitation.
-  const readyForRedirect = !!me && !loading && !unreachable && !!me.profile.onboarding_completed_at
+  const readyForRedirect = !!me && !loading && !unreachable && (!!me.profile.onboarding_completed_at || me.profile.is_coach)
     && (!me.email_verification_required || !!me.email_verified)
     && !['/lozinka/reset', '/potvrda-emaila'].includes(location.pathname)
     && !canAccessAccountDeletion(location.pathname, !!me)
@@ -160,7 +160,9 @@ export function App() {
     </>
   }
 
-  if (!me.profile.onboarding_completed_at) {
+  // A coach starts in the coach space; their own training, food and body questions wait until they
+  // open the personal space.
+  if (!me.profile.onboarding_completed_at && (!me.profile.is_coach || isPersonalSpacePath(location.pathname))) {
     return <><RememberInviteLink /><RememberCoachLink /><OnboardingPage /></>
   }
 

@@ -103,6 +103,8 @@ export const en = {
   },
   onboarding: {
     stepOf: 'Getting started · step {{current}} of {{total}}',
+    personalStepOf: 'Personal space · step {{current}} of {{total}}',
+    personalIntro: 'Here you track your own training, food and measurements. Clients do not see this.',
     trackingTitle: 'What do you want to track?',
     trackingText: 'You can change this later in settings.',
     trackingLegend: 'Tracking choice',
@@ -1579,7 +1581,16 @@ export const en = {
       ends: 'The program ends',
       afterLast: 'After the last week',
       lastRepeats: 'the last one repeats',
-      addWorkoutFirst: 'Add a workout to at least one day, then you can assign it to clients.',
+      saveState: {
+        auto: 'Changes save on their own',
+        saving: 'Saving…',
+        saved: 'Saved',
+      },
+      firstWorkout: {
+        title: 'Next step: the first workout',
+        text: 'Open the first week and pick a day. You can add your own workout or a ready one from the suggestions.',
+        action: 'Add the first workout',
+      },
       delete: 'Delete program',
       deleted: 'Program deleted',
       deleteConfirm: 'Delete the program "{{name}}"? Clients\' plans stay as they are.',
@@ -1593,6 +1604,7 @@ export const en = {
       step: { template: 'Program', clients: 'Clients', date: 'Start' },
       chooseTemplate: 'Choose a program',
       chooseClients: 'Who gets it',
+      noClientsYet: 'Programs are assigned to connected clients. Invite a client; the chosen program is waiting when you come back.',
       chooseDate: 'From which day',
       startDate: 'Start',
       summary_one: '"{{template}}" for {{count}} client.',
@@ -1694,6 +1706,12 @@ export const en = {
       done: 'Tasks done in the last two weeks show up here.',
     },
     inviteFirstClient: 'Invite your first client',
+    inviteClient: 'Invite a client',
+    firstClient: {
+      text: 'Send a link or a QR code. Once the client accepts, you see their workouts, messages and what needs a look here.',
+      reviewTitle: 'Nothing to review yet',
+      reviewText: 'When clients start training, their workouts to review and alerts show up here.',
+    },
     openClient: 'Open client',
     markDone: 'Done',
     snooze: 'Snooze',
@@ -1788,7 +1806,7 @@ export const en = {
     },
     inbox: {
       title: 'Messages',
-      empty: 'No conversations yet. A conversation starts when a client connects.',
+      empty: 'No conversations yet. The conversation with a client opens as soon as they accept your invitation.',
       archived: 'Archived conversations',
       you: 'You',
       openClient: 'Client profile',
@@ -1928,8 +1946,14 @@ export const en = {
     profile: {
       title: 'My coach profile',
       step: 'Step {{current}} of {{total}}',
+      intro: {
+        title: 'Three short steps to your first invitation',
+        needed: 'You need a name, how many years you have been coaching, what you focus on and how you work (in person or online, with the city for in person). A photo and a description are optional.',
+        sees: 'Before accepting, a client sees only your coach profile. Not your own training, food or measurements.',
+      },
+      name: 'Name clients see',
       wizard: {
-        0: { title: 'Your experience', text: 'Clients see this before accepting your invitation.' },
+        0: { title: 'Who you are and what you do', text: 'Clients see this before accepting your invitation.' },
         1: { title: 'Where and how you work', text: 'In person, online or both. For in-person work, enter the city.' },
         2: { title: 'About you', text: 'Optional. You can add it later in your profile.' },
       },
@@ -1952,6 +1976,7 @@ export const en = {
       photoRemoved: 'Profile picture removed.',
       account: 'Account and settings',
       errors: {
+        name: 'Enter the name clients see.',
         years: 'Enter how many years you have been coaching.',
         specialties: 'Choose at least one area.',
         workMode: 'Choose how you work with clients.',
@@ -1993,6 +2018,7 @@ export const en = {
       decline: 'Decline',
       client: 'Client',
       chooseClient: 'Choose a client',
+      noClientsYet: 'A session is booked for a connected client. Invite a client first.',
       noTypes: 'No session types yet. Add them in the booking settings.',
       day: 'Day',
       time: 'Time',
