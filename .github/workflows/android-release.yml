@@ -116,7 +116,17 @@ jobs:
           fi
           printf '%s' "$ANDROID_GOOGLE_SERVICES_JSON" > android/app/google-services.json
           echo 'VITE_FCM_ENABLED=1' >> "$GITHUB_ENV"
-      - run: npm run build
+      - name: Build web assets for the production Android app
+        env:
+          VITE_API_URL: https://pomak-api.vercel.app/api
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$VITE_GOOGLE_CLIENT_ID" =~ ^[0-9]+-[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$ ]]; then
+            echo '::error::Set GOOGLE_WEB_CLIENT_ID to the public Web OAuth client ID before publishing an Android APK.'
+            exit 1
+          fi
+          npm run build
       - run: npx cap sync android
       - name: Build signed release APK
         env:
