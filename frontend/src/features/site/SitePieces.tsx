@@ -13,6 +13,12 @@ export function PhotoHero({ photo, children, className = '' }: { photo: string; 
       <img className="site-hero-photo" src={photo} alt="" decoding="async" fetchPriority="high" />
       <span className="topo-layer" aria-hidden />
       {children}
+      {/* The hero ends on a contour, like the lines behind it, instead of a straight cut. */}
+      <svg className="site-hero-edge" viewBox="0 0 1440 100" preserveAspectRatio="none" aria-hidden>
+        <path className="site-hero-edge-line" d="M0 30 C 240 0, 520 78, 840 46 S 1290 -4, 1440 20" />
+        <path className="site-hero-edge-line site-hero-edge-line--soft" d="M0 46 C 250 18, 540 92, 850 62 S 1300 14, 1440 36" />
+        <path className="site-hero-edge-fill" d="M0 62 C 260 34, 560 104, 860 76 S 1310 30, 1440 50 V100 H0 Z" />
+      </svg>
     </section>
   )
 }

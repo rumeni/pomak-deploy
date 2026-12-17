@@ -45,8 +45,9 @@ describe('public site', () => {
     const links = [...host.querySelectorAll('a')].map((a) => a.getAttribute('href'))
     expect(links).toContain('/registracija')
     expect(links).toContain('/za-trenere')
-    expect(host.textContent).toContain('site.download.androidSoon')
     expect(host.textContent).toContain('site.download.leadSoon')
+    // The full install steps live on their own page.
+    expect(links).toContain('/preuzmi')
     // Every menu item is its own page, Questions included.
     expect(links).toContain('/pitanja')
     expect(document.title).toBe('site.meta.home')

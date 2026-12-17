@@ -213,6 +213,44 @@ export function CoachScreen() {
   )
 }
 
+/** Messages with the coach: a finished workout, the coach's comment, a reply and a booking. */
+export function ChatScreen() {
+  const { t } = useTranslation()
+  return (
+    <div className="flex h-full flex-col p-3 pt-8">
+      <div className="flex items-center gap-2.5 px-1 pb-3">
+        <span className="grid size-9 place-items-center rounded-full bg-[#10291d] text-[12px] font-bold text-[#5fe3a8]">A</span>
+        <span className="min-w-0">
+          <span className="block text-[13px] font-semibold leading-tight">{t('site.mock.chatWith')}</span>
+          <span className="block text-[10px] text-muted">{t('site.mock.chatOnline')}</span>
+        </span>
+      </div>
+      <div className="flex flex-1 flex-col gap-2.5">
+        <div className="ml-auto w-[82%] rounded-2xl rounded-br-md bg-[#10291d] p-3 text-white">
+          <p className="text-[10px] text-[#a9c4b6]">{t('site.mock.chatDone')}</p>
+          <p className="text-[13px] font-semibold">{t('site.mock.chatWorkout')}</p>
+          <div className="mt-2 grid grid-cols-3 gap-1 text-center text-[10px]">
+            {[['52', 'min'], ['4 180', 'kg'], ['14', t('site.mock.set')]].map(([v, l]) => (
+              <span key={l} className="rounded-lg bg-white/10 py-1"><span className="block font-semibold tabular-nums">{v}</span>{l}</span>
+            ))}
+          </div>
+        </div>
+        <p className="w-[78%] rounded-2xl rounded-bl-md bg-brand-soft px-3 py-2 text-[12px] leading-snug">{t('site.mock.coachNote')}</p>
+        <p className="ml-auto w-fit max-w-[78%] rounded-2xl rounded-br-md bg-accent px-3 py-2 text-[12px] leading-snug text-on-accent">{t('site.mock.chatReply')}</p>
+        <div className="mx-auto mt-1 flex items-center gap-2 rounded-full bg-surface px-3 py-1.5 text-[10px] font-semibold ring-1 ring-line">
+          <span className="size-1.5 rounded-full bg-accent" />{t('site.mock.chatBooking')}
+        </div>
+      </div>
+      <div className="mt-3 flex items-center gap-2 rounded-full bg-surface px-3 py-2.5 text-[11px] text-muted ring-1 ring-line">
+        {t('site.mock.chatInput')}
+        <span className="ml-auto grid size-6 place-items-center rounded-full bg-accent text-on-accent">
+          <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+        </span>
+      </div>
+    </div>
+  )
+}
+
 /** Tomorrow's bookings, one waiting for the coach's confirmation. */
 export function BookingCard() {
   const { t } = useTranslation()
