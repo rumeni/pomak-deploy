@@ -121,19 +121,34 @@ describe('app entry routes', () => {
     expect(await open(path)).toEqual({ screen, path })
   })
 
-  it('sends a signed-in athlete from / to Today', async () => {
+  it('shows the public site at / to a signed-in browser visitor too', async () => {
+    state.me = member()
+    expect(await open('/')).toEqual({ screen: 'site', path: '/' })
+  })
+
+  it('opens Today at / for a signed-in athlete in the installed app', async () => {
+    state.native = true
     state.me = member()
     expect(await open('/')).toEqual({ screen: 'today', path: '/danas' })
   })
 
-  it('sends a signed-in coach from / to the coach space', async () => {
+  it('opens the coach space at / for a signed-in coach in the home-screen app', async () => {
+    state.standalone = true
     state.me = member(true)
     expect(await open('/')).toEqual({ screen: 'coach', path: '/trener' })
   })
 
-  it('keeps the site home on /o-pomaku for a signed-in user', async () => {
+  it('sends the old /o-pomaku address to the site home', async () => {
+    expect(await open('/o-pomaku')).toEqual({ screen: 'site', path: '/' })
+    act(() => root.unmount())
+    root = createRoot(host)
     state.me = member()
-    expect(await open('/o-pomaku')).toEqual({ screen: 'site', path: '/o-pomaku' })
+    expect(await open('/o-pomaku')).toEqual({ screen: 'site', path: '/' })
+  })
+
+  it('takes a signed-in user from the error screen address (/prijava) to their own space', async () => {
+    state.me = member(true)
+    expect(await open('/prijava')).toEqual({ screen: 'coach', path: '/trener' })
   })
 
   it('keeps recovery links working with a session open', async () => {

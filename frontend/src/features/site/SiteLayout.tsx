@@ -4,6 +4,7 @@ import { Link, useLocation } from 'react-router-dom'
 
 import { LanguageMenu } from '../../components/LanguageMenu'
 import { useAuth } from '../../lib/auth'
+import { appHome } from '../coach/workspace'
 import { useReveal } from './useReveal'
 
 /** Scrolls to a section of the page; its scroll margin keeps the heading below the header. */
@@ -51,8 +52,7 @@ export function SiteLayout({ children }: { children: ReactNode }) {
     return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = '' }
   }, [open])
 
-  // Logged in, `/` opens the app (Today), so the site's own home is /o-pomaku.
-  const home = me ? '/o-pomaku' : '/'
+  const home = '/'
   const links = [
     { to: '/za-vezbace', label: t('site.nav.athletes') },
     { to: '/za-trenere', label: t('site.nav.coaches') },
@@ -71,7 +71,7 @@ export function SiteLayout({ children }: { children: ReactNode }) {
   const isCurrent = (link: SiteLink) => pathname === link.to
 
   const account = me
-    ? <Link to="/danas" className="site-btn site-btn--action">{t('site.nav.openApp')}</Link>
+    ? <Link to={appHome(me)} className="site-btn site-btn--action">{t('site.nav.openApp')}</Link>
     : <>
         <Link to="/prijava" className="site-btn site-btn--quiet">{t('site.nav.login')}</Link>
         <Link to="/registracija" className="site-btn site-btn--action">{t('site.nav.signup')}</Link>

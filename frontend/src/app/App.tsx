@@ -26,7 +26,7 @@ import { ComparePage } from '../features/coach/ComparePage'
 import { usePendingCoachRedirect } from '../features/coach/pendingCoach'
 import { PublicCoachPage } from '../features/coach/PublicCoachPage'
 import { CoachPublicPage, FindCoachPage } from '../features/coach/FindCoach'
-import { lastSpace } from '../features/coach/workspace'
+import { appHome } from '../features/coach/workspace'
 import { LoginPage } from '../features/auth/LoginPage'
 import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage, EmailVerificationPendingPage } from '../features/auth/AccountEmailPages'
 import { ChangePasswordPage } from '../features/auth/ChangePasswordPage'
@@ -128,7 +128,7 @@ export function App() {
       <Routes>
         {/* The public site; the installed app (Android, home screen) opens straight on login. */}
         <Route path="/" element={isInstalledApp() ? <Navigate to="/prijava" replace /> : <Site><LandingPage /></Site>} />
-        <Route path="/o-pomaku" element={<Site><LandingPage /></Site>} />
+        <Route path="/o-pomaku" element={<Navigate to="/" replace />} />
         <Route path="/za-vezbace" element={<Site><AthletesPage /></Site>} />
         <Route path="/za-trenere" element={<Site><CoachesSitePage /></Site>} />
         <Route path="/preuzmi" element={<Site><DownloadPage /></Site>} />
@@ -243,9 +243,10 @@ export function App() {
         <Route path="/trening/rutine/nova" element={<RoutineEditorPage />} />
         <Route path="/trening/rutine/:id" element={<RoutineEditorPage />} />
       </Route>
-      {/* The public site stays readable when logged in (its header then offers to open the app);
-          `/` opens the app, so the site's home lives on /o-pomaku. */}
-      <Route path="/o-pomaku" element={<Site><LandingPage /></Site>} />
+      {/* In a browser `/` is the public site for everyone, and its header offers to open the app;
+          the installed app (Android, home screen) opens straight on the user's own space. */}
+      <Route path="/" element={isInstalledApp() ? <Navigate to={appHome(me)} replace /> : <Site><LandingPage /></Site>} />
+      <Route path="/o-pomaku" element={<Navigate to="/" replace />} />
       <Route path="/za-vezbace" element={<Site><AthletesPage /></Site>} />
       <Route path="/za-trenere" element={<Site><CoachesSitePage /></Site>} />
       <Route path="/preuzmi" element={<Site><DownloadPage /></Site>} />
@@ -266,7 +267,7 @@ export function App() {
         <Route path="/studio/vezbe/:id" element={<StudioExercisePage />} />
         <Route path="/studio/istorija" element={<StudioHistoryPage />} />
       </>}
-      <Route path="*" element={<Navigate to={me.profile.is_coach && lastSpace(me.id) === 'coach' ? '/trener' : '/danas'} replace />} />
+      <Route path="*" element={<Navigate to={appHome(me)} replace />} />
     </Routes>
   )
 }
