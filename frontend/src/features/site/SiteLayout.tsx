@@ -6,6 +6,7 @@ import { LanguageMenu } from '../../components/LanguageMenu'
 import { useAuth } from '../../lib/auth'
 import { appHome } from '../coach/workspace'
 import { useReveal } from './useReveal'
+import { LegalLinks } from './LegalPage'
 
 /** Scrolls to a section of the page; its scroll margin keeps the heading below the header. */
 function scrollToSection(id: string, smooth: boolean) {
@@ -130,6 +131,7 @@ export function SiteLayout({ children }: { children: ReactNode }) {
           </div>
         </div>
         <div className="site-wrap border-t border-white/10 py-6 text-xs text-white/50">
+          <LegalLinks className="mb-4 justify-start text-sm text-white/80" />
           <p>{t('site.footer.credits')}</p>
           <p className="mt-1">© {new Date().getFullYear()} Pomak</p>
         </div>
