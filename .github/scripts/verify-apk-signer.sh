@@ -16,10 +16,13 @@ fi
 
 apksigner=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner
 certs=$("$apksigner" verify --print-certs "$apk")
-digests=$(printf '%s\n' "$certs" | sed -n 's/^Signer #[0-9]* certificate SHA-256 digest: //p' | tr 'a-f' 'A-F')
+# "Signer #1 certificate ..." or, for signature schemes scoped to SDK ranges,
+# "Signer (minSdkVersion=24, maxSdkVersion=...) certificate ..."; one key may be listed per range.
+digests=$(printf '%s\n' "$certs" | sed -nE 's/^Signer .*certificate SHA-256 digest: ([0-9a-fA-F]+)$/\1/p' | tr 'a-f' 'A-F' | sort -u)
 count=$(printf '%s\n' "$digests" | grep -c . || true)
 if [ "$count" -ne 1 ]; then
-  echo "::error::Expected exactly one APK signer, found $count."
+  printf '%s\n' "$certs"
+  echo "::error::Expected exactly one APK signing certificate, found $count."
   exit 1
 fi
 colons() { printf '%s' "$1" | sed 's/../&:/g; s/:$//'; }
