@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 
 import type { Routine } from '../training/api'
 import { getCurrentUserId } from '../../lib/currentUser'
-import { startEmpty, startFromRoutine } from './model'
+import { setProgress, startEmpty, startFromRoutine } from './model'
 import { loadPrevious } from './previous'
 import { pendingSessions } from './outbox'
 import { cancelRestEnd } from './restNotification'
@@ -33,7 +33,12 @@ export function useStartWorkout() {
       }
     }
     if (current) {
-      if (!window.confirm(t('workout.replaceConfirm', { name: current.workout.name }))) return
+      // Say what is lost: the sets already done in the workout going on now.
+      const done = setProgress(current.workout).done
+      const question = done > 0
+        ? t('workout.replaceConfirmSets', { name: current.workout.name, count: done })
+        : t('workout.replaceConfirm', { name: current.workout.name })
+      if (!window.confirm(question)) return
     }
     const now = new Date()
     const workout = routine

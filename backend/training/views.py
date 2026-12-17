@@ -15,7 +15,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.models import User
-from core.search import search_and_order
+from core.search import match_rank, search_and_order
 from core.views import AlreadySavedConflict, IdempotentCreateMixin, SharedLibraryMixin, require_object_body
 
 from . import programs, progress, stats
@@ -56,6 +56,25 @@ class ExerciseViewSet(
         if equipment := params.get('equipment'):
             qs = qs.filter(equipment=equipment)
         return search_and_order(qs, params.get('q', ''))
+
+    def list(self, request, *args, **kwargs):
+        query = request.query_params.get('q', '').strip()
+        if not query:
+            return super().list(request, *args, **kwargs)
+        # A search puts the exercise named that way first (the barbell bench press for "bench
+        # press"), then its variants; within the same match the shorter name, which is usually
+        # the basic exercise, and then the usual order (own first, alphabetical).
+        english = get_language() == 'en'
+        found = list(self.filter_queryset(self.get_queryset()))
+
+        def key(item):
+            index, exercise = item
+            shown = (exercise.name_en or exercise.name) if english else exercise.name
+            rank = match_rank(query, [exercise.name, exercise.name_en], exercise.aliases.split(','))
+            return rank, len(shown), index
+
+        ordered = [exercise for _, exercise in sorted(enumerate(found), key=key)]
+        return Response(self.get_serializer(ordered, many=True).data)
 
 
 def in_current_plan(routine) -> bool:

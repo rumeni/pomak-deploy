@@ -57,6 +57,28 @@ class ExerciseLibraryTests(APITestCase):
         self.assertIn('Potisak sa ravne klupe (šipka)', self.search(q='bench'))
         self.assertIn('Potisak sa ravne klupe (šipka)', self.search(q='benč'))
 
+    def test_search_puts_the_named_exercise_before_its_variants(self):
+        # The plain barbell bench press, then the other bench presses, in both languages.
+        for language, query in (('sr-latn', 'bench press'), ('sr-latn', 'benč'), ('en', 'bench press')):
+            with self.subTest(language=language, query=query):
+                res = self.client.get('/api/training/exercises/', {'q': query}, HTTP_ACCEPT_LANGUAGE=language)
+                slugs = [e['slug'] for e in res.data]
+                self.assertEqual(slugs[0], 'bench-press')
+                self.assertLess(slugs.index('dumbbell-bench-press'), slugs.index('incline-bench-press'))
+        self.assertEqual(self.search(q='cucanj')[0], 'Čučanj sa šipkom')
+        self.assertEqual(self.search(q='zgib')[0], 'Zgibovi')
+
+    def test_search_ranks_names_above_other_names(self):
+        # "Pull-Up" answers "pull up"; an exercise that only has it among its other names comes later.
+        res = self.client.get('/api/training/exercises/', {'q': 'pull up'}, HTTP_ACCEPT_LANGUAGE='en')
+        slugs = [e['slug'] for e in res.data]
+        self.assertEqual(slugs[0], 'pull-up')
+        self.assertLess(slugs.index('weighted-pull-up'), slugs.index('inverted-row'))
+        # Burpees list "čučanj-sklek-skok" among their other names: after the squats.
+        names = self.search(q='cucanj')
+        for squat in ('Prednji čučanj', 'Uski goblet čučanj', 'Sumo goblet čučanj sa bučicom'):
+            self.assertGreater(names.index('Burpiji'), names.index(squat))
+
     def test_letters_with_diacritics_sort_next_to_base_letter(self):
         names = self.search(muscle='biceps')
         self.assertLess(names.index('Čekić pregib'), names.index('Pregib sa bučicama'))

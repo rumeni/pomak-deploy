@@ -50,6 +50,7 @@ import { useMyInstructions } from '../coach/inboxApi'
 import { useAuth } from '../../lib/auth'
 import { ExerciseHeading } from '../training/ExerciseHeading'
 import { ReadinessRow, ReadinessStep } from './ReadinessCard'
+import { asksCheckIn, setAsksCheckIn } from './checkInPreference'
 import { formatRpe, parseRpe } from './rpe'
 import { ExerciseThumb } from '../training/ExerciseImage'
 import { formatDecimal } from '../../lib/format'
@@ -76,6 +77,8 @@ export function ActiveWorkoutPage() {
   // finish form (its local feeling/notes belong to the original workout).
   const [finishId, setFinishId] = useState<string | null>(null)
   const [editingCheckIn, setEditingCheckIn] = useState(false)
+  // Bumped when the "ask before each workout" choice changes (it lives in localStorage).
+  const [, checkInChoiceChanged] = useState(0)
   // Unconfirmed sets with results: asked before the finish screen (back to the workout, or finish without them).
   const [finishCheck, setFinishCheck] = useState<string | null>(null)
   const now = useNow()
@@ -123,7 +126,9 @@ export function ActiveWorkoutPage() {
 
   // Check-in comes first, on its own screen, until it is skipped or confirmed. A workout
   // already under way (e.g. restored from history) goes straight to the sets.
-  const needsCheckIn = !workout.checkInDone && !workout.exercises.some((e) => e.sets.some((s) => s.done))
+  // Not asked at all once turned off; it stays one tap away at the top of the workout.
+  const ask = asksCheckIn(row.ownerId)
+  const needsCheckIn = ask && !workout.checkInDone && !workout.exercises.some((e) => e.sets.some((s) => s.done))
   // A failed save or another tab's edit stops all further writes; say so on every screen.
   const conflictAlert = conflict ? (
     <div role="alert" className="mx-auto max-w-xl rounded-xl bg-danger/10 p-3 text-danger">
@@ -143,6 +148,8 @@ export function ActiveWorkoutPage() {
         readiness={workout.readiness}
         editing={editingCheckIn}
         alert={conflictAlert}
+        ask={ask}
+        onAskChange={(next) => { setAsksCheckIn(row.ownerId, next); checkInChoiceChanged((n) => n + 1) }}
         onChange={(readiness) => update((w) => ({ ...w, readiness }))}
         onBack={() => (editingCheckIn ? setEditingCheckIn(false) : navigate('/trening'))}
         onSkip={() => {

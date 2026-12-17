@@ -5,7 +5,7 @@ import { getCurrentUserId } from '../../lib/currentUser'
 import { tokens } from '../../lib/tokens'
 import { athleteToday, type StreakSummary } from './streakModel'
 
-const STREAK = ['progress', 'streak']
+export const STREAK = ['progress', 'streak']
 
 function currentScope(): AuthScope | null {
   const ownerId = getCurrentUserId()
