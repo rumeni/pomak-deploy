@@ -82,7 +82,8 @@ try {
   const page = await context.newPage()
   page.on('pageerror', error => console.error('PAGE ERROR:', error.message))
   page.on('console', message => { if (message.type() === 'error') console.error('PAGE CONSOLE:', message.text()) })
-  await page.goto(url, { waitUntil: 'domcontentloaded' })
+  // `/` is the public site for logged-out web visitors; the login lives on /prijava.
+  await page.goto(url + '/prijava', { waitUntil: 'domcontentloaded' })
 
   // Phone login: the headline and the form fit one screen as it is, and with
   // extra content (an error, a challenge, larger system text) the page scrolls
