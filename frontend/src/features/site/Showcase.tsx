@@ -58,7 +58,7 @@ export function Showcase() {
           <Link to="/registracija" className="site-btn site-btn--action site-btn--lg">{t('site.hero.start')}</Link>
           {ANDROID_APK_URL
             ? <Link to="/preuzmi" className="site-btn site-btn--glass site-btn--lg">{t('site.hero.android')}</Link>
-            : <Link to="/prijava" className="site-btn site-btn--glass site-btn--lg">{t('site.hero.browser')}</Link>}
+            : <Link to="/prijava" className="site-btn site-btn--glass site-btn--lg">{t('site.hero.login')}</Link>}
         </div>
         <p className="mt-6 text-sm text-white/55 site-intro-fade" style={{ animationDelay: '600ms' }}>{t('site.hero.note')}</p>
       </div>
