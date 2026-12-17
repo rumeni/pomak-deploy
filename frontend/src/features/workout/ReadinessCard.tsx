@@ -40,6 +40,8 @@ export function ReadinessStep({
   readiness,
   editing,
   alert,
+  ask,
+  onAskChange,
   onChange,
   onBack,
   onSkip,
@@ -54,6 +56,9 @@ export function ReadinessStep({
    * step shows the alert with its reload action and locks its controls.
    */
   alert: ReactNode | null
+  /** Whether this opens by itself before each workout (a choice kept on the device); not for a past workout. */
+  ask?: boolean
+  onAskChange?: (ask: boolean) => void
   onChange: (next: Readiness) => void
   onBack: () => void
   onSkip: () => void
@@ -132,6 +137,14 @@ export function ReadinessStep({
               </fieldset>
             )
           })}
+
+          {onAskChange && <label className="mt-1 flex min-h-11 cursor-pointer items-start gap-3 rounded-2xl bg-card px-4 py-3 ring-1 ring-line/60">
+            <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-brand" checked={ask ?? true} onChange={(e) => onAskChange(e.target.checked)} />
+            <span className="text-sm">
+              <span className="block font-medium">{t('readiness.askBefore')}</span>
+              {!ask && <span className="block text-muted">{t('readiness.askOff')}</span>}
+            </span>
+          </label>}
         </div>
       </main>
       <footer className="pb-safe border-t border-line bg-surface">

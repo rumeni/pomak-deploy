@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
 import { Button, Card, FormError } from '../../components/ui'
 import { getFormatLocale } from '../../lib/format'
@@ -10,7 +10,7 @@ import { InviteSheet } from './InviteSheet'
 import { CoachHeader } from './SpaceSwitch'
 import { daysSince } from './tasks'
 import { Avatar } from './Avatar'
-import { matchesSearch } from './workspace'
+import { coachReturnPath, matchesSearch } from './workspace'
 
 type Filter = 'active' | 'paused' | 'invited' | 'archived'
 
@@ -27,10 +27,17 @@ export function CoachClientsPage() {
   const [params, setParams] = useSearchParams()
   // `?dodaj=1` (from the overview): open "Add a client" at once.
   const [inviting, setInviting] = useState<false | { id: string | null }>(() => (params.get('dodaj') ? { id: null } : false))
+  // `&nazad=` (from another screen, e.g. assigning a program): closing the invitation goes back there.
+  const [returnTo] = useState(() => coachReturnPath(params.get('nazad')))
+  const navigate = useNavigate()
   const data = dashboard.data?.role === 'coach' ? dashboard.data : null
   useEffect(() => {
     if (params.has('dodaj')) setParams({}, { replace: true })
   }, [params, setParams])
+  const closeInvite = () => {
+    setInviting(false)
+    if (returnTo) navigate(returnTo)
+  }
 
   const list = (
     <div className="flex flex-col gap-3">
@@ -81,7 +88,7 @@ export function CoachClientsPage() {
         <div className={id ? 'max-[979px]:hidden min-[980px]:sticky min-[980px]:top-4' : ''}>{list}</div>
         {id && <ClientDetail key={id} clientId={id} />}
       </div>
-      {inviting && data && <InviteSheet invitations={data.invitations} initialId={inviting.id} onClose={() => setInviting(false)} />}
+      {inviting && data && <InviteSheet invitations={data.invitations} initialId={inviting.id} onClose={closeInvite} />}
     </>
   )
 }

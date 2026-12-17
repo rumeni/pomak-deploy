@@ -1451,3 +1451,30 @@ msgid "Too many workouts in one program."
 msgstr "Previše treninga u jednom programu."
 msgid "Neck"
 msgstr "Vrat"
+
+msgid "Google sign-in failed. Try again."
+msgstr "Prijava preko Google-a nije uspela. Pokušaj ponovo."
+
+msgid "This Google account has no confirmed email address."
+msgstr "Ovaj Google nalog nema potvrđenu email adresu."
+
+msgid "Google sign-in is not available."
+msgstr "Prijava preko Google-a nije dostupna."
+
+msgid "This account is not active."
+msgstr "Ovaj nalog nije aktivan."
+
+msgid "Confirm with the Google account you sign in with."
+msgstr "Potvrdi Google nalogom kojim se prijavljuješ."
+
+msgid "An account with this email already exists. Sign in with your password, then connect Google in your profile."
+msgstr "Nalog sa ovom email adresom već postoji. Prijavi se lozinkom, pa poveži Google u Profilu."
+
+msgid "Not available for this account."
+msgstr "Nije dostupno za ovaj nalog."
+
+msgid "Google is already connected to this account."
+msgstr "Google nalog je već povezan sa ovim nalogom."
+
+msgid "This Google account is connected to another account."
+msgstr "Ovaj Google nalog je povezan sa drugim nalogom."

@@ -6,6 +6,7 @@ import i18n, { changeLanguage, fromServerLanguage, toServerLanguage } from '../i
 import { pushSignOut } from './push'
 import { api, revokePendingWebLogout, webHeaders, withAuthLock, type AuthScope, type ScopedRequestConfig } from './api'
 import { performLogin } from './login'
+import { performGoogleLogin } from './googleLogin'
 import { clearToasts } from './toast'
 import { performRegistration } from './registration'
 import { AuthContext, type RegisterData } from './authContext'
@@ -175,6 +176,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [],
   )
 
+  const loginWithGoogle = useCallback(
+    async (credential: string, accountType?: 'client' | 'coach', nonce?: string) => {
+      await withAuthLock(async () => {
+        await performGoogleLogin(credential, accountType, nonce)
+        clearToasts()
+        setHasToken(true)
+      })
+    },
+    [],
+  )
+
   const retry = useCallback(() => void refetch(), [refetch])
 
   const value = useMemo(
@@ -185,9 +197,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       retry,
       login,
       register,
+      loginWithGoogle,
       logout,
     }),
-    [hasToken, me, isLoading, isError, retry, login, register, logout],
+    [hasToken, me, isLoading, isError, retry, login, register, loginWithGoogle, logout],
   )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

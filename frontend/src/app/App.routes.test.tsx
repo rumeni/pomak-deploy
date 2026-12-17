@@ -4,7 +4,7 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter, Outlet, useLocation } from 'react-router-dom'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 type Me = {
   id: string
@@ -72,6 +72,9 @@ const member = (coach = false): Me => ({
   email_verified: true,
   profile: { onboarding_completed_at: '2026-01-01T00:00:00Z', is_coach: coach, is_content_editor: false },
 })
+
+// The first import of the whole app is slow on a cold cache; it must not count against one test's time.
+beforeAll(async () => { await import('./App') }, 60_000)
 
 beforeEach(() => {
   state.native = false
@@ -156,6 +159,14 @@ describe('app entry routes', () => {
   it('keeps onboarding ahead of the site', async () => {
     state.me = { ...member(), profile: { ...member().profile, onboarding_completed_at: null } }
     expect((await open('/')).screen).toBe('onboarding')
+  })
+
+  it('lets a new coach start in the coach space and asks the personal questions in the personal space', async () => {
+    state.me = { ...member(true), profile: { ...member(true).profile, onboarding_completed_at: null } }
+    expect(await open('/trener')).toEqual({ screen: 'coach', path: '/trener' })
+    act(() => root.unmount())
+    root = createRoot(host)
+    expect((await open('/danas')).screen).toBe('onboarding')
   })
 
   it('sends the old /o-pomaku address to the site home', async () => {

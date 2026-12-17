@@ -52,7 +52,8 @@ export function ExercisePicker({
     latest.current = { onClose, mayDiscard }
   })
   useEffect(() => {
-    window.history.pushState({ picker: ['body'] }, '')
+    // Mounting twice (React's StrictMode in development) must not leave two entries behind.
+    if (!(window.history.state as { picker?: Step[] } | null)?.picker) window.history.pushState({ picker: ['body'] }, '')
     const onPop = (event: PopStateEvent) => {
       const there = (event.state as { picker?: Step[] } | null)?.picker
       // Back on the whole body after a search: the search field starts empty again.

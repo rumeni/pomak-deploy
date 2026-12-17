@@ -12,6 +12,9 @@ import { formatDecimal, parseDecimal, toISODate } from '../../lib/format'
 import type { Me, Profile } from '../../lib/types'
 import { uuid } from '../../lib/uuid'
 import { LanguageMenu } from '../../components/LanguageMenu'
+import { SpaceSwitch } from '../coach/SpaceSwitch'
+import { athleteToday } from '../progress/streakModel'
+import { STREAK } from '../progress/streakApi'
 
 type Tracking = 'training' | 'nutrition' | 'both'
 type Step = 'tracking' | 'body' | 'training'
@@ -48,6 +51,7 @@ export function OnboardingPage() {
     },
   })
 
+  const coach = !!me?.profile.is_coach
   const tracksTraining = tracking !== 'nutrition'
   const steps: Step[] = tracksTraining ? ['tracking', 'body', 'training'] : ['tracking', 'body']
   const position = steps.indexOf(step) + 1
@@ -63,10 +67,12 @@ export function OnboardingPage() {
       <main className="mx-auto flex w-full max-w-md flex-col px-5 py-8">
         <div className="flex items-center justify-between gap-3">
           <p className="text-sm font-semibold text-brand">
-            {t('onboarding.stepOf', { current: position, total: steps.length })}
+            {t(coach ? 'onboarding.personalStepOf' : 'onboarding.stepOf', { current: position, total: steps.length })}
           </p>
-          <LanguageMenu />
+          {/* A coach got here by opening the personal space: the way back stays in reach. */}
+          {coach ? <SpaceSwitch /> : <LanguageMenu />}
         </div>
+        {coach && step === 'tracking' && <p className="mt-4 rounded-2xl bg-brand-soft p-3 text-sm text-brand-dark">{t('onboarding.personalIntro')}</p>}
         {step === 'tracking' && (
           <TrackingStep
             value={tracking}
@@ -80,7 +86,7 @@ export function OnboardingPage() {
         {step === 'body' && me && (
           <BodyStep profile={me.profile} forNutrition={tracking !== 'training'} saveProfile={saveProfile} onDone={next} />
         )}
-        {step === 'training' && me && <TrainingStep profile={me.profile} saveProfile={saveProfile} onDone={next} />}
+        {step === 'training' && me && <TrainingStep ownerId={me.id} profile={me.profile} saveProfile={saveProfile} onDone={next} />}
         <FormError message={finish.isError ? errorMessage(finish.error) : null} />
       </main>
     </div>
@@ -226,10 +232,12 @@ function BodyStep({
 }
 
 function TrainingStep({
+  ownerId,
   profile,
   saveProfile,
   onDone,
 }: {
+  ownerId: string
   profile: Profile
   saveProfile: (p: Partial<Profile>) => Promise<void>
   onDone: () => void
@@ -238,8 +246,16 @@ function TrainingStep({
   const [experience, setExperience] = useState<Profile['training_experience']>(profile.training_experience)
   const [perWeek, setPerWeek] = useState(profile.weekly_workouts_target ? String(profile.weekly_workouts_target) : '')
 
+  const queryClient = useQueryClient()
   const submit = useStepSubmit(async () => {
     await saveProfile({ training_experience: experience, weekly_workouts_target: perWeek ? Number(perWeek) : null })
+    // Workouts a week asked here is the weekly goal Progress tracks: start it now rather than asking
+    // for the same number again there. It can be changed or stopped on Progress.
+    if (perWeek) {
+      const config: ScopedRequestConfig = { __pomakScope: profileScope(ownerId) }
+      await api.put('/progress/weekly-goal/', { target: Number(perWeek), today: athleteToday() }, config)
+      await queryClient.invalidateQueries({ queryKey: STREAK })
+    }
     onDone()
   })
 
@@ -267,6 +283,7 @@ function TrainingStep({
         value={perWeek}
         onChange={setPerWeek}
       />
+      <p className="text-xs text-muted">{t('onboarding.perWeekHint')}</p>
     </StepLayout>
   )
 }

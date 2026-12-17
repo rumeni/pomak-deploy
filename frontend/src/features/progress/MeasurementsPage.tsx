@@ -7,7 +7,7 @@ import { LineChart } from '../../components/LineChart'
 import { errorMessage } from '../../lib/api'
 import { formatDecimal, formatShortDate, parseDecimal, toISODate } from '../../lib/format'
 import { uuid } from '../../lib/uuid'
-import { MEASUREMENT_KINDS, useAddMeasurement, useDeleteMeasurement, useMeasurements, type MeasurementKind } from './api'
+import { MEASUREMENT_KINDS, RETIRED_MEASUREMENT_KINDS, useAddMeasurement, useDeleteMeasurement, useMeasurementKinds, useMeasurements, type MeasurementKind } from './api'
 import { measurementPoints } from './format'
 import { ProgressPhotos } from './ProgressPhotos'
 
@@ -16,7 +16,12 @@ export function MeasurementsPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
-  const kind = (MEASUREMENT_KINDS.includes(params.get('vrsta') as MeasurementKind) ? params.get('vrsta') : 'weight') as MeasurementKind
+  const asked = params.get('vrsta') as MeasurementKind
+  // A retired kind (the neck) still opens by its address, for the history already measured.
+  const kind: MeasurementKind = [...MEASUREMENT_KINDS, ...RETIRED_MEASUREMENT_KINDS].includes(asked) ? asked : 'weight'
+  const retired = RETIRED_MEASUREMENT_KINDS.includes(kind)
+  const shown = useMeasurementKinds()
+  const tabs = retired && !shown.includes(kind) ? [...shown, kind] : shown
   const unit = kind === 'weight' ? 'kg' : 'cm'
   const { data, isLoading, isError } = useMeasurements(kind)
   const remove = useDeleteMeasurement()
@@ -34,7 +39,7 @@ export function MeasurementsPage() {
       <ScreenHeader title={t('progress.measurements')} onBack={() => navigate(-1)} />
       <div className="mx-auto flex max-w-xl flex-col gap-4 p-4">
         <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="tablist">
-          {MEASUREMENT_KINDS.map((k) => (
+          {tabs.map((k) => (
             <button
               key={k}
               type="button"
@@ -50,7 +55,7 @@ export function MeasurementsPage() {
           ))}
         </div>
 
-        <AddMeasurement key={kind} kind={kind} unit={unit} />
+        {retired ? <p className="text-sm text-muted">{t('progress.retiredKind')}</p> : <AddMeasurement key={kind} kind={kind} unit={unit} />}
 
         {isLoading && <p className="text-center text-muted">{t('common.loading')}</p>}
         {isError && <p className="text-center text-danger">{t('progress.loadFailed')}</p>}

@@ -4,7 +4,11 @@ import { Link, useNavigate } from 'react-router-dom'
 
 import { ActionFeedback } from '../../components/ActionFeedback'
 import { Button, Card, ChoiceCards, Field, FormError, ScreenHeader } from '../../components/ui'
+import { useQueryClient } from '@tanstack/react-query'
+
 import { errorMessage } from '../../lib/api'
+import { useAuth } from '../../lib/auth'
+import { applyOwnProfileResponse, patchOwnProfile, profileScope } from '../../lib/profileMutation'
 import { PictureError, shrinkPicture, useCoachPhoto } from './pictures'
 import { useCoachProfile, useSaveCoachProfile, type CoachCard, type CoachProfile, type CoachProfileInput, type Specialty, type WorkMode } from './api'
 import { CoachCardView } from './CoachCardView'
@@ -141,9 +145,15 @@ function Wizard({ profile, onDone }: { profile: CoachProfile; onDone: () => void
   const [draft, setDraft] = useState(() => toDraft(profile))
   const [error, setError] = useState<string | null>(null)
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }))
+  // The name clients see on the invitation; without one they would see part of the email address.
+  const { me } = useAuth()
+  const queryClient = useQueryClient()
+  const [name, setName] = useState(me?.profile.display_name ?? '')
+  const [savingName, setSavingName] = useState(false)
 
   const stepError = (): string | null => {
     const input = toInput(draft)
+    if (step === 0 && !name.trim()) return t('coachSpace.profile.errors.name')
     if (step === 0 && input.years_experience == null) return t('coachSpace.profile.errors.years')
     if (step === 0 && !draft.specialties.length) return t('coachSpace.profile.errors.specialties')
     if (step === 1 && !draft.work_mode) return t('coachSpace.profile.errors.workMode')
@@ -151,11 +161,25 @@ function Wizard({ profile, onDone }: { profile: CoachProfile; onDone: () => void
     return null
   }
 
-  const next = (event: FormEvent) => {
+  const next = async (event: FormEvent) => {
     event.preventDefault()
     const problem = stepError()
     setError(problem)
     if (problem) return
+    if (step === 0 && me && name.trim() !== me.profile.display_name) {
+      setSavingName(true)
+      try {
+        const scope = profileScope(me.id)
+        const profile = { display_name: name.trim() }
+        const data = await patchOwnProfile(me.id, profile, scope)
+        if (data) applyOwnProfileResponse(queryClient, scope, data, profile)
+      } catch (cause) {
+        setError(errorMessage(cause))
+        return
+      } finally {
+        setSavingName(false)
+      }
+    }
     if (step < STEPS - 1) return setStep(step + 1)
     save.mutate({ ...toInput(draft), complete: true }, { onSuccess: onDone })
   }
@@ -167,14 +191,23 @@ function Wizard({ profile, onDone }: { profile: CoachProfile; onDone: () => void
         <h1 className="mt-1 text-3xl font-extrabold tracking-tight">{t(`coachSpace.profile.wizard.${step}.title`)}</h1>
         <p className="mt-1 text-muted">{t(`coachSpace.profile.wizard.${step}.text`)}</p>
       </div>
-      <form className="flex flex-col gap-4" onSubmit={next} noValidate>
+      {step === 0 && (
+        // Before the first invitation: what it needs, and what the client sees (and does not).
+        <div className="rounded-2xl bg-brand-soft p-4 text-sm text-brand-dark">
+          <p className="font-semibold">{t('coachSpace.profile.intro.title')}</p>
+          <p className="mt-1">{t('coachSpace.profile.intro.needed')}</p>
+          <p className="mt-1">{t('coachSpace.profile.intro.sees')}</p>
+        </div>
+      )}
+      <form className="flex flex-col gap-4" onSubmit={(event) => void next(event)} noValidate>
+        {step === 0 && <Field label={t('coachSpace.profile.name')} name="display_name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />}
         {step === 0 && <ExperienceFields draft={draft} set={set} />}
         {step === 1 && <WhereFields draft={draft} set={set} />}
         {step === 2 && <AboutFields draft={draft} set={set} />}
         <FormError message={error ?? (save.error ? errorMessage(save.error) : null)} />
         <div className="flex gap-2">
           {step > 0 && <Button type="button" variant="secondary" onClick={() => { setError(null); setStep(step - 1) }}>{t('common.back')}</Button>}
-          <Button className="flex-1" disabled={save.isPending}>
+          <Button className="flex-1" disabled={save.isPending || savingName}>
             {step < STEPS - 1 ? t('common.continue') : save.isPending ? t('common.saving') : t('coachSpace.profile.finish')}
           </Button>
         </div>

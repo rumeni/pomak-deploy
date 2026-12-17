@@ -26,6 +26,8 @@ export function CoachHomePage() {
   const registry = accessRegistry(useQueryClient())
   const groups = groupTasks(visibleTaskList(tasks.data ?? [], dashboardAccess(dashboard.data, registry), registry))
   const activeClients = data?.clients.filter((c) => c.status !== 'paused').length ?? 0
+  // A new coach: one thing to do, inviting the first client; nothing to review yet.
+  const noClients = !!data && data.clients.length === 0
 
   return (
     <>
@@ -41,14 +43,24 @@ export function CoachHomePage() {
 
         <div className="coach-home-grid">
         <div className="flex min-w-0 flex-col gap-3">
-        <Link to="/trener/klijenti?dodaj=1" className="app-card flex items-center gap-3 !p-4">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-2xl leading-none text-white" aria-hidden>+</span>
-          <span className="min-w-0 flex-1">
-            <span className="block font-semibold">{t('coachSpace.invite.title')}</span>
-            <span className="block text-sm text-muted">{t('coachSpace.invite.homeHint')}</span>
-          </span>
-          <span className="text-muted" aria-hidden>›</span>
-        </Link>
+        {noClients ? (
+          <section className="app-card !p-5" aria-labelledby="first-client-title">
+            <h2 id="first-client-title" className="text-lg font-bold tracking-tight">{t('coachSpace.inviteFirstClient')}</h2>
+            <p className="mt-1 text-sm text-muted">{t('coachSpace.firstClient.text')}</p>
+            <Link to="/trener/klijenti?dodaj=1" className="app-button app-button-primary mt-4 flex min-h-12 items-center justify-center bg-brand px-5 font-semibold text-white active:bg-brand-dark">
+              {t('coachSpace.inviteFirstClient')}
+            </Link>
+          </section>
+        ) : (
+          <Link to="/trener/klijenti?dodaj=1" className="app-card flex items-center gap-3 !p-4">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-2xl leading-none text-white" aria-hidden>+</span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold">{t('coachSpace.invite.title')}</span>
+              <span className="block text-sm text-muted">{t('coachSpace.invite.homeHint')}</span>
+            </span>
+            <span className="text-muted" aria-hidden>›</span>
+          </Link>
+        )}
         <ConnectionRequests />
         <CoachStatsSummary />
         {!!data?.booking_requests && (
@@ -68,6 +80,12 @@ export function CoachHomePage() {
 
         </div>
         <div className="flex min-w-0 flex-col gap-3">
+        {noClients && groups.open.length === 0 && groups.snoozed.length === 0 && groups.done.length === 0 ? (
+          <Card>
+            <p className="font-semibold">{t('coachSpace.firstClient.reviewTitle')}</p>
+            <p className="mt-1 text-sm text-muted">{t('coachSpace.firstClient.reviewText')}</p>
+          </Card>
+        ) : (<>
         <div className="flex gap-2" role="tablist" aria-label={t('coachSpace.tasksTitle')}>
           {(['open', 'snoozed', 'done'] as const).map((state) => (
             <button
@@ -94,14 +112,12 @@ export function CoachHomePage() {
         {tasks.data && groups[view].length === 0 && (
           <Card className="text-center">
             <p className="font-semibold">{t(`coachSpace.emptyTasks.${view}`)}</p>
-            {view === 'open' && data && data.clients.length === 0 && (
-              <Link to="/trener/klijenti?dodaj=1" className="mt-2 inline-block font-semibold text-brand-dark underline">{t('coachSpace.inviteFirstClient')}</Link>
-            )}
           </Card>
         )}
         <ul className="flex flex-col gap-2">
           {groups[view].map((task) => <TaskItem key={task.id} task={task} />)}
         </ul>
+        </>)}
         </div>
         </div>
       </div>

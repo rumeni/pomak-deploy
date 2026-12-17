@@ -14,6 +14,13 @@ const config: CapacitorConfig = {
   server: {
     cleartext: dev,
   },
+  plugins: {
+    // Only Google sign-in: the other providers' SDKs (and Facebook's advertising ID permission) stay out of the APK.
+    SocialLogin: {
+      providers: { google: true, facebook: false, apple: false, twitter: false },
+      logLevel: 1,
+    },
+  },
 }
 
 export default config

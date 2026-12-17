@@ -173,7 +173,7 @@ function Editor({ initial }: { initial: RoutineDraft }) {
           <EmptyState title={t('routine.noExercises')} text={t('routine.noExercisesText')} />
         )}
 
-        {blocks(draft.exercises).map((block) => {
+        {blocks(draft.exercises).map((block, blockIndex) => {
           const cards = block.items.map((item, offset) => {
             const index = block.start + offset
             const next = block.items[offset + 1]
@@ -183,7 +183,7 @@ function Editor({ initial }: { initial: RoutineDraft }) {
                   item={item}
                   superset={labels[index]}
                   // Inside a superset only the last exercise rests (after the whole round).
-                  nextInSuperset={next ? labels[index + 1] : null}
+                  nextInSuperset={next ? next.exercise.name : null}
                   isFirst={index === 0}
                   isLast={index === draft.exercises.length - 1}
                   onChange={(change) => updateExercise(item.key, change)}
@@ -203,6 +203,10 @@ function Editor({ initial }: { initial: RoutineDraft }) {
               {block.items.length > 1 ? <SupersetFrame labels={labels.slice(block.start, end + 1) as string[]}>{cards}</SupersetFrame> : cards}
               {after && canLink(draft.exercises, end) && !linkedWithNext(draft.exercises, end) && (
                 <LinkButton linked={false} first={draft.exercises[end].exercise.name} second={after.exercise.name} onClick={() => setDraft((d) => ({ ...d, exercises: toggleLink(d.exercises, end) }))} />
+              )}
+              {/* Until the workout has a superset, say once what joining does. */}
+              {blockIndex === 0 && after && !draft.exercises.some((e) => e.superset != null) && (
+                <p className="mx-auto max-w-sm px-4 text-center text-xs text-muted">{t('routine.superset.hint')}</p>
               )}
             </div>
           )
@@ -263,7 +267,7 @@ function ExerciseCard({
   item: DraftExercise
   /** "A1" when the exercise is in a superset. */
   superset: string | null
-  /** The next exercise of the same superset ("A2"); null for the last one or a single exercise. */
+  /** Name of the next exercise of the same superset; null for the last one or a single exercise. */
   nextInSuperset: string | null
   isFirst: boolean
   isLast: boolean

@@ -152,6 +152,9 @@ REST_FRAMEWORK = {
 # Account emails are disabled until the transactional email provider and
 # the web/Android verification flows are tested. SMTP secrets stay in Vercel.
 ACCOUNT_EMAIL_ENABLED = config('ACCOUNT_EMAIL_ENABLED', default=False, cast=bool)
+# Sign in with Google: the OAuth client IDs (comma separated) whose ID tokens are accepted. The web
+# client's ID is enough (Android's Credential Manager issues tokens for it too). Empty = turned off.
+GOOGLE_CLIENT_IDS = [c.strip() for c in config('GOOGLE_CLIENT_IDS', default='').split(',') if c.strip()]
 ACCOUNT_EMAIL_BASE_URL = config('ACCOUNT_EMAIL_BASE_URL', default='')
 # The public web app, for links shared outside the app (a coach's public profile).
 PUBLIC_WEB_URL = config('PUBLIC_WEB_URL', default='https://pomak-web.vercel.app').rstrip('/')

@@ -61,6 +61,18 @@ class MeSerializer(serializers.ModelSerializer):
     profile = ProfileSerializer()
     email_verified = serializers.SerializerMethodField()
     email_verification_required = serializers.SerializerMethodField()
+    # An account made with Google has none: its password screens confirm with Google instead.
+    has_password = serializers.SerializerMethodField()
+
+    # The Google account linked to this user, if any (the address Google last reported).
+    google_email = serializers.SerializerMethodField()
+
+    def get_has_password(self, obj):
+        return obj.has_usable_password()
+
+    def get_google_email(self, obj):
+        identity = getattr(obj, 'google_identity', None)
+        return identity.email if identity else None
 
     def get_email_verified(self, obj):
         return obj.email_verified_at is not None
@@ -72,8 +84,8 @@ class MeSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ['id', 'email', 'email_verified', 'email_verification_required', 'profile']
-        read_only_fields = ['id', 'email', 'email_verification_required']
+        fields = ['id', 'email', 'email_verified', 'email_verification_required', 'has_password', 'google_email', 'profile']
+        read_only_fields = ['id', 'email', 'email_verification_required', 'has_password', 'google_email']
 
     def update(self, instance, validated_data):
         profile_data = validated_data.pop('profile', {})
@@ -84,6 +96,13 @@ class MeSerializer(serializers.ModelSerializer):
                 setattr(instance.profile, field, value)
             instance.profile.save(update_fields=list(profile_data))
         return instance
+
+
+class GoogleLoginSerializer(serializers.Serializer):
+    """The choices a first Google sign-in carries; checked like registration's, 400 when malformed."""
+
+    account_type = serializers.ChoiceField(choices=['client', 'coach'], default='client')
+    language = serializers.ChoiceField(choices=settings.LANGUAGES, default='sr-latn')
 
 
 class RegisterSerializer(serializers.Serializer):

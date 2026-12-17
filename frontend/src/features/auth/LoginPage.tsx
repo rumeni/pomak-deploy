@@ -13,10 +13,13 @@ import { PendingInviteBanner } from '../coach/PendingInviteBanner'
 import { AuthLayout } from './AuthLayout'
 import { PasswordField } from './PasswordField'
 import { LoginChallenge } from './LoginChallenge'
+import { GoogleSection } from './GoogleButton'
+import type { GoogleProof } from './googleClient'
 
 export function LoginPage() {
   const { t } = useTranslation()
-  const { login } = useAuth()
+  const { login, loginWithGoogle } = useAuth()
+  const [withGoogle, setWithGoogle] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [verificationRequired, setVerificationRequired] = useState(false)
   const [verificationToken, setVerificationToken] = useState<string | null>(null)
@@ -51,6 +54,18 @@ export function LoginPage() {
     }
   })
 
+  const google = async ({ credential }: GoogleProof) => {
+    setError(null)
+    setWithGoogle(true)
+    try {
+      await loginWithGoogle(credential)
+    } catch (e) {
+      setError(errorMessage(e))
+    } finally {
+      setWithGoogle(false)
+    }
+  }
+
   return (
     <AuthLayout title={t('auth.loginTitle')} fit>
       <PendingInviteBanner />
@@ -75,6 +90,7 @@ export function LoginPage() {
           {formState.isSubmitting ? t('auth.loggingIn') : t('auth.login')}
         </Button>
       </form>
+      <GoogleSection purpose={{ kind: 'login' }} onCredential={(proof) => void google(proof)} onError={setError} busy={withGoogle} />
       {import.meta.env.VITE_ACCOUNT_EMAIL_ENABLED === 'true' && (
         <Link to="/lozinka/zaboravljena" className="mt-4 text-center text-sm font-semibold text-brand-dark">
           {t('accountSecurity.forgotLink')}

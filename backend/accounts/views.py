@@ -1,4 +1,5 @@
-from django.db import transaction
+from django.conf import settings
+from django.db import IntegrityError, transaction
 from django.http import HttpResponse
 from django.utils.encoding import force_str
 from django.utils import timezone
@@ -16,9 +17,11 @@ from rest_framework_simplejwt.views import TokenObtainPairView
 
 from core.views import require_object_body
 
+from . import google
 from .authentication import SessionVersionTokenRefreshSerializer
 from .export import build_zip
-from .serializers import LoginSerializer, MeSerializer, RegisterSerializer
+from .models import GoogleChallenge, GoogleIdentity, User
+from .serializers import GoogleLoginSerializer, LoginSerializer, MeSerializer, RegisterSerializer
 from .token_transport import clear_refresh_cookie, incoming_refresh, output_tokens, web_request
 from .throttles import DatabaseAccountDeletionThrottle, DatabaseAuthThrottle, LoginRecoveryThrottle
 
@@ -85,6 +88,127 @@ class LoginView(TokenObtainPairView):
             exc.detail = {'detail': exc.detail, 'code': 'login_verification_required'}
             raise exc
         return super().throttled(request, wait)
+
+
+class GoogleLoginView(APIView):
+    """POST {credential, nonce?, account_type?, language?}: sign in (or up) with a Google ID token.
+
+    The user is found through the Google account's stable ID (`sub`), never through the email: a
+    password account with the same address may have been registered by someone else, so it is
+    not taken over. It answers 409 and its owner can link Google after signing in with the
+    password. A new address gets a new account, its email confirmed and with no password.
+    201 for a new account, 200 otherwise.
+    """
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_scope = 'auth'
+    throttle_classes = [DatabaseAuthThrottle, AnonRateThrottle, ScopedRateThrottle]
+
+    def post(self, request):
+        data = require_object_body(request)
+        if not google.enabled():
+            return Response({'detail': _('Google sign-in is not available.')}, status=status.HTTP_404_NOT_FOUND)
+        choices = GoogleLoginSerializer(data=data)
+        choices.is_valid(raise_exception=True)
+        claims = google.verify(data.get('credential'), data.get('nonce'))
+        email = User.objects.normalize_email(claims['email']).lower()
+        with transaction.atomic():
+            identity = GoogleIdentity.objects.select_related('user').filter(subject=claims['sub']).first()
+            created = identity is None
+            if identity is not None:
+                user = identity.user
+                if not user.is_active:
+                    raise ValidationError({'credential': _('This account is not active.')})
+                if identity.email != email:
+                    identity.email = email
+                    identity.save(update_fields=['email'])
+            elif User.objects.filter(email=email).exists():
+                return Response({
+                    'code': 'google_not_linked',
+                    'detail': _('An account with this email already exists. Sign in with your password, then connect Google in your profile.'),
+                }, status=status.HTTP_409_CONFLICT)
+            else:
+                try:
+                    with transaction.atomic():
+                        user = self.create_account(email, claims, choices.validated_data)
+                except IntegrityError:
+                    # The same address or Google account was just used in another request.
+                    raise ValidationError({'credential': _('Google sign-in failed. Try again.')}) from None
+            if web_request(request):
+                # As with a password login: an earlier session's cookie must not stay alive.
+                previous = request.COOKIES.get('pomak.refresh')
+                if previous:
+                    try:
+                        RefreshToken(previous).blacklist()
+                    except TokenError:
+                        pass
+        refresh = RefreshToken.for_user(user)
+        refresh['session_version'] = user.session_version
+        response = Response(
+            {'access': str(refresh.access_token), 'refresh': str(refresh), 'created': created},
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
+        return output_tokens(request, response)
+
+    @staticmethod
+    def create_account(email, claims, choices):
+        user = User.objects.create_user(email, None, email_verified_at=timezone.now())
+        GoogleIdentity.objects.create(user=user, subject=claims['sub'], email=email)
+        profile = user.profile
+        profile.display_name = str(claims.get('given_name') or '')[:80]
+        profile.is_coach = choices['account_type'] == 'coach'
+        profile.language = choices['language']
+        profile.save()
+        return user
+
+
+class GoogleChallengeView(APIView):
+    """POST {purpose}: a one-time nonce for the Google sign-in that confirms one action of the
+    signed-in user: linking Google (`link`), deleting the account (`delete`) or setting a first
+    password (`set_password`). Valid for ten minutes."""
+
+    allow_unverified_email = True  # Deleting the account works before the email is confirmed.
+    throttle_classes = [UserRateThrottle]
+
+    def post(self, request):
+        data = require_object_body(request)
+        if not google.enabled():
+            return Response({'detail': _('Google sign-in is not available.')}, status=status.HTTP_404_NOT_FOUND)
+        purpose = data.get('purpose')
+        linked = GoogleIdentity.objects.filter(user=request.user).exists()
+        allowed = {GoogleChallenge.LINK} if not linked else {GoogleChallenge.DELETE, GoogleChallenge.SET_PASSWORD}
+        if purpose not in allowed:
+            raise ValidationError({'purpose': _('Not available for this account.')})
+        return Response({'nonce': google.issue_challenge(request.user, purpose)})
+
+
+class GoogleLinkView(APIView):
+    """POST {google_credential, password}: links a Google account to the signed-in user. Both
+    sides prove themselves: the account's password, and a Google sign-in made for this link."""
+
+    sensitive_action_scope = 'google-link'
+    throttle_classes = [DatabaseAccountDeletionThrottle, UserRateThrottle]
+
+    def post(self, request):
+        data = require_object_body(request)
+        if not google.enabled():
+            return Response({'detail': _('Google sign-in is not available.')}, status=status.HTTP_404_NOT_FOUND)
+        password = data.get('password')
+        with transaction.atomic():
+            user = User.objects.select_for_update().get(pk=request.user.pk)
+            if GoogleIdentity.objects.filter(user=user).exists():
+                raise ValidationError({'google_credential': _('Google is already connected to this account.')})
+            if not isinstance(password, str) or not user.check_password(password):
+                raise ValidationError({'password': _('Wrong password.')})
+            claims = google.answers_challenge(user, GoogleChallenge.LINK, data.get('google_credential'))
+            if claims is None:
+                raise ValidationError({'google_credential': _('Google sign-in failed. Try again.')})
+            if GoogleIdentity.objects.filter(subject=claims['sub']).exists():
+                raise ValidationError({'google_credential': _('This Google account is connected to another account.')})
+            email = User.objects.normalize_email(claims['email']).lower()
+            GoogleIdentity.objects.create(user=user, subject=claims['sub'], email=email)
+        return Response({'google_email': email})
 
 
 class RefreshView(TokenRefreshView):
@@ -184,7 +308,11 @@ class DeleteAccountView(APIView):
     def post(self, request):
         require_object_body(request)
         password = request.data.get('password', '')
-        if not request.user.check_password(password):
+        if not request.user.has_usable_password():
+            # Made with Google, so no password: a fresh Google sign-in of this account confirms it.
+            if not google.confirms(request.user, GoogleChallenge.DELETE, request.data.get('google_credential')):
+                raise ValidationError({'google_credential': _('Confirm with the Google account you sign in with.')})
+        elif not request.user.check_password(password):
             raise ValidationError({'password': _('Wrong password.')})
         request.user.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)

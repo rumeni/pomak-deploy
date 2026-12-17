@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 
-import { PageHeader } from '../../components/ui'
+import { BottomSheet } from '../../components/BottomSheet'
+import { Button, PageHeader } from '../../components/ui'
 import { Arc, MacroBar, Sparkline } from '../../components/Viz'
 import { MACRO_COLORS } from '../../components/macroColors'
 import { useAuth } from '../../lib/auth'
@@ -10,6 +11,9 @@ import { formatDecimal, formatLongDate, formatShortDate, toISODate } from '../..
 import { totals } from '../diary/model'
 import { CoachPlanNotice } from '../diary/CoachPlanNotice'
 import { useDiaryDay } from '../diary/store'
+import { mealForTime, mealLabel, mealSettings, visibleMeals } from '../diary/meals'
+import { usePlannedMeals } from '../diary/plannedMeals'
+import type { DiaryEntry, MealKey } from '../diary/types'
 import { useMeasurements } from '../progress/api'
 import { athleteToday, workoutDay } from '../progress/streakModel'
 import { WeekTile } from '../progress/WeeklyGoal'
@@ -20,6 +24,8 @@ import { ActiveWorkoutBanner } from '../workout/ActiveWorkoutBanner'
 import { useSessions } from '../workout/api'
 import { usePendingSessions } from '../workout/outbox'
 import { useStartWorkout } from '../workout/useStartWorkout'
+import { setProgress } from '../workout/model'
+import { useActiveWorkoutRow } from '../workout/store'
 import { nextRoutine, sessionsWithPending } from './next'
 import { useMyPlan, type PlanRoutine } from '../coach/plansApi'
 import { weekdayOf } from '../coach/plans'
@@ -59,7 +65,7 @@ export function TodayPage() {
       />
       <div className="today-main flex flex-col gap-3">
         <CoachPlanNotice />
-        <ActiveWorkoutBanner />
+        {!profile?.tracks_training && <ActiveWorkoutBanner />}
         {!profile?.is_coach && <CoachLine place="top" />}
         {profile?.tracks_training
           ? <WithTraining ownerId={me?.id} tracksNutrition={!!profile.tracks_nutrition} />
@@ -89,6 +95,7 @@ function DayBoard({ ownerId, training, tracksNutrition, hero }: { ownerId: strin
   const { day } = useDiaryDay(tracksNutrition ? ownerId : undefined, today)
   const { data: weights } = useMeasurements('weight')
   const [weighing, setWeighing] = useState(false)
+  const [choosingMeal, setChoosingMeal] = useState(false)
   const latest = weights?.[0]
   const sums = day ? totals(day.entries) : null
   const kcal = sums ? sums.kcal : 0
@@ -162,10 +169,10 @@ function DayBoard({ ownerId, training, tracksNutrition, hero }: { ownerId: strin
                     <svg aria-hidden viewBox="0 0 24 24" className="size-4 text-brand-dark" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M7 3v8M4 3v5a3 3 0 0 0 6 0V3M7 11v10M17 21V3c-2.5 1-4 4-4 8h4" /></svg>
                     {t('today.nutritionShort')}
                   </h2>
-                  <Link to={`/ishrana?datum=${today}`} aria-label={t('today.addMeal')}
+                  <button type="button" onClick={() => setChoosingMeal(true)} aria-label={t('today.addMeal')}
                     className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full bg-brand-soft px-3 text-sm font-semibold text-brand-dark active:bg-line">
                     <span aria-hidden className="text-base leading-none">+</span>{t('today.addMealShort')}
-                  </Link>
+                  </button>
                 </div>
                 <div className="mt-2.5 flex flex-col gap-2">
                   <MacroBar row label={t('nutrition.protein')} value={sums.protein.value} target={goal(day.target?.protein_g)} color={MACRO_COLORS.protein} incomplete={sums.protein.unknown ? t('diary.unknownMacro', { count: sums.protein.unknown }) : null} />
@@ -203,6 +210,7 @@ function DayBoard({ ownerId, training, tracksNutrition, hero }: { ownerId: strin
         </div>
       </div>
       {weighing && <WeightSheet onClose={() => setWeighing(false)} />}
+      {choosingMeal && <MealChooser date={today} entries={day?.entries ?? []} onClose={() => setChoosingMeal(false)} />}
     </div>
   )
 }
@@ -287,7 +295,11 @@ type TodayTraining = ReturnType<typeof useTodayTraining>
 function TrainingCard({ training }: { training: TodayTraining }) {
   const { t } = useTranslation()
   const { routines, isLoading, doneToday, restDay, coachPlan, fromProgram, planned, planToday, byWeek, next, starting, onStart, sequence, sequenceComplete, sequencePending, planUnknown, planError, retryPlan } = training
+  const active = useActiveWorkoutRow()
+  const [previewing, setPreviewing] = useState(false)
+  const progress = active ? setProgress(active.workout) : null
   return (
+    <>
     <section className="hero-panel" aria-labelledby="today-training-title">
       <span className="topo-layer" aria-hidden />
       <h2 id="today-training-title" className="sr-only">{t('today.training')}</h2>
@@ -300,7 +312,27 @@ function TrainingCard({ training }: { training: TodayTraining }) {
         </p>
       )}
       {isLoading && <p className="py-2 text-white/70">{t('common.loading')}</p>}
-      {next ? (
+      {active && progress && (
+        // A workout already going comes first: continuing it is the main action here.
+        <>
+          <p className="flex items-center gap-2 text-sm font-medium text-[#a9c4b6]">
+            <span aria-hidden className="size-2.5 rounded-full bg-[#5fe3a8]" />
+            {t('workout.inProgress')}
+          </p>
+          <p className="font-display mt-1 text-[32px] leading-tight">{active.workout.name}</p>
+          {progress.total > 0 && <p className="mt-1 text-sm text-white/75 tabular-nums">{t('today.activeSets', { done: progress.done, total: progress.total })}</p>}
+          <Link to="/trening/aktivan" className="hero-panel-action mt-3 w-full">
+            <svg viewBox="0 0 24 24" className="size-4" fill="currentColor" aria-hidden><path d="M7 4.5v15l12-7.5z" /></svg>
+            {t('workout.resume')}
+          </Link>
+          {next && next.name !== active.workout.name && (
+            <button type="button" className="hero-panel-link mt-1 w-full justify-center" onClick={() => void onStart(next)} disabled={starting}>
+              {t('today.startInstead', { name: next.name })}
+            </button>
+          )}
+        </>
+      )}
+      {active ? null : next ? (
         <>
           {restDay && doneToday.length === 0 && <p className="mb-2 text-sm text-white/75">{t(coachPlan ? 'today.planRestDay' : fromProgram ? 'today.programRestDay' : 'today.scheduleRestDay')}</p>}
           <p className="text-sm font-medium text-[#a9c4b6]">{planned ? (sequence ? t('today.nextWorkout') + ` · ${t('myProgram.week', { week: planToday?.week })}` : fromProgram ? t('today.programWorkout', { week: fromProgram.week }) : t(coachPlan ? 'today.plannedWorkout' : 'today.scheduledWorkout') + (byWeek ? ` · ${t('myProgram.week', { week: planToday?.week })}` : '')) : t('today.nextWorkout')}</p>
@@ -311,7 +343,7 @@ function TrainingCard({ training }: { training: TodayTraining }) {
             </p>
           )}
           {next.exercises.length > 0 && (
-            <Link to="/trening" className="mt-3 flex min-h-11 items-center gap-3" aria-label={`${t('today.exerciseCount', { count: next.exercises.length })}: ${next.exercises.map((e) => e.exercise.name).join(', ')}`}>
+            <button type="button" onClick={() => setPreviewing(true)} className="mt-3 flex min-h-11 items-center gap-3 text-left" aria-haspopup="dialog" aria-label={`${t('today.exerciseCount', { count: next.exercises.length })}: ${next.exercises.map((e) => e.exercise.name).join(', ')}`}>
               <span className="flex" aria-hidden>
                 {next.exercises.slice(0, 4).map((e, i) => (
                   <span key={`${e.exercise.id}-${i}`} className={`rounded-full ring-2 ring-[#123826] ${i ? '-ml-2.5' : ''}`}>
@@ -321,7 +353,7 @@ function TrainingCard({ training }: { training: TodayTraining }) {
               </span>
               <span className="text-sm font-semibold text-white">{t('today.exerciseCount', { count: next.exercises.length })}</span>
               <span aria-hidden className="text-white/60">›</span>
-            </Link>
+            </button>
           )}
           <button type="button" className="hero-panel-action mt-3 w-full" onClick={() => void onStart(next)} disabled={starting}>
             <svg viewBox="0 0 24 24" className="size-4" fill="currentColor" aria-hidden><path d="M7 4.5v15l12-7.5z" /></svg>
@@ -346,11 +378,15 @@ function TrainingCard({ training }: { training: TodayTraining }) {
         routines && (
           <>
             <p className="text-sm text-white/75">{t('today.noRoutines')}</p>
-            <div className="mt-3 flex flex-col gap-1">
-              <Link to="/trening/rutine/nova" className="hero-panel-action">
+            {/* A ready workout is the quickest first step; making one or training freely stay next to it. */}
+            <Link to="/trening/predlozi/treninzi" className="hero-panel-action mt-3 w-full">
+              {t('today.pickReady')}
+            </Link>
+            <div className="mt-1 flex justify-between">
+              <Link to="/trening/rutine/nova" className="hero-panel-link">
                 {t('training.newRoutine')}
               </Link>
-              <button type="button" className="hero-panel-link justify-center" onClick={() => void onStart(null)} disabled={starting}>
+              <button type="button" className="hero-panel-link" onClick={() => void onStart(null)} disabled={starting}>
                 {t('today.emptyWorkout')}
               </button>
             </div>
@@ -358,5 +394,62 @@ function TrainingCard({ training }: { training: TodayTraining }) {
         )
       )}
     </section>
+    {/* Outside the panel, so its dark colours and stacking do not reach the dialog. */}
+    {previewing && next && !active && <WorkoutPreview routine={next} starting={starting} onClose={() => setPreviewing(false)} onStart={() => { setPreviewing(false); void onStart(next) }} />}
+    </>
+  )
+}
+
+/**
+ * "+ Meal" asks which meal first, so the food search opens for that meal (the one for this time of
+ * day leads). The same meals as the day's diary: a switched-off meal still shows when the day's
+ * plan has it or it already has food.
+ */
+function MealChooser({ date, entries, onClose }: { date: string; entries: Pick<DiaryEntry, 'meal'>[]; onClose: () => void }) {
+  const { t } = useTranslation()
+  const { me } = useAuth()
+  const navigate = useNavigate()
+  const settings = mealSettings(me?.profile.meals)
+  const now = mealForTime(settings, new Date())
+  const meals = visibleMeals(settings, entries, usePlannedMeals(date))
+  const choose = (meal: MealKey) => {
+    onClose()
+    navigate(`/ishrana/dodaj?datum=${date}&obrok=${meal}`)
+  }
+  return (
+    <BottomSheet label={t('today.chooseMeal')} title={t('today.chooseMeal')} onClose={onClose}
+      initialFocus={(root) => root.querySelector<HTMLElement>('[data-now]')}>
+      <ul className="flex flex-col gap-2">
+        {meals.map((meal) => (
+          <li key={meal.key}>
+            <button type="button" data-now={meal.key === now ? '' : undefined} onClick={() => choose(meal.key)}
+              className={`flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl px-4 text-left font-semibold active:scale-[.98] ${meal.key === now ? 'bg-brand-soft text-brand-dark' : 'bg-line/50'}`}>
+              <span className="min-w-0 truncate">{mealLabel(meal.key, settings, t)}</span>
+              {meal.key === now && <span className="shrink-0 text-xs font-medium text-muted">{t('today.mealNow')}</span>}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </BottomSheet>
+  )
+}
+
+/** The exercises of today's workout before starting it, with the start right there. */
+function WorkoutPreview({ routine, starting, onClose, onStart }: { routine: Routine; starting: boolean; onClose: () => void; onStart: () => void }) {
+  const { t } = useTranslation()
+  return (
+    <BottomSheet label={routine.name} kicker={t('today.exerciseCount', { count: routine.exercises.length })} title={routine.name} onClose={onClose}
+      initialFocus={(root) => root.querySelector<HTMLElement>('[data-start]')}>
+      <ol className="flex flex-col gap-1">
+        {routine.exercises.map((item, index) => (
+          <li key={`${item.exercise.id}-${index}`} className="flex min-h-12 items-center gap-3">
+            <ExerciseThumb exercise={item.exercise} size="sm" round />
+            <span className="min-w-0 flex-1 truncate font-medium">{item.exercise.name}</span>
+            {item.sets.length > 0 && <span className="shrink-0 text-sm text-muted tabular-nums">{t('stats.setsCount', { count: item.sets.length })}</span>}
+          </li>
+        ))}
+      </ol>
+      <Button data-start className="mt-4 w-full" onClick={onStart} disabled={starting}>{t('today.startWorkout')}</Button>
+    </BottomSheet>
   )
 }

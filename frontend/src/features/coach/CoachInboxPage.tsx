@@ -6,6 +6,7 @@ import { useAuth } from '../../lib/auth'
 import { getFormatLocale } from '../../lib/format'
 import { useConversations, type Conversation } from './api'
 import { Avatar } from './Avatar'
+import { NoClientsYet } from './NoClientsYet'
 import { CoachMessages } from './CoachMessages'
 import { NotesPanel } from './ClientDetail'
 import { CoachHeader } from './SpaceSwitch'
@@ -35,7 +36,7 @@ export function CoachInboxPage() {
           <Button variant="secondary" className="mt-3" onClick={() => void conversations.refetch()}>{t('common.retry')}</Button>
         </Card>
       )}
-      {conversations.data && rows.length === 0 && <Card className="text-center"><p className="text-muted">{t('coachSpace.inbox.empty')}</p></Card>}
+      {conversations.data && rows.length === 0 && <Card><NoClientsYet text={t('coachSpace.inbox.empty')} /></Card>}
       {active.length > 0 && <ConversationList rows={active} selectedId={id} selfId={me?.id ?? ''} />}
       {archived.length > 0 && (
         <>

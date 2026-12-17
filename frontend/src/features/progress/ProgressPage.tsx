@@ -10,7 +10,7 @@ import { addDays, formatDecimal, formatShortDate, toISODate } from '../../lib/fo
 import { useAuth } from '../../lib/auth'
 import { getCurrentUserId } from '../../lib/currentUser'
 import { usePendingSessions } from '../workout/outbox'
-import { MEASUREMENT_KINDS, useGoals, usePerformedExercises, useMeasurements, useStats, useWeek, type MeasurementKind } from './api'
+import { RETIRED_MEASUREMENT_KINDS, useMeasurementKinds, useGoals, usePerformedExercises, useMeasurements, useStats, useWeek, type MeasurementKind } from './api'
 import { changeSince, measurementPoints } from './format'
 import { adultBmi } from './bmi'
 import { BmiPanel } from './BmiPanel'
@@ -117,15 +117,16 @@ function WeightCard() {
     ? adultBmi(Number(latest.value), me.profile.height_cm ? Number(me.profile.height_cm) : NaN,
       me.profile.birth_date, latest.measured_on)
     : null
+  const kinds = useMeasurementKinds()
   const chip = (active: boolean) => `min-h-10 shrink-0 rounded-full px-3.5 text-sm font-semibold ring-1 ${active ? 'bg-accent text-white ring-accent' : 'bg-surface ring-line active:bg-brand-soft'}`
   return (
     <Card>
       <div className="flex items-start justify-between gap-3">
         <h2 className="font-semibold">{t('progress.body')}</h2>
-        <Button className="-my-1 shrink-0" onClick={() => setAdding(true)}>{t('today.saveWeight')}</Button>
+        {!RETIRED_MEASUREMENT_KINDS.includes(kind) && <Button className="-my-1 shrink-0" onClick={() => setAdding(true)}>{t('today.saveWeight')}</Button>}
       </div>
       <div className="-mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pb-1" role="tablist" aria-label={t('progress.measurements')}>
-        {MEASUREMENT_KINDS.map((k) => (
+        {kinds.map((k) => (
           <button key={k} type="button" role="tab" aria-selected={k === kind} className={chip(k === kind)} onClick={() => setKind(k)}>
             {t(`progress.kind_${k}`)}
           </button>

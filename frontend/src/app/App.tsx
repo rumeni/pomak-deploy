@@ -26,10 +26,13 @@ import { ComparePage } from '../features/coach/ComparePage'
 import { usePendingCoachRedirect } from '../features/coach/pendingCoach'
 import { PublicCoachPage } from '../features/coach/PublicCoachPage'
 import { CoachPublicPage, FindCoachPage } from '../features/coach/FindCoach'
-import { appHome } from '../features/coach/workspace'
+import { appHome, isPersonalSpacePath } from '../features/coach/workspace'
 import { LoginPage } from '../features/auth/LoginPage'
 import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage, EmailVerificationPendingPage } from '../features/auth/AccountEmailPages'
 import { ChangePasswordPage } from '../features/auth/ChangePasswordPage'
+import { LinkGooglePage } from '../features/auth/LinkGooglePage'
+import { GoogleReturnPage } from '../features/auth/GoogleReturnPage'
+import { RETURN_PATH } from '../features/auth/googleClient'
 import { DeleteAccountPage } from '../features/auth/DeleteAccountPage'
 import { ProfilePage } from '../features/auth/ProfilePage'
 import { RegisterPage } from '../features/auth/RegisterPage'
@@ -103,7 +106,7 @@ export function App() {
   const { t } = useTranslation()
   useOutboxSync(me?.id)
   // Choose exactly one post-login destination, prioritizing a client's private invitation.
-  const readyForRedirect = !!me && !loading && !unreachable && !!me.profile.onboarding_completed_at
+  const readyForRedirect = !!me && !loading && !unreachable && (!!me.profile.onboarding_completed_at || me.profile.is_coach)
     && (!me.email_verification_required || !!me.email_verified)
     && !['/lozinka/reset', '/potvrda-emaila'].includes(location.pathname)
     && !canAccessAccountDeletion(location.pathname, !!me)
@@ -119,6 +122,8 @@ export function App() {
   // or is paused in onboarding.
   if (location.pathname === '/lozinka/reset') return <ResetPasswordPage />
   if (location.pathname === '/potvrda-emaila') return <VerifyEmailPage />
+  // Google's answer on the web, signed in or not (a sign-in, or a confirmation for a signed-in page).
+  if (location.pathname === RETURN_PATH) return <GoogleReturnPage />
 
   // Unverified accounts must be able to delete their data before onboarding.
   if (canAccessAccountDeletion(location.pathname, !!me)) return <DeleteAccountPage />
@@ -156,7 +161,9 @@ export function App() {
     </>
   }
 
-  if (!me.profile.onboarding_completed_at) {
+  // A coach starts in the coach space; their own training, food and body questions wait until they
+  // open the personal space.
+  if (!me.profile.onboarding_completed_at && (!me.profile.is_coach || isPersonalSpacePath(location.pathname))) {
     return <><RememberInviteLink /><RememberCoachLink /><OnboardingPage /></>
   }
 
@@ -201,6 +208,7 @@ export function App() {
         <Route path="/trening/istorija/:id/izmena" element={<SessionEditPage />} />
         <Route path="/profil" element={<ProfilePage />} />
         <Route path="/profil/lozinka" element={<ChangePasswordPage />} />
+        <Route path="/profil/google" element={<LinkGooglePage />} />
         <Route path="/profil/obroci" element={<MealSettingsPage />} />
         <Route path="/profil/obrisi-nalog" element={<DeleteAccountPage />} />
         <Route path="/ishrana/obrok" element={<MealPage />} />

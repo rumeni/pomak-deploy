@@ -5,6 +5,8 @@ import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { setFormatLocale } from '../../lib/format'
+
 // A tiny fake server: listed coaches, one public card, its reviews.
 const server = vi.hoisted(() => ({
   page: null as unknown as Record<string, unknown>,
@@ -192,6 +194,8 @@ beforeEach(() => {
   server.puts = []
   server.deletes = []
   server.gets = []
+  // The numbers below are Serbian ("4,8"); whatever app module loaded first may have set English.
+  setFormatLocale('sr-Latn-RS')
   vi.mocked(currentPoint).mockReset()
   camera.handlers.clear()
   camera.markers = []

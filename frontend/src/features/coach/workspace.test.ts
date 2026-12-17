@@ -3,9 +3,25 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { groupTasks, type CoachTask } from './tasks'
 import { taskText } from './taskText'
 import {
-  foldSearch, initials, inviteLink, isCoachSpacePath, lastSpace, matchesSearch, normalizeInviteCode, qrModules, qrPath,
-  readinessReasons, rememberSpace, savePendingInvite, takePendingInvite,
+  coachReturnPath, foldSearch, initials, inviteClientPath, inviteLink, isCoachSpacePath, isPersonalSpacePath, lastSpace,
+  matchesSearch, normalizeInviteCode, qrModules, qrPath, readinessReasons, rememberSpace, savePendingInvite, takePendingInvite,
 } from './workspace'
+
+describe('new coach paths', () => {
+  it('tells the personal space from everything else', () => {
+    expect(['/danas', '/trening/moji', '/ishrana', '/napredak/merenja'].every(isPersonalSpacePath)).toBe(true)
+    expect(['/', '/trener', '/trener/klijenti', '/profil', '/treninzi', '/danasx'].some(isPersonalSpacePath)).toBe(false)
+  })
+
+  it('goes back from the invitation only to a coach screen', () => {
+    const path = inviteClientPath('/trener/programi/dodela?sablon=a1')
+    const back = new URLSearchParams(path.split('?')[1]).get('nazad')
+    expect(path.startsWith('/trener/klijenti?dodaj=1&')).toBe(true)
+    expect(coachReturnPath(back)).toBe('/trener/programi/dodela?sablon=a1')
+    expect(inviteClientPath()).toBe('/trener/klijenti?dodaj=1')
+    for (const bad of [null, '', '/danas', 'https://example.com/trener', '//example.com/trener']) expect(coachReturnPath(bad)).toBeNull()
+  })
+})
 
 function memoryStorage() {
   const data = new Map<string, string>()

@@ -35,13 +35,36 @@ function Editor({ editor, program, back }: { editor: TemplateEditor; program: No
   }
   const weeks = { ...editor, program: draft, save: (next: typeof draft, onSaved?: () => void) => editor.saveWith(next, details, onSaved) }
   const hasWorkouts = program.weeks.some((week) => week.days.length)
+  // The first workout goes into week 1; a new program is saved first so the week has somewhere to live.
+  const firstWeek = `${editor.base}/nedelja/1`
+  const addFirstWorkout = () => (isNew ? editor.saveWith(draft, details, () => navigate(firstWeek)) : navigate(firstWeek))
+  // The name and the note go to the server when their field is left: typed but not sent yet is
+  // not "Saved".
+  const typing = draft.name !== program.name || details.notes !== editor.notes
+  let saveState = 'auto'
+  if (saving) saveState = 'saving'
+  else if (editor.error) saveState = ''
+  else if (typing) saveState = 'typing'
+  else if (editor.saved) saveState = 'saved'
 
   return (
     <div className="min-h-full pb-12">
       <ScreenHeader title={isNew ? t('coachSpace.templates.newTitle') : program.name} onBack={back} />
       <div className="mx-auto flex max-w-xl flex-col gap-3 p-4">
+        <p role="status" className={`flex min-h-5 items-center gap-1.5 text-sm ${saveState === 'saved' ? 'text-brand-dark' : 'text-muted'}`}>
+          {saveState === 'saved' && <svg viewBox="0 0 24 24" aria-hidden className="size-4" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 5 5 9-10" /></svg>}
+          {saveState && t(`coachSpace.templates.saveState.${saveState}`)}
+        </p>
         <Field label={t('myProgram.name')} name="template-name" value={name} placeholder={program.name} maxLength={100} onChange={(e) => setName(e.target.value)} onBlur={saveTexts} />
         <FormError message={editor.error ?? (archive.error ? errorMessage(archive.error) : null)} />
+
+        {!hasWorkouts && (
+          <section className="app-card !p-5" aria-labelledby="first-workout-title">
+            <h2 id="first-workout-title" className="text-lg font-bold tracking-tight">{t('coachSpace.templates.firstWorkout.title')}</h2>
+            <p className="mt-1 text-sm text-muted">{t('coachSpace.templates.firstWorkout.text')}</p>
+            <Button className="mt-4 w-full" disabled={saving} onClick={addFirstWorkout}>{t('coachSpace.templates.firstWorkout.action')}</Button>
+          </section>
+        )}
 
         <WeekList editor={weeks} saveFirst={isNew} />
 
@@ -58,9 +81,7 @@ function Editor({ editor, program, back }: { editor: TemplateEditor; program: No
 
         {!isNew && (
           <>
-            {hasWorkouts
-              ? <Link to={`${PROGRAMS}/dodela?sablon=${editor.id}`} className="app-button app-button-primary mt-2 flex min-h-12 items-center justify-center bg-brand font-semibold text-white">{t('coachSpace.templates.assign')}</Link>
-              : <p className="text-sm text-muted">{t('coachSpace.templates.addWorkoutFirst')}</p>}
+            {hasWorkouts && <Link to={`${PROGRAMS}/dodela?sablon=${editor.id}`} className="app-button app-button-primary mt-2 flex min-h-12 items-center justify-center bg-brand font-semibold text-white">{t('coachSpace.templates.assign')}</Link>}
             <p className="text-xs text-muted">{t('coachSpace.templates.copiesHint')}</p>
             <Button
               variant="ghost" className="text-danger" disabled={archive.isPending || saving}
