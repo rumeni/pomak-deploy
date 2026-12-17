@@ -784,9 +784,27 @@ a, button { -webkit-tap-highlight-color: transparent; }
 @media (min-width: 900px) { .site-library-grid { grid-template-columns: repeat(4, 1fr); gap: 20px; } }
 .site-exercise-art { position: relative; aspect-ratio: 1; overflow: hidden; border-radius: 28px; background: #eef4f0; }
 .site-exercise-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scale(1.08); transition: opacity .35s ease; }
+/*
+ * The two positions of a rep, like the exercise demo in the app. With a mouse the tile moves when
+ * pointed at, starting on the other position at once; on touch screens it repeats on its own.
+ */
 .site-exercise-alt { opacity: 0; animation: site-rep 3.4s ease-in-out infinite; animation-delay: var(--rep-delay, 0s); }
-/* The two positions of a rep, like the exercise demo in the app. */
 @keyframes site-rep { 0%, 30% { opacity: 0; } 45%, 80% { opacity: 1; } 95%, 100% { opacity: 0; } }
+@media (hover: hover) {
+  .site-exercise { cursor: default; }
+  .site-exercise-alt { animation: none; }
+  .site-exercise:hover .site-exercise-alt { animation: site-rep-now 1.8s ease-in-out infinite; }
+  .site-exercise-art { transition: transform .45s cubic-bezier(.2, .8, .2, 1), box-shadow .45s ease; }
+  .site-exercise:hover .site-exercise-art { transform: translateY(-6px); box-shadow: 0 24px 40px -24px rgba(16, 41, 29, .45); }
+}
+@keyframes site-fade-in { from { opacity: 0; } }
+@keyframes site-rep-now { 0% { opacity: 0; } 12%, 50% { opacity: 1; } 62%, 100% { opacity: 0; } }
+
+/* Scroll reveal, set up by useReveal: each piece rises once as it comes into view. */
+.site-reveal { opacity: 0; transform: translateY(32px); transition: opacity .8s cubic-bezier(.2, .8, .2, 1), transform .8s cubic-bezier(.2, .8, .2, 1); transition-delay: var(--reveal-delay, 0ms); }
+.site-reveal.is-revealed { opacity: 1; transform: none; }
+.site-path.site-reveal { transform: translateY(48px) scale(.98); }
+.site-path.site-reveal.is-revealed { transform: none; }
 .site-exercise figcaption { margin-top: 12px; padding-inline: 4px; font-weight: 600; }
 
 /* Nutrition and progress, side by side over their photos. */
@@ -930,10 +948,19 @@ a, button { -webkit-tap-highlight-color: transparent; }
 @keyframes site-sync-c { 0%, 52% { opacity: 1; } 56%, 94% { opacity: 0; } 100% { opacity: 1; } }
 @keyframes site-sync-d { 0%, 52% { opacity: 0; transform: scale(.85); } 57%, 94% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 
+/*
+ * Reduced motion (also what Windows reports with its animation effects off): nothing moves, but
+ * soft fades stay, since they show what changed without any movement.
+ */
 @media (prefers-reduced-motion: reduce) {
-  .site-btn, .site-screen, .site-screen.is-active, .site-switch-line, .site-photo-card > img, .site-exercise-art img, .site-faq summary::after { transition: none; }
-  .site-chip, .site-menu, .site-intro-line, .site-intro-fade, .site-intro-phone, .site-exercise-alt, .site-layer { animation: none; }
+  .site-btn, .site-switch-line, .site-photo-card > img, .site-faq summary::after { transition: none; }
+  .site-menu { animation: none; }
+  .site-chip, .site-intro-line, .site-intro-fade, .site-intro-phone, .site-layer { animation-name: site-fade-in; }
   .site-layer-drift { transform: none; transition: none; }
+  .site-reveal, .site-path.site-reveal { transform: none; transition-property: opacity; }
+  .site-exercise-alt, .site-exercise:hover .site-exercise-alt { animation: none; }
+  .site-exercise:hover .site-exercise-alt { opacity: 1; }
+  .site-exercise:hover .site-exercise-art { transform: none; }
   .site-sync-off, .site-sync-pending { animation: none; opacity: 0; }
   .site-sync-on, .site-sync-done { animation: none; opacity: 1; }
 }

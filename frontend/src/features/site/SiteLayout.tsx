@@ -1,9 +1,10 @@
-import { useEffect, useState, type MouseEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation } from 'react-router-dom'
 
 import { LanguageMenu } from '../../components/LanguageMenu'
 import { useAuth } from '../../lib/auth'
+import { useReveal } from './useReveal'
 
 /** Scrolls to a section of the page; its scroll margin keeps the heading below the header. */
 function scrollToSection(id: string, smooth: boolean) {
@@ -21,6 +22,8 @@ export function SiteLayout({ children }: { children: ReactNode }) {
   const { t } = useTranslation()
   const { me } = useAuth()
   const { pathname, hash } = useLocation()
+  const main = useRef<HTMLElement>(null)
+  useReveal(main, pathname)
   const [open, setOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   const [openedAt, setOpenedAt] = useState(pathname + hash)
@@ -105,7 +108,7 @@ export function SiteLayout({ children }: { children: ReactNode }) {
           <div className="site-menu-account">{account}</div>
         </div>
       )}
-      <main>{children}</main>
+      <main ref={main}>{children}</main>
       <footer className="site-footer">
         <div className="site-wrap grid gap-10 py-16 md:grid-cols-[1.6fr_1fr_1fr]">
           <div>
