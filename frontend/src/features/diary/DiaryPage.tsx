@@ -82,6 +82,9 @@ export function DiaryPage() {
             <>
               <DayTotals totals={totals(day.entries)} target={day.target ?? null} past={date < today} />
               <MealTiles date={date} day={day} settings={settings} />
+              <Link to="/profil/obroci" className="mt-1 flex min-h-11 items-center justify-center text-sm font-semibold text-accent">
+                {t('mealSettings.manage')}
+              </Link>
             </>
           )}
         </Card>

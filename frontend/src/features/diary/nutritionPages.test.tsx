@@ -7,8 +7,9 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 
 import type { SavedMeal } from './api'
 import type { PlanSlot } from './weeklyPlan'
+import type { MealSetting } from './types'
 
-const server = vi.hoisted(() => ({ meals: [] as (SavedMeal & { deleted?: boolean })[], plan: [] as PlanSlot[], foods: [] as unknown[], entries: [] as unknown[], coach: '' as unknown, seen: [] as string[] }))
+const server = vi.hoisted(() => ({ meals: [] as (SavedMeal & { deleted?: boolean })[], plan: [] as PlanSlot[], foods: [] as unknown[], entries: [] as unknown[], coach: '' as unknown, seen: [] as string[], profileMeals: null as MealSetting[] | null }))
 const drafts = vi.hoisted(() => vi.fn())
 vi.mock('../../lib/api', () => ({
   api: {
@@ -39,7 +40,7 @@ vi.mock('../../lib/api', () => ({
   },
   errorMessage: () => 'greška',
 }))
-vi.mock('../../lib/auth', () => ({ useAuth: () => ({ me: { id: 'u1', profile: { is_coach: false, meals: null } } }) }))
+vi.mock('../../lib/auth', () => ({ useAuth: () => ({ me: { id: 'u1', profile: { is_coach: false, meals: server.profileMeals } } }) }))
 vi.mock('./store', () => ({
   useDiaryDay: () => ({ offline: false, day: { status: null, entries: server.entries, target: { kcal: 2000 }, pendingIds: new Set(), errors: new Map() } }),
   saveDrafts: drafts, rememberFood: vi.fn(), loadDayEntries: vi.fn(), setDayStatus: vi.fn(), discardRejectedDayOps: vi.fn(), useRecentFoods: () => [],
@@ -110,7 +111,7 @@ beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   localStorage.clear()
   drafts.mockReset()
-  Object.assign(server, { meals: [meal('a', 'Ovsena kaša', [[oats, '60.0'], [milk, '200.0']])], plan: [], foods: [oats, milk], entries: [], coach: '', seen: [] })
+  Object.assign(server, { meals: [meal('a', 'Ovsena kaša', [[oats, '60.0'], [milk, '200.0']])], plan: [], foods: [oats, milk], entries: [], coach: '', seen: [], profileMeals: null })
   host = document.createElement('div')
   document.body.appendChild(host)
 })
@@ -125,8 +126,11 @@ it('the main screen has the day with every meal one tap from adding, then three 
   expect(order).toEqual([...order].sort((a, b) => a - b))
   expect(order[0]).toBeGreaterThan(-1)
   expect(host.textContent).not.toMatch(/Baza namirnica|Status dana|Predlozi/)
-  for (const label of ['Doručak', 'Ručak', 'Večera', 'Užina']) expect(find(`Dodaj: ${label}`)).toBeTruthy()
-  await tap('Dodaj: Ručak')
+  for (const n of [1, 2, 3, 4]) expect(find(`Dodaj: Obrok ${n}`)).toBeTruthy()
+  expect(find('Dodaj: Obrok 5')).toBeUndefined()
+  expect(find('Dodaj: Obrok 6')).toBeUndefined()
+  expect(find('Podesi obroke')?.getAttribute('href')).toBe('/profil/obroci')
+  await tap('Dodaj: Obrok 2')
   expect(where()).toMatch(/^\/ishrana\/dodaj\?datum=\d{4}-\d\d-\d\d&obrok=lunch$/)
 })
 
@@ -198,17 +202,40 @@ it('writes a planned meal in the diary with one tap', async () => {
   ])
 })
 
-it('a fifth planned meal is in the diary of its day, also when the profile has four meals', async () => {
-  server.plan = [{ weekday: 1, meal: 'meal5', saved_meal_id: 'a' }]
+it('fifth and sixth planned meals are in the diary of their day, also when the profile has four meals', async () => {
+  server.plan = [
+    { weekday: 1, meal: 'meal5', saved_meal_id: 'a' },
+    { weekday: 1, meal: 'meal6', saved_meal_id: 'a' },
+  ]
   await open('/ishrana?datum=2026-12-14') // a Monday
   expect(find('Dodaj: Obrok 5')).toBeUndefined()
+  expect(find('Dodaj: Obrok 6')).toBeUndefined()
   act(() => root.unmount())
   await open('/ishrana?datum=2026-12-15')
+  expect(find('Dodaj: Obrok 5')).toBeTruthy()
+  expect(find('Dodaj: Obrok 6')?.getAttribute('href')).toBe('/ishrana/dodaj?datum=2026-12-15&obrok=meal6')
   await tap('Obrok 5')
   expect(where()).toBe('/ishrana/obrok?datum=2026-12-15&obrok=meal5')
   expect(find('Obrok 5')).toBeTruthy()
   await tap('Upiši iz plana')
   expect(drafts).toHaveBeenCalledOnce()
+})
+
+it('diary follows enabled profile meals and preserves custom names', async () => {
+  server.profileMeals = [
+    { key: 'breakfast', enabled: true, name: 'Pre treninga' },
+    { key: 'lunch', enabled: false, name: '' },
+    { key: 'dinner', enabled: true, name: '' },
+    { key: 'snack', enabled: false, name: '' },
+    { key: 'meal5', enabled: true, name: 'Posle treninga' },
+    { key: 'meal6', enabled: true, name: '' },
+  ]
+  await open('/ishrana')
+  for (const label of ['Pre treninga', 'Obrok 3', 'Posle treninga', 'Obrok 6']) expect(find(`Dodaj: ${label}`)).toBeTruthy()
+  expect(find('Dodaj: Obrok 2')).toBeUndefined()
+  expect(find('Dodaj: Obrok 4')).toBeUndefined()
+  await tap('Dodaj: Posle treninga')
+  expect(where()).toMatch(/&obrok=meal5$/)
 })
 
 it('opens every screen without a coach, whichever was first to ask about his plan', async () => {
