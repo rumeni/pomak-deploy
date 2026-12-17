@@ -20,9 +20,35 @@ describe('exerciseImageUrls', () => {
   })
 
   it('ilustracija samo za istu vežbu: varijante bez tačnog para ostaju bez nje', () => {
-    for (const slug of ['power-clean', 'leg-press-calf-raise', 'alternating-dumbbell-curl', 'single-arm-lateral-raise', 'rope-pushdown', 'machine-lat-pulldown']) {
+    for (const slug of ['power-clean', 'leg-press-calf-raise', 'alternating-dumbbell-curl', 'single-arm-lateral-raise', 'rope-pushdown', 'machine-lat-pulldown', 'incline-smith-press', 'underhand-close-pulldown', 'single-arm-cable-row']) {
       expect(REPDB_IMAGES[slug], slug).toBeUndefined()
     }
+  })
+
+  it.each<[string, string[]]>([
+    ['treadmill-run', ['treadmill-running-main']],
+    ['incline-walk', ['incline-treadmill-walk-main']],
+    ['overhead-cable-extension', ['cable-overhead-tricep-extension-start', 'cable-overhead-tricep-extension-peak']],
+    ['donkey-kick', ['glute-kickback-start', 'glute-kickback-peak']],
+    ['band-lateral-walk', ['banded-lateral-walk-start', 'banded-lateral-walk-peak']],
+    ['decline-dumbbell-press', ['decline-bench-press-start', 'decline-bench-press-peak']],
+    ['decline-smith-press', ['smith-machine-decline-bench-press-start', 'smith-machine-decline-bench-press-peak']],
+    ['smith-row', ['smith-machine-bent-over-row-start', 'smith-machine-bent-over-row-peak']],
+    ['single-leg-curl', ['single-leg-lying-leg-curl-start', 'single-leg-lying-leg-curl-peak']],
+    ['seated-overhead-triceps-extension', ['seated-dumbbell-tricep-extension-start', 'seated-dumbbell-tricep-extension-peak']],
+    ['ez-overhead-triceps-extension', ['ez-bar-overhead-extension-start', 'ez-bar-overhead-extension-peak']],
+    ['machine-crunch', ['machine-seated-crunch-start', 'machine-seated-crunch-peak']],
+    ['windshield-wipers', ['supine-windshield-wipers-start', 'supine-windshield-wipers-peak']],
+    ['smith-squat', ['smith-machine-squat-start', 'smith-machine-squat-peak']],
+  ])('RepDB: potvrđena varijanta %s', (slug, names) => {
+    expect(exerciseImages({ slug, name: 'X', muscle: 'chest' })?.source).toBe('repdb')
+    expect(exerciseImageUrls({ slug, name: 'X', muscle: 'chest' })).toEqual(names.map((name) => `/exercises/repdb/${name}.webp`))
+  })
+
+  it('kontra kosi potisak šipkom nema pogrešnu sliku sa bučicama', () => {
+    expect(exerciseImages({ slug: 'decline-bench-press', name: 'X', muscle: 'chest' })).toEqual({
+      urls: ['/exercises/decline-bench-press-1.svg', '/exercises/decline-bench-press-2.svg'], source: 'everkinetic', fallback: null,
+    })
   })
 
   it('svaka navedena ilustracija postoji u public/exercises/repdb', () => {
@@ -34,7 +60,7 @@ describe('exerciseImageUrls', () => {
 
   it('lična vežba, vežba bez crteža i stari zapis bez sluga nemaju sliku', () => {
     expect(exerciseImageUrls({ slug: null, name: 'Moja', muscle: 'legs' })).toBeNull()
-    expect(exerciseImageUrls({ slug: 'treadmill-run', name: 'Traka', muscle: 'cardio' })).toBeNull()
+    expect(exerciseImageUrls({ slug: 'swimming', name: 'Plivanje', muscle: 'cardio' })).toBeNull()
     expect(exerciseImageUrls({ name: 'Stara', muscle: 'chest' })).toBeNull()
   })
 
