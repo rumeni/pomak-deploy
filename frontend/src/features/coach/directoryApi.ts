@@ -168,6 +168,7 @@ export function useMyRequests(enabled = true) {
 export function useSendRequest() {
   const qc = useQueryClient()
   return useMutation({
+    meta: { success: 'toast.requestSent' },
     networkMode: 'always',
     mutationFn: async (body: { coach_id: string; message: string } & Sharing) =>
       (await api.post<ConnectionRequest>('/coach/requests/', body)).data,
@@ -178,6 +179,7 @@ export function useSendRequest() {
 export function useCancelRequest() {
   const qc = useQueryClient()
   return useMutation({
+    meta: { success: 'toast.requestCancelled' },
     networkMode: 'always',
     mutationFn: async (id: string) => (await api.post<ConnectionRequest>(`/coach/requests/${id}/cancel/`)).data,
     onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: MY_REQUESTS }), qc.invalidateQueries({ queryKey: DIRECTORY })]),
@@ -213,6 +215,7 @@ export function useCoachRequests(enabled = true) {
 export function useAnswerRequest() {
   const qc = useQueryClient()
   return useMutation({
+    meta: { success: 'toast.requestAnswered' },
     networkMode: 'always',
     mutationFn: async ({ id, answer }: { id: string; answer: 'accept' | 'decline' }) =>
       (await api.post(`/coach/requests/${id}/${answer}/`)).data,
@@ -242,6 +245,7 @@ export function useCoachReviews(coachId: string | undefined) {
 export function useSaveReview(coachId: string) {
   const qc = useQueryClient()
   return useMutation({
+    meta: { success: 'toast.reviewSaved' },
     networkMode: 'always',
     mutationFn: async (body: { rating: number; text: string } | null) =>
       (body ? await api.put<CoachReviews>(`/coach/directory/${coachId}/review/`, body)

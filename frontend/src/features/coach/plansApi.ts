@@ -222,6 +222,7 @@ export function useClientPlan(clientId: string) {
 export function useSavePlanVersion(clientId: string) {
   const qc = useQueryClient()
   return useMutation({
+    meta: { success: 'toast.planSaved' },
     networkMode: 'always',
     mutationFn: async (body: PlanVersionInput) => (await api.post<ClientPlanResponse>(`/coach/clients/${clientId}/plan/versions/`, body, { params: { sequential: 1 } })).data,
     onSuccess: (plan) => {
@@ -235,6 +236,7 @@ export function useSavePlanVersion(clientId: string) {
 export function useCancelUpcomingPlan(clientId: string) {
   const qc = useQueryClient()
   return useMutation({
+    meta: { success: 'toast.planCancelled' },
     mutationFn: async ({ versionId, connectionId }: { versionId: string; connectionId: string }) =>
       (await api.post<ClientPlanResponse>(`/coach/clients/${clientId}/plan/versions/${versionId}/cancel/`, { connection_id: connectionId })).data,
     onSuccess: (plan) => {

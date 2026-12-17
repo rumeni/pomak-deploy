@@ -36,6 +36,7 @@ export function OnboardingPage() {
   }
 
   const finish = useMutation({
+    meta: { success: 'toast.profileReady' },
     mutationFn: async (ownerId: string) => {
       const scope = profileScope(ownerId)
       const config: ScopedRequestConfig = { __pomakScope: scope }

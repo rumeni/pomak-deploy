@@ -31,13 +31,13 @@ export function ExerciseInfoSheet({ exercise, onClose }: { exercise: Exercise; o
   if (exercise.unilateral) chips.push(t('newExercise.unilateral'))
   if (exercise.coach_name) chips.push(t('picker.fromCoach', { name: exercise.coach_name }))
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40" onClick={onClose} role="presentation">
+    <div className="sheet-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4" onClick={onClose} role="presentation">
       <section
         role="dialog"
         aria-modal="true"
         aria-label={exercise.name}
         onClick={(e) => e.stopPropagation()}
-        className="pb-safe max-h-[90vh] w-full max-w-xl overflow-y-auto overscroll-contain rounded-t-3xl bg-surface p-4 shadow-xl"
+        className="sheet-dialog max-h-[min(88dvh,820px)] w-full max-w-lg overflow-y-auto overscroll-contain rounded-3xl bg-surface p-5 shadow-2xl"
       >
         <div className="flex items-start justify-between gap-3">
           <h2 className="text-lg font-semibold">{exercise.name}</h2>

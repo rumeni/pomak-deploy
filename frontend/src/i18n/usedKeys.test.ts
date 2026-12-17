@@ -34,3 +34,15 @@ describe('ključevi prevoda', () => {
     expect(missing).toEqual([])
   })
 })
+
+describe('poruke posle akcije (meta.success)', () => {
+  it('svaka postoji na oba jezika', () => {
+    const keys = new Set<string>()
+    for (const code of Object.values(sources)) {
+      for (const m of code.matchAll(/success: '([a-zA-Z0-9_.]+)'/g)) keys.add(m[1])
+      for (const m of code.matchAll(/useStreakChange<\w+>\('([a-zA-Z0-9_.]+)'/g)) keys.add(m[1])
+    }
+    expect(keys.size).toBeGreaterThan(20)
+    expect([...keys].filter((k) => !has(sr, k) || !has(en, k))).toEqual([])
+  })
+})

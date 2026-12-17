@@ -325,6 +325,7 @@ export function useConnectCoach() {
 export function useUpdateCoachSharing() {
   const qc = useQueryClient()
   return useMutation({
+    meta: { success: 'toast.sharingSaved' },
     networkMode: 'always',
     mutationFn: async (data: Sharing) =>
       (await api.patch<Connection>('/coach/connection/', data)).data,

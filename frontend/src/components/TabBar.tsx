@@ -85,7 +85,8 @@ export function TabBar() {
         {coachSpace && <span className="app-nav-brand-sub">Coach</span>}
       </div>
       <ul className="app-nav-list" style={{ '--dock-count': tabs.length } as CSSProperties}>
-        <li aria-hidden="true" className={isDragging ? 'app-nav-glider is-dragging' : 'app-nav-glider'}
+        {/* On a screen outside every tab (Profile), no tab is highlighted. */}
+        <li aria-hidden="true" className={`app-nav-glider${isDragging ? ' is-dragging' : ''}${active < 0 && !isDragging ? ' is-idle' : ''}`}
           style={{ transform: `translate3d(${indicator * 100}%, 0, 0)`, transition: isDragging ? 'none' : undefined }}>
           <span key={routeKey} className="app-nav-liquid-sheen" />
         </li>
@@ -93,7 +94,8 @@ export function TabBar() {
           <li key={tab.to}>
             <NavLink to={tab.to} end={tab.end}
               state={index === active ? null : { tabMotion: index > active ? 'next' : 'prev' }}
-              className={({ isActive }) => `app-nav-link ${isActive ? 'is-active' : ''}`}
+              // The tab that owns the screen, also for pages under it (e.g. /treneri under Coach).
+              className={`app-nav-link ${index === active ? 'is-active' : ''}`}
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                 <path d={tab.icon} />

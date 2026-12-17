@@ -72,11 +72,33 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-it('opens on the muscle map only', () => {
+it('opens on the muscle map, with one search field above it and no list yet', () => {
   expect(host.querySelector('svg.muscle-map-figure')).toBeTruthy()
-  expect(host.querySelector('input[type="search"]')).toBeNull()
+  expect(host.querySelectorAll('input[type="search"]')).toHaveLength(1)
   expect(host.querySelector('select')).toBeNull()
   expect(host.textContent).not.toContain('Potisak')
+})
+
+it('typing a name on the map opens every exercise with that search, and back returns to an empty map', async () => {
+  const field = host.querySelector<HTMLInputElement>('input[type="search"]')!
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, 'Ves')
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await wait(400)
+  expect(host.querySelector('svg.muscle-map-figure')).toBeNull()
+  const list = host.querySelector<HTMLInputElement>('input[type="search"]')!
+  expect(list.value).toBe('Ves')
+  expect(document.activeElement).toBe(list)
+  expect(host.textContent).toContain('Sve vežbe')
+  expect(host.textContent).toContain('Veslanje')
+  expect(host.textContent).not.toContain('Potisak')
+  await choose('Veslanje')
+  await browserBack()
+  expect(host.querySelector('svg.muscle-map-figure')).toBeTruthy()
+  expect(host.querySelector<HTMLInputElement>('input[type="search"]')!.value).toBe('')
+  await tap('Dodaj')
+  expect(added).toHaveBeenCalledWith([expect.objectContaining({ id: 'barbell-row' })])
 })
 
 it('back goes one step at a time and keeps the map and the chosen exercises', async () => {

@@ -41,6 +41,7 @@ export function ExercisePicker({
   const [view, setView] = useState<MapView>({ figure: 'male', side: 'front', muscle: '', region: '' })
   const [selected, setSelected] = useState<Exercise[]>([])
   const [typed, setTyped] = useState('')
+  const [fromSearch, setFromSearch] = useState(false)
 
   // Every step is its own entry in the history, so the phone's and the browser's back button, the
   // arrow on the screen and "whole body" all do the same: one step back.
@@ -54,6 +55,8 @@ export function ExercisePicker({
     window.history.pushState({ picker: ['body'] }, '')
     const onPop = (event: PopStateEvent) => {
       const there = (event.state as { picker?: Step[] } | null)?.picker
+      // Back on the whole body after a search: the search field starts empty again.
+      if (there?.length === 1) setTyped('')
       if (there) setSteps(there)
       else if (leaving.current || latest.current.mayDiscard()) latest.current.onClose()
       else window.history.go(1) // back onto the map, with everything still chosen
@@ -110,7 +113,7 @@ export function ExercisePicker({
     return (
       <Overlay key="list">
         <ExerciseList
-          view={view} single={single} selected={selected} footer={footer} typed={typed} onTyped={setTyped} onBack={back} onCreate={() => open('create')}
+          autoFocus={fromSearch} view={view} single={single} selected={selected} footer={footer} typed={typed} onTyped={setTyped} onBack={back} onCreate={() => open('create')}
           onRegion={(region) => setView((v) => ({ ...v, region }))}
           onToggle={(exercise) => setSelected((list) =>
             list.some((e) => e.id === exercise.id) ? list.filter((e) => e.id !== exercise.id) : single ? [exercise] : [...list, exercise])}
@@ -123,18 +126,38 @@ export function ExercisePicker({
       <MuscleMap
         view={view} zoom={step === 'area'} title={t(single ? 'picker.replaceTitle' : 'picker.title')} footer={footer} onChange={setView} onBack={back}
         onPick={(next) => {
+          setFromSearch(false)
           setView(next)
           setTyped('')
           open(WHOLE_BODY_GROUPS.includes(next.muscle as Muscle) ? 'list' : 'area')
         }}
         onResults={() => open('list')}
+        search={
+          <input
+            type="search"
+            value={typed}
+            onChange={(e) => {
+              setTyped(e.target.value)
+              if (!e.target.value.trim()) return
+              // Typing a name skips the map: the list of every exercise opens with the search kept.
+              setFromSearch(true)
+              setView((v) => ({ ...v, muscle: '', region: '' }))
+              open('list')
+            }}
+            placeholder={t('picker.searchPlaceholder')}
+            aria-label={t('picker.searchAria')}
+            enterKeyHint="search"
+            className="min-h-12 w-full rounded-xl border border-line bg-card px-4 text-base outline-none focus:border-brand"
+          />
+        }
       />
     </Overlay>
   )
 }
 
 /** The exercises of the chosen muscle group (and its part), with a search by name. */
-function ExerciseList({ view, single, selected, footer, typed, onTyped, onBack, onCreate, onRegion, onToggle }: {
+function ExerciseList({ autoFocus = false, view, single, selected, footer, typed, onTyped, onBack, onCreate, onRegion, onToggle }: {
+  autoFocus?: boolean
   view: MapView
   single: boolean
   selected: Exercise[]
@@ -165,6 +188,9 @@ function ExerciseList({ view, single, selected, footer, typed, onTyped, onBack, 
           <input
             type="search"
             value={typed}
+            // Arrived by typing on the body map: keep typing here, the caret after the text.
+            autoFocus={autoFocus}
+            onFocus={(e) => { const end = e.currentTarget.value.length; e.currentTarget.setSelectionRange(end, end) }}
             onChange={(e) => { onTyped(e.target.value); if (!e.target.value.trim()) setEverywhere(false) }}
             placeholder={t('picker.searchPlaceholder')}
             aria-label={t('picker.searchAria')}

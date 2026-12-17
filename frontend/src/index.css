@@ -293,6 +293,10 @@ a, button { -webkit-tap-highlight-color: transparent; }
   filter: blur(1px);
   animation: dock-liquid-sweep 430ms cubic-bezier(.17, .72, .3, 1) both;
 }
+.app-nav-glider.is-idle { opacity: 0; }
+/* Inside the tab layout the shell already clears the status bar; a back header sticks just below it. */
+.app-content header.pt-safe { padding-top: 0; top: env(safe-area-inset-top); }
+@media (min-width: 980px) { .app-content header.pt-safe { border-bottom-color: transparent; background: color-mix(in srgb, var(--color-surface) 88%, transparent); } }
 .app-nav-glider.is-dragging .app-nav-liquid-sheen {
   animation: none;
   opacity: .28;
@@ -596,3 +600,27 @@ a, button { -webkit-tap-highlight-color: transparent; }
 @media (min-width: 980px) {
   .coach-home-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 16px; align-items: start; }
 }
+
+/* Dialogs open in the middle of the screen: a short fade and a small rise, none with reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .sheet-backdrop { animation: sheet-fade .16s ease-out; }
+  .sheet-dialog { animation: sheet-rise .2s cubic-bezier(.2, .8, .2, 1); }
+}
+@keyframes sheet-fade { from { opacity: 0; } }
+@keyframes sheet-rise { from { opacity: 0; transform: translateY(12px) scale(.98); } }
+
+/* App-wide messages after an action: above the phone dock, bottom right next to the desktop sidebar. */
+.toaster {
+  pointer-events: none;
+  position: fixed;
+  z-index: 60;
+  inset-inline: 12px;
+  bottom: calc(5.75rem + env(safe-area-inset-bottom));
+  display: flex;
+  max-width: 28rem;
+  flex-direction: column;
+  gap: 8px;
+  margin-inline: auto;
+}
+@media (min-width: 980px) { .toaster { inset-inline: auto 24px; bottom: 24px; width: 24rem; } }
+@media (prefers-reduced-motion: no-preference) { .toaster > * { animation: sheet-rise .2s cubic-bezier(.2, .8, .2, 1); } }

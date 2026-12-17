@@ -68,6 +68,7 @@ export async function lookupBarcode(code: string): Promise<{ food: Food | null; 
 
 export function useReportFood() {
   return useMutation({
+    meta: { success: 'toast.foodReported' },
     mutationFn: async ({ id, reason }: { id: string; reason: string }) => api.post(`/nutrition/foods/${id}/report/`, { reason }),
   })
 }

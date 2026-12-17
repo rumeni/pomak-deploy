@@ -37,7 +37,7 @@ function Anatomy({figure,side,muscle,region,zoom,onPick,onRegion}: {
 export interface MapView { figure: Figure; side: Side; muscle: Muscle | ''; region: string }
 
 /** The whole body, or (`zoom`) one muscle group with its parts. */
-export function MuscleMap({view,zoom,title,onChange,onPick,onBack,onResults,footer}: {
+export function MuscleMap({view,zoom,title,onChange,onPick,onBack,onResults,footer,search}: {
   view: MapView; zoom: boolean
   /** Title of the whole-body screen. */
   title: string
@@ -48,6 +48,8 @@ export function MuscleMap({view,zoom,title,onChange,onPick,onBack,onResults,foot
   onResults: () => void
   /** Exercises already chosen, if any. */
   footer?: ReactNode
+  /** A search over every exercise, above the whole body, for someone who already knows the name. */
+  search?: ReactNode
 }) {
   const {t}=useTranslation()
   const {figure,side,muscle,region}=view
@@ -61,6 +63,7 @@ export function MuscleMap({view,zoom,title,onChange,onPick,onBack,onResults,foot
   return <div className="muscle-browser">
     <ScreenHeader title={zoom&&muscle?t('muscle.'+muscle):title} onBack={onBack}/>
     <main className="muscle-browser-main">
+      {!zoom&&search}
       <div className="flex items-start justify-between gap-2">
         <div>
           <h2 className="font-display text-2xl">{zoom?t('anatomy.area'):t('anatomy.title')}</h2>

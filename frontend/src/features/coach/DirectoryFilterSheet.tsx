@@ -28,10 +28,10 @@ export function DirectoryFilterSheet({ value, onApply, onClose }: { value: Advan
   }, [onClose])
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
+    <div className="sheet-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4" onClick={onClose}>
       <div ref={dialog} role="dialog" aria-modal="true" aria-labelledby="filters-title" tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="pb-safe flex max-h-[88dvh] w-full max-w-xl flex-col rounded-t-3xl bg-surface shadow-2xl outline-none sm:rounded-3xl">
+        className="sheet-dialog flex max-h-[min(88dvh,820px)] w-full max-w-lg flex-col rounded-3xl bg-surface shadow-2xl outline-none">
         <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
           <h2 id="filters-title" className="text-lg font-bold">{t('coachSpace.filters.title')}</h2>
           <button type="button" aria-label={t('coachSpace.discovery.close')} onClick={onClose} className="grid size-11 place-items-center rounded-full bg-card text-xl">×</button>

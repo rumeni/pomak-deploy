@@ -39,10 +39,11 @@ export function useStreak(enabled = true) {
   })
 }
 
-function useStreakChange<T>(send: (today: string, value: T, scope: AuthScope) => Promise<StreakSummary>) {
+function useStreakChange<T>(success: string, send: (today: string, value: T, scope: AuthScope) => Promise<StreakSummary>) {
   const qc = useQueryClient()
   const scope = currentScope()
   const mutation = useMutation({
+    meta: { success },
     mutationFn: async ({ value, scope: initiatingScope, today }: { value: T; scope: AuthScope | null; today: string }) => {
       if (!initiatingScope) throw new Error('No active session')
       const summary = await send(today, value, initiatingScope)
@@ -74,14 +75,14 @@ function useStreakChange<T>(send: (today: string, value: T, scope: AuthScope) =>
 
 /** Set or change the weekly goal: applies from this week, earlier weeks keep theirs. */
 export function useSetWeeklyGoal() {
-  return useStreakChange<number>(async (today, target, scope) => {
+  return useStreakChange<number>('toast.weeklyGoalSaved', async (today, target, scope) => {
     const config: ScopedRequestConfig = { __pomakScope: scope }
     return (await api.put<StreakSummary>('/progress/weekly-goal/', { target, today }, config)).data
   })
 }
 
 export function useStopWeeklyGoal() {
-  return useStreakChange<void>(async (today, _value, scope) => {
+  return useStreakChange<void>('toast.weeklyGoalStopped', async (today, _value, scope) => {
     const config: ScopedRequestConfig = { params: { today }, __pomakScope: scope }
     return (await api.delete<StreakSummary>('/progress/weekly-goal/', config)).data
   })

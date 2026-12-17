@@ -117,6 +117,7 @@ export async function estimateTarget(choices: EstimateChoices, validFrom: string
 export function useSaveTarget() {
   const queryClient = useQueryClient()
   return useMutation({
+    meta: { success: 'toast.targetSaved' },
     mutationFn: async ({ validFrom, body }: { validFrom: string; body: TargetWrite }) =>
       (await api.put<Target>(`/nutrition/targets/${validFrom}/`, body)).data,
     onSuccess: () => {

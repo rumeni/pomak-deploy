@@ -220,10 +220,11 @@ export function WeeklyStreakSection({ ownerId }: { ownerId: string | undefined }
         ) : (
           <Card>
             <div className="flex items-center justify-between gap-3">
-              <h2 id="weekly-goal-title" className="font-semibold">{t('streak.title')}</h2>
+              <h2 id="weekly-goal-title" className="shrink-0 font-semibold">{t('streak.title')}</h2>
               {data.goal && (
-                <button type="button" onClick={() => setChanging(true)} className="-my-2 flex min-h-11 items-center gap-1 px-1 text-sm font-semibold text-brand-dark">
-                  {t('streak.perWeek', { count: data.goal.target })} · {t('streak.changeShort')}
+                <button type="button" onClick={() => setChanging(true)} className="-my-2 flex min-h-11 min-w-0 items-center gap-2 text-right text-sm font-semibold text-brand-dark">
+                  <span className="min-w-0 text-muted">{t('streak.perWeek', { count: data.goal.target })}</span>
+                  <span className="shrink-0 rounded-full bg-brand-soft px-3 py-1.5">{t('streak.changeShort')}</span>
                 </button>
               )}
             </div>
