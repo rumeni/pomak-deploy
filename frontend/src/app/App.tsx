@@ -81,6 +81,7 @@ import { useOutboxSync } from '../features/workout/sync'
 import { useAuth } from '../lib/auth'
 import { CoachesSitePage } from '../features/site/CoachesSitePage'
 import { DownloadPage } from '../features/site/DownloadPage'
+import { FaqPage } from '../features/site/FaqPage'
 import { LandingPage } from '../features/site/LandingPage'
 import { isInstalledApp } from '../features/site/siteConfig'
 import { AppLayout } from './AppLayout'
@@ -121,6 +122,7 @@ export function App() {
         <Route path="/o-pomaku" element={<LandingPage />} />
         <Route path="/za-trenere" element={<CoachesSitePage />} />
         <Route path="/preuzmi" element={<DownloadPage />} />
+        <Route path="/pitanja" element={<FaqPage />} />
         <Route path="/prijava" element={<LoginPage />} />
         <Route path="/registracija" element={<RegisterPage />} />
         <Route path="/lozinka/zaboravljena" element={<ForgotPasswordPage />} />
@@ -236,6 +238,7 @@ export function App() {
       <Route path="/o-pomaku" element={<LandingPage />} />
       <Route path="/za-trenere" element={<CoachesSitePage />} />
       <Route path="/preuzmi" element={<DownloadPage />} />
+      <Route path="/pitanja" element={<FaqPage />} />
       {/* Full screen, without the tab bar: the live workout, onboarding, and pages with their own bottom action bar. */}
       <Route path="/trener/pocetak" element={me.profile.is_coach ? <CoachProfilePage onboarding /> : <Navigate to="/trener" replace />} />
       <Route path="/t/:id" element={<ShortCoachLink />} />

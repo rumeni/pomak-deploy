@@ -12,8 +12,8 @@ export function DownloadPage() {
     <SiteLayout>
       <PhotoHero photo={todayPhoto} className="site-hero--short">
         <div className="site-wrap site-hero-short">
-          <h1 className="site-display">{t('site.install.title')}</h1>
-          <p className="site-hero-lead">{t('site.install.lead')}</p>
+          <h1 className="site-display site-intro-line">{t('site.install.title')}</h1>
+          <p className="site-hero-lead site-intro-fade" style={{ animationDelay: '250ms' }}>{t('site.install.lead')}</p>
         </div>
       </PhotoHero>
       <section className="site-section">

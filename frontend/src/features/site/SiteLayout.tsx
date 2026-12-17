@@ -1,6 +1,6 @@
 import { useEffect, useState, type MouseEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 
 import { LanguageMenu } from '../../components/LanguageMenu'
 import { useAuth } from '../../lib/auth'
@@ -21,7 +21,6 @@ export function SiteLayout({ children }: { children: ReactNode }) {
   const { t } = useTranslation()
   const { me } = useAuth()
   const { pathname, hash } = useLocation()
-  const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   const [openedAt, setOpenedAt] = useState(pathname + hash)
@@ -52,22 +51,21 @@ export function SiteLayout({ children }: { children: ReactNode }) {
   // Logged in, `/` opens the app (Today), so the site's own home is /o-pomaku.
   const home = me ? '/o-pomaku' : '/'
   const links = [
-    { to: home, section: 'vezbaci', label: t('site.nav.athletes') },
+    { to: home, label: t('site.nav.athletes') },
     { to: '/za-trenere', label: t('site.nav.coaches') },
     { to: '/preuzmi', label: t('site.nav.download') },
-    { to: home, section: 'pitanja', label: t('site.nav.faq') },
+    { to: '/pitanja', label: t('site.nav.faq') },
   ]
   type SiteLink = (typeof links)[number]
-  const href = (link: SiteLink) => (link.section ? `${link.to}#${link.section}` : link.to)
-  // A section on the page already open glides there; anything else is a normal navigation.
+  // The page already open glides back to its top instead of reloading in place.
   const follow = (link: SiteLink) => (event: MouseEvent) => {
     setOpen(false)
-    if (!link.section || pathname !== link.to) return
+    if (pathname !== link.to || hash) return
     event.preventDefault()
-    if (hash !== `#${link.section}`) navigate({ hash: link.section }, { replace: true, preventScrollReset: true })
-    scrollToSection(link.section, true)
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' })
   }
-  const isCurrent = (link: SiteLink) => !link.section && pathname === link.to
+  const isCurrent = (link: SiteLink) => pathname === link.to
 
   const account = me
     ? <Link to="/danas" className="site-btn site-btn--action">{t('site.nav.openApp')}</Link>
@@ -83,7 +81,7 @@ export function SiteLayout({ children }: { children: ReactNode }) {
           <Link to={home} className="brand-wordmark site-logo" aria-label={t('site.nav.home')}>POMAK</Link>
           <nav className="site-nav" aria-label={t('site.nav.menu')}>
             {links.map((link) => (
-              <Link key={href(link)} to={href(link)} onClick={follow(link)} aria-current={isCurrent(link) ? 'page' : undefined}
+              <Link key={link.to} to={link.to} onClick={follow(link)} aria-current={isCurrent(link) ? 'page' : undefined}
                 className={`site-nav-link ${isCurrent(link) ? 'is-active' : ''}`}>{link.label}</Link>
             ))}
           </nav>
@@ -101,7 +99,7 @@ export function SiteLayout({ children }: { children: ReactNode }) {
           <span className="topo-layer" aria-hidden />
           <nav className="flex flex-col" aria-label={t('site.nav.menu')}>
             {links.map((link) => (
-              <Link key={href(link)} to={href(link)} onClick={follow(link)} className="site-menu-link">{link.label}</Link>
+              <Link key={link.to} to={link.to} onClick={follow(link)} className="site-menu-link">{link.label}</Link>
             ))}
           </nav>
           <div className="site-menu-account">{account}</div>
@@ -117,7 +115,7 @@ export function SiteLayout({ children }: { children: ReactNode }) {
           <div>
             <p className="site-footer-title">{t('site.footer.product')}</p>
             <ul className="mt-4 grid gap-2.5">
-              {links.map((link) => <li key={href(link)}><Link to={href(link)} onClick={follow(link)} className="site-footer-link">{link.label}</Link></li>)}
+              {links.map((link) => <li key={link.to}><Link to={link.to} onClick={follow(link)} className="site-footer-link">{link.label}</Link></li>)}
             </ul>
           </div>
           <div>

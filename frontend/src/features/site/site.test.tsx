@@ -47,8 +47,8 @@ describe('public site', () => {
     expect(links).toContain('/za-trenere')
     expect(host.textContent).toContain('site.download.androidSoon')
     expect(host.textContent).toContain('site.download.leadSoon')
-    // The Google Play question waits for a published APK.
-    expect(host.textContent).not.toContain('site.faq.q5')
+    // Every menu item is its own page, Questions included.
+    expect(links).toContain('/pitanja')
     expect(document.title).toBe('site.meta.home')
   })
 
@@ -71,6 +71,19 @@ describe('public site', () => {
     await show(<LandingPage />)
     const apk = host.querySelector('a[download]')
     expect(apk?.getAttribute('href')).toBe('https://example.test/pomak.apk')
+  })
+
+  it('asks about Google Play only once the APK is offered', async () => {
+    const { FaqPage } = await import('./FaqPage')
+    await show(<FaqPage />)
+    expect(host.textContent).toContain('site.faq.q1')
+    expect(host.textContent).not.toContain('site.faq.q5')
+    act(() => root.unmount())
+    root = createRoot(host)
+    vi.stubEnv('VITE_ANDROID_APK_URL', 'https://example.test/pomak.apk')
+    vi.resetModules()
+    const withApk = await import('./FaqPage')
+    await show(<withApk.FaqPage />)
     expect(host.textContent).toContain('site.faq.q5')
   })
 
@@ -80,8 +93,8 @@ describe('public site', () => {
     await show(<CoachesSitePage />)
     const links = [...host.querySelectorAll('a')].map((a) => a.getAttribute('href'))
     expect(links).toContain('/danas')
-    // `/` would open the app, so the site's home and sections live on /o-pomaku.
-    expect(links).toContain('/o-pomaku#vezbaci')
+    // `/` would open the app, so the site's home lives on /o-pomaku.
+    expect(links).toContain('/o-pomaku')
     expect(links).not.toContain('/')
     expect(links).toContain('/registracija?nalog=trener')
   })

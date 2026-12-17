@@ -196,3 +196,36 @@ export function CoachScreen() {
     </div>
   )
 }
+
+/** Today's calories and macros, as the card on the Today screen shows them. */
+export function MacroCard() {
+  const { t } = useTranslation()
+  return (
+    <div className="app-card flex items-center gap-4 !p-4" aria-hidden>
+      <Arc value={1640} max={2300} size={84} stroke={8} label="">
+        <span className="font-display text-lg leading-none">1640</span>
+        <span className="mt-0.5 text-[9px] text-muted">{t('site.mock.kcal')}</span>
+      </Arc>
+      <div className="flex min-w-0 flex-1 flex-col gap-2 text-[11px]">
+        <MacroBar row label="P" value={118} target={160} color={MACRO_COLORS.protein} />
+        <MacroBar row label="UH" value={170} target={250} color={MACRO_COLORS.carbs} />
+        <MacroBar row label="M" value={48} target={70} color={MACRO_COLORS.fat} />
+      </div>
+    </div>
+  )
+}
+
+/** Body weight over the last weeks, as the Progress screen shows it. */
+export function WeightCard() {
+  const { t } = useTranslation()
+  return (
+    <div className="app-card !p-4" aria-hidden>
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-xs text-muted">{t('site.mock.weight')}</span>
+        <span className="text-[11px] font-semibold text-accent">{t('site.hero.chipWeight')}</span>
+      </div>
+      <p className="font-display mt-1 text-3xl leading-none">78,4 <span className="text-sm font-normal text-muted">kg</span></p>
+      <Sparkline values={[80, 79.8, 79.9, 79.5, 79.2, 79.3, 78.9, 78.7, 78.4]} width={260} height={56} className="mt-3 w-full" />
+    </div>
+  )
+}

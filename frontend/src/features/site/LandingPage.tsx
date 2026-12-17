@@ -1,15 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 
 import authPhoto from '../../assets/photos/auth.webp'
 import nutritionPhoto from '../../assets/photos/nutrition.webp'
 import progressPhoto from '../../assets/photos/progress.webp'
-import todayPhoto from '../../assets/photos/today.webp'
 import trainingPhoto from '../../assets/photos/training.webp'
 import coachPhoto from '../../assets/photos/coach.webp'
 import { REPDB_IMAGES } from '../training/exerciseIllustrations'
-import { NutritionScreen, Phone, ProgressScreen, TodayScreen, WorkoutScreen } from './Mockups'
+import { MacroCard, NutritionScreen, Phone, ProgressScreen, TodayScreen, WeightCard, WorkoutScreen } from './Mockups'
 import { SiteLayout } from './SiteLayout'
 import { ClosingBand, DownloadPanel, Icon, PhotoHero, QrCard, Steps } from './SitePieces'
 import { ANDROID_APK_URL } from './siteConfig'
@@ -48,8 +47,8 @@ function Showcase() {
         <h1 className="sr-only">{t('common.tagline')}</h1>
         <div className="site-switch" role="tablist" aria-label={t('common.tagline')}>
           {items.map((item, i) => (
-            <button key={item.line} type="button" role="tab" id={`pomak-tab-${i}`} aria-selected={i === active} aria-controls="pomak-showcase"
-              className="site-switch-line" onClick={() => pick(i)}
+            <button key={item.line} type="button" role="tab" style={{ animationDelay: `${120 + i * 90}ms` }} id={`pomak-tab-${i}`} aria-selected={i === active} aria-controls="pomak-showcase"
+              className="site-switch-line site-intro-line" onClick={() => pick(i)}
               onKeyDown={(event) => {
                 if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
                 event.preventDefault()
@@ -62,16 +61,16 @@ function Showcase() {
             </button>
           ))}
         </div>
-        <p className="site-hero-lead" aria-live="polite">{items[active].text}</p>
-        <div className="mt-9 flex flex-wrap gap-3">
+        <p className="site-hero-lead site-intro-fade" style={{ animationDelay: '420ms' }} aria-live="polite">{items[active].text}</p>
+        <div className="mt-9 flex flex-wrap gap-3 site-intro-fade" style={{ animationDelay: '520ms' }}>
           <Link to="/registracija" className="site-btn site-btn--action site-btn--lg">{t('site.hero.start')}</Link>
           {ANDROID_APK_URL
             ? <Link to="/preuzmi" className="site-btn site-btn--glass site-btn--lg">{t('site.hero.android')}</Link>
             : <Link to="/prijava" className="site-btn site-btn--glass site-btn--lg">{t('site.hero.browser')}</Link>}
         </div>
-        <p className="mt-6 text-sm text-white/55">{t('site.hero.note')}</p>
+        <p className="mt-6 text-sm text-white/55 site-intro-fade" style={{ animationDelay: '600ms' }}>{t('site.hero.note')}</p>
       </div>
-      <div className="site-hero-art" id="pomak-showcase" role="tabpanel" aria-labelledby={`pomak-tab-${active}`}>
+      <div className="site-hero-art site-intro-phone" id="pomak-showcase" role="tabpanel" aria-labelledby={`pomak-tab-${active}`}>
         <Phone className="site-showcase-phone">
           {items.map((item, i) => (
             <div key={item.line} className={`site-screen ${i === active ? 'is-active' : ''}`}>{item.screen}</div>
@@ -106,11 +105,11 @@ function ExerciseShowcase() {
           <p className="site-lead">{t('site.training.text')}</p>
         </div>
         <div className="site-library-grid">
-          {Object.entries(names).map(([slug, name]) => {
+          {Object.entries(names).map(([slug, name], i) => {
             const [start, peak] = REPDB_IMAGES[slug] ?? []
             if (!peak) return null
             return (
-              <figure key={slug} className="site-exercise">
+              <figure key={slug} className="site-exercise" style={{ '--rep-delay': `${i * -0.7}s` } as CSSProperties}>
                 <div className="site-exercise-art">
                   <img src={`/exercises/repdb/${peak}.webp`} alt="" loading="lazy" decoding="async" />
                   <img src={`/exercises/repdb/${start}.webp`} alt="" loading="lazy" decoding="async" className="site-exercise-alt" />
@@ -120,30 +119,53 @@ function ExerciseShowcase() {
             )
           })}
         </div>
-        <ul className="site-facts">
-          {[t('site.training.p2'), t('site.training.p3')].map((point) => (
-            <li key={point}><Icon path={icons.check} className="size-4 text-accent" />{point}</li>
-          ))}
-        </ul>
       </div>
     </section>
   )
 }
 
-function PhotoCard({ photo, title, text, points }: { photo: string; title: string; text: string; points: string[] }) {
+function PhotoCard({ photo, title, text, card }: { photo: string; title: string; text: string; card: ReactNode }) {
   return (
     <article className="site-photo-card">
       <img src={photo} alt="" loading="lazy" decoding="async" />
       <div className="site-photo-card-body">
         <h3 className="site-h3">{title}</h3>
-        <p className="mt-3 text-white/75">{text}</p>
-        <ul className="mt-6 grid gap-2.5">
-          {points.map((point) => (
-            <li key={point} className="flex items-start gap-2.5 text-white/90"><Icon path={icons.check} className="mt-0.5 size-4 shrink-0 text-[#5fe3a8]" />{point}</li>
-          ))}
-        </ul>
+        <p className="mt-3 max-w-md text-white/75">{text}</p>
+        <div className="site-photo-card-widget">{card}</div>
       </div>
     </article>
+  )
+}
+
+/**
+ * Offline in one picture: three sets wait on the phone while there is no signal, then go out
+ * one after another once it returns. Loops quietly; static (all sent) with reduced motion.
+ */
+function SyncDemo() {
+  const { t } = useTranslation()
+  const sets = [[60, 10], [65, 8], [65, 8]] as const
+  return (
+    <div className="site-sync app-card" aria-hidden>
+      <div className="site-sync-head">
+        <span className="font-semibold">{t('site.mock.bench')}</span>
+        <span className="site-sync-signal">
+          <span className="site-sync-off"><Icon path={icons.offline} className="size-3.5" />{t('site.offline.noSignal')}</span>
+          <span className="site-sync-on"><span className="site-sync-dot" />{t('site.offline.online')}</span>
+        </span>
+      </div>
+      <div className="mt-3 grid gap-2">
+        {sets.map(([kg, reps], i) => (
+          <div key={i} className="site-sync-row" style={{ '--sync-i': i } as CSSProperties}>
+            <span className="text-muted">{t('site.offline.setOf', { n: i + 1 })}</span>
+            <span className="font-semibold tabular-nums">{kg} kg × {reps}</span>
+            <span className="site-sync-state">
+              <span className="site-sync-pending">{t('site.offline.pending')}</span>
+              <span className="site-sync-done"><Icon path={icons.check} className="size-3.5" />{t('site.offline.done')}</span>
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
   )
 }
 
@@ -161,31 +183,19 @@ export function LandingPage() {
 
       <section className="site-section !pt-0">
         <div className="site-wrap site-duo">
-          <PhotoCard photo={nutritionPhoto} title={t('site.nutrition.title')} text={t('site.nutrition.text')}
-            points={[t('site.nutrition.p1'), t('site.nutrition.p2'), t('site.nutrition.p3')]} />
-          <PhotoCard photo={progressPhoto} title={t('site.progress.title')} text={t('site.progress.text')}
-            points={[t('site.progress.p1'), t('site.progress.p2'), t('site.progress.p3')]} />
+          <PhotoCard photo={nutritionPhoto} title={t('site.nutrition.title')} text={t('site.nutrition.text')} card={<MacroCard />} />
+          <PhotoCard photo={progressPhoto} title={t('site.progress.title')} text={t('site.progress.text')} card={<WeightCard />} />
         </div>
       </section>
 
-      <section className="site-band site-band--into-coach">
-        <img className="site-band-photo" src={todayPhoto} alt="" loading="lazy" decoding="async" />
+      <section className="site-section !pt-0">
         <div className="site-wrap site-offline">
           <div>
-            <h2 className="site-display">{t('site.offline.title')}</h2>
-            <p className="mt-5 max-w-xl text-lg text-white/75">{t('site.offline.text')}</p>
+            <span className="site-offline-icon" aria-hidden><Icon path={icons.offline} className="size-7" /></span>
+            <h2 className="site-h2 mt-6">{t('site.offline.title')}</h2>
+            <p className="site-lead">{t('site.offline.text')}</p>
           </div>
-          <div className="site-sync" aria-hidden>
-            <span className="site-chip site-chip--static">
-              <span className="site-chip-icon site-chip-icon--muted"><Icon path={icons.offline} className="size-4" /></span>
-              <span className="text-[13px] font-semibold">{t('site.offline.queued')}</span>
-            </span>
-            <span className="site-sync-line" />
-            <span className="site-chip site-chip--static">
-              <span className="site-chip-icon"><Icon path={icons.check} className="size-4" /></span>
-              <span className="text-[13px] font-semibold">{t('site.offline.sent')}</span>
-            </span>
-          </div>
+          <SyncDemo />
         </div>
       </section>
 
@@ -211,21 +221,6 @@ export function LandingPage() {
             <div className="mt-10"><DownloadPanel /></div>
           </div>
           <div className="site-download-aside"><QrCard /></div>
-        </div>
-      </section>
-
-      <section id="pitanja" className="site-section site-section--tint site-anchor">
-        <div className="site-wrap site-faq-grid">
-          <h2 className="site-h2">{t('site.faq.title')}</h2>
-          <div className="site-faq-list">
-            {/* The Google Play question only makes sense once the APK is offered here. */}
-            {[1, 2, 3, 4, ...(ANDROID_APK_URL ? [5] : []), 6].map((n) => (
-              <details key={n} className="site-faq">
-                <summary>{t(`site.faq.q${n}`)}</summary>
-                <p>{t(`site.faq.a${n}`)}</p>
-              </details>
-            ))}
-          </div>
         </div>
       </section>
 

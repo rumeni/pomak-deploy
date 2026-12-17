@@ -3236,6 +3236,7 @@ export const sr = {
     },
     meta: {
       home: 'Pomak: trening, ishrana i napredak na jednom mestu',
+      faq: 'Pomak: česta pitanja',
       coaches: 'Pomak za trenere: klijenti, planovi i termini',
       download: 'Preuzmi Pomak za Android, iPhone i računar',
     },
@@ -3275,29 +3276,23 @@ export const sr = {
     training: {
       title: 'Trening bez papira',
       text: 'Vežbu biraš preko mape mišića ili je odmah pronađeš pretragom. Pomak pamti prošli put, predlaže težinu i meri odmor između serija.',
-      p1: '237 vežbi sa uputstvom i ilustracijom',
-      p2: 'Sačuvani treninzi, programi po nedeljama i superserije',
-      p3: 'Lični rekordi i istorija svakog treninga',
     },
     nutrition: {
       title: 'Ishrana bez računanja napamet',
       text: 'Obrok upisuješ za par sekundi: pretragom, iz sačuvanih obroka ili slikanjem deklaracije. Kalorije i makronutrijenti se računaju sami.',
-      p1: 'Dnevni cilj kalorija i makronutrijenata',
-      p2: 'Sačuvani obroci, recepti i lista za kupovinu',
-      p3: 'Jučerašnji dan kopiraš jednim dodirom',
     },
     progress: {
       title: 'Napredak koji vidiš',
       text: 'Težina, obimi i fotografije na istom mestu, uz nedeljni cilj treninga i niz uspešnih nedelja koji te drži u ritmu.',
-      p1: 'Merenja tela i grafikoni kroz vreme',
-      p2: 'Nedeljni cilj i niz uspešnih nedelja',
-      p3: 'Ciljevi sa rokom i nedeljni osvrt',
     },
     offline: {
       title: 'Radi i kad nema signala',
+      noSignal: 'Bez signala',
+      online: 'Veza je tu',
+      pending: 'Čeka',
+      done: 'Poslato',
+      setOf: 'Serija {{n}}',
       text: 'Podrum teretane bez interneta nije problem. Sve što upišeš čuva se na telefonu i šalje se samo kad se veza vrati.',
-      queued: '3 serije čekaju vezu',
-      sent: 'Poslato čim se veza vratila',
     },
     coach: {
       title: 'Trener, kad ti zatreba',
@@ -3334,6 +3329,8 @@ export const sr = {
     },
     faq: {
       title: 'Česta pitanja',
+      lead: 'Kratko o tome kako Pomak radi, ko vidi tvoje podatke i kako ga instaliraš.',
+      more: 'Napravi nalog i probaj',
       q1: 'Da li mi treba trener?',
       a1: 'Ne. Treninge, ishranu i napredak vodiš sam, a trenera dodaješ samo ako to poželiš.',
       q2: 'Radi li bez interneta?',

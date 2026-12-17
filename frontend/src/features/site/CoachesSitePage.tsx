@@ -25,14 +25,14 @@ export function CoachesSitePage() {
       <PhotoHero photo={coachPhoto}>
         <div className="site-wrap site-hero-grid">
           <div className="site-hero-copy">
-            <h1 className="site-display">{t('site.coaches.title')}</h1>
-            <p className="site-hero-lead">{t('site.coaches.lead')}</p>
-            <div className="mt-9 flex flex-wrap gap-3">
+            <h1 className="site-display site-intro-line">{t('site.coaches.title')}</h1>
+            <p className="site-hero-lead site-intro-fade" style={{ animationDelay: '250ms' }}>{t('site.coaches.lead')}</p>
+            <div className="mt-9 flex flex-wrap gap-3 site-intro-fade" style={{ animationDelay: '380ms' }}>
               <Link to="/registracija?nalog=trener" className="site-btn site-btn--action site-btn--lg">{t('site.coaches.cta')}</Link>
               <Link to="/prijava" className="site-btn site-btn--glass site-btn--lg">{t('site.nav.login')}</Link>
             </div>
           </div>
-          <div className="site-hero-art"><Phone className="site-showcase-phone"><CoachScreen /></Phone></div>
+          <div className="site-hero-art site-intro-phone"><Phone className="site-showcase-phone"><CoachScreen /></Phone></div>
         </div>
       </PhotoHero>
 

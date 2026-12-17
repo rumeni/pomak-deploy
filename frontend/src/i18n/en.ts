@@ -3137,6 +3137,7 @@ export const en = {
     },
     meta: {
       home: 'Pomak: training, nutrition and progress in one place',
+      faq: 'Pomak: questions',
       coaches: 'Pomak for coaches: clients, plans and bookings',
       download: 'Get Pomak for Android, iPhone and desktop',
     },
@@ -3176,29 +3177,23 @@ export const en = {
     training: {
       title: 'Training without paper',
       text: 'Pick an exercise on the muscle map or find it at once by name. Pomak remembers last time, suggests the weight and times your rest between sets.',
-      p1: '237 exercises with instructions and an illustration',
-      p2: 'Saved workouts, week-by-week programs and supersets',
-      p3: 'Personal records and the history of every workout',
     },
     nutrition: {
       title: 'Nutrition without mental math',
       text: 'Log a meal in seconds: by search, from saved meals or by photographing the label. Calories and macros add up on their own.',
-      p1: 'A daily calorie and macro goal',
-      p2: 'Saved meals, recipes and a shopping list',
-      p3: 'Copy yesterday with one tap',
     },
     progress: {
       title: 'Progress you can see',
       text: 'Weight, measurements and photos in one place, with a weekly training goal and a streak of good weeks that keeps you going.',
-      p1: 'Body measurements and charts over time',
-      p2: 'A weekly goal and a streak of good weeks',
-      p3: 'Goals with a deadline and a weekly review',
     },
     offline: {
       title: 'Works without a signal',
+      noSignal: 'No signal',
+      online: 'Back online',
+      pending: 'Waiting',
+      done: 'Sent',
+      setOf: 'Set {{n}}',
       text: 'A basement gym with no internet is not a problem. Everything you log is kept on the phone and sent once the connection is back.',
-      queued: '3 sets waiting for a connection',
-      sent: 'Sent as soon as you were back online',
     },
     coach: {
       title: 'A coach, when you want one',
@@ -3235,6 +3230,8 @@ export const en = {
     },
     faq: {
       title: 'Questions',
+      lead: 'A short guide to how Pomak works, who sees your data and how to install it.',
+      more: 'Create an account and try it',
       q1: 'Do I need a coach?',
       a1: 'No. You run your training, nutrition and progress yourself, and add a coach only if you want one.',
       q2: 'Does it work offline?',
