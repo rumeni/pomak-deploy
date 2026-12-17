@@ -3,6 +3,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('./api', () => ({ errorMessage: (e: Error) => `fail: ${e.message}` }))
 vi.mock('../i18n', () => ({ default: { t: (key: string) => `t(${key})` } }))
+const login = vi.hoisted(() => ({ id: 'login-a' as string | null }))
+vi.mock('./tokens', () => ({
+  tokens: {
+    session: () => ({ id: login.id }),
+    isCurrent: (session: { id: string | null }) => !!session.id && session.id === login.id,
+  },
+}))
 
 const { clearToasts, getToasts, notify } = await import('./toast')
 const { createQueryClient } = await import('./queryClient')
@@ -13,7 +20,7 @@ const run = (meta: Record<string, unknown> | undefined, fn: () => Promise<unknow
   return client.getMutationCache().build(client, { mutationFn: fn, meta }).execute(undefined).catch(() => {})
 }
 
-afterEach(() => clearToasts())
+afterEach(() => { clearToasts(); login.id = 'login-a'; vi.useRealTimers() })
 
 describe('app-wide messages', () => {
   it('shows the same message once and keeps only the latest three', () => {
@@ -48,5 +55,26 @@ describe('app-wide messages', () => {
     inline.getBoundingClientRect = () => ({ top: -400, bottom: -370, height: 30 }) as DOMRect
     expect(shownInView('fail: bad')).toBe(false) // scrolled away: the toast is shown
     inline.remove()
+  })
+
+  it('a late success from a login that has since ended says nothing', async () => {
+    let finish: ((value: number) => void) | null = null
+    const client = createQueryClient()
+    const pending = client.getMutationCache().build(client, {
+      mutationFn: () => new Promise<number>((resolve) => { finish = resolve }), meta: { success: 'toast.goalCreated' },
+    }).execute(undefined)
+    await vi.waitFor(() => expect(finish).not.toBeNull()) // the request is on its way
+    login.id = 'login-b' // logged out and in as someone else meanwhile
+    finish!(1)
+    await pending
+    expect(shown()).toEqual([])
+  })
+
+  it('a failure reported after the login changed, while its message waits, says nothing', async () => {
+    vi.useFakeTimers()
+    await run(undefined, async () => { throw new Error('server says no') })
+    login.id = null // logged out before the message appeared
+    vi.advanceTimersByTime(100)
+    expect(shown()).toEqual([])
   })
 })

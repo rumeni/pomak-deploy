@@ -6,6 +6,7 @@ import i18n, { changeLanguage, fromServerLanguage, toServerLanguage } from '../i
 import { pushSignOut } from './push'
 import { api, revokePendingWebLogout, webHeaders, withAuthLock, type AuthScope, type ScopedRequestConfig } from './api'
 import { performLogin } from './login'
+import { clearToasts } from './toast'
 import { performRegistration } from './registration'
 import { AuthContext, type RegisterData } from './authContext'
 import { getCurrentUserId, setCurrentUserId } from './currentUser'
@@ -96,6 +97,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Token rotation is not a login/logout: do not discard the query cache.
       if (event.key !== 'pomak.session-id') return
       queryClient.clear()
+      clearToasts() // another tab logged in or out: no message from the old login stays
       setHasToken(tokens.hasSession())
     }
     window.addEventListener('storage', onStorage)
@@ -142,6 +144,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void tokens.clear() // Offline local logout never awaits the network.
     setHasToken(false)
     queryClient.clear()
+    clearToasts()
     void revoke.catch(() => undefined)
   }, [queryClient])
 
@@ -154,6 +157,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (email: string, password: string, turnstileToken?: string) => {
       await withAuthLock(async () => {
         await performLogin(email, password, turnstileToken)
+        clearToasts()
         setHasToken(true)
       })
     },
@@ -164,6 +168,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (data: RegisterData) => {
       await withAuthLock(async () => {
         await performRegistration(data)
+        clearToasts()
         setHasToken(true)
       })
     },
