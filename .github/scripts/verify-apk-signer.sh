@@ -16,9 +16,11 @@ fi
 
 apksigner=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner
 certs=$("$apksigner" verify --print-certs "$apk")
-# "Signer #1 certificate ..." or, for signature schemes scoped to SDK ranges,
-# "Signer (minSdkVersion=24, maxSdkVersion=...) certificate ..."; one key may be listed per range.
-digests=$(printf '%s\n' "$certs" | sed -nE 's/^Signer .*certificate SHA-256 digest: ([0-9a-fA-F]+)$/\1/p' | tr 'a-f' 'A-F' | sort -u)
+# apksigner names the signer as "Signer #1", "V2 Signer" or "Signer (minSdkVersion=..)" depending
+# on the version and the signature schemes, and may list one key per scheme or SDK range. The
+# optional source stamp is not an app signer.
+digests=$(printf '%s\n' "$certs" | grep -v '^Source Stamp' \
+  | sed -nE 's/^.*Signer.*certificate SHA-256 digest: ([0-9a-fA-F]{64})$/\1/p' | tr 'a-f' 'A-F' | sort -u)
 count=$(printf '%s\n' "$digests" | grep -c . || true)
 if [ "$count" -ne 1 ]; then
   printf '%s\n' "$certs"
