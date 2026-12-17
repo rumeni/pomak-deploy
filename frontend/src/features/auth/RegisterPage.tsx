@@ -10,6 +10,7 @@ import { errorMessage } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import { PendingInviteBanner } from '../coach/PendingInviteBanner'
 import { AuthLayout } from './AuthLayout'
+import { LegalLinks } from '../site/LegalPage'
 import { PasswordField } from './PasswordField'
 import { GoogleSection } from './GoogleButton'
 import type { GoogleProof } from './googleClient'
@@ -91,6 +92,7 @@ export function RegisterPage() {
           {t('auth.login')}
         </Link>
       </p>
+      <LegalLinks className="mt-4 justify-center text-xs text-muted" />
     </AuthLayout>
   )
 }

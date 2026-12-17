@@ -86,6 +86,7 @@ import { isInstalledApp } from '../features/site/siteConfig'
 import { AppLayout } from './AppLayout'
 import { canAccessAccountDeletion } from './verificationGate'
 import { ShareResultPage } from '../features/coach/CoachResults'
+import { LegalPage, legalDocument } from '../features/site/LegalPage'
 
 // The public site loads on demand, so signed-in users and the installed app do not download it
 // at start. Its chunks are still precached by the service worker, so it opens offline too.
@@ -105,12 +106,15 @@ export function App() {
   const location = useLocation()
   const { t } = useTranslation()
   useOutboxSync(me?.id)
+  const legal = legalDocument(location.pathname)
   // Choose exactly one post-login destination, prioritizing a client's private invitation.
   const readyForRedirect = !!me && !loading && !unreachable && (!!me.profile.onboarding_completed_at || me.profile.is_coach)
     && (!me.email_verification_required || !!me.email_verified)
     && !['/lozinka/reset', '/potvrda-emaila'].includes(location.pathname)
-    && !canAccessAccountDeletion(location.pathname, !!me)
+    && !canAccessAccountDeletion(location.pathname, !!me) && !legal
   usePendingCoachRedirect(readyForRedirect, !!me && !me.profile.is_coach)
+
+  if (legal) return <LegalPage document={legal} />
 
   if (loading) {
     return <div className="flex h-full items-center justify-center text-muted">{t('common.loading')}</div>

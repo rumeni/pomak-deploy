@@ -11,6 +11,7 @@ import { errorMessage } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import { PendingInviteBanner } from '../coach/PendingInviteBanner'
 import { AuthLayout } from './AuthLayout'
+import { LegalLinks } from '../site/LegalPage'
 import { PasswordField } from './PasswordField'
 import { LoginChallenge } from './LoginChallenge'
 import { GoogleSection } from './GoogleButton'
@@ -102,6 +103,7 @@ export function LoginPage() {
           {t('auth.register')}
         </Link>
       </p>
+      <LegalLinks className="mt-4 justify-center text-xs text-muted" />
     </AuthLayout>
   )
 }

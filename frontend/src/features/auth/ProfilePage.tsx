@@ -15,6 +15,7 @@ import { clearLocalData, unsentSummary } from '../workout/localData'
 import { TrackingSetting } from './TrackingSetting'
 import { googleEnabled } from './googleClient'
 import { ThemeSetting } from './ThemeSetting'
+import { LEGAL_PATHS } from '../site/LegalPage'
 
 /** Profil i podešavanja: jezik, obroci, cilj, izvoz podataka, brisanje naloga, odjava. */
 export function ProfilePage() {
@@ -98,6 +99,9 @@ export function ProfilePage() {
           </p>
           <p className="text-muted">{t('profile.sourcePhotos')}</p>
         </Card>
+
+        <NavRow to={LEGAL_PATHS.privacy}>{t('legal.privacy')}</NavRow>
+        <NavRow to={LEGAL_PATHS.terms}>{t('legal.terms')}</NavRow>
 
         <Button variant="secondary" className="mt-2" onClick={() => void onLogout()}>
           {t('profile.logout')}
