@@ -23,15 +23,32 @@ export function WeekFlow() {
   const [active, setActive] = useState(0)
   const steps = useRef<(HTMLLIElement | null)[]>([])
 
+  // The active step is the one whose middle is closest to the middle of the window, measured
+  // on scroll and resize, so it does not depend on observer margins or the window's shape.
   useEffect(() => {
-    if (typeof IntersectionObserver === 'undefined') return
-    const observer = new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) setActive(Number((entry.target as HTMLElement).dataset.step))
-      }
-    }, { rootMargin: '-45% 0px -45% 0px' })
-    for (const step of steps.current) if (step) observer.observe(step)
-    return () => observer.disconnect()
+    let frame = 0
+    const pick = () => {
+      frame = 0
+      const middle = window.innerHeight / 2
+      let best = 0
+      let bestDistance = Infinity
+      steps.current.forEach((step, i) => {
+        if (!step) return
+        const box = step.getBoundingClientRect()
+        const distance = Math.abs(box.top + box.height / 2 - middle)
+        if (distance < bestDistance) { bestDistance = distance; best = i }
+      })
+      setActive(best)
+    }
+    const schedule = () => { if (!frame) frame = requestAnimationFrame(pick) }
+    pick()
+    window.addEventListener('scroll', schedule, { passive: true })
+    window.addEventListener('resize', schedule)
+    return () => {
+      window.removeEventListener('scroll', schedule)
+      window.removeEventListener('resize', schedule)
+      if (frame) cancelAnimationFrame(frame)
+    }
   }, [])
 
   return (
@@ -222,7 +239,8 @@ export function Benefits() {
             className="site-tile--wide"
             title={t('site.benefits.share')} text={t('site.benefits.shareText')}
             art={<div className="app-card grid gap-2 !p-3 text-[12px]">
-              <span className="flex items-center justify-between font-semibold">{t('site.benefits.shareTraining')}<Toggle on /></span>
+              <span className="flex items-center justify-between font-semibold">{t('site.benefits.shareTraining')}<span className="text-[11px] font-medium text-muted">{t('site.benefits.shareAlways')}</span></span>
+              <span className="flex items-center justify-between border-t border-line pt-2 font-semibold">{t('site.benefits.shareNutrition')}<Toggle on /></span>
               <span className="flex items-center justify-between border-t border-line pt-2 font-semibold">{t('site.benefits.shareReadiness')}<Toggle on={false} /></span>
             </div>}
           />

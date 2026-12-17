@@ -971,7 +971,7 @@ a, button { -webkit-tap-highlight-color: transparent; }
   .site-exercise-alt, .site-exercise:hover .site-exercise-alt { animation: none; }
   .site-exercise:hover .site-exercise-alt { opacity: 1; }
   .site-exercise:hover .site-exercise-art { transform: none; }
-  .site-flow-step, .site-flow-steps::after { transition: none; }
+  .site-flow-num, .site-flow-steps::after { transition: none; }
   .site-sync-off, .site-sync-pending { animation: none; opacity: 0; }
   .site-sync-on, .site-sync-done { animation: none; opacity: 1; }
 }
@@ -991,18 +991,19 @@ a, button { -webkit-tap-highlight-color: transparent; }
 .site-flow-peek { margin-left: -62px; }
 .site-flow-peek .site-phone { margin-inline: auto; }
 .site-flow-sticky { display: none; }
-@media (min-width: 900px) {
+/* The sticky phone needs room for itself below the header; shorter windows keep the inline layout. */
+@media (min-width: 900px) and (min-height: 720px) {
   .site-flow-grid { grid-template-columns: 1fr 340px; gap: 64px; margin-top: 24px; }
-  .site-flow-steps { gap: 0; }
-  .site-flow-steps::before, .site-flow-steps::after { content: ''; position: absolute; left: 21px; top: 22vh; bottom: 22vh; width: 2px; border-radius: 2px; background: var(--color-line); }
+  /* Room under the last step so the sticky phone is still whole while that step sits mid-window. */
+  .site-flow-steps { gap: 0; padding-bottom: max(0px, calc(max(88px, 50vh - 300px) + 600px - 76vh)); }
+  .site-flow-steps::before, .site-flow-steps::after { content: ''; position: absolute; left: 21px; top: 26vh; bottom: calc(26vh + max(0px, calc(max(88px, 50vh - 300px) + 600px - 76vh))); width: 2px; border-radius: 2px; background: var(--color-line); }
   .site-flow-steps::after { background: #0f7a4e; transform-origin: top; transform: scaleY(var(--flow-progress, .25)); transition: transform .6s var(--site-ease, ease); }
-  .site-flow-step { position: relative; z-index: 1; min-height: 52vh; align-content: center; opacity: .32; transition: opacity .5s ease; }
-  .site-flow-step.is-active { opacity: 1; }
+  .site-flow-step { position: relative; z-index: 1; min-height: 52vh; align-content: center; }
   .site-flow-step .site-h3 { font-size: clamp(32px, 3.6vw, 48px); }
   .site-flow-num { transition: background .4s ease, color .4s ease; }
   .site-flow-step.is-active .site-flow-num { background: #5fe3a8; color: #03170d; }
   .site-flow-peek { display: none; }
-  .site-flow-sticky { display: flex; position: sticky; top: calc(50dvh - 300px); height: 600px; align-self: start; justify-content: center; }
+  .site-flow-sticky { display: flex; position: sticky; top: max(88px, calc(50vh - 300px)); height: 600px; align-self: start; justify-content: center; }
   .site-flow-phone { width: 290px; }
   .site-flow-phone .site-phone-screen { height: 580px; }
 }
