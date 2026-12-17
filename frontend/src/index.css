@@ -766,8 +766,8 @@ a, button { -webkit-tap-highlight-color: transparent; }
   background: var(--color-card); color: var(--color-ink); box-shadow: 0 18px 40px -16px rgba(0, 0, 0, .55); z-index: 4;
   animation: site-chip-in .5s cubic-bezier(.2, .8, .2, 1) both;
 }
-.site-chip--0 { top: 120px; left: max(0px, calc(50% - 250px)); }
-.site-chip--1 { top: 300px; right: max(0px, calc(50% - 250px)); animation-delay: .12s; }
+.site-chip--0 { top: 120px; left: max(0px, calc(50% - 290px)); rotate: -4deg; }
+.site-chip--1 { top: 300px; right: max(0px, calc(50% - 290px)); rotate: 3deg; animation-delay: .12s; }
 @media (min-width: 1000px) { .site-chip--0 { top: 190px; left: -40px; } .site-chip--1 { top: 430px; right: -40px; } }
 @media (max-width: 420px) { .site-chip--0 { top: 96px; left: 0; } .site-chip--1 { top: 330px; right: 0; } }
 .site-chip-icon { display: grid; place-items: center; width: 32px; height: 32px; flex-shrink: 0; border-radius: 11px; background: var(--color-dark-panel); color: #5fe3a8; }
