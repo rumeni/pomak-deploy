@@ -6,6 +6,7 @@ import { errorMessage } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import { AuthLayout } from './AuthLayout'
 import { takeWebReturn } from './googleClient'
+import { googleExistingAccount } from './googleExistingAccount'
 
 /** Where Google's account chooser comes back to on the web: finishes the sign-in or returns the confirmation. */
 export function GoogleReturnPage() {
@@ -35,7 +36,14 @@ export function GoogleReturnPage() {
     // (a coach's space for a coach), not the public site that `/` shows in a browser.
     loginWithGoogle(credential, purpose.accountType, nonce)
       .then(() => navigate('/prijava', { replace: true }))
-      .catch((cause: unknown) => setFailure(errorMessage(cause)))
+      .catch((cause: unknown) => {
+        const existing = googleExistingAccount(cause)
+        if (existing) {
+          navigate('/prijava', { replace: true, state: { googleExistingAccount: existing } })
+          return
+        }
+        setFailure(errorMessage(cause))
+      })
   }, [answer, loginWithGoogle, navigate])
 
   return (

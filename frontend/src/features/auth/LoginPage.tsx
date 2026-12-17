@@ -3,7 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { z } from 'zod'
 
 import { Button, Field, FormError } from '../../components/ui'
@@ -15,10 +15,13 @@ import { PasswordField } from './PasswordField'
 import { LoginChallenge } from './LoginChallenge'
 import { GoogleSection } from './GoogleButton'
 import type { GoogleProof } from './googleClient'
+import { googleExistingAccount, googleExistingAccountState } from './googleExistingAccount'
 
 export function LoginPage() {
   const { t } = useTranslation()
   const { login, loginWithGoogle } = useAuth()
+  const { state } = useLocation()
+  const [existing, setExisting] = useState(() => googleExistingAccountState(state))
   const [withGoogle, setWithGoogle] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [verificationRequired, setVerificationRequired] = useState(false)
@@ -34,7 +37,9 @@ export function LoginPage() {
       }),
     [t],
   )
-  const { register, handleSubmit, formState } = useForm<z.infer<typeof schema>>({ resolver: zodResolver(schema) })
+  const { register, handleSubmit, formState, setValue } = useForm<z.infer<typeof schema>>({
+    resolver: zodResolver(schema), defaultValues: { email: existing?.email ?? '', password: '' },
+  })
 
   const onSubmit = handleSubmit(async ({ email, password }) => {
     setError(null)
@@ -56,11 +61,16 @@ export function LoginPage() {
 
   const google = async ({ credential }: GoogleProof) => {
     setError(null)
+    setExisting(null)
     setWithGoogle(true)
     try {
       await loginWithGoogle(credential)
     } catch (e) {
-      setError(errorMessage(e))
+      const conflict = googleExistingAccount(e)
+      if (conflict) {
+        setExisting(conflict)
+        if (conflict.email) setValue('email', conflict.email, { shouldValidate: false })
+      } else setError(errorMessage(e))
     } finally {
       setWithGoogle(false)
     }
@@ -69,6 +79,12 @@ export function LoginPage() {
   return (
     <AuthLayout title={t('auth.loginTitle')} fit>
       <PendingInviteBanner />
+      {existing && (
+        <div role="status" className="mb-4 rounded-xl bg-brand-soft p-4 text-sm text-ink">
+          <p className="font-semibold">{t('auth.googleExistingTitle')}</p>
+          <p className="mt-1">{t('auth.googleExistingText')}</p>
+        </div>
+      )}
       <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
         <Field label={t('auth.email')} type="email" autoComplete="email" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" {...register('email')} error={formState.errors.email?.message} />
         <PasswordField label={t('auth.password')} autoComplete="current-password" enterKeyHint="go" {...register('password')} error={formState.errors.password?.message} />

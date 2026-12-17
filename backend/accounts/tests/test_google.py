@@ -71,6 +71,7 @@ class GoogleSignInTests(APITestCase):
         res = self.sign_in(token(email='ana@gmail.com'))
         self.assertEqual(res.status_code, 409, res.data)
         self.assertEqual(res.data['code'], 'google_not_linked')
+        self.assertEqual(res.data['email'], 'ana@gmail.com')
         self.assertNotIn('access', res.data)
         self.assertNotIn('refresh', res.data)
         self.assertNotIn('pomak.refresh', res.cookies)
@@ -78,6 +79,14 @@ class GoogleSignInTests(APITestCase):
         self.assertIsNone(user.email_verified_at)
         self.assertFalse(GoogleIdentity.objects.exists())
         self.assertEqual(User.objects.count(), 1)
+
+    def test_unverified_email_cannot_trigger_existing_account_hint(self):
+        User.objects.create_user('ana@gmail.com', 'jaka-lozinka-123')
+        res = self.sign_in(token(email_verified=False))
+        self.assertEqual(res.status_code, 400, res.data)
+        self.assertNotEqual(res.data.get('code'), 'google_not_linked')
+        self.assertNotIn('email', res.data)
+        self.assertFalse(GoogleIdentity.objects.exists())
 
     def test_malformed_choices_are_refused_not_a_server_error(self):
         for extra in ({'language': []}, {'language': {}}, {'language': 'xx'}, {'account_type': []}, {'account_type': {}}, {'account_type': 'admin'}):

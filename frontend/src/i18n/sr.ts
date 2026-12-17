@@ -51,6 +51,8 @@ export const sr = {
     googleFailed: 'Prijava preko Google-a nije uspela. Pokušaj ponovo.',
     googleSigningIn: 'Prijavljujem te preko Google-a…',
     googleBack: 'Nazad na prijavu',
+    googleExistingTitle: 'Već imaš POMAK nalog',
+    googleExistingText: 'Prijavi se postojećim mejlom i lozinkom. Zatim u Profilu izaberi Poveži Google nalog da ubuduće možeš da se prijavljuješ preko Google-a.',
     registerTitle: 'Napravi nalog',
     email: 'Email',
     password: 'Lozinka',
