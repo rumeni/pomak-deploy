@@ -1,9 +1,16 @@
 """Sign in with Google: checks the ID token Google gave the app (web or Android)."""
 
+import hashlib
+import secrets
+from datetime import timedelta
+
 import jwt
 from django.conf import settings
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import ValidationError
+
+from .models import GoogleChallenge, GoogleIdentity
 
 CERTS_URL = 'https://www.googleapis.com/oauth2/v3/certs'
 ISSUERS = ('accounts.google.com', 'https://accounts.google.com')
@@ -44,14 +51,44 @@ def verify(credential, nonce=None) -> dict:
     return claims
 
 
-def confirms(user, credential, nonce=None) -> bool:
-    """A fresh Google sign-in of this same account: stands in for the password an account made
-    with Google does not have (deleting it, setting a first password)."""
-    if not enabled() or not credential:
-        return False
-    try:
-        claims = verify(credential, nonce)
-    except ValidationError:
-        return False
-    return claims['email'].lower() == user.email.lower()
+CHALLENGE_LIFETIME = timedelta(minutes=10)
 
+
+def _hash(nonce: str) -> str:
+    return hashlib.sha256(nonce.encode()).hexdigest()
+
+
+def issue_challenge(user, purpose: str) -> str:
+    """A fresh nonce for one Google confirmation of `purpose` by `user`; replaces an older one."""
+    nonce = secrets.token_urlsafe(32)
+    GoogleChallenge.objects.update_or_create(
+        user=user, purpose=purpose,
+        defaults={'nonce_hash': _hash(nonce), 'expires_at': timezone.now() + CHALLENGE_LIFETIME},
+    )
+    return nonce
+
+
+def answers_challenge(user, purpose: str, credential, subject: str | None = None) -> dict | None:
+    """The claims of a Google token minted for this user's pending `purpose` challenge (and, when
+    given, by the Google account `subject`), which is used up by it. None when there is no such
+    fresh answer; a token of another Google account leaves the challenge for the right one."""
+    if not enabled() or not credential:
+        return None
+    try:
+        claims = verify(credential)
+    except ValidationError:
+        return None
+    nonce = claims.get('nonce')
+    if not isinstance(nonce, str) or not nonce or (subject is not None and claims['sub'] != subject):
+        return None
+    used, _rows = GoogleChallenge.objects.filter(
+        user=user, purpose=purpose, nonce_hash=_hash(nonce), expires_at__gt=timezone.now(),
+    ).delete()
+    return claims if used else None
+
+
+def confirms(user, purpose: str, credential) -> bool:
+    """A Google sign-in of the account linked to `user`, made just now for this action: stands
+    in for the password an account made with Google does not have."""
+    identity = GoogleIdentity.objects.filter(user=user).first()
+    return identity is not None and answers_challenge(user, purpose, credential, identity.subject) is not None

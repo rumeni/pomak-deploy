@@ -11,8 +11,9 @@ import { formatDecimal, formatLongDate, formatShortDate, toISODate } from '../..
 import { totals } from '../diary/model'
 import { CoachPlanNotice } from '../diary/CoachPlanNotice'
 import { useDiaryDay } from '../diary/store'
-import { mealForTime, mealLabel, mealSettings, selectableMeals } from '../diary/meals'
-import type { MealKey } from '../diary/types'
+import { mealForTime, mealLabel, mealSettings, visibleMeals } from '../diary/meals'
+import { usePlannedMeals } from '../diary/plannedMeals'
+import type { DiaryEntry, MealKey } from '../diary/types'
 import { useMeasurements } from '../progress/api'
 import { athleteToday, workoutDay } from '../progress/streakModel'
 import { WeekTile } from '../progress/WeeklyGoal'
@@ -209,7 +210,7 @@ function DayBoard({ ownerId, training, tracksNutrition, hero }: { ownerId: strin
         </div>
       </div>
       {weighing && <WeightSheet onClose={() => setWeighing(false)} />}
-      {choosingMeal && <MealChooser date={today} onClose={() => setChoosingMeal(false)} />}
+      {choosingMeal && <MealChooser date={today} entries={day?.entries ?? []} onClose={() => setChoosingMeal(false)} />}
     </div>
   )
 }
@@ -399,13 +400,18 @@ function TrainingCard({ training }: { training: TodayTraining }) {
   )
 }
 
-/** "+ Meal" asks which meal first, so the food search opens for that meal (the one for this time of day leads). */
-function MealChooser({ date, onClose }: { date: string; onClose: () => void }) {
+/**
+ * "+ Meal" asks which meal first, so the food search opens for that meal (the one for this time of
+ * day leads). The same meals as the day's diary: a switched-off meal still shows when the day's
+ * plan has it or it already has food.
+ */
+function MealChooser({ date, entries, onClose }: { date: string; entries: Pick<DiaryEntry, 'meal'>[]; onClose: () => void }) {
   const { t } = useTranslation()
   const { me } = useAuth()
   const navigate = useNavigate()
   const settings = mealSettings(me?.profile.meals)
   const now = mealForTime(settings, new Date())
+  const meals = visibleMeals(settings, entries, usePlannedMeals(date))
   const choose = (meal: MealKey) => {
     onClose()
     navigate(`/ishrana/dodaj?datum=${date}&obrok=${meal}`)
@@ -414,7 +420,7 @@ function MealChooser({ date, onClose }: { date: string; onClose: () => void }) {
     <BottomSheet label={t('today.chooseMeal')} title={t('today.chooseMeal')} onClose={onClose}
       initialFocus={(root) => root.querySelector<HTMLElement>('[data-now]')}>
       <ul className="flex flex-col gap-2">
-        {selectableMeals(settings).map((meal) => (
+        {meals.map((meal) => (
           <li key={meal.key}>
             <button type="button" data-now={meal.key === now ? '' : undefined} onClick={() => choose(meal.key)}
               className={`flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl px-4 text-left font-semibold active:scale-[.98] ${meal.key === now ? 'bg-brand-soft text-brand-dark' : 'bg-line/50'}`}>

@@ -75,6 +75,14 @@ export const sr = {
     accountCoach: 'Trener sam',
     accountCoachText: 'Vodiš klijente, a i dalje pratiš svoj trening i ishranu.',
   },
+  googleLink: {
+    title: 'Google nalog',
+    intro: 'Poveži Google nalog za prijavu preko Google-a. Prvo izaberi Google nalog, pa potvrdi lozinkom ovog naloga.',
+    password: 'Još lozinka ovog naloga, da potvrdiš da je tvoj.',
+    confirm: 'Poveži Google nalog',
+    linked: 'Google nalog je povezan',
+    linkedText: 'Možeš da se prijaviš i dugmetom „Nastavi sa Google-om“.',
+  },
   accountSecurity: {
     firstPassword: 'Nalog je napravljen preko Google-a i još nema lozinku. Prvo potvrdi Google nalogom, pa upiši novu lozinku.',
     forgotLink: 'Zaboravljena lozinka?',
@@ -660,6 +668,7 @@ export const sr = {
     kind_arm: 'Nadlaktica',
     kind_thigh: 'Butina',
     kind_neck: 'Vrat',
+    retiredKind: 'Obim vrata se više ne unosi. Ranija merenja ostaju ovde.',
     date: 'Datum',
     addMeasurement: 'Upiši merenje',
     invalidValue: 'Upiši ispravan broj (npr. 82,4).',
@@ -1632,6 +1641,7 @@ export const sr = {
       saveState: {
         auto: 'Izmene se čuvaju same',
         saving: 'Čuva se…',
+        typing: 'Čuva se kad završiš unos',
         saved: 'Sačuvano',
       },
       firstWorkout: {

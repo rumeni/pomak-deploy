@@ -119,12 +119,15 @@ export function removeItem<T extends Grouped>(items: T[], index: number): T[] {
 }
 
 /**
- * The round of a superset during a workout. A round is one set of every exercise in it, so the
- * exercise with the fewest done sets sets the pace; `current` past `total` means all rounds are done.
+ * The round of a superset during a workout. Round n is the n-th set of every exercise that has
+ * one (as the rest after a set counts it), so the current round is the first set number still
+ * open in any of them, whatever order the sets were ticked in. An exercise with fewer sets simply
+ * sits out the later rounds; `current` past `total` means all rounds are done.
  */
 export function supersetRound(items: { sets: { done: boolean }[] }[]): { current: number; total: number } {
-  if (items.length === 0) return { current: 1, total: 0 }
-  const total = Math.max(...items.map((item) => item.sets.length))
-  const done = Math.min(...items.map((item) => item.sets.filter((set) => set.done).length))
-  return { current: done + 1, total }
+  const total = items.length ? Math.max(...items.map((item) => item.sets.length)) : 0
+  for (let index = 0; index < total; index++) {
+    if (items.some((item) => item.sets[index] && !item.sets[index].done)) return { current: index + 1, total }
+  }
+  return { current: total + 1, total }
 }

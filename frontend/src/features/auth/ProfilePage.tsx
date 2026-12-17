@@ -13,6 +13,7 @@ import { saveFile } from '../../lib/saveFile'
 import { ExactAlarmSetting } from '../workout/ExactAlarmSetting'
 import { clearLocalData, unsentSummary } from '../workout/localData'
 import { TrackingSetting } from './TrackingSetting'
+import { googleEnabled } from './googleClient'
 import { ThemeSetting } from './ThemeSetting'
 
 /** Profil i podešavanja: jezik, obroci, cilj, izvoz podataka, brisanje naloga, odjava. */
@@ -65,6 +66,7 @@ export function ProfilePage() {
           <TrackingSetting />
         </Card>
         <NavRow to="/profil/lozinka">{t('accountSecurity.changeTitle')}</NavRow>
+        {googleEnabled && me?.has_password !== false && <NavRow to="/profil/google">{t('googleLink.title')}</NavRow>}
         <NavRow to="/profil/obroci">{t('profile.mealsLink')}</NavRow>
         <NavRow to="/ishrana/cilj">{t('profile.targetLink')}</NavRow>
         <ProgramsSetting />

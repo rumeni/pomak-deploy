@@ -32,7 +32,7 @@ export function ChangePasswordPage() {
     setError(null)
     try {
       await api.post('/auth/password/change/', first && proof
-        ? { google_credential: proof.credential, google_nonce: proof.nonce, new_password: newPassword }
+        ? { google_credential: proof.credential, new_password: newPassword }
         : { old_password: oldPassword, new_password: newPassword })
       // All old sessions are revoked, including this one. Clear local Keystore
       // state and redirect to login; never persist the password.
@@ -51,7 +51,7 @@ export function ChangePasswordPage() {
         <div className="mx-auto flex max-w-xl flex-col gap-4 p-4">
           <p className="text-sm">{t('accountSecurity.firstPassword')}</p>
           <FormError message={error} />
-          <GoogleButton purpose={{ kind: 'confirm', returnTo: pathname }} onError={setError} onCredential={setProof} />
+          <GoogleButton purpose={{ kind: 'confirm', action: 'set_password', returnTo: pathname }} onError={setError} onCredential={setProof} />
         </div>
       ) : (
       <form className="mx-auto flex max-w-xl flex-col gap-4 p-4" onSubmit={(event) => void submit(event)}>

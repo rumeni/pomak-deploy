@@ -30,6 +30,7 @@ import { appHome, isPersonalSpacePath } from '../features/coach/workspace'
 import { LoginPage } from '../features/auth/LoginPage'
 import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage, EmailVerificationPendingPage } from '../features/auth/AccountEmailPages'
 import { ChangePasswordPage } from '../features/auth/ChangePasswordPage'
+import { LinkGooglePage } from '../features/auth/LinkGooglePage'
 import { GoogleReturnPage } from '../features/auth/GoogleReturnPage'
 import { RETURN_PATH } from '../features/auth/googleClient'
 import { DeleteAccountPage } from '../features/auth/DeleteAccountPage'
@@ -207,6 +208,7 @@ export function App() {
         <Route path="/trening/istorija/:id/izmena" element={<SessionEditPage />} />
         <Route path="/profil" element={<ProfilePage />} />
         <Route path="/profil/lozinka" element={<ChangePasswordPage />} />
+        <Route path="/profil/google" element={<LinkGooglePage />} />
         <Route path="/profil/obroci" element={<MealSettingsPage />} />
         <Route path="/profil/obrisi-nalog" element={<DeleteAccountPage />} />
         <Route path="/ishrana/obrok" element={<MealPage />} />

@@ -10,6 +10,7 @@ from urllib.request import Request, urlopen
 import jwt
 
 from django.conf import settings
+from django.utils.translation import gettext_lazy as _
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
 from django.core import signing
@@ -32,7 +33,7 @@ from core.views import require_object_body
 
 from . import google
 from .email_security import VERIFICATION_SALT, send_reset_email, send_verification_email_safe
-from .models import User
+from .models import GoogleChallenge, User
 from .password_security import replace_password_and_revoke_sessions
 from .throttles import DatabaseAccountDeletionThrottle, DatabaseAuthThrottle, PasswordResetThrottle
 from .token_transport import clear_refresh_cookie, web_request
@@ -213,8 +214,8 @@ class PasswordChangeView(APIView):
             user = User.objects.select_for_update().get(pk=request.user.pk)
             if not user.has_usable_password():
                 # A first password for an account made with Google: confirmed by signing in with it again.
-                if not google.confirms(user, request.data.get('google_credential'), request.data.get('google_nonce')):
-                    raise ValidationError({'google_credential': 'Confirm with the Google account you sign in with.'})
+                if not google.confirms(user, GoogleChallenge.SET_PASSWORD, request.data.get('google_credential')):
+                    raise ValidationError({'google_credential': _('Confirm with the Google account you sign in with.')})
             elif not isinstance(old_password, str) or not user.check_password(old_password):
                 raise ValidationError({'old_password': 'Incorrect password.'})
             password_validated(user, new_password)

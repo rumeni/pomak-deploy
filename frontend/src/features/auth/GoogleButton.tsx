@@ -2,6 +2,7 @@ import { Capacitor } from '@capacitor/core'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { api } from '../../lib/api'
 import { googleEnabled, nativeCredential, startWebSignIn, type GoogleProof, type GooglePurpose } from './googleClient'
 
 /**
@@ -18,18 +19,21 @@ export function GoogleButton({ purpose, onCredential, onError, busy = false }: {
   const [opening, setOpening] = useState(false)
   if (!googleEnabled) return null
   const open = async () => {
-    if (!Capacitor.isNativePlatform()) {
-      setOpening(true)
-      startWebSignIn(purpose, i18n.language)
-      return
-    }
     setOpening(true)
     try {
-      const credential = await nativeCredential()
+      // A confirmation answers a one-time challenge the server issued for this account and action.
+      const nonce = purpose.kind === 'confirm'
+        ? (await api.post<{ nonce: string }>('/auth/google/challenge/', { purpose: purpose.action })).data.nonce
+        : undefined
+      if (!Capacitor.isNativePlatform()) {
+        startWebSignIn(purpose, i18n.language, nonce)
+        return
+      }
+      const credential = await nativeCredential(nonce)
       if (credential) onCredential({ credential })
+      setOpening(false)
     } catch {
       onError(t('auth.googleFailed'))
-    } finally {
       setOpening(false)
     }
   }

@@ -100,3 +100,36 @@ class AuthThrottleBucket(models.Model):
             models.UniqueConstraint(fields=['key', 'window_start'], name='auth_throttle_bucket_key_window'),
         ]
 
+
+
+class GoogleIdentity(models.Model):
+    """The Google account (its stable `sub`) that signs in to this user. Google sign-in finds the
+    user through this, never through the email address: an address can change hands, and a
+    password account with the same address may have been registered by someone else."""
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='google_identity')
+    subject = models.CharField(max_length=255, unique=True)
+    # The address Google last reported, for the account screen only.
+    email = models.EmailField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f'{self.user_id} google'
+
+
+class GoogleChallenge(models.Model):
+    """A one-time nonce the server issued for one Google confirmation of one action of one user
+    (linking, deleting the account, a first password). Only its hash is kept; used once."""
+    LINK = 'link'
+    DELETE = 'delete'
+    SET_PASSWORD = 'set_password'
+    PURPOSES = [(LINK, 'link'), (DELETE, 'delete'), (SET_PASSWORD, 'set_password')]
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='+')
+    purpose = models.CharField(max_length=20, choices=PURPOSES)
+    nonce_hash = models.CharField(max_length=64)
+    expires_at = models.DateTimeField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['user', 'purpose'], name='google_challenge_user_purpose'),
+        ]

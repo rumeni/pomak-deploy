@@ -24,6 +24,8 @@ export interface Me {
   email_verification_required?: boolean
   /** False for an account made with Google (no password yet). Older servers omit it. */
   has_password?: boolean
+  /** The Google account linked for signing in (the address Google last reported); null when none. */
+  google_email?: string | null
   profile: Profile
 }
 

@@ -7,14 +7,23 @@ const list = (...groups: (number | null)[]): Item[] => groups.map((superset, i) 
 const shape = (items: Item[]) => items.map((i) => `${i.name}${i.superset ?? ''}`).join(' ')
 
 describe('supersets', () => {
-  it('counts rounds by the exercise that is furthest behind', () => {
+  it('counts rounds by the first set number still open in any exercise', () => {
     const sets = (done: number, total: number) => ({ sets: Array.from({ length: total }, (_, i) => ({ done: i < done })) })
+    const ticked = (...done: boolean[]) => ({ sets: done.map((d) => ({ done: d })) })
     expect(supersetRound([sets(0, 3), sets(0, 3)])).toEqual({ current: 1, total: 3 })
     // The first exercise of round 2 is done, the second is not: still round 2.
     expect(supersetRound([sets(2, 3), sets(1, 3)])).toEqual({ current: 2, total: 3 })
-    // A partner with an extra set: the rounds follow the longer one.
-    expect(supersetRound([sets(3, 3), sets(3, 4)])).toEqual({ current: 4, total: 4 })
     expect(supersetRound([sets(3, 3), sets(3, 3)])).toEqual({ current: 4, total: 3 })
+    // 3 sets with 4: the fourth round is the longer exercise's alone, then all rounds are done.
+    expect(supersetRound([sets(3, 3), sets(3, 4)])).toEqual({ current: 4, total: 4 })
+    expect(supersetRound([sets(3, 3), sets(4, 4)])).toEqual({ current: 5, total: 4 })
+    expect(supersetRound([sets(2, 3), sets(4, 4)])).toEqual({ current: 3, total: 4 })
+    expect(supersetRound([sets(1, 2), sets(1, 4), sets(1, 3)])).toEqual({ current: 2, total: 4 })
+    expect(supersetRound([sets(2, 2), sets(2, 4), sets(3, 3)])).toEqual({ current: 3, total: 4 })
+    // Ticked out of order: the round is the first set still open.
+    expect(supersetRound([ticked(false, true, true), ticked(true, true, true)])).toEqual({ current: 1, total: 3 })
+    expect(supersetRound([ticked(true, false, true), ticked(true, true, false)])).toEqual({ current: 2, total: 3 })
+    expect(supersetRound([])).toEqual({ current: 1, total: 0 })
   })
 
   it('labels supersets A1, A2, B1 ... and leaves single exercises unlabelled', () => {

@@ -72,6 +72,14 @@ export const en = {
     accountCoach: 'I am a coach',
     accountCoachText: 'Guide clients and still track your own training and nutrition.',
   },
+  googleLink: {
+    title: 'Google account',
+    intro: 'Connect a Google account to sign in with it too. Choose the Google account first, then confirm with this account\'s password.',
+    password: 'Now this account\'s password, to confirm it is yours.',
+    confirm: 'Connect Google account',
+    linked: 'Google account connected',
+    linkedText: 'You can also sign in with "Continue with Google".',
+  },
   accountSecurity: {
     firstPassword: 'This account was made with Google and has no password yet. Confirm with Google first, then enter a new password.',
     forgotLink: 'Forgot password?',
@@ -652,6 +660,7 @@ export const en = {
     kind_arm: 'Upper arm',
     kind_thigh: 'Thigh',
     kind_neck: 'Neck',
+    retiredKind: 'Neck size is no longer recorded. Earlier measurements stay here.',
     date: 'Date',
     addMeasurement: 'Record measurement',
     invalidValue: 'Enter a valid number (e.g. 82.4).',
@@ -1584,6 +1593,7 @@ export const en = {
       saveState: {
         auto: 'Changes save on their own',
         saving: 'Saving…',
+        typing: 'Saves when you finish typing',
         saved: 'Saved',
       },
       firstWorkout: {

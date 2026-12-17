@@ -11,7 +11,10 @@ export const googleClientId = (import.meta.env.VITE_GOOGLE_CLIENT_ID as string |
 export const googleEnabled = googleClientId !== ''
 
 /** A Google sign-in made for a confirmation on a page, handed over once. */
-export interface GoogleProof { credential: string; nonce?: string }
+export interface GoogleProof { credential: string }
+
+/** What a confirmation is for; the server issues a one-time challenge for exactly this. */
+export type GoogleAction = 'link' | 'delete' | 'set_password'
 
 export const RETURN_PATH = '/prijava/google'
 const PENDING = 'pomak.google.pending'
@@ -19,8 +22,11 @@ const AUTHORIZE = 'https://accounts.google.com/o/oauth2/v2/auth'
 
 export type GooglePurpose =
   | { kind: 'login'; accountType?: 'client' | 'coach' }
-  /** A fresh sign-in that confirms an action on `returnTo` (deleting the account, a first password). */
-  | { kind: 'confirm'; returnTo: string }
+  /**
+   * A fresh sign-in that confirms `action` on `returnTo` (linking Google, deleting the account, a
+   * first password), answering the server's challenge for it.
+   */
+  | { kind: 'confirm'; action: GoogleAction; returnTo: string }
 
 interface Pending { state: string; nonce: string; purpose: GooglePurpose; at: number }
 
@@ -33,9 +39,12 @@ function random(): string {
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 }
 
-/** Leaves for Google's account chooser; the answer comes back to RETURN_PATH. */
-export function startWebSignIn(purpose: GooglePurpose, language: string): void {
-  const pending: Pending = { state: random(), nonce: random(), purpose, at: Date.now() }
+/**
+ * Leaves for Google's account chooser; the answer comes back to RETURN_PATH. A confirmation passes
+ * the server's challenge as the nonce; a sign-in makes its own.
+ */
+export function startWebSignIn(purpose: GooglePurpose, language: string, nonce = random()): void {
+  const pending: Pending = { state: random(), nonce, purpose, at: Date.now() }
   sessionStorage.setItem(PENDING, JSON.stringify(pending))
   const params = new URLSearchParams({
     client_id: googleClientId,
@@ -76,15 +85,15 @@ function readReturn(hash: string, now: number): GoogleReturn {
 
 let nativeReady: Promise<unknown> | null = null
 
-/** Android: the system's Google account picker. Null when the person closed it. */
-export async function nativeCredential(): Promise<string | null> {
+/** Android: the system's Google account picker (bound to `nonce` when given). Null when the person closed it. */
+export async function nativeCredential(nonce?: string): Promise<string | null> {
   const { SocialLogin } = await import('@capgo/capacitor-social-login')
   // Only the ID token is needed, so skip the extra authorization screen.
   nativeReady ??= SocialLogin.initialize({ google: { webClientId: googleClientId, skipAuthOnlyAuthorizationAfterSignIn: true } })
     .catch((error: unknown) => { nativeReady = null; throw error })
   await nativeReady
   try {
-    const { result } = await SocialLogin.login({ provider: 'google', options: {} })
+    const { result } = await SocialLogin.login({ provider: 'google', options: nonce ? { nonce } : {} })
     return ('idToken' in result ? result.idToken : null) ?? null
   } catch (error) {
     if (/cancel/i.test(String((error as { message?: string })?.message ?? error))) return null

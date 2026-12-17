@@ -28,7 +28,7 @@ export function GoogleReturnPage() {
     }
     const { credential, nonce, purpose } = answer
     if (purpose.kind === 'confirm') {
-      navigate(purpose.returnTo, { replace: true, state: { googleProof: { credential, nonce } } })
+      navigate(purpose.returnTo, { replace: true, state: { googleProof: { credential } } })
       return
     }
     // Back where a password sign-in lands: signed in, that address opens the user's own space

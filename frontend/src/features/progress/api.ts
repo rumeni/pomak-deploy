@@ -61,6 +61,18 @@ export function useExerciseProgress(id: string | undefined) {
 export type MeasurementKind = 'weight' | 'waist' | 'chest' | 'hips' | 'arm' | 'thigh' | 'neck'
 // Neck stays a valid kind for entries made earlier, but is no longer offered: nothing uses it now.
 export const MEASUREMENT_KINDS: MeasurementKind[] = ['weight', 'waist', 'chest', 'hips', 'arm', 'thigh']
+/** No longer offered for new entries; whoever measured them still sees (and can delete) them. */
+export const RETIRED_MEASUREMENT_KINDS: MeasurementKind[] = ['neck']
+
+/** The kinds the body screens show: the offered ones, then a retired one only while it has history. */
+export function shownMeasurementKinds(withHistory: MeasurementKind[]): MeasurementKind[] {
+  return [...MEASUREMENT_KINDS, ...RETIRED_MEASUREMENT_KINDS.filter((kind) => withHistory.includes(kind))]
+}
+
+export function useMeasurementKinds(): MeasurementKind[] {
+  const neck = useMeasurements('neck')
+  return shownMeasurementKinds(neck.data?.length ? ['neck'] : [])
+}
 
 export interface Measurement {
   id: string

@@ -38,9 +38,13 @@ function Editor({ editor, program, back }: { editor: TemplateEditor; program: No
   // The first workout goes into week 1; a new program is saved first so the week has somewhere to live.
   const firstWeek = `${editor.base}/nedelja/1`
   const addFirstWorkout = () => (isNew ? editor.saveWith(draft, details, () => navigate(firstWeek)) : navigate(firstWeek))
+  // The name and the note go to the server when their field is left: typed but not sent yet is
+  // not "Saved".
+  const typing = draft.name !== program.name || details.notes !== editor.notes
   let saveState = 'auto'
   if (saving) saveState = 'saving'
   else if (editor.error) saveState = ''
+  else if (typing) saveState = 'typing'
   else if (editor.saved) saveState = 'saved'
 
   return (

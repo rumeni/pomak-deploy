@@ -83,6 +83,10 @@ export function ActiveWorkoutPage() {
   const [finishCheck, setFinishCheck] = useState<string | null>(null)
   const now = useNow()
   const workout = row?.workout
+  // Whether this workout asks "How are you today?" is settled when it opens: changing the choice on
+  // that screen applies to the next workouts and never closes the one the person is answering.
+  const [askedAtOpen, setAskedAtOpen] = useState<{ id: string; ask: boolean } | null>(null)
+  if (row && workout && askedAtOpen?.id !== workout.id) setAskedAtOpen({ id: workout.id, ask: asksCheckIn(row.ownerId) })
   const [timer, setTimer] = useState<RunningExerciseTimer | null>(null)
   const activeTimer = timer && row?.ownerId === timer.ownerId && timerSet(workout, timer) ? timer : null
   // Discard an invalid selection before rendering, rather than scheduling a second render in an effect.
@@ -128,7 +132,8 @@ export function ActiveWorkoutPage() {
   // already under way (e.g. restored from history) goes straight to the sets.
   // Not asked at all once turned off; it stays one tap away at the top of the workout.
   const ask = asksCheckIn(row.ownerId)
-  const needsCheckIn = ask && !workout.checkInDone && !workout.exercises.some((e) => e.sets.some((s) => s.done))
+  const askThisTime = askedAtOpen?.id === workout.id ? askedAtOpen.ask : ask
+  const needsCheckIn = askThisTime && !workout.checkInDone && !workout.exercises.some((e) => e.sets.some((s) => s.done))
   // A failed save or another tab's edit stops all further writes; say so on every screen.
   const conflictAlert = conflict ? (
     <div role="alert" className="mx-auto max-w-xl rounded-xl bg-danger/10 p-3 text-danger">

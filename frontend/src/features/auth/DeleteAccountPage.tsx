@@ -26,7 +26,7 @@ export function DeleteAccountPage() {
 
   const remove = useMutation({
     mutationFn: async (proof?: GoogleProof) =>
-      api.post('/auth/me/delete/', proof ? { google_credential: proof.credential, google_nonce: proof.nonce } : { password }),
+      api.post('/auth/me/delete/', proof ? { google_credential: proof.credential } : { password }),
     onSuccess: async () => {
       try {
         if (me) {
@@ -74,7 +74,7 @@ export function DeleteAccountPage() {
           <>
             <p className="text-sm">{t('deleteAccount.withGoogle')}</p>
             <FormError message={googleError ?? (remove.isError ? errorMessage(remove.error) : null)} />
-            <GoogleButton purpose={{ kind: 'confirm', returnTo: pathname }} busy={remove.isPending} onError={setGoogleError} onCredential={confirmWithGoogle} />
+            <GoogleButton purpose={{ kind: 'confirm', action: 'delete', returnTo: pathname }} busy={remove.isPending} onError={setGoogleError} onCredential={confirmWithGoogle} />
           </>
         ) : (
           <>

@@ -176,3 +176,24 @@ it('holding a program or a workout deletes it without opening it, and undo bring
   expect(find('Upper')).toBeTruthy()
   expect(path()).toBe('/trener/programi')
 })
+
+it('says "Saved" only when what is on screen is saved, and leads to the first workout', async () => {
+  server.templates = [{ id: 'p1', name: 'Snaga', notes: '', weeks: null, days: [], program_weeks: [{ days: [], changes: [] }], updated_at: 'r0' }]
+  await open('/trener/programi/sablon/p1')
+  const status = () => host.querySelector('[role="status"]')!.textContent
+  expect(status()).toBe('Izmene se čuvaju same')
+  await tap('Program se završava')
+  expect(status()).toBe('Sačuvano')
+  const name = host.querySelector<HTMLInputElement>('[name="template-name"]')!
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(name, 'Snaga 2')
+    name.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  expect(status()).toBe('Čuva se kad završiš unos')
+  await act(async () => { name.dispatchEvent(new FocusEvent('focusout', { bubbles: true })) })
+  await settle()
+  expect(server.templates[0].name).toBe('Snaga 2')
+  expect(status()).toBe('Sačuvano')
+  await tap('Dodaj prvi trening')
+  expect(path()).toBe('/trener/programi/sablon/p1/nedelja/1')
+})
