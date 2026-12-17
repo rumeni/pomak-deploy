@@ -15,6 +15,11 @@ export function rememberSpace(ownerId: string, space: 'coach' | 'personal'): voi
   try { localStorage.setItem(LAST_SPACE + ownerId, space) } catch { /* private mode: not remembered */ }
 }
 
+/** Where the app opens for a signed-in user: the coach space they last used, or Today. */
+export function appHome(me: { id: string; profile?: { is_coach?: boolean } }): string {
+  return me.profile?.is_coach && lastSpace(me.id) === 'coach' ? '/trener' : '/danas'
+}
+
 export function lastSpace(ownerId: string): 'coach' | 'personal' {
   try {
     return localStorage.getItem(LAST_SPACE + ownerId) === 'personal' ? 'personal' : 'coach'

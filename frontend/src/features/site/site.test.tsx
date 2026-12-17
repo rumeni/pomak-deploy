@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const state = vi.hoisted(() => ({ native: false, me: null as null | { id: number } }))
+const state = vi.hoisted(() => ({ native: false, me: null as null | { id: string; profile?: { is_coach?: boolean } } }))
 
 vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => state.native } }))
 vi.mock('../../lib/auth', () => ({ useAuth: () => ({ me: state.me }) }))
@@ -104,15 +104,22 @@ describe('public site', () => {
   })
 
   it('opens the app instead of sign-up for a logged-in visitor', async () => {
-    state.me = { id: 1 }
+    state.me = { id: 'u1' }
     const { CoachesSitePage } = await import('./CoachesSitePage')
     await show(<CoachesSitePage />)
     const links = [...host.querySelectorAll('a')].map((a) => a.getAttribute('href'))
     expect(links).toContain('/danas')
-    // `/` would open the app, so the site's home lives on /o-pomaku.
-    expect(links).toContain('/o-pomaku')
-    expect(links).not.toContain('/')
+    // The site's home is `/` for everyone in a browser.
+    expect(links).toContain('/')
     expect(links).toContain('/registracija?nalog=trener')
+  })
+
+  it('opens the coach space for a logged-in coach', async () => {
+    state.me = { id: 'c1', profile: { is_coach: true } }
+    const { FaqPage } = await import('./FaqPage')
+    await show(<FaqPage />)
+    const open = [...host.querySelectorAll('a.site-btn--action')].map((a) => a.getAttribute('href'))
+    expect(open).toContain('/trener')
   })
 
   it('treats the Android app and the home-screen web app as installed', async () => {

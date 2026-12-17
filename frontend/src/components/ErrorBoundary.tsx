@@ -55,8 +55,9 @@ export function ErrorScreen({ onRetry }: { onRetry: () => void }) {
         <button type="button" className="app-button app-button-primary min-h-12 bg-brand px-5 text-white active:bg-brand-dark" onClick={onRetry}>
           {t('common.retry')}
         </button>
-        {/* A full load also recovers from a stale or failed code chunk after an update. */}
-        <button type="button" className="app-button min-h-12 px-5 text-brand-dark active:bg-brand-soft" onClick={() => window.location.assign('/')}>
+        {/* A full load also recovers from a stale or failed code chunk after an update. `/` is the
+            public site in a browser, so go through /prijava: signed in, it opens the user's own space. */}
+        <button type="button" className="app-button min-h-12 px-5 text-brand-dark active:bg-brand-soft" onClick={() => window.location.assign('/prijava')}>
           {t('errors.screenHome')}
         </button>
       </div>
