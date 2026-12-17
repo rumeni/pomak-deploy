@@ -971,7 +971,6 @@ a, button { -webkit-tap-highlight-color: transparent; }
   .site-exercise-alt, .site-exercise:hover .site-exercise-alt { animation: none; }
   .site-exercise:hover .site-exercise-alt { opacity: 1; }
   .site-exercise:hover .site-exercise-art { transform: none; }
-  .site-flow-num, .site-flow-steps::after { transition: none; }
   .site-sync-off, .site-sync-pending { animation: none; opacity: 0; }
   .site-sync-on, .site-sync-done { animation: none; opacity: 1; }
 }
@@ -1072,4 +1071,10 @@ a, button { -webkit-tap-highlight-color: transparent; }
   .site-final-phone .site-phone { width: 280px; }
   .site-final-phone--back { left: auto; right: 0; top: 40px; }
   .site-final-phone--front { left: 0; top: 96px; }
+}
+
+/* Reduced motion for the home sections above. It has to come after their desktop rules, which
+ * set the transitions; an earlier block would be overridden by them. */
+@media (prefers-reduced-motion: reduce) {
+  .site-flow-step, .site-flow-num, .site-flow-steps::after, .site-strip-link svg { transition: none; }
 }

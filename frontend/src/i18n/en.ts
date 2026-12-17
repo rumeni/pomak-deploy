@@ -3173,7 +3173,7 @@ export const en = {
       coachesCta: 'See what you get',
       athletesP1: '237 exercises, each with a picture and instructions',
       athletesP2: 'Meals, calories and macros in seconds',
-      athletesP3: 'Weight, measurements and photos on a chart',
+      athletesP3: 'Weight and measurement charts, plus progress photos',
       coachesP1: 'Who trained and who is behind, on the first screen',
       coachesP2: 'Week-by-week programs and templates for many clients',
       coachesP3: 'Bookings, messages and comments on workouts',

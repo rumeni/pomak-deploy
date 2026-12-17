@@ -3272,7 +3272,7 @@ export const sr = {
       coachesCta: 'Pogledaj šta dobijaš',
       athletesP1: '237 vežbi, svaka sa slikom i uputstvom',
       athletesP2: 'Obroci, kalorije i makroi za par sekundi',
-      athletesP3: 'Težina, mere i fotografije na grafikonu',
+      athletesP3: 'Grafikoni težine i mera, uz fotografije napretka',
       coachesP1: 'Ko je trenirao i ko kasni, na prvom ekranu',
       coachesP2: 'Programi po nedeljama i šabloni za više klijenata',
       coachesP3: 'Termini, poruke i komentari na treninge',
