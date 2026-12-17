@@ -1,6 +1,6 @@
 import { App as CapApp } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 
@@ -79,15 +79,23 @@ import { ManualEntryPage } from '../features/diary/ManualEntryPage'
 import { MealSettingsPage } from '../features/diary/MealSettingsPage'
 import { useOutboxSync } from '../features/workout/sync'
 import { useAuth } from '../lib/auth'
-import { AthletesPage } from '../features/site/AthletesPage'
-import { CoachesSitePage } from '../features/site/CoachesSitePage'
-import { DownloadPage } from '../features/site/DownloadPage'
-import { FaqPage } from '../features/site/FaqPage'
-import { LandingPage } from '../features/site/LandingPage'
 import { isInstalledApp } from '../features/site/siteConfig'
 import { AppLayout } from './AppLayout'
 import { canAccessAccountDeletion } from './verificationGate'
 import { ShareResultPage } from '../features/coach/CoachResults'
+
+// The public site loads on demand, so signed-in users and the installed app do not download it
+// at start. Its chunks are still precached by the service worker, so it opens offline too.
+const LandingPage = lazy(() => import('../features/site/LandingPage').then((m) => ({ default: m.LandingPage })))
+const AthletesPage = lazy(() => import('../features/site/AthletesPage').then((m) => ({ default: m.AthletesPage })))
+const CoachesSitePage = lazy(() => import('../features/site/CoachesSitePage').then((m) => ({ default: m.CoachesSitePage })))
+const DownloadPage = lazy(() => import('../features/site/DownloadPage').then((m) => ({ default: m.DownloadPage })))
+const FaqPage = lazy(() => import('../features/site/FaqPage').then((m) => ({ default: m.FaqPage })))
+
+/** A site page, with the site's dark backdrop while its code loads. */
+function Site({ children }: { children: ReactNode }) {
+  return <Suspense fallback={<div className="min-h-dvh bg-[#0a1a12]" />}>{children}</Suspense>
+}
 
 export function App() {
   const { me, loading, unreachable, retry } = useAuth()
@@ -119,12 +127,12 @@ export function App() {
     return (
       <Routes>
         {/* The public site; the installed app (Android, home screen) opens straight on login. */}
-        <Route path="/" element={isInstalledApp() ? <Navigate to="/prijava" replace /> : <LandingPage />} />
-        <Route path="/o-pomaku" element={<LandingPage />} />
-        <Route path="/za-vezbace" element={<AthletesPage />} />
-        <Route path="/za-trenere" element={<CoachesSitePage />} />
-        <Route path="/preuzmi" element={<DownloadPage />} />
-        <Route path="/pitanja" element={<FaqPage />} />
+        <Route path="/" element={isInstalledApp() ? <Navigate to="/prijava" replace /> : <Site><LandingPage /></Site>} />
+        <Route path="/o-pomaku" element={<Site><LandingPage /></Site>} />
+        <Route path="/za-vezbace" element={<Site><AthletesPage /></Site>} />
+        <Route path="/za-trenere" element={<Site><CoachesSitePage /></Site>} />
+        <Route path="/preuzmi" element={<Site><DownloadPage /></Site>} />
+        <Route path="/pitanja" element={<Site><FaqPage /></Site>} />
         <Route path="/prijava" element={<LoginPage />} />
         <Route path="/registracija" element={<RegisterPage />} />
         <Route path="/lozinka/zaboravljena" element={<ForgotPasswordPage />} />
@@ -237,11 +245,11 @@ export function App() {
       </Route>
       {/* The public site stays readable when logged in (its header then offers to open the app);
           `/` opens the app, so the site's home lives on /o-pomaku. */}
-      <Route path="/o-pomaku" element={<LandingPage />} />
-      <Route path="/za-vezbace" element={<AthletesPage />} />
-      <Route path="/za-trenere" element={<CoachesSitePage />} />
-      <Route path="/preuzmi" element={<DownloadPage />} />
-      <Route path="/pitanja" element={<FaqPage />} />
+      <Route path="/o-pomaku" element={<Site><LandingPage /></Site>} />
+      <Route path="/za-vezbace" element={<Site><AthletesPage /></Site>} />
+      <Route path="/za-trenere" element={<Site><CoachesSitePage /></Site>} />
+      <Route path="/preuzmi" element={<Site><DownloadPage /></Site>} />
+      <Route path="/pitanja" element={<Site><FaqPage /></Site>} />
       {/* Full screen, without the tab bar: the live workout, onboarding, and pages with their own bottom action bar. */}
       <Route path="/trener/pocetak" element={me.profile.is_coach ? <CoachProfilePage onboarding /> : <Navigate to="/trener" replace />} />
       <Route path="/t/:id" element={<ShortCoachLink />} />

@@ -1,56 +1,112 @@
 name: Android release
-# Builds the signed Android app from main and publishes it as the latest GitHub release,
-# which the site's download page links to:
-#   https://github.com/rumeni/pomak-deploy/releases/latest/download/pomak.apk
-# Runs only when the signing key secrets exist; without them it skips with a notice.
+# Publishes the signed Android app as the latest GitHub release, which the site's download page
+# links to: https://github.com/rumeni/pomak-deploy/releases/latest/download/pomak.apk
+#
+# A release is built only from a main commit whose POMAK CI run succeeded, which means its tests
+# passed, the Neon migration ran, and production was deployed and smoke-tested. Manual runs are
+# held to the same rule. See docs/ANDROID_RELEASE.md for the one-time setup.
 on:
-  push:
+  workflow_run:
+    workflows: [POMAK CI]
+    types: [completed]
     branches: [main]
-    paths:
-      - 'frontend/**'
-      - '.github/workflows/android-release.yml'
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: android-release
   cancel-in-progress: false
 
 jobs:
+  verify:
+    name: Pick the verified main commit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      sha: ${{ steps.pick.outputs.sha }}
+      publish: ${{ steps.pick.outputs.publish }}
+    steps:
+      - id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+          EVENT: ${{ github.event_name }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_EVENT: ${{ github.event.workflow_run.event }}
+          RUN_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          RUN_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
+        run: |
+          set -euo pipefail
+          skip() { echo "::notice::$1"; echo 'publish=false' >> "$GITHUB_OUTPUT"; exit 0; }
+          [ "$HAS_KEY" = 'true' ] || skip 'ANDROID_KEYSTORE_BASE64 is not set; no APK is published.'
+
+          if [ "$EVENT" = 'workflow_run' ]; then
+            [ "$RUN_CONCLUSION" = 'success' ] || skip "POMAK CI did not succeed ($RUN_CONCLUSION); nothing is published."
+            [ "$RUN_BRANCH" = 'main' ] && [ "$RUN_REPO" = "$GITHUB_REPOSITORY" ] && [ "$RUN_EVENT" != 'pull_request' ] \
+              || skip 'Not a main branch run of this repository; nothing is published.'
+            sha=$RUN_SHA
+          else
+            if [ "$GITHUB_REF" != 'refs/heads/main' ]; then
+              echo '::error::Manual releases run only from main.'
+              exit 1
+            fi
+            sha=$GITHUB_SHA
+            verified=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$sha" --limit 20 \
+              --json conclusion,event,headBranch \
+              --jq '[.[] | select(.conclusion == "success" and .headBranch == "main" and .event != "pull_request")] | length')
+            if [ "$verified" -eq 0 ]; then
+              echo "::error::POMAK CI has no successful main run for $sha; wait for it to pass and deploy first."
+              exit 1
+            fi
+          fi
+
+          # Never let an older run replace the release of a newer main commit.
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          [ "$sha" = "$head" ] || skip "main has moved on to ${head::7}; its own run publishes the APK."
+
+          # Automatic runs skip commits that do not change the app since the last release.
+          if [ "$EVENT" = 'workflow_run' ]; then
+            last=$(gh release view --repo "$GITHUB_REPOSITORY" --json targetCommitish --jq .targetCommitish 2>/dev/null || true)
+            if [ -n "$last" ]; then
+              changed=$(gh api "repos/$GITHUB_REPOSITORY/compare/$last...$sha" \
+                --jq '[.files[].filename | select(startswith("frontend/") or . == ".github/workflows/android-release.yml")] | length' || echo 1)
+              [ "$changed" != '0' ] || skip "Nothing in the app changed since the release built from ${last::7}."
+            fi
+          fi
+
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo 'publish=true' >> "$GITHUB_OUTPUT"
+
   release:
+    name: Build, check and publish the signed APK
+    needs: verify
+    if: needs.verify.outputs.publish == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: write
     defaults:
       run:
         working-directory: frontend
-    env:
-      HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
     steps:
-      - name: Signing key not configured
-        if: env.HAS_KEY != 'true'
-        working-directory: .
-        run: echo '::notice::ANDROID_KEYSTORE_BASE64 is not set; no APK is published.'
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        if: env.HAS_KEY == 'true'
         with:
+          ref: ${{ needs.verify.outputs.sha }}
           persist-credentials: false
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
-        if: env.HAS_KEY == 'true'
         with:
           node-version: '24'
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
-        if: env.HAS_KEY == 'true'
         with:
           distribution: temurin
           java-version: '21'
-      - if: env.HAS_KEY == 'true'
-        run: npm ci
+      - run: npm ci
       - name: Configure Firebase
-        if: env.HAS_KEY == 'true'
         env:
           ANDROID_GOOGLE_SERVICES_JSON: ${{ secrets.ANDROID_GOOGLE_SERVICES_JSON }}
         run: |
@@ -60,12 +116,9 @@ jobs:
           fi
           printf '%s' "$ANDROID_GOOGLE_SERVICES_JSON" > android/app/google-services.json
           echo 'VITE_FCM_ENABLED=1' >> "$GITHUB_ENV"
-      - if: env.HAS_KEY == 'true'
-        run: npm run build
-      - if: env.HAS_KEY == 'true'
-        run: npx cap sync android
+      - run: npm run build
+      - run: npx cap sync android
       - name: Build signed release APK
-        if: env.HAS_KEY == 'true'
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           POMAK_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -76,23 +129,28 @@ jobs:
         run: |
           set -euo pipefail
           export POMAK_KEYSTORE_FILE="$RUNNER_TEMP/pomak-upload.jks"
+          trap 'rm -f "$POMAK_KEYSTORE_FILE"' EXIT
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$POMAK_KEYSTORE_FILE"
           cd android
           chmod +x ./gradlew
           ./gradlew assembleRelease --no-daemon --no-build-cache --init-script "$GITHUB_WORKSPACE/.github/gradle/maven-central-mirror.gradle"
-          rm -f "$POMAK_KEYSTORE_FILE"
-          apk=app/build/outputs/apk/release/app-release.apk
-          apksigner=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner
-          "$apksigner" verify --print-certs "$apk" | head -3
-          cp "$apk" "$RUNNER_TEMP/pomak.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/pomak.apk"
+      # It must be the permanent Pomak certificate, and the site's App Links file must trust it.
+      - name: Check the signer and App Links
+        working-directory: .
+        env:
+          EXPECTED_CERT: ${{ vars.ANDROID_RELEASE_CERT_SHA256 }}
+        run: |
+          bash .github/scripts/verify-apk-signer.sh "$RUNNER_TEMP/pomak.apk" "$EXPECTED_CERT" \
+            https://pomak-web.vercel.app/.well-known/assetlinks.json
       - name: Publish as the latest release
-        if: env.HAS_KEY == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.verify.outputs.sha }}
         run: |
           set -euo pipefail
           tag="android-1.0.${{ github.run_number }}"
           gh release create "$tag" "$RUNNER_TEMP/pomak.apk" \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+            --repo "$GITHUB_REPOSITORY" --target "$SHA" --latest \
             --title "Pomak za Android 1.0.${{ github.run_number }}" \
-            --notes "Android app built from ${GITHUB_SHA::7}. Download: pomak.apk"
+            --notes "Android app built from ${SHA::7}, after POMAK CI passed and production was deployed. Download: pomak.apk"
