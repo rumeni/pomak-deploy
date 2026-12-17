@@ -48,6 +48,8 @@ export const en = {
     googleFailed: 'Signing in with Google failed. Try again.',
     googleSigningIn: 'Signing you in with Google…',
     googleBack: 'Back to log in',
+    googleExistingTitle: 'You already have a POMAK account',
+    googleExistingText: 'Log in with your existing email and password. Then select Connect Google account in Profile so you can sign in with Google next time.',
     registerTitle: 'Create account',
     email: 'Email',
     password: 'Password',

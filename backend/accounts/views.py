@@ -126,6 +126,8 @@ class GoogleLoginView(APIView):
             elif User.objects.filter(email=email).exists():
                 return Response({
                     'code': 'google_not_linked',
+                    # Already proved by the verified Google token; only used to prefill login.
+                    'email': email,
                     'detail': _('An account with this email already exists. Sign in with your password, then connect Google in your profile.'),
                 }, status=status.HTTP_409_CONFLICT)
             else:

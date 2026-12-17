@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMemo, useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { z } from 'zod'
 
 import { Button, ChoiceCards, Field, FormError } from '../../components/ui'
@@ -13,9 +13,11 @@ import { AuthLayout } from './AuthLayout'
 import { PasswordField } from './PasswordField'
 import { GoogleSection } from './GoogleButton'
 import type { GoogleProof } from './googleClient'
+import { googleExistingAccount } from './googleExistingAccount'
 
 export function RegisterPage() {
   const { t } = useTranslation()
+  const navigate = useNavigate()
   const { register: registerUser, loginWithGoogle } = useAuth()
   const [withGoogle, setWithGoogle] = useState(false)
   const [searchParams] = useSearchParams()
@@ -59,7 +61,9 @@ export function RegisterPage() {
     try {
       await loginWithGoogle(credential, accountType)
     } catch (e) {
-      setError(errorMessage(e))
+      const existing = googleExistingAccount(e)
+      if (existing) navigate('/prijava', { replace: true, state: { googleExistingAccount: existing } })
+      else setError(errorMessage(e))
     } finally {
       setWithGoogle(false)
     }
