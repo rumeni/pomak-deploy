@@ -243,8 +243,10 @@ export function App() {
         <Route path="/trening/rutine/nova" element={<RoutineEditorPage />} />
         <Route path="/trening/rutine/:id" element={<RoutineEditorPage />} />
       </Route>
-      {/* In a browser `/` is the public site for everyone, and its header offers to open the app;
-          the installed app (Android, home screen) opens straight on the user's own space. */}
+      {/* In a browser `/` is the public site for everyone signed in, and its header offers to open
+          the app; the installed app (Android, home screen) opens straight on the user's own space.
+          Sessions that still have to verify their email or finish onboarding never get here: those
+          gates above answer every address, `/` included. */}
       <Route path="/" element={isInstalledApp() ? <Navigate to={appHome(me)} replace /> : <Site><LandingPage /></Site>} />
       <Route path="/o-pomaku" element={<Navigate to="/" replace />} />
       <Route path="/za-vezbace" element={<Site><AthletesPage /></Site>} />

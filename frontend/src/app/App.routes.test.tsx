@@ -35,6 +35,7 @@ vi.mock('../features/auth/AccountEmailPages', () => ({
   EmailVerificationPendingPage: () => <p>screen:pending</p>,
 }))
 vi.mock('../features/today/TodayPage', () => ({ TodayPage: () => <p>screen:today</p> }))
+vi.mock('../features/onboarding/OnboardingPage', () => ({ OnboardingPage: () => <p>screen:onboarding</p> }))
 vi.mock('../features/coach/CoachRoutes', () => ({
   CoachRoot: () => <p>screen:coach</p>,
   CoachOnly: ({ children }: { children: React.ReactNode }) => children,
@@ -136,6 +137,25 @@ describe('app entry routes', () => {
     state.standalone = true
     state.me = member(true)
     expect(await open('/')).toEqual({ screen: 'coach', path: '/trener' })
+  })
+
+  it('opens Today for a coach who last used the personal space', async () => {
+    state.native = true
+    state.me = member(true)
+    localStorage.setItem('pomak.coachSpace.u1', 'personal')
+    expect(await open('/')).toEqual({ screen: 'today', path: '/danas' })
+  })
+
+  // The account gates come before any route, the public site included: a session that still has
+  // to verify its email or finish onboarding sees that screen at `/` too.
+  it('keeps the email verification gate ahead of the site', async () => {
+    state.me = { ...member(), email_verification_required: true, email_verified: false }
+    expect((await open('/')).screen).toBe('pending')
+  })
+
+  it('keeps onboarding ahead of the site', async () => {
+    state.me = { ...member(), profile: { ...member().profile, onboarding_completed_at: null } }
+    expect((await open('/')).screen).toBe('onboarding')
   })
 
   it('sends the old /o-pomaku address to the site home', async () => {
