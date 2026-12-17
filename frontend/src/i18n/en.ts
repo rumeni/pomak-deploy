@@ -42,6 +42,12 @@ export const en = {
     showPassword: 'Show password',
     hidePassword: 'Hide password',
     loginTitle: 'Log in',
+    or: 'or',
+    google: 'Continue with Google',
+    googleConfirm: 'Confirm with Google',
+    googleFailed: 'Signing in with Google failed. Try again.',
+    googleSigningIn: 'Signing you in with Google…',
+    googleBack: 'Back to log in',
     registerTitle: 'Create account',
     email: 'Email',
     password: 'Password',
@@ -67,6 +73,7 @@ export const en = {
     accountCoachText: 'Guide clients and still track your own training and nutrition.',
   },
   accountSecurity: {
+    firstPassword: 'This account was made with Google and has no password yet. Confirm with Google first, then enter a new password.',
     forgotLink: 'Forgot password?',
     forgotTitle: 'Forgot password',
     forgotExplanation: 'Enter your account email. If the account exists, we will send a reset link.',
@@ -2139,6 +2146,7 @@ export const en = {
     logout: 'Log out',
   },
   deleteAccount: {
+    withGoogle: 'This account was made with Google, so confirm deleting it with your Google account.',
     title: 'Delete account',
     intro: 'Your account and all your data will be permanently deleted. This cannot be undone.',
     item_workouts: 'workouts, results and records',

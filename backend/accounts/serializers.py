@@ -61,6 +61,11 @@ class MeSerializer(serializers.ModelSerializer):
     profile = ProfileSerializer()
     email_verified = serializers.SerializerMethodField()
     email_verification_required = serializers.SerializerMethodField()
+    # An account made with Google has none: its password screens confirm with Google instead.
+    has_password = serializers.SerializerMethodField()
+
+    def get_has_password(self, obj):
+        return obj.has_usable_password()
 
     def get_email_verified(self, obj):
         return obj.email_verified_at is not None
@@ -72,8 +77,8 @@ class MeSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ['id', 'email', 'email_verified', 'email_verification_required', 'profile']
-        read_only_fields = ['id', 'email', 'email_verification_required']
+        fields = ['id', 'email', 'email_verified', 'email_verification_required', 'has_password', 'profile']
+        read_only_fields = ['id', 'email', 'email_verification_required', 'has_password']
 
     def update(self, instance, validated_data):
         profile_data = validated_data.pop('profile', {})

@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMemo, useState } from 'react'
-import { Controller, useForm } from 'react-hook-form'
+import { Controller, useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 import { z } from 'zod'
@@ -11,10 +11,13 @@ import { useAuth } from '../../lib/auth'
 import { PendingInviteBanner } from '../coach/PendingInviteBanner'
 import { AuthLayout } from './AuthLayout'
 import { PasswordField } from './PasswordField'
+import { GoogleSection } from './GoogleButton'
+import type { GoogleProof } from './googleClient'
 
 export function RegisterPage() {
   const { t } = useTranslation()
-  const { register: registerUser } = useAuth()
+  const { register: registerUser, loginWithGoogle } = useAuth()
+  const [withGoogle, setWithGoogle] = useState(false)
   const [searchParams] = useSearchParams()
   const [error, setError] = useState<string | null>(null)
 
@@ -48,6 +51,20 @@ export function RegisterPage() {
     }
   })
 
+  // The account type chosen above applies to an account made with Google too.
+  const accountType = useWatch({ control, name: 'accountType' })
+  const google = async ({ credential }: GoogleProof) => {
+    setError(null)
+    setWithGoogle(true)
+    try {
+      await loginWithGoogle(credential, accountType)
+    } catch (e) {
+      setError(errorMessage(e))
+    } finally {
+      setWithGoogle(false)
+    }
+  }
+
   return (
     <AuthLayout title={t('auth.registerTitle')} compact>
       <PendingInviteBanner />
@@ -67,6 +84,7 @@ export function RegisterPage() {
           {formState.isSubmitting ? t('auth.registering') : t('auth.register')}
         </Button>
       </form>
+      <GoogleSection purpose={{ kind: 'login', accountType }} onCredential={(proof) => void google(proof)} onError={setError} busy={withGoogle} />
       <p className="mt-6 text-center text-muted">
         {t('auth.haveAccount')}{' '}
         <Link to="/prijava" className="font-semibold text-brand-dark">

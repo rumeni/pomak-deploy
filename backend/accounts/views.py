@@ -1,4 +1,5 @@
-from django.db import transaction
+from django.conf import settings
+from django.db import IntegrityError, transaction
 from django.http import HttpResponse
 from django.utils.encoding import force_str
 from django.utils import timezone
@@ -16,8 +17,10 @@ from rest_framework_simplejwt.views import TokenObtainPairView
 
 from core.views import require_object_body
 
+from . import google
 from .authentication import SessionVersionTokenRefreshSerializer
 from .export import build_zip
+from .models import User
 from .serializers import LoginSerializer, MeSerializer, RegisterSerializer
 from .token_transport import clear_refresh_cookie, incoming_refresh, output_tokens, web_request
 from .throttles import DatabaseAccountDeletionThrottle, DatabaseAuthThrottle, LoginRecoveryThrottle
@@ -85,6 +88,71 @@ class LoginView(TokenObtainPairView):
             exc.detail = {'detail': exc.detail, 'code': 'login_verification_required'}
             raise exc
         return super().throttled(request, wait)
+
+
+class GoogleLoginView(APIView):
+    """POST {credential, account_type?, language?}: sign in (or up) with a Google ID token.
+
+    An account with the same email is signed in: Google has confirmed the address belongs to this
+    person. Without one, a new account is made, its email already confirmed and with no password
+    (one can be set later through "Forgot password"). 201 for a new account, 200 otherwise.
+    """
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_scope = 'auth'
+    throttle_classes = [DatabaseAuthThrottle, AnonRateThrottle, ScopedRateThrottle]
+
+    def post(self, request):
+        require_object_body(request)
+        if not google.enabled():
+            return Response({'detail': _('Google sign-in is not available.')}, status=status.HTTP_404_NOT_FOUND)
+        claims = google.verify(request.data.get('credential'), request.data.get('nonce'))
+        email = User.objects.normalize_email(claims['email']).lower()
+        with transaction.atomic():
+            user = User.objects.select_for_update().filter(email=email).first()
+            created = user is None
+            if created:
+                try:
+                    with transaction.atomic():
+                        user = self.create_account(request, email, claims)
+                except IntegrityError:
+                    # The same address was just registered in another request.
+                    raise ValidationError({'credential': _('Google sign-in failed. Try again.')}) from None
+            elif not user.is_active:
+                raise ValidationError({'credential': _('This account is not active.')})
+            elif user.email_verified_at is None:
+                # Google has just confirmed this address.
+                user.email_verified_at = timezone.now()
+                user.save(update_fields=['email_verified_at'])
+            if web_request(request):
+                # As with a password login: an earlier session's cookie must not stay alive.
+                previous = request.COOKIES.get('pomak.refresh')
+                if previous:
+                    try:
+                        RefreshToken(previous).blacklist()
+                    except TokenError:
+                        pass
+        refresh = RefreshToken.for_user(user)
+        refresh['session_version'] = user.session_version
+        response = Response(
+            {'access': str(refresh.access_token), 'refresh': str(refresh), 'created': created},
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
+        return output_tokens(request, response)
+
+    @staticmethod
+    def create_account(request, email, claims):
+        account_type = request.data.get('account_type')
+        language = request.data.get('language')
+        languages = {code for code, _name in settings.LANGUAGES}
+        user = User.objects.create_user(email, None, email_verified_at=timezone.now())
+        profile = user.profile
+        profile.display_name = str(claims.get('given_name') or '')[:80]
+        profile.is_coach = account_type == 'coach'
+        profile.language = language if language in languages else 'sr-latn'
+        profile.save()
+        return user
 
 
 class RefreshView(TokenRefreshView):
@@ -184,7 +252,11 @@ class DeleteAccountView(APIView):
     def post(self, request):
         require_object_body(request)
         password = request.data.get('password', '')
-        if not request.user.check_password(password):
+        if not request.user.has_usable_password():
+            # Made with Google, so no password: a fresh Google sign-in of this account confirms it.
+            if not google.confirms(request.user, request.data.get('google_credential'), request.data.get('google_nonce')):
+                raise ValidationError({'google_credential': _('Confirm with the Google account you sign in with.')})
+        elif not request.user.check_password(password):
             raise ValidationError({'password': _('Wrong password.')})
         request.user.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)

@@ -65,7 +65,7 @@ api.interceptors.request.use(async (config) => {
   if (session.id && !tokens.isCurrent(session)) {
     throw new Error('Authentication changed before sending the request')
   }
-  const isAuthCall = ['/auth/login/', '/auth/register/', '/auth/refresh/'].includes(request.url ?? '')
+  const isAuthCall = ['/auth/login/', '/auth/register/', '/auth/google/', '/auth/refresh/'].includes(request.url ?? '')
   if (!isAuthCall && session.id && !tokens.access() && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
     await refreshFor(session, null) // Fresh tab: bootstrap from cookie/native store before first API call.
   }
@@ -75,7 +75,7 @@ api.interceptors.request.use(async (config) => {
   }
   const access = tokens.access()
   if (access) config.headers.Authorization = `Bearer ${access}`
-  if (request.url === '/auth/login/' || request.url === '/auth/register/') Object.assign(config.headers, webHeaders())
+  if (request.url === '/auth/login/' || request.url === '/auth/register/' || request.url === '/auth/google/') Object.assign(config.headers, webHeaders())
   config.headers['Accept-Language'] = toServerLanguage(i18n.language as Language)
   return config
 })
@@ -155,7 +155,7 @@ api.interceptors.response.use(
   (res) => res,
   async (error: AxiosError) => {
     const original = error.config as AuthRequest | undefined
-    const isAuthCall = ['/auth/login/', '/auth/register/', '/auth/refresh/'].includes(original?.url ?? '')
+    const isAuthCall = ['/auth/login/', '/auth/register/', '/auth/google/', '/auth/refresh/'].includes(original?.url ?? '')
     if (error.response?.status !== 401 || !original || original._retried || isAuthCall) throw error
 
     const session = original.__pomakSession

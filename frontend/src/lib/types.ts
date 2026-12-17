@@ -22,6 +22,8 @@ export interface Me {
   email: string
   email_verified?: boolean
   email_verification_required?: boolean
+  /** False for an account made with Google (no password yet). Older servers omit it. */
+  has_password?: boolean
   profile: Profile
 }
 

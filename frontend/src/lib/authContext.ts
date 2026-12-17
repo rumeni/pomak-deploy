@@ -16,6 +16,8 @@ export interface AuthState {
   retry: () => void
   login: (email: string, password: string, turnstileToken?: string) => Promise<void>
   register: (data: RegisterData) => Promise<void>
+  /** Sign in or up with a Google ID token; accountType applies only to a new account. */
+  loginWithGoogle: (credential: string, accountType?: 'client' | 'coach', nonce?: string) => Promise<void>
   logout: () => void
 }
 

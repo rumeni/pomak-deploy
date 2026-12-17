@@ -30,6 +30,8 @@ import { appHome } from '../features/coach/workspace'
 import { LoginPage } from '../features/auth/LoginPage'
 import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage, EmailVerificationPendingPage } from '../features/auth/AccountEmailPages'
 import { ChangePasswordPage } from '../features/auth/ChangePasswordPage'
+import { GoogleReturnPage } from '../features/auth/GoogleReturnPage'
+import { RETURN_PATH } from '../features/auth/googleClient'
 import { DeleteAccountPage } from '../features/auth/DeleteAccountPage'
 import { ProfilePage } from '../features/auth/ProfilePage'
 import { RegisterPage } from '../features/auth/RegisterPage'
@@ -119,6 +121,8 @@ export function App() {
   // or is paused in onboarding.
   if (location.pathname === '/lozinka/reset') return <ResetPasswordPage />
   if (location.pathname === '/potvrda-emaila') return <VerifyEmailPage />
+  // Google's answer on the web, signed in or not (a sign-in, or a confirmation for a signed-in page).
+  if (location.pathname === RETURN_PATH) return <GoogleReturnPage />
 
   // Unverified accounts must be able to delete their data before onboarding.
   if (canAccessAccountDeletion(location.pathname, !!me)) return <DeleteAccountPage />

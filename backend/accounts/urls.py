@@ -10,6 +10,7 @@ urlpatterns = [
     path('email/resend/', recovery_views.EmailVerificationResendView.as_view()),
     path('register/', views.RegisterView.as_view()),
     path('login/', views.LoginView.as_view()),
+    path('google/', views.GoogleLoginView.as_view()),
     path('refresh/', views.RefreshView.as_view()),
     path('logout/', views.LogoutView.as_view()),
     path('me/', views.MeView.as_view()),

@@ -45,6 +45,12 @@ export const sr = {
     showPassword: 'Prikaži lozinku',
     hidePassword: 'Sakrij lozinku',
     loginTitle: 'Prijava',
+    or: 'ili',
+    google: 'Nastavi sa Google-om',
+    googleConfirm: 'Potvrdi preko Google-a',
+    googleFailed: 'Prijava preko Google-a nije uspela. Pokušaj ponovo.',
+    googleSigningIn: 'Prijavljujem te preko Google-a…',
+    googleBack: 'Nazad na prijavu',
     registerTitle: 'Napravi nalog',
     email: 'Email',
     password: 'Lozinka',
@@ -70,6 +76,7 @@ export const sr = {
     accountCoachText: 'Vodiš klijente, a i dalje pratiš svoj trening i ishranu.',
   },
   accountSecurity: {
+    firstPassword: 'Nalog je napravljen preko Google-a i još nema lozinku. Prvo potvrdi Google nalogom, pa upiši novu lozinku.',
     forgotLink: 'Zaboravljena lozinka?',
     forgotTitle: 'Zaboravljena lozinka',
     forgotExplanation: 'Unesi email naloga. Ako nalog postoji, poslaćemo link za resetovanje.',
@@ -2206,6 +2213,7 @@ export const sr = {
     logout: 'Odjavi se',
   },
   deleteAccount: {
+    withGoogle: 'Nalog je napravljen preko Google-a, pa brisanje potvrđuješ Google nalogom.',
     title: 'Brisanje naloga',
     intro: 'Nalog i svi tvoji podaci biće trajno obrisani. Ovo ne može da se poništi.',
     item_workouts: 'treninzi, rezultati i rekordi',

@@ -30,6 +30,7 @@ from rest_framework.views import APIView
 
 from core.views import require_object_body
 
+from . import google
 from .email_security import VERIFICATION_SALT, send_reset_email, send_verification_email_safe
 from .models import User
 from .password_security import replace_password_and_revoke_sessions
@@ -210,7 +211,11 @@ class PasswordChangeView(APIView):
         new_password = request.data.get('new_password', '')
         with transaction.atomic():
             user = User.objects.select_for_update().get(pk=request.user.pk)
-            if not isinstance(old_password, str) or not user.check_password(old_password):
+            if not user.has_usable_password():
+                # A first password for an account made with Google: confirmed by signing in with it again.
+                if not google.confirms(user, request.data.get('google_credential'), request.data.get('google_nonce')):
+                    raise ValidationError({'google_credential': 'Confirm with the Google account you sign in with.'})
+            elif not isinstance(old_password, str) or not user.check_password(old_password):
                 raise ValidationError({'old_password': 'Incorrect password.'})
             password_validated(user, new_password)
             replace_password_and_revoke_sessions(user, new_password)
