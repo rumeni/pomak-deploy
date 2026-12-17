@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 
@@ -93,45 +93,33 @@ function Showcase() {
   )
 }
 
-/** A strip of real exercise illustrations from the library; a tile shows the other position on hover. */
-function ExerciseStrip() {
+/** A few of the most common exercises with their real illustrations; hover shows the other position. */
+function ExerciseShowcase() {
   const { t } = useTranslation()
-  const track = useRef<HTMLDivElement>(null)
   const raw: unknown = t('site.library.ex', { returnObjects: true })
   const names = raw && typeof raw === 'object' ? (raw as Record<string, string>) : {}
-  const slide = (direction: 1 | -1) => {
-    const el = track.current
-    if (!el) return
-    el.scrollBy({ left: direction * el.clientWidth * 0.8, behavior: 'smooth' })
-  }
   return (
     <section id="vezbaci" className="site-section site-anchor">
-      <div className="site-wrap site-library-head">
+      <div className="site-wrap">
         <div className="max-w-2xl">
           <h2 className="site-h2">{t('site.library.title')}</h2>
           <p className="site-lead">{t('site.training.text')}</p>
         </div>
-        <div className="site-library-nav">
-          <button type="button" className="site-round" aria-label={t('site.library.prev')} onClick={() => slide(-1)}><Icon path="M15 6l-6 6 6 6" /></button>
-          <button type="button" className="site-round" aria-label={t('site.library.next')} onClick={() => slide(1)}><Icon path="M9 6l6 6-6 6" /></button>
+        <div className="site-library-grid">
+          {Object.entries(names).map(([slug, name]) => {
+            const [start, peak] = REPDB_IMAGES[slug] ?? []
+            if (!peak) return null
+            return (
+              <figure key={slug} className="site-exercise">
+                <div className="site-exercise-art">
+                  <img src={`/exercises/repdb/${peak}.webp`} alt="" loading="lazy" decoding="async" />
+                  <img src={`/exercises/repdb/${start}.webp`} alt="" loading="lazy" decoding="async" className="site-exercise-alt" />
+                </div>
+                <figcaption>{name}</figcaption>
+              </figure>
+            )
+          })}
         </div>
-      </div>
-      <div className="site-library-track" ref={track}>
-        {Object.entries(names).map(([slug, name]) => {
-          const [start, peak] = REPDB_IMAGES[slug] ?? []
-          if (!peak) return null
-          return (
-            <figure key={slug} className="site-exercise">
-              <div className="site-exercise-art">
-                <img src={`/exercises/repdb/${peak}.webp`} alt="" loading="lazy" decoding="async" />
-                <img src={`/exercises/repdb/${start}.webp`} alt="" loading="lazy" decoding="async" className="site-exercise-alt" />
-              </div>
-              <figcaption>{name}</figcaption>
-            </figure>
-          )
-        })}
-      </div>
-      <div className="site-wrap">
         <ul className="site-facts">
           {[t('site.training.p2'), t('site.training.p3')].map((point) => (
             <li key={point}><Icon path={icons.check} className="size-4 text-accent" />{point}</li>
@@ -169,7 +157,7 @@ export function LandingPage() {
         <Showcase />
       </PhotoHero>
 
-      <ExerciseStrip />
+      <ExerciseShowcase />
 
       <section className="site-section !pt-0">
         <div className="site-wrap site-duo">
@@ -180,7 +168,7 @@ export function LandingPage() {
         </div>
       </section>
 
-      <section className="site-band">
+      <section className="site-band site-band--into-coach">
         <img className="site-band-photo" src={todayPhoto} alt="" loading="lazy" decoding="async" />
         <div className="site-wrap site-offline">
           <div>

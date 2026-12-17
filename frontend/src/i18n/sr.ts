@@ -3261,21 +3261,11 @@ export const sr = {
     },
     library: {
       title: '237 vežbi, uz svaku slika i uputstvo',
-      prev: 'Prethodne vežbe',
-      next: 'Sledeće vežbe',
       ex: {
         'bench-press': 'Potisak sa ravne klupe',
         'back-squat': 'Čučanj sa šipkom',
         deadlift: 'Mrtvo dizanje',
         'pull-up': 'Zgibovi',
-        'overhead-press': 'Potisak iznad glave',
-        'barbell-row': 'Veslanje sa šipkom',
-        'hip-thrust': 'Podizanje karlice',
-        'lat-pulldown': 'Vuča sajle ka grudima',
-        'bulgarian-split-squat': 'Bugarski čučanj',
-        'romanian-deadlift': 'Rumunsko mrtvo dizanje',
-        'lateral-raise': 'Odručenje sa bučicama',
-        'push-up': 'Sklekovi',
       },
     },
     athletes: {

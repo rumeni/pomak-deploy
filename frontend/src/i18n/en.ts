@@ -3162,21 +3162,11 @@ export const en = {
     },
     library: {
       title: '237 exercises, each with a picture and instructions',
-      prev: 'Previous exercises',
-      next: 'More exercises',
       ex: {
         'bench-press': 'Bench press',
         'back-squat': 'Barbell squat',
         deadlift: 'Deadlift',
         'pull-up': 'Pull-up',
-        'overhead-press': 'Overhead press',
-        'barbell-row': 'Barbell row',
-        'hip-thrust': 'Hip thrust',
-        'lat-pulldown': 'Lat pulldown',
-        'bulgarian-split-squat': 'Bulgarian split squat',
-        'romanian-deadlift': 'Romanian deadlift',
-        'lateral-raise': 'Lateral raise',
-        'push-up': 'Push-up',
       },
     },
     athletes: {
