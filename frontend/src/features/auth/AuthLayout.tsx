@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 
 import { LanguageMenu } from '../../components/LanguageMenu'
+import { isInstalledApp } from '../site/siteConfig'
 
 /**
  * `compact`: on phones skip the big headline so a long form (registration) starts at the top.
@@ -13,7 +15,10 @@ export function AuthLayout({ title, compact = false, fit = false, children }: { 
     <div className={`auth-stage pt-safe pb-safe ${compact ? 'auth-stage--compact' : ''} ${fit ? 'auth-stage--fit' : ''}`}>
       <div className="topo-layer" aria-hidden />
       <aside className="auth-aside">
-        <span className="brand-wordmark">POMAK</span>
+        {/* On the web the wordmark leads back to the site; the installed app has no site. */}
+        {isInstalledApp()
+          ? <span className="brand-wordmark">POMAK</span>
+          : <Link to="/" className="brand-wordmark" aria-label={t('site.nav.home')}>POMAK</Link>}
         <p className="auth-aside-title">
           {t('common.tagline')
             .split(/(?<=\.)\s+/)

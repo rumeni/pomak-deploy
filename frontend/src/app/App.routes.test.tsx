@@ -1,0 +1,143 @@
+// @vitest-environment happy-dom
+// Which screen each entry address opens: the public site for anonymous web visitors, login in the
+// installed app (Android or home screen), and the user's own space once signed in.
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { MemoryRouter, Outlet, useLocation } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+type Me = {
+  id: string
+  email_verification_required: boolean
+  email_verified: boolean
+  profile: { onboarding_completed_at: string | null; is_coach: boolean; is_content_editor: boolean }
+}
+
+const state = vi.hoisted(() => ({ native: false, standalone: false, me: null as Me | null }))
+
+vi.mock('@capacitor/core', async (original) => {
+  const actual = await original<typeof import('@capacitor/core')>()
+  return { ...actual, Capacitor: { ...actual.Capacitor, isNativePlatform: () => state.native } }
+})
+vi.mock('../lib/auth', () => ({
+  useAuth: () => ({ me: state.me, loading: false, unreachable: false, retry: () => {} }),
+}))
+vi.mock('../features/workout/sync', () => ({ useOutboxSync: () => {} }))
+vi.mock('../features/coach/pendingCoach', () => ({ usePendingCoachRedirect: () => {} }))
+vi.mock('./AppLayout', () => ({ AppLayout: () => <Outlet /> }))
+vi.mock('../features/site/LandingPage', () => ({ LandingPage: () => <p>screen:site</p> }))
+vi.mock('../features/auth/LoginPage', () => ({ LoginPage: () => <p>screen:login</p> }))
+vi.mock('../features/auth/RegisterPage', () => ({ RegisterPage: () => <p>screen:register</p> }))
+vi.mock('../features/auth/AccountEmailPages', () => ({
+  ForgotPasswordPage: () => <p>screen:forgot</p>,
+  ResetPasswordPage: () => <p>screen:reset</p>,
+  VerifyEmailPage: () => <p>screen:verify</p>,
+  EmailVerificationPendingPage: () => <p>screen:pending</p>,
+}))
+vi.mock('../features/today/TodayPage', () => ({ TodayPage: () => <p>screen:today</p> }))
+vi.mock('../features/coach/CoachRoutes', () => ({
+  CoachRoot: () => <p>screen:coach</p>,
+  CoachOnly: ({ children }: { children: React.ReactNode }) => children,
+  InviteLinkLoggedOut: () => <p>screen:invite</p>,
+  InviteLinkPage: () => <p>screen:invite</p>,
+  RememberCoachLink: () => null,
+  RememberInviteLink: () => null,
+  ShortCoachLink: () => <p>screen:short</p>,
+}))
+
+let root: Root
+let host: HTMLDivElement
+
+function Where() {
+  return <output data-path={useLocation().pathname} />
+}
+
+/** Opens `path` and waits for the lazily loaded screens to settle. */
+async function open(path: string): Promise<{ screen: string; path: string }> {
+  const { App } = await import('./App')
+  await act(async () => root.render(<MemoryRouter initialEntries={[path]}><App /><Where /></MemoryRouter>))
+  for (let i = 0; i < 50 && !host.textContent?.includes('screen:'); i++) {
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+  }
+  return {
+    screen: host.textContent?.match(/screen:(\w+)/)?.[1] ?? '',
+    path: host.querySelector('output')?.getAttribute('data-path') ?? '',
+  }
+}
+
+const member = (coach = false): Me => ({
+  id: 'u1',
+  email_verification_required: false,
+  email_verified: true,
+  profile: { onboarding_completed_at: '2026-01-01T00:00:00Z', is_coach: coach, is_content_editor: false },
+})
+
+beforeEach(() => {
+  state.native = false
+  state.standalone = false
+  state.me = null
+  localStorage.clear()
+  window.matchMedia = ((query: string) => ({
+    matches: state.standalone && query.includes('standalone'),
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  })) as unknown as typeof window.matchMedia
+  host = document.createElement('div')
+  document.body.append(host)
+  root = createRoot(host)
+  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+})
+
+afterEach(() => {
+  act(() => root.unmount())
+  host.remove()
+})
+
+describe('app entry routes', () => {
+  it('shows the public site to an anonymous browser visitor at /', async () => {
+    expect(await open('/')).toEqual({ screen: 'site', path: '/' })
+  })
+
+  it('opens login at / in the Android app', async () => {
+    state.native = true
+    expect(await open('/')).toEqual({ screen: 'login', path: '/prijava' })
+  })
+
+  it('opens login at / in the web app installed on the home screen', async () => {
+    state.standalone = true
+    expect(await open('/')).toEqual({ screen: 'login', path: '/prijava' })
+  })
+
+  it.each([
+    ['/prijava', 'login'],
+    ['/registracija', 'register'],
+    ['/lozinka/zaboravljena', 'forgot'],
+    ['/lozinka/reset', 'reset'],
+    ['/potvrda-emaila', 'verify'],
+    ['/povezi/ABC123', 'invite'],
+  ])('keeps %s reachable for anonymous visitors, installed app included', async (path, screen) => {
+    state.native = true
+    expect(await open(path)).toEqual({ screen, path })
+  })
+
+  it('sends a signed-in athlete from / to Today', async () => {
+    state.me = member()
+    expect(await open('/')).toEqual({ screen: 'today', path: '/danas' })
+  })
+
+  it('sends a signed-in coach from / to the coach space', async () => {
+    state.me = member(true)
+    expect(await open('/')).toEqual({ screen: 'coach', path: '/trener' })
+  })
+
+  it('keeps the site home on /o-pomaku for a signed-in user', async () => {
+    state.me = member()
+    expect(await open('/o-pomaku')).toEqual({ screen: 'site', path: '/o-pomaku' })
+  })
+
+  it('keeps recovery links working with a session open', async () => {
+    state.me = member()
+    expect(await open('/lozinka/reset')).toEqual({ screen: 'reset', path: '/lozinka/reset' })
+  })
+})

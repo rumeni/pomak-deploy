@@ -297,10 +297,13 @@ jobs:
           VERCEL_ORG_ID: team_wN38hTjntiW7tRc4nDnkEg9b
           VERCEL_PROJECT_ID: prj_pnav9q8DWjDkHvN1C7Mx9UJn1aHI
           POMAK_RELEASE_SHA: ${{ github.sha }}
+          # The site's Android download button appears only once this repository variable
+          # points at a published, signed APK (see android-release.yml).
+          ANDROID_APK_URL: ${{ vars.ANDROID_APK_URL }}
         run: |
           set -euo pipefail
           vercel pull --yes --environment=production
-          vercel deploy --prod --yes --logs --build-env "POMAK_RELEASE_SHA=$POMAK_RELEASE_SHA"
+          vercel deploy --prod --yes --logs --build-env "POMAK_RELEASE_SHA=$POMAK_RELEASE_SHA" --build-env "VITE_ANDROID_APK_URL=$ANDROID_APK_URL"
 
   production-smoke:
     name: Verify deployed production

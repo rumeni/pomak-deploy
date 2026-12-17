@@ -5,6 +5,8 @@ on:
     paths:
       - 'frontend/android/app/build.gradle'
       - '.github/workflows/android-release-size.yml'
+      - '.github/workflows/android-release.yml'
+      - '.github/scripts/verify-apk-signer.sh'
   workflow_dispatch:
 
 permissions:
@@ -72,3 +74,32 @@ jobs:
           Path('android-size-audit.txt').write_text(summary)
           PY
           cat android-size-audit.txt >> "$GITHUB_STEP_SUMMARY"
+      # The publishing path of android-release.yml, with a throwaway key instead of the real one:
+      # Gradle signs the release, versionCode comes from the environment, and the signer check
+      # accepts the right certificate and rejects a wrong one. No secrets are involved.
+      - name: Sign with a throwaway key and check the signer
+        run: |
+          set -euo pipefail
+          export POMAK_KEYSTORE_FILE="$RUNNER_TEMP/throwaway.p12"
+          trap 'rm -f "$POMAK_KEYSTORE_FILE"' EXIT
+          export POMAK_KEY_ALIAS=ci
+          POMAK_KEYSTORE_PASSWORD=$(openssl rand -hex 16)
+          export POMAK_KEYSTORE_PASSWORD
+          export POMAK_KEY_PASSWORD=$POMAK_KEYSTORE_PASSWORD
+          keytool -genkeypair -noprompt -storetype PKCS12 -keystore "$POMAK_KEYSTORE_FILE" -alias ci \
+            -keyalg RSA -keysize 2048 -validity 1 -dname 'CN=Pomak CI throwaway' \
+            -storepass "$POMAK_KEYSTORE_PASSWORD" -keypass "$POMAK_KEY_PASSWORD"
+          expected=$(keytool -list -v -keystore "$POMAK_KEYSTORE_FILE" -storepass "$POMAK_KEYSTORE_PASSWORD" -alias ci \
+            | sed -n 's/^[[:space:]]*SHA256: //p')
+          (cd android && POMAK_VERSION_CODE=4242 POMAK_VERSION_NAME=1.0.4242 ./gradlew assembleRelease --no-daemon)
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          test -s "$apk"
+          aapt2=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/aapt2
+          "$aapt2" dump badging "$apk" | grep -q "versionCode='4242'"
+          bash ../.github/scripts/verify-apk-signer.sh "$apk" "$expected"
+          wrong=$(printf '00:%.0s' $(seq 31))00
+          if bash ../.github/scripts/verify-apk-signer.sh "$apk" "$wrong" > /dev/null 2>&1; then
+            echo '::error::The signer check accepted a wrong certificate.'
+            exit 1
+          fi
+          echo 'Signed with the throwaway key; the signer check accepts it and rejects a wrong certificate.'
