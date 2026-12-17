@@ -5,7 +5,7 @@
 POMAK je aplikacija za praćenje treninga i ishrane, sa opcionom saradnjom sa trenerom. Jedan kod radi kao
 veb aplikacija (PWA) i kao Android aplikacija (Capacitor), na srpskom (latinica) i engleskom, i bez interneta.
 
-> *EN: POMAK is a workout and nutrition tracker with optional coach collaboration — a React PWA packaged
+> *EN: POMAK is a workout and nutrition tracker with optional coach collaboration. It is a React PWA packaged
 > as an Android app via Capacitor, backed by Django REST Framework. Bilingual (Serbian / English), offline-first.*
 
 **Status:** lični trening i ishrana + osnovna saradnja trener–klijent (pozivnice, deljenje uz saglasnost, dodela rutina, poruke). Termini i naplata nisu implementirani.
@@ -157,7 +157,7 @@ APK: `frontend/android/app/build/outputs/apk/debug/app-debug.apk`
 - **Ilustracije vežbi:** Exercise data by RepDB ([repdb.co](https://repdb.co)), RepDB Free Tier License v1.0.
   Slike su smanjene i prebojene u boje aplikacije (bez AI obrade) i služe samo kao deo aplikacije
   (`frontend/public/exercises/repdb`), ne kao javni skup podataka ili API.
-- **Crteži vežbi (rezerva za vežbe bez RepDB ilustracije):** [Everkinetic](https://github.com/everkinetic/data), licenca CC BY-SA 4.0, bez izmena —
+- **Crteži vežbi (rezerva za vežbe bez RepDB ilustracije):** [Everkinetic](https://github.com/everkinetic/data), licenca CC BY-SA 4.0, bez izmena, vidi
   [`frontend/public/exercises/README.md`](frontend/public/exercises/README.md).
 - **Uputstva za vežbe:** sopstveni tekst (`backend/training/data/instructions.py`).
 

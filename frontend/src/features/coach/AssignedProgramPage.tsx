@@ -120,7 +120,7 @@ function WorkoutPreview({ routine, canStart, assignedSlot }: { routine: PlanRout
         {e.notes && <p className="whitespace-pre-line text-sm text-muted">{e.notes}</p>}
         {(e.load_mode == null || e.unilateral == null) && <p className="text-xs text-muted">{t('trainingHub.assignedUnitsUnknown')}</p>}
         <ul className="mt-1 space-y-1 text-sm tabular-nums">
-          {e.sets.map((s, j) => <li key={j}>{j + 1}. {s.set_type === 'warmup' ? `${t('routine.warmupShort')} · ` : ''}{setLabel(s, e, t) || '—'}</li>)}
+          {e.sets.map((s, j) => <li key={j}>{j + 1}. {s.set_type === 'warmup' ? `${t('routine.warmupShort')} · ` : ''}{setLabel(s, e, t) || '–'}</li>)}
         </ul>
       </li>)}
     </ul>

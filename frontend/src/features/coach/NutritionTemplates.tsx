@@ -31,7 +31,7 @@ export function NutritionTemplates({ items, onLoad }: { items: WeeklyItem[]; onL
         {templates.isError && <FormError message={t('errors.loadFailed')} />}
         <label className="text-sm font-medium">{t('coachSpace.weekNutrition.template')}
           <select className={`${selectClass} mt-1 w-full`} value={id} onChange={(e) => { setId(e.target.value); setName(templates.data?.find((x) => x.id === e.target.value)?.name ?? ''); setSaved(false) }}>
-            <option value="">—</option>
+            <option value="">–</option>
             {templates.data?.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
           </select>
         </label>
