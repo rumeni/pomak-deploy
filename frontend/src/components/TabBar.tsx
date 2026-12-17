@@ -82,7 +82,7 @@ export function TabBar() {
       onTouchCancel={() => { touch.current = null; setDrag(null); suppressClick.current = false }}>
       <div className="app-nav-brand" aria-hidden>
         <span className="brand-wordmark">POMAK</span>
-        {coachSpace && <span className="app-nav-brand-sub">COACH</span>}
+        {coachSpace && <span className="app-nav-brand-sub">Coach</span>}
       </div>
       <ul className="app-nav-list" style={{ '--dock-count': tabs.length } as CSSProperties}>
         <li aria-hidden="true" className={isDragging ? 'app-nav-glider is-dragging' : 'app-nav-glider'}

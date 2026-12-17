@@ -7,14 +7,21 @@ import { ExerciseInfoSheet } from './ExerciseInfoSheet'
 import { SupersetBadge } from './SupersetFrame'
 
 /** Sličica vežbe (dodir otvara crtež i podatke o vežbi) + naziv i opcioni red ispod; `superset` je oznaka "A1". */
-export function ExerciseHeading({ exercise, superset, children }: { exercise: Exercise; superset?: string | null; children?: ReactNode }) {
+export function ExerciseHeading({ exercise, superset, children, large = false }: { exercise: Exercise; superset?: string | null; children?: ReactNode; large?: boolean }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   return (
     <div className="flex min-w-0 flex-1 items-center gap-3">
-      <ExerciseThumbButton exercise={exercise} onClick={() => setOpen(true)} label={t('exerciseInfo.open', { name: exercise.name })} />
+      {large ? (
+        <button type="button" onClick={() => setOpen(true)} aria-label={t('exerciseInfo.open', { name: exercise.name })} className="relative shrink-0 rounded-3xl active:scale-[.98]">
+          <ExerciseThumb exercise={exercise} size="lg" />
+          <span aria-hidden className="absolute inset-x-1.5 bottom-1.5 rounded-full bg-[#10291d]/80 py-0.5 text-center text-[11px] font-semibold text-white backdrop-blur">{t('exerciseInfo.howTo')}</span>
+        </button>
+      ) : (
+        <ExerciseThumbButton exercise={exercise} onClick={() => setOpen(true)} label={t('exerciseInfo.open', { name: exercise.name })} />
+      )}
       <div className="min-w-0 flex-1">
-        <h2 className="font-semibold text-brand-dark"><SupersetBadge label={superset ?? null} />{exercise.name}</h2>
+        <h2 className={large ? 'font-display text-[22px] leading-tight' : 'font-semibold text-brand-dark'}><SupersetBadge label={superset ?? null} />{exercise.name}</h2>
         {children}
       </div>
       {open && <ExerciseInfoSheet exercise={exercise} onClose={() => setOpen(false)} />}

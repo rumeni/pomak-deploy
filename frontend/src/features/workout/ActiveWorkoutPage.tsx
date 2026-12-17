@@ -36,6 +36,7 @@ import {
   type ActiveExercise,
   type ActiveSet,
   type ActiveWorkout,
+  doneVolume,
 } from './model'
 import { loadPrevious } from './previous'
 import { cancelRestEnd, restEndedFeedback, restNotificationAction, scheduleRestEnd } from './restNotification'
@@ -50,6 +51,7 @@ import { useAuth } from '../../lib/auth'
 import { ExerciseHeading } from '../training/ExerciseHeading'
 import { ReadinessRow, ReadinessStep } from './ReadinessCard'
 import { formatRpe, parseRpe } from './rpe'
+import { ExerciseThumb } from '../training/ExerciseImage'
 import { formatDecimal } from '../../lib/format'
 import { RpeSheet } from './RpeSheet'
 import { inputFields, type Field } from './fields'
@@ -210,21 +212,45 @@ export function ActiveWorkoutPage() {
           </Button>
         }
       />
-      <div className="mx-auto max-w-xl px-4 pt-3">
-        <div className="hero-panel !rounded-3xl !p-4">
-          <div className="flex items-end justify-between gap-4">
-            <p>
-              <span className="block text-sm font-medium text-[#a9c4b6]">{t('workout.duration')}</span>
-              <span className="font-display block text-4xl leading-none text-white tabular-nums">{formatDuration(elapsed)}</span>
-            </p>
-            <p className="text-right text-sm font-semibold tabular-nums text-white" aria-live="polite">
-              {t('workout.setsProgress', { done: progress.done, total: progress.total })}
-            </p>
-          </div>
-          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/15" aria-hidden>
-            <div className="h-full rounded-full bg-[#5fe3a8] transition-[width] duration-500" style={{ width: `${progress.total ? (progress.done / progress.total) * 100 : 0}%` }} />
+      <div className="mx-auto flex max-w-xl flex-col gap-3 px-4 pt-3">
+        <div className="app-card !px-2 !py-3">
+          <dl className="grid grid-cols-3 divide-x divide-line text-center">
+            <div>
+              <dd className="font-display text-[28px] leading-none tabular-nums">{formatDuration(elapsed)}</dd>
+              <dt className="mt-1 text-xs text-muted">{t('workout.durationShort')}</dt>
+            </div>
+            <div>
+              <dd className="font-display text-[28px] leading-none tabular-nums">{formatDecimal(Math.round(doneVolume(workout)))}</dd>
+              <dt className="mt-1 text-xs text-muted">{t('workout.volumeShort')}</dt>
+            </div>
+            <div aria-live="polite">
+              <dd className="font-display text-[28px] leading-none tabular-nums">{progress.done}/{progress.total}</dd>
+              <dt className="mt-1 text-xs text-muted">{t('workout.setsShort')}</dt>
+            </div>
+          </dl>
+          <div className="mx-2 mt-3 h-1.5 overflow-hidden rounded-full bg-brand-soft" aria-hidden>
+            <div className="h-full rounded-full bg-accent transition-[width] duration-500" style={{ width: `${progress.total ? (progress.done / progress.total) * 100 : 0}%` }} />
           </div>
         </div>
+        {workout.exercises.length > 1 && (
+          <nav aria-label={t('workout.exerciseNav')} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+            {workout.exercises.map((item) => {
+              const done = item.sets.filter((s) => s.done).length
+              const complete = item.sets.length > 0 && done === item.sets.length
+              return (
+                <button key={item.key} type="button"
+                  onClick={() => document.getElementById(`exercise-${item.key}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                  className={`flex min-h-14 max-w-44 shrink-0 items-center gap-2 rounded-full border py-1 pl-1 pr-3.5 text-left active:scale-[.98] ${complete ? 'border-accent/50 bg-accent/10' : 'border-line bg-card'}`}>
+                  <ExerciseThumb exercise={item.exercise} size="sm" round />
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-semibold">{item.exercise.name}</span>
+                    <span className="block text-xs tabular-nums text-muted">{done}/{item.sets.length}</span>
+                  </span>
+                </button>
+              )
+            })}
+          </nav>
+        )}
       </div>
 
       <div className="mx-auto flex max-w-xl flex-col gap-3 p-4">
@@ -433,8 +459,8 @@ function WorkoutExerciseCard({
   return (
     <section id={`exercise-${item.key}`} className="app-card scroll-mt-20 !p-3">
       <div className="flex items-start gap-1 px-1">
-        <ExerciseHeading exercise={exercise} superset={superset}>
-          <p className="text-xs font-semibold tabular-nums text-brand-dark">{t('workout.setsProgress', { done: doneSets, total: item.sets.length })}</p>
+        <ExerciseHeading exercise={exercise} superset={superset} large>
+          <p className="mt-0.5 text-xs font-semibold tabular-nums text-brand-dark">{t('workout.setsProgress', { done: doneSets, total: item.sets.length })}</p>
           {exercise.unilateral && <p className="text-xs text-muted">{t('routine.perSideHint')}</p>}
           {nextInRound && <p className="text-xs text-muted">{t('routine.superset.noRest', { next: nextInRound })}</p>}
           {previous && (
@@ -735,7 +761,7 @@ function RestTimer({ rest, now, update }: { rest: NonNullable<ActiveWorkout['res
         <div className="min-w-0 flex-1 pl-1">
           <p className="text-sm font-medium text-[#a9c4b6]">{t('workout.rest')}</p>
           <p className="font-display text-3xl leading-none text-white tabular-nums">
-            {formatDuration(Math.max(0, remaining))} <span className="font-sans text-sm font-normal tracking-normal text-white/70">{t('workout.restLeft')}</span>
+            {formatDuration(Math.max(0, remaining))} <span className="sr-only">{t('workout.restLeft')}</span>
           </p>
           <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/15" aria-hidden>
             <div className="h-full rounded-full bg-[#5fe3a8] transition-[width] duration-1000 ease-linear" style={{ width: `${progress * 100}%` }} />

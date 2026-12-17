@@ -2,17 +2,18 @@ import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 
-import { Card, PageHeader } from '../../components/ui'
-import { MacroBar, Segments, Sparkline } from '../../components/Viz'
+import { PageHeader } from '../../components/ui'
+import { Arc, MacroBar, Sparkline } from '../../components/Viz'
 import { MACRO_COLORS } from '../../components/macroColors'
 import { useAuth } from '../../lib/auth'
-import { formatDecimal, formatLongDate, toISODate } from '../../lib/format'
+import { formatDecimal, formatLongDate, formatShortDate, toISODate } from '../../lib/format'
 import { totals } from '../diary/model'
 import { CoachPlanNotice } from '../diary/CoachPlanNotice'
 import { useDiaryDay } from '../diary/store'
 import { useMeasurements } from '../progress/api'
 import { athleteToday, workoutDay } from '../progress/streakModel'
-import { StreakLine } from '../progress/WeeklyGoal'
+import { WeekTile } from '../progress/WeeklyGoal'
+import { ExerciseThumb } from '../training/ExerciseImage'
 import { WeightSheet } from '../progress/WeightEntry'
 import { useRoutines, type Routine } from '../training/api'
 import { ActiveWorkoutBanner } from '../workout/ActiveWorkoutBanner'
@@ -62,7 +63,7 @@ export function TodayPage() {
         {!profile?.is_coach && <CoachLine place="top" />}
         {profile?.tracks_training
           ? <WithTraining ownerId={me?.id} tracksNutrition={!!profile.tracks_nutrition} />
-          : <DayList ownerId={me?.id} training={null} tracksNutrition={!!profile?.tracks_nutrition} />}
+          : <DayBoard ownerId={me?.id} training={null} tracksNutrition={!!profile?.tracks_nutrition} />}
         {!profile?.is_coach && <CoachLine place="bottom" />}
       </div>
     </>
@@ -71,21 +72,18 @@ export function TodayPage() {
 
 function WithTraining({ ownerId, tracksNutrition }: { ownerId: string | undefined; tracksNutrition: boolean }) {
   const training = useTodayTraining()
-  return (
-    <>
-      <TrainingCard training={training} />
-      <DayList ownerId={ownerId} training={training} tracksNutrition={tracksNutrition} />
-      <StreakLine ownerId={ownerId} />
-    </>
-  )
+  return <DayBoard ownerId={ownerId} training={training} tracksNutrition={tracksNutrition} hero={<TrainingCard training={training} />} />
 }
 
 type Mark = 'done' | 'partly' | 'open'
 
-interface DayRow { key: string; mark: Mark; title: string; detail: string; action?: ReactNode; onClick?: () => void; extra?: ReactNode; aside?: ReactNode }
+interface DayRow { key: string; mark: Mark; title: string; detail: string }
 
-/** Today's few things, each ticked once it is done: the workout, the meals, the weight. */
-function DayList({ ownerId, training, tracksNutrition }: { ownerId: string | undefined; training: TodayTraining | null; tracksNutrition: boolean }) {
+/**
+ * Today at a glance. Phone: one column. Desktop: the workout and the day's progress on the left,
+ * nutrition, weight and the week on the right.
+ */
+function DayBoard({ ownerId, training, tracksNutrition, hero }: { ownerId: string | undefined; training: TodayTraining | null; tracksNutrition: boolean; hero?: ReactNode }) {
   const { t } = useTranslation()
   const today = toISODate(new Date())
   const { day } = useDiaryDay(tracksNutrition ? ownerId : undefined, today)
@@ -112,79 +110,99 @@ function DayList({ ownerId, training, tracksNutrition }: { ownerId: string | und
       mark: day.status === 'complete' || (target !== null && kcal >= target * 0.9) ? 'done' : day.entries.length ? 'partly' : 'open',
       title: t('today.nutritionShort'),
       detail: target ? `${kcal} / ${formatDecimal(target)} kcal` : `${kcal} kcal`,
-      extra: sums && day.target ? (
-        <span className="mt-2 grid grid-cols-3 gap-2">
-          <MacroBar label={t('nutrition.protein')} value={sums.protein.value} target={day.target.protein_g === null ? null : Number(day.target.protein_g)} color={MACRO_COLORS.protein} />
-          <MacroBar label={t('nutrition.carbsShortLabel')} value={sums.carbs.value} target={day.target.carbs_g === null ? null : Number(day.target.carbs_g)} color={MACRO_COLORS.carbs} />
-          <MacroBar label={t('nutrition.fat')} value={sums.fat.value} target={day.target.fat_g === null ? null : Number(day.target.fat_g)} color={MACRO_COLORS.fat} />
-        </span>
-      ) : undefined,
-      action: (
-        <Link to={`/ishrana?datum=${today}`} aria-label={t('today.addMeal')}
-          className="grid size-11 shrink-0 place-items-center rounded-full bg-brand-soft text-xl font-bold text-brand-dark active:bg-line">+</Link>
-      ),
     })
   }
   const weighed = !!latest && latest.measured_on === today
   rows.push({
     key: 'weight',
     mark: weighed ? 'done' : 'open',
-    title: t('progress.bodyWeight'),
+    title: t('today.weightTitle'),
     detail: weighed ? t('today.weighed', { value: formatDecimal(Number(latest.value)) }) : t('today.weighIn'),
-    onClick: () => setWeighing(true),
-    // The last two weeks of weigh-ins as a small trend; the values themselves are on the Progress tab.
-    aside: weights && weights.length > 2
-      ? <Sparkline values={weights.slice(0, 14).map((w) => Number(w.value)).reverse()} width={84} height={30} />
-      : undefined,
   })
   const done = rows.filter((r) => r.mark === 'done').length
+  const goal = (g: string | number | null | undefined) => (g === null || g === undefined ? null : Number(g))
 
   return (
-    <Card className="!p-4">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-base font-semibold tracking-tight">{t('today.yourDay')}</h2>
-        <span className="text-sm font-semibold tabular-nums text-muted">{done}/{rows.length}</span>
+    <div className="today-grid">
+      <div className="flex min-w-0 flex-col gap-3">
+        {hero}
+        <section className="app-card !p-4" aria-labelledby="today-day-title">
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="today-day-title" className="text-base font-semibold tracking-tight">{t('today.yourDay')}</h2>
+            <span className="text-sm font-semibold tabular-nums text-muted">{done}/{rows.length}</span>
+          </div>
+          <ul className="mt-3 grid gap-2" style={{ gridTemplateColumns: `repeat(${rows.length}, minmax(0, 1fr))` }}>
+            {rows.map((row) => (
+              <li key={row.key} className="min-w-0" aria-label={`${row.title}: ${t(`today.mark_${row.mark}`)}. ${row.detail}`}>
+                <span aria-hidden className={`block h-1.5 rounded-full ${row.mark === 'done' ? 'bg-accent' : row.mark === 'partly' ? 'bg-accent/45' : 'bg-brand-soft'}`} />
+                <span aria-hidden className="mt-2 flex items-center gap-1 text-sm font-semibold">
+                  {row.mark === 'done' && <svg viewBox="0 0 24 24" className="size-3.5 shrink-0 text-brand-dark" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5 9-10" /></svg>}
+                  <span className="truncate">{row.title}</span>
+                </span>
+                <span aria-hidden className="block truncate text-xs text-muted tabular-nums">{row.detail}</span>
+              </li>
+            ))}
+          </ul>
+          {done === rows.length && (
+            <p className="mt-3 rounded-2xl bg-accent/12 px-3 py-2 text-sm font-semibold text-brand-dark" aria-live="polite">✓ {t('today.dayDone')}</p>
+          )}
+        </section>
       </div>
-      <Segments done={done} total={rows.length} className="mt-2" />
-      <ul className="mt-2 flex flex-col divide-y divide-line">
-        {rows.map((row) => {
-          const inner = (
-            <>
-              <MarkIcon mark={row.mark} />
-              <span className="min-w-0 flex-1 text-left">
-                <span className="block font-semibold">{row.title}</span>
-                <span className="block truncate text-sm text-muted tabular-nums">{row.detail}</span>
-                {row.extra}
-              </span>
-              {row.aside}
-            </>
-          )
-          return (
-            <li key={row.key} className="flex min-h-16 items-center gap-3 py-1">
-              {row.onClick
-                ? <button type="button" onClick={row.onClick} className="flex min-h-14 min-w-0 flex-1 items-center gap-3 active:opacity-70">{inner}</button>
-                : <span className="flex min-w-0 flex-1 items-center gap-3">{inner}</span>}
-              {row.action}
-            </li>
-          )
-        })}
-      </ul>
-      {done === rows.length && (
-        <p className="mt-2 rounded-2xl bg-accent/12 px-3 py-2 text-sm font-semibold text-brand-dark" aria-live="polite">✓ {t('today.dayDone')}</p>
-      )}
+      <div className="flex min-w-0 flex-col gap-3">
+        {tracksNutrition && day && sums && (
+          <section className="app-card !p-4" aria-labelledby="today-nutrition-title">
+            <div className="flex items-center gap-4">
+              <Arc value={kcal} max={target ?? 0} size={124} stroke={11} label={target ? `${kcal} / ${formatDecimal(target)} kcal` : `${kcal} kcal`}>
+                <span className="font-display text-[26px] leading-none tabular-nums">{kcal}</span>
+                <span className="mt-1 text-[11px] leading-tight text-muted">{target ? t('today.ofTarget', { target: formatDecimal(target) }) : 'kcal'}</span>
+              </Arc>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 id="today-nutrition-title" className="flex items-center gap-1.5 font-semibold">
+                    <svg aria-hidden viewBox="0 0 24 24" className="size-4 text-brand-dark" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M7 3v8M4 3v5a3 3 0 0 0 6 0V3M7 11v10M17 21V3c-2.5 1-4 4-4 8h4" /></svg>
+                    {t('today.nutritionShort')}
+                  </h2>
+                  <Link to={`/ishrana?datum=${today}`} aria-label={t('today.addMeal')}
+                    className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full bg-brand-soft px-3 text-sm font-semibold text-brand-dark active:bg-line">
+                    <span aria-hidden className="text-base leading-none">+</span>{t('today.addMealShort')}
+                  </Link>
+                </div>
+                <div className="mt-2.5 flex flex-col gap-2">
+                  <MacroBar row label={t('nutrition.protein')} value={sums.protein.value} target={goal(day.target?.protein_g)} color={MACRO_COLORS.protein} />
+                  <MacroBar row label={t('nutrition.carbs')} value={sums.carbs.value} target={goal(day.target?.carbs_g)} color={MACRO_COLORS.carbs} />
+                  <MacroBar row label={t('nutrition.fat')} value={sums.fat.value} target={goal(day.target?.fat_g)} color={MACRO_COLORS.fat} />
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
+        <div className="grid grid-cols-2 gap-3">
+          <div className={`app-card flex min-w-0 flex-col !p-4 ${training ? '' : 'col-span-2'}`}>
+            <div className="flex items-center justify-between gap-2">
+              <span className="truncate text-sm font-medium text-muted">{t('today.weightTitle')}</span>
+              <button type="button" onClick={() => setWeighing(true)} className="min-h-9 shrink-0 rounded-full bg-accent px-3.5 text-sm font-semibold text-white active:scale-95">
+                {t('today.saveWeight')}
+              </button>
+            </div>
+            {latest && (
+              <p className="mt-2 flex items-baseline gap-1">
+                <span className="font-display text-4xl leading-none tabular-nums">{formatDecimal(Number(latest.value))}</span>
+                <span className="text-sm text-muted">kg</span>
+              </p>
+            )}
+            <p className="mt-1 text-xs text-muted">
+              {weighed ? t('today.weighedToday') : t('today.weighIn')}
+              {latest && !weighed ? <span className="block">{t('today.lastWeighed', { date: formatShortDate(latest.measured_on) })}</span> : null}
+            </p>
+            {weights && weights.length > 2 && (
+              <Sparkline className="mt-auto pt-3" values={weights.slice(0, 14).map((w) => Number(w.value)).reverse()} width={140} height={44} />
+            )}
+          </div>
+          {training && <WeekTile ownerId={ownerId} />}
+        </div>
+      </div>
       {weighing && <WeightSheet onClose={() => setWeighing(false)} />}
-    </Card>
-  )
-}
-
-function MarkIcon({ mark }: { mark: Mark }) {
-  const { t } = useTranslation()
-  return (
-    <span role="img" aria-label={t(`today.mark_${mark}`)}
-      className={`grid size-8 shrink-0 place-items-center rounded-full text-sm font-bold ${
-        mark === 'done' ? 'bg-accent text-white' : mark === 'partly' ? 'bg-accent/20 text-ink ring-2 ring-accent' : 'ring-2 ring-line'}`}>
-      {mark === 'done' ? '✓' : ''}
-    </span>
+    </div>
   )
 }
 
@@ -285,12 +303,26 @@ function TrainingCard({ training }: { training: TodayTraining }) {
         <>
           {restDay && doneToday.length === 0 && <p className="mb-2 text-sm text-white/75">{t(coachPlan ? 'today.planRestDay' : fromProgram ? 'today.programRestDay' : 'today.scheduleRestDay')}</p>}
           <p className="text-sm font-medium text-[#a9c4b6]">{planned ? (sequence ? t('today.nextWorkout') + ` · ${t('myProgram.week', { week: planToday?.week })}` : fromProgram ? t('today.programWorkout', { week: fromProgram.week }) : t(coachPlan ? 'today.plannedWorkout' : 'today.scheduledWorkout') + (byWeek ? ` · ${t('myProgram.week', { week: planToday?.week })}` : '')) : t('today.nextWorkout')}</p>
-          <p className="font-display mt-1 text-3xl leading-tight">{next.name}</p>
-          <p className="mt-1 truncate text-sm text-white/70">
-            {t('today.exerciseCount', { count: next.exercises.length })}
-            {next.exercises.length ? `: ${next.exercises.map((e) => e.exercise.name).join(', ')}` : ''}
-          </p>
-          <button type="button" className="hero-panel-action mt-4 w-full" onClick={() => void onStart(next)} disabled={starting}>
+          <p className="font-display mt-1 text-[32px] leading-tight">{next.name}</p>
+          {next.exercises.length > 0 && (
+            <p className="mt-1 truncate text-sm text-white/75">
+              {[...new Set(next.exercises.map((e) => e.exercise.muscle))].slice(0, 3).map((m) => t(`muscle.${m}`)).join(', ')}
+            </p>
+          )}
+          {next.exercises.length > 0 && (
+            <Link to="/trening" className="mt-3 flex min-h-11 items-center gap-3" aria-label={`${t('today.exerciseCount', { count: next.exercises.length })}: ${next.exercises.map((e) => e.exercise.name).join(', ')}`}>
+              <span className="flex" aria-hidden>
+                {next.exercises.slice(0, 4).map((e, i) => (
+                  <span key={`${e.exercise.id}-${i}`} className={`rounded-full ring-2 ring-[#123826] ${i ? '-ml-2.5' : ''}`}>
+                    <ExerciseThumb exercise={e.exercise} size="sm" round />
+                  </span>
+                ))}
+              </span>
+              <span className="text-sm font-semibold text-white">{t('today.exerciseCount', { count: next.exercises.length })}</span>
+              <span aria-hidden className="text-white/60">›</span>
+            </Link>
+          )}
+          <button type="button" className="hero-panel-action mt-3 w-full" onClick={() => void onStart(next)} disabled={starting}>
             <svg viewBox="0 0 24 24" className="size-4" fill="currentColor" aria-hidden><path d="M7 4.5v15l12-7.5z" /></svg>
             {t('today.start', { name: next.name })}
           </button>

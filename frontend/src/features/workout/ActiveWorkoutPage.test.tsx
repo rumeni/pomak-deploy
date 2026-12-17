@@ -105,7 +105,8 @@ describe('marking sets as done', () => {
 
   it('counts done sets, warm-ups included, and explains confirming the first time', () => {
     const html = renderSets()
-    expect((html.match(/workout\.setsProgress/g) ?? []).length).toBe(2) // the workout and the exercise
+    expect((html.match(/workout\.setsProgress/g) ?? []).length).toBe(1) // the exercise
+    expect(html).toContain('workout.setsShort') // the workout's done/total in the summary card
     expect(html).toContain('workout.confirmHintTitle')
   })
 })

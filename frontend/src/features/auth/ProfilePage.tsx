@@ -86,6 +86,9 @@ export function ProfilePage() {
           <p className="font-medium">{t('profile.sources')}</p>
           <p className="text-muted">{t('profile.sourceFoods')}</p>
           <p className="text-muted">
+            <a href="https://repdb.co" target="_blank" rel="noreferrer" className="underline">{t('profile.sourceRepdb')}</a>
+          </p>
+          <p className="text-muted">
             {t('profile.sourceExercises')}{' '}
             <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer" className="underline">
               CC BY-SA 4.0

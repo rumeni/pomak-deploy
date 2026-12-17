@@ -165,14 +165,14 @@ a, button { -webkit-tap-highlight-color: transparent; }
   box-shadow: var(--shadow-card);
 }
 .page-header--photo::before, .page-header--photo::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; }
-.page-header--photo::before { background: var(--photo) center / cover no-repeat; filter: grayscale(.6) contrast(1.05); }
-.page-header--photo::after { background: linear-gradient(180deg, rgba(var(--photo-shade), .2) 0%, rgba(var(--photo-shade), .5) 45%, rgba(var(--photo-shade), .92) 100%); }
+.page-header--photo::before { background: var(--photo) center / cover no-repeat; filter: saturate(.85) contrast(1.04); }
+.page-header--photo::after { background: linear-gradient(180deg, rgba(var(--photo-shade), .05) 0%, rgba(var(--photo-shade), .28) 45%, rgba(var(--photo-shade), .86) 100%); }
 .page-header--photo > div:first-child { align-self: flex-end; }
 .page-header--photo .page-header-subtitle { color: #cfe3d8; }
 
 .hero-photo, .hero-photo::after { position: absolute; inset: 0; z-index: -2; }
-.hero-photo { background: var(--photo) 70% center / cover no-repeat; filter: grayscale(.7); }
-.hero-photo::after { content: ''; z-index: 0; background: linear-gradient(100deg, rgba(var(--photo-shade), .96) 0%, rgba(var(--photo-shade), .82) 50%, rgba(var(--photo-shade), .5) 100%); }
+.hero-photo { background: var(--photo) 70% center / cover no-repeat; filter: saturate(.85); }
+.hero-photo::after { content: ''; z-index: 0; background: linear-gradient(100deg, rgba(var(--photo-shade), .94) 0%, rgba(var(--photo-shade), .66) 50%, rgba(var(--photo-shade), .2) 100%); }
 
 .card-photo {
   position: relative;
@@ -180,9 +180,9 @@ a, button { -webkit-tap-highlight-color: transparent; }
   margin: -20px -20px 16px;
   border-radius: 21px 21px 0 0;
   background: var(--photo) center / cover no-repeat, var(--color-dark-panel);
-  filter: grayscale(.5);
+  filter: saturate(.9);
 }
-.card-photo::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(180deg, rgba(var(--photo-shade), .12) 30%, rgba(var(--photo-shade), .45)); }
+.card-photo::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(180deg, transparent 40%, rgba(var(--photo-shade), .35)); }
 /* Object on a black backdrop (the dumbbell): shown whole and centred, edges fade into black. */
 .card-photo--object {
   --h: 112px;
@@ -335,7 +335,7 @@ a, button { -webkit-tap-highlight-color: transparent; }
 .app-nav-link:active { transform: scale(.94); }
 .app-nav-link:not(.is-active):hover { color: var(--color-ink); }
 .app-nav-brand { display: none; }
-.app-nav-brand-sub { display: block; margin: 6px 0 0 18px; font-size: 12px; font-weight: 700; letter-spacing: .2em; color: #5fe3a8; }
+.app-nav-brand-sub { display: block; margin: 4px 0 0 18px; font-size: 13px; font-weight: 600; color: #5fe3a8; }
 @keyframes tab-enter-next { from { transform: translate3d(20px,0,0); opacity: .55; } to { transform: none; opacity: 1; } }
 @keyframes tab-enter-prev { from { transform: translate3d(-20px,0,0); opacity: .55; } to { transform: none; opacity: 1; } }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -406,7 +406,7 @@ a, button { -webkit-tap-highlight-color: transparent; }
   gap: 28px;
   padding: 26px 16px;
   background:
-    linear-gradient(180deg, rgba(var(--photo-shade), .72) 0%, rgba(var(--photo-shade), .9) 60%, rgba(var(--photo-shade), .97) 100%),
+    linear-gradient(180deg, rgba(var(--photo-shade), .55) 0%, rgba(var(--photo-shade), .82) 60%, rgba(var(--photo-shade), .96) 100%),
     url('./assets/photos/auth.webp') 60% center / cover no-repeat,
     var(--color-dark-panel);
   overflow: hidden;
@@ -534,7 +534,7 @@ a, button { -webkit-tap-highlight-color: transparent; }
  * Exercise drawings (Everkinetic, CC BY-SA): black line art on white. On a soft mint tile with
  * multiply blending the white paper disappears, so the drawings sit in the palette in both themes.
  */
-.exercise-art { background: #e7f1ec; }
+.exercise-art { background: #ebf9f1; }
 .exercise-art img { mix-blend-mode: multiply; }
 
 /* Signature panel (today's workout): deep green in both themes, white text, mint action. */
@@ -575,3 +575,24 @@ a, button { -webkit-tap-highlight-color: transparent; }
 .hero-panel .bg-accent.text-white { color: #03170d; }
 .hero-panel .ring-ink { --tw-ring-color: #fff; }
 .hero-panel .ring-offset-card { --tw-ring-offset-color: var(--color-dark-panel); }
+
+/* Today: one column on phones; on desktop the workout and the day on the left, food, weight and week on the right. */
+.today-grid { display: flex; flex-direction: column; gap: 12px; }
+@media (min-width: 980px) {
+  .today-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+}
+
+/* Progress: one column on phones; two on desktop, the weight chart across both. */
+.progress-grid { display: flex; flex-direction: column; gap: 12px; }
+.progress-grid > div:empty { display: none; }
+.progress-grid > div > * { height: 100%; }
+@media (min-width: 980px) {
+  .progress-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding-inline: 22px; }
+  .progress-grid > .progress-wide { grid-column: 1 / -1; }
+}
+
+/* Coach overview: on desktop, invitations and requests on the left, the review queue on the right. */
+.coach-home-grid { display: flex; flex-direction: column; gap: 12px; }
+@media (min-width: 980px) {
+  .coach-home-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 16px; align-items: start; }
+}

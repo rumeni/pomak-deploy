@@ -39,6 +39,8 @@ export function CoachHomePage() {
           <Stat value={data?.bookings_today ?? null} label={t('coachSpace.stats.sessionsToday')} to="/trener/kalendar" />
         </div>
 
+        <div className="coach-home-grid">
+        <div className="flex min-w-0 flex-col gap-3">
         <Link to="/trener/klijenti?dodaj=1" className="app-card flex items-center gap-3 !p-4">
           <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-2xl leading-none text-white" aria-hidden>+</span>
           <span className="min-w-0 flex-1">
@@ -64,6 +66,8 @@ export function CoachHomePage() {
           </Link>
         )}
 
+        </div>
+        <div className="flex min-w-0 flex-col gap-3">
         <div className="flex gap-2" role="tablist" aria-label={t('coachSpace.tasksTitle')}>
           {(['open', 'snoozed', 'done'] as const).map((state) => (
             <button
@@ -98,6 +102,8 @@ export function CoachHomePage() {
         <ul className="flex flex-col gap-2">
           {groups[view].map((task) => <TaskItem key={task.id} task={task} />)}
         </ul>
+        </div>
+        </div>
       </div>
     </>
   )

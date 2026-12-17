@@ -166,8 +166,8 @@ function DayTotals({ totals: tot, target, past }: { totals: Totals; target: DayT
         </div>
         {target && (
           <div role="progressbar" aria-label={t('diary.dayTotals')} aria-valuenow={Math.round(progress)} aria-valuemin={0} aria-valuemax={100}>
-            <Arc value={progress} max={100} size={72} stroke={8} label={`${Math.round(progress)}%`}>
-              <span className="text-sm font-semibold tabular-nums">{Math.round(progress)}%</span>
+            <Arc value={progress} max={100} size={96} stroke={10} label={`${Math.round(progress)}%`}>
+              <span className="font-display text-xl leading-none tabular-nums">{Math.round(progress)}%</span>
             </Arc>
           </div>
         )}

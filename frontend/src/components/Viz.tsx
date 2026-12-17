@@ -30,21 +30,27 @@ export function Sparkline({ values, width = 96, height = 32, className = '' }: {
   )
 }
 
-export function MacroBar({ label, value, target, color }: { label: string; value: number; target: number | null; color: string }) {
+/** A macro against its goal. `row` puts the label and value on one line above a longer bar. */
+export function MacroBar({ label, value, target, color, row = false }: { label: string; value: number; target: number | null; color: string; row?: boolean }) {
   const pct = target ? Math.min(100, (value / target) * 100) : 0
+  const amount = (
+    <span className={`${row ? 'shrink-0 text-xs' : 'mt-0.5 block text-sm'} font-semibold tabular-nums`}>
+      {Math.round(value)}
+      {target ? <span className="font-normal text-muted">/{Math.round(target)} g</span> : ' g'}
+    </span>
+  )
   return (
     <div className="min-w-0">
-      <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted">
-        <span className="size-2 shrink-0 rounded-full" style={{ background: color }} aria-hidden />
-        <span className="truncate">{label}</span>
-      </span>
-      <span className="mt-0.5 block text-sm font-semibold tabular-nums">
-        {Math.round(value)}
-        {target ? <span className="font-normal text-muted">/{Math.round(target)} g</span> : ' g'}
-      </span>
+      <div className={row ? 'flex items-baseline justify-between gap-2' : ''}>
+        <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted">
+          <span className="size-2 shrink-0 rounded-full" style={{ background: color }} aria-hidden />
+          <span className="truncate">{label}</span>
+        </span>
+        {amount}
+      </div>
       {target ? (
-        <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-brand-soft" aria-hidden>
-          <div className="h-full rounded-full" style={{ width: `${pct}%`, background: color }} />
+        <div className={`${row ? 'mt-1 h-2' : 'mt-1 h-1.5'} overflow-hidden rounded-full bg-brand-soft`} aria-hidden>
+          <div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${pct}%`, background: color }} />
         </div>
       ) : null}
     </div>

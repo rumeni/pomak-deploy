@@ -473,6 +473,21 @@ export function setProgress(workout: ActiveWorkout): { done: number; total: numb
   return { done, total }
 }
 
+/** Weight times reps over the confirmed sets (kg), the usual "volume" of a workout. */
+export function doneVolume(workout: ActiveWorkout): number {
+  const num = (v: string) => Number(v.replace(',', '.'))
+  let total = 0
+  for (const item of workout.exercises) {
+    for (const set of item.sets) {
+      if (!set.done || set.set_type === 'warmup') continue
+      const kg = num(set.weight)
+      const reps = num(set.reps)
+      if (Number.isFinite(kg) && Number.isFinite(reps) && kg > 0 && reps > 0) total += kg * reps
+    }
+  }
+  return total
+}
+
 /** Sets with typed results that were never confirmed: finishing would not save them. */
 export function unconfirmedWithValues(workout: ActiveWorkout): number {
   return workout.exercises.reduce((n, item) => n + item.sets.filter((s) => !s.done && hasEnteredValues(s)).length, 0)

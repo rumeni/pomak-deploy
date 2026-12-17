@@ -40,18 +40,18 @@ export function ProgressPage() {
   return (
     <>
       <PageHeader compact title={t('progress.title')} />
-      <div className="flex flex-col gap-3 px-4 pb-8">
+      <div className="progress-grid px-4 pb-8">
         {goalConflictNotice && (
-          <p role="alert" className="rounded-2xl bg-card p-3 text-sm text-ink ring-1 ring-line">
+          <p role="alert" className="progress-wide rounded-2xl bg-card p-3 text-sm text-ink ring-1 ring-line">
             {t('progress.goalConflictNotice')}
           </p>
         )}
-        <ThisWeek />
-        <WeeklyStreakSection ownerId={me?.id} />
-        <WeightCard />
-        <RecordsCard />
-        <ActiveGoals shown={goalConflictNotice} />
-        <MoreLinks />
+        <div><ThisWeek /></div>
+        <div><WeeklyStreakSection ownerId={me?.id} /></div>
+        <div className="progress-wide"><WeightCard /></div>
+        <div><RecordsCard /></div>
+        <div><MoreLinks /></div>
+        <div className="progress-wide"><ActiveGoals shown={goalConflictNotice} /></div>
       </div>
     </>
   )

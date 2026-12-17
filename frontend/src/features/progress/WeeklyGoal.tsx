@@ -62,6 +62,54 @@ export function StreakLine({ ownerId }: { ownerId: string | undefined }) {
   )
 }
 
+/**
+ * Today's week as a tile: workouts against the weekly goal and Monday to Sunday as small bars
+ * (a tall bar for a day with a workout). Without a goal it invites to set one.
+ */
+export function WeekTile({ ownerId }: { ownerId: string | undefined }) {
+  const { t } = useTranslation()
+  const { data, isError } = useWeeklyStreak(ownerId)
+  useGoalReachedFeedback(ownerId, data)
+  if (isError || !data) return <div className="app-card min-h-40" aria-hidden />
+  const weekday = new Intl.DateTimeFormat(getFormatLocale(), { weekday: 'narrow' })
+  const long = new Intl.DateTimeFormat(getFormatLocale(), { weekday: 'long' })
+  const target = data.goal ? data.week.target : null
+  return (
+    <Link to={data.goal ? '/napredak' : '/napredak#nedeljni-cilj'} className="app-card flex min-w-0 flex-col !p-4 active:scale-[.99]" aria-label={t('progress.thisWeek')}>
+      <span className="flex items-center justify-between gap-2">
+        <span className="truncate text-sm font-medium text-muted">{t('progress.thisWeek')}</span>
+        {data.streak.current > 0 && (
+          <span className="inline-flex shrink-0 items-center gap-0.5 text-xs font-semibold text-brand-dark" title={t('streak.currentLabel')}>
+            <svg aria-hidden viewBox="0 0 24 24" className="size-3.5" fill="currentColor"><path d="M12 2c1 3.5-1.5 5-1.5 7.5 0 1.4 1 2.5 2.3 2.5 1.6 0 2.4-1.4 2.2-3 2.3 1.6 3.5 4.1 3.5 6.5A6.5 6.5 0 0 1 12 22a6.5 6.5 0 0 1-6.5-6.5C5.5 10 12 7.5 12 2Z"/></svg>
+            {t('streak.weeksShort', { count: data.streak.current })}
+          </span>
+        )}
+      </span>
+      <span className="mt-2 flex items-baseline gap-1.5">
+        <span className="font-display text-4xl leading-none tabular-nums">{data.week.count}{target ? <span className="text-muted">/{target}</span> : null}</span>
+        <span className="text-sm text-muted">{t('progress.tileWorkouts')}</span>
+      </span>
+      {!data.goal && <span className="mt-1 text-xs font-semibold text-brand-dark">{t('streak.setShort')}</span>}
+      <ol className="mt-auto grid grid-cols-7 gap-1 pt-3" aria-label={t('streak.daysLabel')}>
+        {data.week.days.map((day) => {
+          const date = fromISODate(day.date)
+          const today = day.date === data.today
+          const future = day.date > data.today
+          return (
+            <li key={day.date} className="flex flex-col items-center gap-1"
+              aria-label={`${long.format(date)}: ${day.count ? t('streak.dayDone', { count: day.count }) : future ? t('streak.dayAhead') : t('streak.dayRest')}`}>
+              <span aria-hidden className="flex h-10 w-full items-end">
+                <span className={`block w-full rounded-md ${day.count ? 'h-full bg-accent' : today ? 'h-full border-2 border-dashed border-accent/60' : 'h-2 bg-brand-soft'}`} />
+              </span>
+              <span aria-hidden className={`text-[11px] ${today ? 'font-bold text-ink' : 'text-muted'}`}>{weekday.format(date)}</span>
+            </li>
+          )
+        })}
+      </ol>
+    </Link>
+  )
+}
+
 function StreakBadge({ weeks }: { weeks: number }) {
   const { t } = useTranslation()
   if (!weeks) return null
