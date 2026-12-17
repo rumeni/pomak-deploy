@@ -994,10 +994,10 @@ a, button { -webkit-tap-highlight-color: transparent; }
 @media (min-width: 900px) and (min-height: 720px) {
   .site-flow-grid { grid-template-columns: 1fr 340px; gap: 64px; margin-top: 24px; }
   /* Room under the last step so the sticky phone is still whole while that step sits mid-window. */
-  .site-flow-steps { gap: 0; padding-bottom: max(0px, calc(max(88px, 50vh - 300px) + 600px - 76vh)); }
-  .site-flow-steps::before, .site-flow-steps::after { content: ''; position: absolute; left: 21px; top: 26vh; bottom: calc(26vh + max(0px, calc(max(88px, 50vh - 300px) + 600px - 76vh))); width: 2px; border-radius: 2px; background: var(--color-line); }
+  .site-flow-steps { --flow-step: 36vh; --flow-room: max(0px, calc(max(88px, 50vh - 300px) + 600px - 50vh - var(--flow-step) / 2)); gap: 0; padding-bottom: var(--flow-room); }
+  .site-flow-steps::before, .site-flow-steps::after { content: ''; position: absolute; left: 21px; top: calc(var(--flow-step) / 2); bottom: calc(var(--flow-step) / 2 + var(--flow-room)); width: 2px; border-radius: 2px; background: var(--color-line); }
   .site-flow-steps::after { background: #0f7a4e; transform-origin: top; transform: scaleY(var(--flow-progress, .25)); transition: transform .6s var(--site-ease, ease); }
-  .site-flow-step { position: relative; z-index: 1; min-height: 52vh; align-content: center; }
+  .site-flow-step { position: relative; z-index: 1; min-height: var(--flow-step); align-content: center; }
   .site-flow-step .site-h3 { font-size: clamp(32px, 3.6vw, 48px); }
   .site-flow-num { transition: background .4s ease, color .4s ease; }
   .site-flow-step.is-active .site-flow-num { background: #5fe3a8; color: #03170d; }

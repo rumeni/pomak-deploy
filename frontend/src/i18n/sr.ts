@@ -3246,7 +3246,7 @@ export const sr = {
       lead: 'Pomak beleži treninge, obroke i merenja na jednom mestu i radi i bez interneta. Kad poželiš stručnu pomoć, trenera dodaješ u istoj aplikaciji.',
       start: 'Napravi nalog',
       android: 'Preuzmi za Android',
-      browser: 'Otvori u pregledaču',
+      login: 'Prijavi se',
       note: 'Na srpskom i engleskom, za Android, iPhone i računar.',
       line1: 'Tvoj trening',
       line2: 'Tvoja ishrana',

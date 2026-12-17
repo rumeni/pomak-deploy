@@ -3147,7 +3147,7 @@ export const en = {
       lead: 'Pomak keeps your workouts, meals and measurements in one place, and works offline. When you want expert help, you add a coach in the same app.',
       start: 'Create account',
       android: 'Get it for Android',
-      browser: 'Open in the browser',
+      login: 'Log in',
       note: 'In Serbian and English, for Android, iPhone and desktop.',
       line1: 'Your training',
       line2: 'Your nutrition',
