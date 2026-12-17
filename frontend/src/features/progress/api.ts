@@ -59,7 +59,8 @@ export function useExerciseProgress(id: string | undefined) {
 }
 
 export type MeasurementKind = 'weight' | 'waist' | 'chest' | 'hips' | 'arm' | 'thigh' | 'neck'
-export const MEASUREMENT_KINDS: MeasurementKind[] = ['weight', 'waist', 'chest', 'hips', 'arm', 'thigh', 'neck']
+// Neck stays a valid kind for entries made earlier, but is no longer offered: nothing uses it now.
+export const MEASUREMENT_KINDS: MeasurementKind[] = ['weight', 'waist', 'chest', 'hips', 'arm', 'thigh']
 
 export interface Measurement {
   id: string

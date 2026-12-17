@@ -117,3 +117,14 @@ export function moveItem<T extends Grouped>(items: T[], index: number, delta: -1
 export function removeItem<T extends Grouped>(items: T[], index: number): T[] {
   return renumber(items.filter((_, i) => i !== index))
 }
+
+/**
+ * The round of a superset during a workout. A round is one set of every exercise in it, so the
+ * exercise with the fewest done sets sets the pace; `current` past `total` means all rounds are done.
+ */
+export function supersetRound(items: { sets: { done: boolean }[] }[]): { current: number; total: number } {
+  if (items.length === 0) return { current: 1, total: 0 }
+  const total = Math.max(...items.map((item) => item.sets.length))
+  const done = Math.min(...items.map((item) => item.sets.filter((set) => set.done).length))
+  return { current: done + 1, total }
+}

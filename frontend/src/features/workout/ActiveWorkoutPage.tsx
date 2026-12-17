@@ -56,7 +56,7 @@ import { formatDecimal } from '../../lib/format'
 import { RpeSheet } from './RpeSheet'
 import { inputFields, type Field } from './fields'
 import { SupersetFrame } from '../training/SupersetFrame'
-import { blocks, supersetLabels } from '../training/supersets'
+import { blocks, supersetLabels, supersetRound } from '../training/supersets'
 
 // Match backend WorkoutSessionSerializer boundaries so a finished offline
 // workout is never rejected merely for having too many items.
@@ -266,7 +266,7 @@ export function ActiveWorkoutPage() {
                 workout={workout}
                 item={item}
                 superset={labels[index]}
-                nextInRound={offset < block.items.length - 1 ? labels[index + 1] : null}
+                nextInRound={offset < block.items.length - 1 ? block.items[offset + 1].exercise.name : null}
                 isFirst={index === 0}
                 isLast={index === workout.exercises.length - 1}
                 // The how-to line under the sets is the same on every card; show it once.
@@ -295,9 +295,12 @@ export function ActiveWorkoutPage() {
               />
             )
           })
-          return block.items.length > 1
-            ? <SupersetFrame key={block.items[0].key} labels={labels.slice(block.start, block.start + block.items.length) as string[]}>{cards}</SupersetFrame>
-            : cards
+          if (block.items.length < 2) return cards
+          return (
+            <SupersetFrame key={block.items[0].key} labels={labels.slice(block.start, block.start + block.items.length) as string[]} round={supersetRound(block.items)}>
+              {cards}
+            </SupersetFrame>
+          )
         })}
         <Button variant="secondary" onClick={() => setPickerOpen(true)}>
           {t('workout.addExercise')}
@@ -349,7 +352,7 @@ function WorkoutExerciseCard({
   item: ActiveExercise
   /** "A1" in a superset, null for an exercise on its own. */
   superset: string | null
-  /** The next exercise of the round ("A2"), null for the last one of a superset or a single exercise. */
+  /** Name of the next exercise of the round, null for the last one of a superset or a single exercise. */
   nextInRound: string | null
   isFirst: boolean
   isLast: boolean
@@ -462,7 +465,7 @@ function WorkoutExerciseCard({
         <ExerciseHeading exercise={exercise} superset={superset} large>
           <p className="mt-0.5 text-xs font-semibold tabular-nums text-brand-dark">{t('workout.setsProgress', { done: doneSets, total: item.sets.length })}</p>
           {exercise.unilateral && <p className="text-xs text-muted">{t('routine.perSideHint')}</p>}
-          {nextInRound && <p className="text-xs text-muted">{t('routine.superset.noRest', { next: nextInRound })}</p>}
+          {nextInRound && <p className="text-xs font-semibold text-brand-dark">{t('routine.superset.noRest', { next: nextInRound })}</p>}
           {previous && (
             <p className="text-xs text-muted">
               {t('workout.lastTime', { date: new Date(previous.started_at).toLocaleDateString(getFormatLocale(), { day: 'numeric', month: 'long' }) })}

@@ -2696,7 +2696,10 @@ export const en = {
     superset: {
       title: 'Superset {{letter}}',
       triset: 'Tri-set {{letter}}',
-      order: '{{order}} in a row, then rest.',
+      explain: 'Do the exercises one after another, with no rest in between. Rest comes after the round.',
+      hint: 'Superset: do two or three exercises one after another, with no rest in between. Join them with the button above.',
+      round: 'Round {{current}} of {{total}}',
+      roundsDone: 'All rounds done',
       link: 'Join as a superset',
       linkAria: 'Join {{first}} and {{second}} as a superset',
       unlink: 'Split',

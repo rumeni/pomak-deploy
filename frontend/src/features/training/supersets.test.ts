@@ -1,12 +1,22 @@
 import { describe, expect, it } from 'vitest'
 
-import { blocks, canLink, moveItem, removeItem, renumber, supersetLabels, toggleLink } from './supersets'
+import { blocks, canLink, moveItem, removeItem, renumber, supersetLabels, supersetRound, toggleLink } from './supersets'
 
 type Item = { name: string; superset?: number | null }
 const list = (...groups: (number | null)[]): Item[] => groups.map((superset, i) => ({ name: String.fromCharCode(97 + i), superset }))
 const shape = (items: Item[]) => items.map((i) => `${i.name}${i.superset ?? ''}`).join(' ')
 
 describe('supersets', () => {
+  it('counts rounds by the exercise that is furthest behind', () => {
+    const sets = (done: number, total: number) => ({ sets: Array.from({ length: total }, (_, i) => ({ done: i < done })) })
+    expect(supersetRound([sets(0, 3), sets(0, 3)])).toEqual({ current: 1, total: 3 })
+    // The first exercise of round 2 is done, the second is not: still round 2.
+    expect(supersetRound([sets(2, 3), sets(1, 3)])).toEqual({ current: 2, total: 3 })
+    // A partner with an extra set: the rounds follow the longer one.
+    expect(supersetRound([sets(3, 3), sets(3, 4)])).toEqual({ current: 4, total: 4 })
+    expect(supersetRound([sets(3, 3), sets(3, 3)])).toEqual({ current: 4, total: 3 })
+  })
+
   it('labels supersets A1, A2, B1 ... and leaves single exercises unlabelled', () => {
     expect(supersetLabels(list(null, 1, 1, null, 2, 2, 2))).toEqual([null, 'A1', 'A2', null, 'B1', 'B2', 'B3'])
     // Older routines have no field at all.
