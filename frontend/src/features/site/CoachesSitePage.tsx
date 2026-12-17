@@ -1,8 +1,11 @@
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 
-import { CoachScreen, Phone, TodayScreen } from './Mockups'
+import coachPhoto from '../../assets/photos/coach.webp'
+import trainingPhoto from '../../assets/photos/card-training.webp'
+import { CoachScreen, Phone } from './Mockups'
 import { SiteLayout } from './SiteLayout'
+import { ClosingBand, Icon, PhotoHero, Steps } from './SitePieces'
 import { usePageMeta } from './usePageMeta'
 
 const featureIcons = [
@@ -19,65 +22,44 @@ export function CoachesSitePage() {
   usePageMeta(t('site.meta.coaches'), t('site.coaches.lead'))
   return (
     <SiteLayout>
-      <section className="site-hero">
-        <span className="topo-layer" aria-hidden />
+      <PhotoHero photo={coachPhoto}>
         <div className="site-wrap site-hero-grid">
           <div className="site-hero-copy">
-            <h1 className="site-hero-title">{t('site.coaches.title')}</h1>
+            <h1 className="site-display">{t('site.coaches.title')}</h1>
             <p className="site-hero-lead">{t('site.coaches.lead')}</p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link to="/registracija?nalog=trener" className="site-btn site-btn--mint site-btn--lg">{t('site.coaches.cta')}</Link>
+            <div className="mt-9 flex flex-wrap gap-3">
+              <Link to="/registracija?nalog=trener" className="site-btn site-btn--action site-btn--lg">{t('site.coaches.cta')}</Link>
               <Link to="/prijava" className="site-btn site-btn--glass site-btn--lg">{t('site.nav.login')}</Link>
             </div>
           </div>
-          <div className="site-hero-art">
-            <Phone className="site-phone--back"><TodayScreen /></Phone>
-            <Phone className="site-phone--front"><CoachScreen /></Phone>
-          </div>
+          <div className="site-hero-art"><Phone className="site-showcase-phone"><CoachScreen /></Phone></div>
         </div>
-      </section>
+      </PhotoHero>
 
       <section className="site-section">
         <div className="site-wrap">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="site-feature-list">
             {[1, 2, 3, 4, 5, 6].map((n, i) => (
-              <div key={n} className="site-card">
-                <span className="grid size-11 place-items-center rounded-2xl bg-brand-soft text-brand-dark" aria-hidden>
-                  <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d={featureIcons[i]} /></svg>
-                </span>
-                <h2 className="mt-4 text-lg font-semibold">{t(`site.coaches.f${n}`)}</h2>
-                <p className="mt-1 text-muted">{t(`site.coaches.f${n}Text`)}</p>
-              </div>
+              <li key={n} className="site-feature-item">
+                <span className="site-feature-icon"><Icon path={featureIcons[i]} /></span>
+                <div>
+                  <h2 className="text-xl font-semibold tracking-tight">{t(`site.coaches.f${n}`)}</h2>
+                  <p className="mt-1.5 text-muted">{t(`site.coaches.f${n}Text`)}</p>
+                </div>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
       </section>
 
       <section className="site-section site-section--tint">
         <div className="site-wrap">
-          <div className="site-intro"><h2 className="site-h2">{t('site.coaches.stepsTitle')}</h2></div>
-          <ol className="site-steps">
-            {(['s1', 's2', 's3'] as const).map((step, i) => (
-              <li key={step} className="site-card">
-                <span className="site-step-number" aria-hidden>{i + 1}</span>
-                <h3 className="mt-4 text-lg font-semibold">{t(`site.coaches.${step}`)}</h3>
-                <p className="mt-1 text-muted">{t(`site.coaches.${step}Text`)}</p>
-              </li>
-            ))}
-          </ol>
+          <h2 className="site-h2">{t('site.coaches.stepsTitle')}</h2>
+          <Steps steps={(['s1', 's2', 's3'] as const).map((s) => ({ title: t(`site.coaches.${s}`), text: t(`site.coaches.${s}Text`) }))} />
         </div>
       </section>
 
-      <section className="site-section">
-        <div className="site-wrap">
-          <div className="site-closing">
-            <span className="topo-layer" aria-hidden />
-            <h2 className="font-display text-3xl md:text-5xl">{t('site.coaches.clientsTitle')}</h2>
-            <p className="mt-3 max-w-2xl text-white/75">{t('site.coaches.clientsText')}</p>
-            <Link to="/registracija?nalog=trener" className="site-btn site-btn--mint site-btn--lg mt-8">{t('site.coaches.cta')}</Link>
-          </div>
-        </div>
-      </section>
+      <ClosingBand photo={trainingPhoto} title={t('site.coaches.clientsTitle')} text={t('site.coaches.clientsText')} cta={t('site.coaches.cta')} to="/registracija?nalog=trener" />
     </SiteLayout>
   )
 }

@@ -52,6 +52,19 @@ describe('public site', () => {
     expect(document.title).toBe('site.meta.home')
   })
 
+  it('switches the hero screen when a tagline line is picked', async () => {
+    const { LandingPage } = await import('./LandingPage')
+    await show(<LandingPage />)
+    const tabs = [...host.querySelectorAll<HTMLButtonElement>('[role=tab]')]
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['site.hero.line1', 'site.hero.line2', 'site.hero.line3'])
+    expect(tabs[0].getAttribute('aria-selected')).toBe('true')
+    await act(async () => tabs[2].click())
+    expect(tabs[2].getAttribute('aria-selected')).toBe('true')
+    expect(host.querySelector('[aria-live]')?.textContent).toBe('site.hero.text3')
+    // Picking a line stops the automatic advance (no timer bar left).
+    expect(host.querySelector('.site-switch-timer')).toBeNull()
+  })
+
   it('offers the APK once its address is configured', async () => {
     vi.stubEnv('VITE_ANDROID_APK_URL', 'https://example.test/pomak.apk')
     const { LandingPage } = await import('./LandingPage')
