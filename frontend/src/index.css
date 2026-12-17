@@ -745,6 +745,20 @@ a, button { -webkit-tap-highlight-color: transparent; }
 .site-screen { position: absolute; inset: 0; opacity: 0; visibility: hidden; transform: translateY(10px); transition: opacity .45s ease, transform .45s ease, visibility 0s .45s; }
 .site-screen.is-active { opacity: 1; visibility: visible; transform: none; transition: opacity .45s ease, transform .45s ease; }
 
+/* Stage: a composition of app pieces around a phone, scaled as one picture. */
+.site-stage { position: relative; width: 100%; max-width: 620px; justify-self: center; --px: 0; --py: 0; }
+.site-stage-inner { position: absolute; top: 0; left: 0; transform-origin: top left; }
+.site-layer { position: absolute; color: var(--color-ink); animation: site-layer-in 1s var(--site-ease, ease) both; }
+.site-layer-drift { transform: translate3d(calc(var(--px) * var(--depth) * 1px), calc(var(--py) * var(--depth) * 1px), 0); transition: transform .6s cubic-bezier(.2, .8, .2, 1); }
+.site-layer .app-card { box-shadow: 0 30px 60px -28px rgba(0, 0, 0, .6); }
+.site-stage .site-phone { width: 270px; }
+.site-stage .site-phone-screen { height: 560px; }
+@keyframes site-layer-in { from { opacity: 0; transform: translateY(40px) scale(.97); } }
+.site-hero-stage { align-self: center; }
+@media (min-width: 1000px) { .site-hero-stage { justify-self: end; } }
+.site-home-title { font-size: clamp(44px, 7.2vw, 92px); letter-spacing: -.055em; }
+.site-chip--still { position: static; animation: none; }
+
 /* Notes that float beside the phone, saying what just happened in it. */
 .site-chips { position: absolute; inset: 0; pointer-events: none; }
 .site-chip {
@@ -918,7 +932,8 @@ a, button { -webkit-tap-highlight-color: transparent; }
 
 @media (prefers-reduced-motion: reduce) {
   .site-btn, .site-screen, .site-screen.is-active, .site-switch-line, .site-photo-card > img, .site-exercise-art img, .site-faq summary::after { transition: none; }
-  .site-chip, .site-menu, .site-intro-line, .site-intro-fade, .site-intro-phone, .site-exercise-alt { animation: none; }
+  .site-chip, .site-menu, .site-intro-line, .site-intro-fade, .site-intro-phone, .site-exercise-alt, .site-layer { animation: none; }
+  .site-layer-drift { transform: none; transition: none; }
   .site-sync-off, .site-sync-pending { animation: none; opacity: 0; }
   .site-sync-on, .site-sync-done { animation: none; opacity: 1; }
 }

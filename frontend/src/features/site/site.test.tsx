@@ -68,9 +68,9 @@ describe('public site', () => {
     expect(host.textContent).toContain('site.library.title')
   })
 
-  it('switches the hero screen when a tagline line is picked', async () => {
-    const { LandingPage } = await import('./LandingPage')
-    await show(<LandingPage />)
+  it('switches the athletes hero screen when a tagline line is picked', async () => {
+    const { AthletesPage } = await import('./AthletesPage')
+    await show(<AthletesPage />)
     const tabs = [...host.querySelectorAll<HTMLButtonElement>('[role=tab]')]
     expect(tabs.map((tab) => tab.textContent)).toEqual(['site.hero.line1', 'site.hero.line2', 'site.hero.line3'])
     expect(tabs[0].getAttribute('aria-selected')).toBe('true')

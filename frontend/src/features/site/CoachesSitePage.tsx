@@ -3,9 +3,11 @@ import { Link } from 'react-router-dom'
 
 import coachPhoto from '../../assets/photos/coach.webp'
 import trainingPhoto from '../../assets/photos/card-training.webp'
-import { CoachScreen, Phone } from './Mockups'
+import { BookingCard, CoachScreen, MessageCard, Phone, ProgramCard } from './Mockups'
+import { Layer, Stage } from './SiteStage'
 import { SiteLayout } from './SiteLayout'
 import { ClosingBand, Icon, PhotoHero, Steps } from './SitePieces'
+import { useNarrow } from './siteConfig'
 import { usePageMeta } from './usePageMeta'
 
 const featureIcons = [
@@ -20,6 +22,7 @@ const featureIcons = [
 export function CoachesSitePage() {
   const { t } = useTranslation()
   usePageMeta(t('site.meta.coaches'), t('site.coaches.lead'))
+  const narrow = useNarrow()
   return (
     <SiteLayout>
       <PhotoHero photo={coachPhoto}>
@@ -32,7 +35,20 @@ export function CoachesSitePage() {
               <Link to="/prijava" className="site-btn site-btn--glass site-btn--lg">{t('site.nav.login')}</Link>
             </div>
           </div>
-          <div className="site-hero-art site-intro-phone"><Phone className="site-showcase-phone"><CoachScreen /></Phone></div>
+          {narrow ? (
+            <Stage width={420} height={640} className="site-hero-stage">
+              <Layer x={75} y={30} depth={6} delay={250}><Phone><CoachScreen /></Phone></Layer>
+              <Layer x={200} y={0} width={220} depth={22} delay={600}><MessageCard /></Layer>
+              <Layer x={0} y={430} width={260} depth={18} delay={760}><BookingCard /></Layer>
+            </Stage>
+          ) : (
+            <Stage width={660} height={640} className="site-hero-stage">
+              <Layer x={195} y={30} depth={6} delay={250}><Phone><CoachScreen /></Phone></Layer>
+              <Layer x={0} y={130} width={250} depth={20} delay={560}><BookingCard /></Layer>
+              <Layer x={450} y={20} width={210} depth={26} delay={680}><MessageCard /></Layer>
+              <Layer x={440} y={420} width={220} depth={18} delay={800}><ProgramCard /></Layer>
+            </Stage>
+          )}
         </div>
       </PhotoHero>
 

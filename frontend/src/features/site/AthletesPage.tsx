@@ -11,6 +11,7 @@ import { REPDB_IMAGES } from '../training/exerciseIllustrations'
 import { MacroCard, Phone, TodayScreen, WeightCard } from './Mockups'
 import { SiteLayout } from './SiteLayout'
 import { ClosingBand, PhotoHero, Steps } from './SitePieces'
+import { Showcase } from './Showcase'
 import { usePageMeta } from './usePageMeta'
 
 /** A few of the most common exercises with their real illustrations; hover shows the other position. */
@@ -63,14 +64,8 @@ export function AthletesPage() {
   usePageMeta(t('site.meta.athletes'), t('site.paths.athletesText'))
   return (
     <SiteLayout>
-      <PhotoHero photo={todayPhoto} className="site-hero--short">
-        <div className="site-wrap site-hero-short">
-          <h1 className="site-display site-intro-line max-w-4xl">{t('site.athletes.title')}</h1>
-          <p className="site-hero-lead site-intro-fade" style={{ animationDelay: '250ms' }}>{t('site.paths.athletesText')}</p>
-          <div className="mt-9 site-intro-fade" style={{ animationDelay: '380ms' }}>
-            <Link to="/registracija" className="site-btn site-btn--action site-btn--lg">{t('site.hero.start')}</Link>
-          </div>
-        </div>
+      <PhotoHero photo={todayPhoto} className="site-hero--home">
+        <Showcase />
       </PhotoHero>
 
       <ExerciseShowcase />

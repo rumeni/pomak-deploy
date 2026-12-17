@@ -175,25 +175,136 @@ export function ProgressScreen() {
 
 export function CoachScreen() {
   const { t } = useTranslation()
-  const clients = [['JP', 'c1', true], ['NM', 'c2', false], ['SK', 'c3', false]] as const
+  const clients = [
+    ['JP', 'c1', 'review', 3, '#0f7a4e'],
+    ['NM', 'c2', 'plan', 4, '#2b6cb0'],
+    ['SK', 'c3', 'ok', 2, '#b7791f'],
+    ['MT', 'c4', 'late', 1, '#805ad5'],
+  ] as const
   return (
     <div className="flex flex-col gap-2.5 p-3 pt-8">
-      <p className="font-display px-1 text-xl">{t('site.mock.clients')}</p>
+      <div className="flex items-baseline justify-between px-1">
+        <p className="font-display text-xl">{t('site.mock.clients')}</p>
+        <span className="text-[10px] text-muted">{t('site.mock.week')}</span>
+      </div>
       <div className="hero-panel !rounded-[20px] !p-3.5">
         <span className="topo-layer" />
-        <p className="text-[10px] text-[#a9c4b6]">{t('site.mock.review')}</p>
-        <p className="font-display text-3xl leading-none">2</p>
+        <div className="flex items-end justify-between gap-2">
+          <div>
+            <p className="text-[10px] text-[#a9c4b6]">{t('site.mock.review')}</p>
+            <p className="font-display text-3xl leading-none">2</p>
+          </div>
+          <p className="max-w-[9rem] text-right text-[10px] leading-snug text-white/70">{t('site.mock.reviewText')}</p>
+        </div>
       </div>
-      {clients.map(([initials, key, alert]) => (
+      {clients.map(([initials, key, state, done, color]) => (
         <div key={key} className="app-card flex items-center gap-2.5 !p-2.5">
-          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-soft text-[11px] font-bold text-brand-dark">{initials}</span>
+          <span className="grid size-9 shrink-0 place-items-center rounded-full text-[11px] font-bold text-white" style={{ background: color }}>{initials}</span>
           <span className="min-w-0 flex-1">
             <span className="block text-[12px] font-semibold">{t(`site.mock.${key}`)}</span>
-            <span className={`block truncate text-[10px] ${alert ? 'font-semibold text-accent' : 'text-muted'}`}>{t(`site.mock.${key}Status`)}</span>
+            <span className={`block truncate text-[10px] ${state === 'review' ? 'font-semibold text-accent' : state === 'late' ? 'font-semibold text-[#b7791f]' : 'text-muted'}`}>{t(`site.mock.${key}Status`)}</span>
+          </span>
+          <span className="flex gap-0.5" title="">
+            {[0, 1, 2, 3].map((i) => <span key={i} className={`h-4 w-1.5 rounded-full ${i < done ? 'bg-accent' : 'bg-brand-soft'}`} />)}
           </span>
         </div>
       ))}
     </div>
+  )
+}
+
+/** Tomorrow's bookings, one waiting for the coach's confirmation. */
+export function BookingCard() {
+  const { t } = useTranslation()
+  return (
+    <div className="app-card !p-4">
+      <div className="flex items-baseline justify-between">
+        <span className="text-sm font-semibold">{t('site.mock.tomorrow')}</span>
+        <span className="text-[11px] text-muted">{t('site.mock.sessions')}</span>
+      </div>
+      <div className="mt-3 grid gap-2">
+        <div className="flex items-center gap-3 rounded-2xl bg-surface px-3 py-2.5">
+          <span className="text-sm font-semibold tabular-nums">18:00</span>
+          <span className="min-w-0 flex-1"><span className="block text-[12px] font-semibold">{t('site.mock.c1')}</span><span className="block text-[10px] text-muted">{t('site.mock.session')}</span></span>
+          <span className="rounded-full bg-brand-soft px-2 py-1 text-[10px] font-semibold text-brand-dark">{t('site.mock.confirmed')}</span>
+        </div>
+        <div className="flex items-center gap-3 rounded-2xl bg-surface px-3 py-2.5">
+          <span className="text-sm font-semibold tabular-nums">19:30</span>
+          <span className="min-w-0 flex-1"><span className="block text-[12px] font-semibold">{t('site.mock.c2')}</span><span className="block text-[10px] text-muted">{t('site.mock.session')}</span></span>
+          <span className="rounded-full bg-accent px-2.5 py-1 text-[10px] font-semibold text-on-accent">{t('site.mock.confirm')}</span>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** A client's message after a workout. */
+export function MessageCard() {
+  const { t } = useTranslation()
+  return (
+    <div className="app-card !p-3.5">
+      <div className="flex items-center gap-2">
+        <span className="grid size-7 place-items-center rounded-full bg-[#0f7a4e] text-[10px] font-bold text-white">JP</span>
+        <span className="text-[12px] font-semibold">{t('site.mock.c1')}</span>
+        <span className="ml-auto text-[10px] text-muted">17:42</span>
+      </div>
+      <p className="mt-2 rounded-2xl rounded-tl-md bg-surface px-3 py-2 text-[12px] leading-snug">{t('site.mock.message')}</p>
+    </div>
+  )
+}
+
+/** The coach's note on a finished workout, as the client sees it. */
+export function NoteCard() {
+  const { t } = useTranslation()
+  return (
+    <div className="app-card !p-3.5">
+      <div className="flex items-center gap-2">
+        <span className="grid size-7 place-items-center rounded-full bg-[#10291d] text-[10px] font-bold text-[#5fe3a8]">A</span>
+        <span className="min-w-0">
+          <span className="block text-[12px] font-semibold leading-tight">{t('site.mock.coachName')}</span>
+          <span className="block text-[10px] text-muted">{t('site.mock.coachNoteOn')}</span>
+        </span>
+      </div>
+      <p className="mt-2 rounded-2xl rounded-tl-md bg-brand-soft px-3 py-2 text-[12px] leading-snug">{t('site.mock.coachNote')}</p>
+    </div>
+  )
+}
+
+/** A week-by-week program and where it stands. */
+export function ProgramCard() {
+  const { t } = useTranslation()
+  return (
+    <div className="app-card !p-4">
+      <span className="text-[11px] text-muted">{t('site.mock.program')}</span>
+      <p className="mt-0.5 text-[15px] font-semibold">{t('site.mock.programName')}</p>
+      <div className="mt-3 grid grid-cols-8 gap-1">
+        {Array.from({ length: 8 }, (_, i) => <span key={i} className={`h-2 rounded-full ${i < 3 ? 'bg-accent' : i === 3 ? 'bg-accent/40' : 'bg-brand-soft'}`} />)}
+      </div>
+      <p className="mt-2 text-[11px] text-muted">{t('site.mock.programWeek')}</p>
+    </div>
+  )
+}
+
+/** One exercise moving between its two positions, as in the exercise demo. */
+export function ExerciseTile({ start, peak, name }: { start: string; peak: string; name: string }) {
+  return (
+    <div className="app-card overflow-hidden !p-0">
+      <div className="site-exercise-art !rounded-none" style={{ aspectRatio: '1' }}>
+        <img src={`/exercises/repdb/${peak}.webp`} alt="" />
+        <img src={`/exercises/repdb/${start}.webp`} alt="" className="site-exercise-alt" />
+      </div>
+      <p className="px-3 py-2.5 text-[12px] font-semibold">{name}</p>
+    </div>
+  )
+}
+
+/** A small badge with an icon and one line. */
+export function Badge({ icon, text }: { icon: ReactNode; text: string }) {
+  return (
+    <span className="site-chip site-chip--still">
+      <span className="site-chip-icon">{icon}</span>
+      <span className="text-[13px] font-semibold">{text}</span>
+    </span>
   )
 }
 
