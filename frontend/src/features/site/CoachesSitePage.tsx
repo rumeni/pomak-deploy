@@ -38,15 +38,15 @@ export function CoachesSitePage() {
           {narrow ? (
             <Stage width={420} height={640} className="site-hero-stage">
               <Layer x={75} y={30} depth={6} delay={250}><Phone><CoachScreen /></Phone></Layer>
-              <Layer x={200} y={0} width={220} depth={22} delay={600}><MessageCard /></Layer>
-              <Layer x={0} y={430} width={260} depth={18} delay={760}><BookingCard /></Layer>
+              <Layer x={215} y={110} width={200} depth={22} delay={600} tilt={3}><MessageCard /></Layer>
+              <Layer x={5} y={410} width={245} depth={18} delay={760} tilt={-3}><BookingCard /></Layer>
             </Stage>
           ) : (
             <Stage width={660} height={640} className="site-hero-stage">
               <Layer x={195} y={30} depth={6} delay={250}><Phone><CoachScreen /></Phone></Layer>
-              <Layer x={0} y={130} width={250} depth={20} delay={560}><BookingCard /></Layer>
-              <Layer x={450} y={20} width={210} depth={26} delay={680}><MessageCard /></Layer>
-              <Layer x={440} y={420} width={220} depth={18} delay={800}><ProgramCard /></Layer>
+              <Layer x={425} y={70} width={220} depth={26} delay={560} tilt={3}><MessageCard /></Layer>
+              <Layer x={0} y={230} width={245} depth={20} delay={680} tilt={-3}><BookingCard /></Layer>
+              <Layer x={425} y={400} width={220} depth={18} delay={800} tilt={2}><ProgramCard /></Layer>
             </Stage>
           )}
         </div>

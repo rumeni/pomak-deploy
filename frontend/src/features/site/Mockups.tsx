@@ -303,7 +303,7 @@ export function Badge({ icon, text }: { icon: ReactNode; text: string }) {
   return (
     <span className="site-chip site-chip--still">
       <span className="site-chip-icon">{icon}</span>
-      <span className="text-[13px] font-semibold">{text}</span>
+      <span className="whitespace-nowrap text-[13px] font-semibold">{text}</span>
     </span>
   )
 }

@@ -34,11 +34,14 @@ export function Stage({ width, height, children, className = '' }: { width: numb
   )
 }
 
-/** One piece of a stage, placed in stage pixels; `depth` sets how far it drifts with the pointer. */
-export function Layer({ x, y, width, depth = 10, delay = 0, children }: { x: number; y: number; width?: number; depth?: number; delay?: number; children: ReactNode }) {
+/**
+ * One piece of a stage, placed in stage pixels; `depth` sets how far it drifts with the pointer and
+ * `tilt` turns it a few degrees, so loose cards read as laid down by hand.
+ */
+export function Layer({ x, y, width, depth = 10, delay = 0, tilt = 0, children }: { x: number; y: number; width?: number; depth?: number; delay?: number; tilt?: number; children: ReactNode }) {
   return (
     <div className="site-layer" style={{ left: x, top: y, width, animationDelay: `${delay}ms`, '--depth': depth } as CSSProperties}>
-      <div className="site-layer-drift">{children}</div>
+      <div className="site-layer-drift"><div style={tilt ? { transform: `rotate(${tilt}deg)` } : undefined}>{children}</div></div>
     </div>
   )
 }

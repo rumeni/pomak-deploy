@@ -72,17 +72,17 @@ export function LandingPage() {
           {narrow ? (
             <Stage width={420} height={640} className="site-hero-stage">
               <Layer x={75} y={30} depth={6} delay={250}><Phone><TodayScreen /></Phone></Layer>
-              <Layer x={0} y={100} depth={24} delay={560}><Badge icon={<Icon path={icons.flame} className="size-4" />} text={t('site.hero.chipStreak')} /></Layer>
-              <Layer x={290} y={190} width={130} depth={16} delay={680}><ExerciseTile start="bench-press-start" peak="bench-press-peak" name={t('site.mock.benchShort')} /></Layer>
-              <Layer x={190} y={440} width={230} depth={20} delay={800}><WeightCard /></Layer>
+              <Layer x={295} y={80} width={125} depth={16} delay={560} tilt={4}><ExerciseTile start="bench-press-start" peak="bench-press-peak" name={t('site.mock.benchShort')} /></Layer>
+              <Layer x={8} y={190} depth={24} delay={680} tilt={-4}><Badge icon={<Icon path={icons.flame} className="size-4" />} text={t('site.hero.chipStreak')} /></Layer>
+              <Layer x={200} y={430} width={215} depth={20} delay={800} tilt={3}><WeightCard /></Layer>
             </Stage>
           ) : (
             <Stage width={660} height={640} className="site-hero-stage">
               <Layer x={195} y={30} depth={6} delay={250}><Phone><TodayScreen /></Phone></Layer>
-              <Layer x={0} y={110} depth={26} delay={560}><Badge icon={<Icon path={icons.flame} className="size-4" />} text={t('site.hero.chipStreak')} /></Layer>
-              <Layer x={0} y={390} width={240} depth={20} delay={680}><NoteCard /></Layer>
-              <Layer x={455} y={0} width={190} depth={16} delay={760}><ExerciseTile start="bench-press-start" peak="bench-press-peak" name={t('site.mock.bench')} /></Layer>
-              <Layer x={435} y={400} width={225} depth={22} delay={860}><WeightCard /></Layer>
+              <Layer x={425} y={70} width={175} depth={16} delay={560} tilt={4}><ExerciseTile start="bench-press-start" peak="bench-press-peak" name={t('site.mock.bench')} /></Layer>
+              <Layer x={35} y={200} depth={26} delay={660} tilt={-4}><Badge icon={<Icon path={icons.flame} className="size-4" />} text={t('site.hero.chipStreak')} /></Layer>
+              <Layer x={425} y={350} width={225} depth={22} delay={760} tilt={3}><WeightCard /></Layer>
+              <Layer x={10} y={420} width={230} depth={20} delay={860} tilt={-3}><NoteCard /></Layer>
             </Stage>
           )}
         </div>
