@@ -49,11 +49,13 @@ export function SiteLayout({ children }: { children: ReactNode }) {
     return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = '' }
   }, [open])
 
+  // Logged in, `/` opens the app (Today), so the site's own home is /o-pomaku.
+  const home = me ? '/o-pomaku' : '/'
   const links = [
-    { to: '/', section: 'vezbaci', label: t('site.nav.athletes') },
+    { to: home, section: 'vezbaci', label: t('site.nav.athletes') },
     { to: '/za-trenere', label: t('site.nav.coaches') },
     { to: '/preuzmi', label: t('site.nav.download') },
-    { to: '/', section: 'pitanja', label: t('site.nav.faq') },
+    { to: home, section: 'pitanja', label: t('site.nav.faq') },
   ]
   type SiteLink = (typeof links)[number]
   const href = (link: SiteLink) => (link.section ? `${link.to}#${link.section}` : link.to)
@@ -78,7 +80,7 @@ export function SiteLayout({ children }: { children: ReactNode }) {
     <div className="site">
       <header className={`site-header pt-safe ${scrolled || open ? 'is-solid' : ''}`}>
         <div className="site-wrap flex h-16 items-center gap-6 md:h-[72px]">
-          <Link to="/" className="brand-wordmark site-logo" aria-label={t('site.nav.home')}>POMAK</Link>
+          <Link to={home} className="brand-wordmark site-logo" aria-label={t('site.nav.home')}>POMAK</Link>
           <nav className="site-nav" aria-label={t('site.nav.menu')}>
             {links.map((link) => (
               <Link key={href(link)} to={href(link)} onClick={follow(link)} aria-current={isCurrent(link) ? 'page' : undefined}

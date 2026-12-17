@@ -80,6 +80,9 @@ describe('public site', () => {
     await show(<CoachesSitePage />)
     const links = [...host.querySelectorAll('a')].map((a) => a.getAttribute('href'))
     expect(links).toContain('/danas')
+    // `/` would open the app, so the site's home and sections live on /o-pomaku.
+    expect(links).toContain('/o-pomaku#vezbaci')
+    expect(links).not.toContain('/')
     expect(links).toContain('/registracija?nalog=trener')
   })
 

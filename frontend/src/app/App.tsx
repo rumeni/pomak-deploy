@@ -118,6 +118,7 @@ export function App() {
       <Routes>
         {/* The public site; the installed app (Android, home screen) opens straight on login. */}
         <Route path="/" element={isInstalledApp() ? <Navigate to="/prijava" replace /> : <LandingPage />} />
+        <Route path="/o-pomaku" element={<LandingPage />} />
         <Route path="/za-trenere" element={<CoachesSitePage />} />
         <Route path="/preuzmi" element={<DownloadPage />} />
         <Route path="/prijava" element={<LoginPage />} />
@@ -230,7 +231,9 @@ export function App() {
         <Route path="/trening/rutine/nova" element={<RoutineEditorPage />} />
         <Route path="/trening/rutine/:id" element={<RoutineEditorPage />} />
       </Route>
-      {/* The public site stays readable when logged in (its header then offers to open the app). */}
+      {/* The public site stays readable when logged in (its header then offers to open the app);
+          `/` opens the app, so the site's home lives on /o-pomaku. */}
+      <Route path="/o-pomaku" element={<LandingPage />} />
       <Route path="/za-trenere" element={<CoachesSitePage />} />
       <Route path="/preuzmi" element={<DownloadPage />} />
       {/* Full screen, without the tab bar: the live workout, onboarding, and pages with their own bottom action bar. */}
