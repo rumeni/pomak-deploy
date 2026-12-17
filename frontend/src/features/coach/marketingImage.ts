@@ -35,11 +35,11 @@ const SIZES: Record<MarketingKind, { width: number; height: number }> = {
 }
 
 const THEMES = {
-  story: { background: '#141513', panel: '#22241f', text: '#ffffff', muted: '#a5a8a2', accent: '#ff5a1f' },
-  poster: { background: '#f4f1ea', panel: '#ffffff', text: '#151614', muted: '#6b6e67', accent: '#ff5a1f' },
+  story: { background: '#0c2419', panel: '#163a2b', text: '#ffffff', muted: '#a9c4b6', accent: '#5fe3a8' },
+  poster: { background: '#edf1ee', panel: '#ffffff', text: '#0a140f', muted: '#4a5a52', accent: '#0f7a4e' },
 }
 
-const FAMILY = "'Archivo Variable', system-ui, sans-serif"
+const FAMILY = "'Geist Variable', system-ui, sans-serif"
 
 /** Splits text into at most `max` lines that fit `width`; the last one ends with … when cut. */
 export function wrapLines(measure: (text: string) => number, text: string, width: number, max: number): string[] {
@@ -169,12 +169,10 @@ export async function renderMarketing(kind: MarketingKind, data: MarketingData):
   ctx.fillStyle = theme.text
   const nameSize = Math.round((kind === 'story' ? 104 : 92) * u)
   ctx.font = `800 ${nameSize}px ${FAMILY}`
-  ;(ctx as CanvasRenderingContext2D & { fontStretch?: string }).fontStretch = 'condensed'
   for (const line of wrapLines((t) => ctx.measureText(t).width, data.name.toUpperCase(), inner, 2)) {
     ctx.fillText(line, center, y)
     y += nameSize * 1.02
   }
-  ;(ctx as CanvasRenderingContext2D & { fontStretch?: string }).fontStretch = 'normal'
 
   // What follows is fitted into the room left: price first, then rating, then the info lines.
   const small = Math.round(38 * u)

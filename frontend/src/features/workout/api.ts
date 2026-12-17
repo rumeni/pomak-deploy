@@ -122,6 +122,7 @@ export function useEditSession() {
 export function useDeleteSession() {
   const queryClient = useQueryClient()
   return useMutation({
+    meta: { success: 'toast.workoutDeleted' },
     mutationFn: async (id: string) => {
       const response = await api.delete(`/training/sessions/${id}/`)
       await forgetCachedSession(id)

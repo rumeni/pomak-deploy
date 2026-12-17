@@ -5,6 +5,8 @@ import nutritionPhoto from '../../assets/photos/nutrition.webp'
 import { ActionFeedback } from '../../components/ActionFeedback'
 import { HubLink } from '../../components/HubLink'
 import { Card, PageHeader } from '../../components/ui'
+import { Arc } from '../../components/Viz'
+import { MACRO_COLORS } from '../../components/macroColors'
 import { useAuth } from '../../lib/auth'
 import { errorMessage } from '../../lib/api'
 import { addDays, formatDecimal, toISODate } from '../../lib/format'
@@ -54,10 +56,10 @@ export function DiaryPage() {
     <>
       <PageHeader title={t('nutrition.title')} subtitle={t('nutritionHub.subtitle')} photo={nutritionPhoto} />
       <div className="flex flex-col gap-3 px-4 pb-8">
-        {offline && <p className="rounded-xl bg-accent/15 px-4 py-2 text-sm">{t('diary.offline')}</p>}
+        {offline && <p className="rounded-2xl bg-accent/12 px-4 py-2 text-sm">{t('diary.offline')}</p>}
         {notice && <ActionFeedback message={notice.message} kind={notice.kind} detail={notice.kind === 'queued' ? t('feedback.queuedDetail') : undefined} floating onDismiss={dismiss} />}
         {day && day.errors.size > 0 && me && (
-          <div role="alert" className="rounded-xl border border-red-400/40 bg-red-500/10 px-4 py-3 text-sm">
+          <div role="alert" className="rounded-2xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm">
             <p>{t('diary.rejectedChanges', { count: day.errors.size })}</p>
             {[...day.errors.entries()].map(([id, message]) => (
               <p key={id} className="mt-1 text-muted">{message}</p>
@@ -110,7 +112,7 @@ function MealTiles({ date, day, settings }: { date: string; day: DisplayDay; set
         const label = mealLabel(m.key, settings, t)
         const eaten = day.entries.some((e) => e.meal === m.key)
         return (
-          <li key={m.key} className="flex flex-col overflow-hidden rounded-2xl bg-surface ring-1 ring-line">
+          <li key={m.key} className="flex flex-col overflow-hidden rounded-2xl bg-surface">
             <Link to={mealUrl(date, m.key)} aria-label={`${label}: ${kcal[i]} ${t('nutrition.kcal')}`} className="flex min-h-14 flex-col items-center justify-center px-1 pt-2 text-center active:bg-brand-soft">
               <span className="w-full truncate text-xs font-medium text-muted">{label}</span>
               <span className={`tabular-nums ${eaten ? 'font-bold' : 'text-muted'}`}>{eaten ? kcal[i] : '–'}</span>
@@ -136,10 +138,10 @@ function NavButton({ label, path, onClick }: { label: string; path: string; onCl
 /** Zbir dana i cilj. Razlika do cilja je neutralna: bez crvenog upozorenja za prekoračenje. */
 function DayTotals({ totals: tot, target, past }: { totals: Totals; target: DayTarget | null; past: boolean }) {
   const { t } = useTranslation()
-  const macros: [string, MacroTotal, number | null][] = [
-    [t('nutrition.protein'), tot.protein, target?.protein_g ?? null],
-    [t('nutrition.carbs'), tot.carbs, target?.carbs_g ?? null],
-    [t('nutrition.fat'), tot.fat, target?.fat_g ?? null],
+  const macros: [string, MacroTotal, number | null, string][] = [
+    [t('nutrition.protein'), tot.protein, target?.protein_g ?? null, MACRO_COLORS.protein],
+    [t('nutrition.carbs'), tot.carbs, target?.carbs_g ?? null, MACRO_COLORS.carbs],
+    [t('nutrition.fat'), tot.fat, target?.fat_g ?? null, MACRO_COLORS.fat],
   ]
   const anyUnknown = macros.some(([, m]) => m.unknown > 0)
   const progress = target && target.kcal > 0 ? Math.min(100, Math.max(0, tot.kcal / target.kcal * 100)) : 0
@@ -153,21 +155,32 @@ function DayTotals({ totals: tot, target, past }: { totals: Totals; target: DayT
           </Link>
         )}
       </div>
-      <p className="dashboard-metric tabular-nums">
-        {tot.kcal}
-        {target && <span className="text-xl font-semibold text-muted"> / {formatDecimal(target.kcal)}</span>}{' '}
-        <span className="text-base font-medium text-muted">{t('nutrition.kcal')}</span>
-      </p>
-      {target && <><div className="mt-2 h-2 overflow-hidden rounded-full bg-surface ring-1 ring-line" role="progressbar" aria-label={t('diary.dayTotals')} aria-valuenow={Math.round(progress)} aria-valuemin={0} aria-valuemax={100}><div className="h-full rounded-full bg-brand" style={{ width: `${progress}%` }} /></div><RemainingLine totals={tot} target={target} /></>}
-      <dl className="mt-2 grid grid-cols-3 gap-2">
-        {macros.map(([label, m, goal]) => (
-          <div key={label}>
-            <dt className="text-xs text-muted">{label}</dt>
+      <div className="flex items-center gap-4">
+        <div className="min-w-0 flex-1">
+          <p className="dashboard-metric tabular-nums">
+            {tot.kcal}
+            {target && <span className="text-xl font-semibold text-muted"> / {formatDecimal(target.kcal)}</span>}{' '}
+            <span className="text-base font-medium text-muted">{t('nutrition.kcal')}</span>
+          </p>
+          {target && <RemainingLine totals={tot} target={target} />}
+        </div>
+        {target && (
+          <div role="progressbar" aria-label={t('diary.dayTotals')} aria-valuenow={Math.round(progress)} aria-valuemin={0} aria-valuemax={100}>
+            <Arc value={progress} max={100} size={96} stroke={10} label={`${Math.round(progress)}%`}>
+              <span className="font-display text-xl leading-none tabular-nums">{Math.round(progress)}%</span>
+            </Arc>
+          </div>
+        )}
+      </div>
+      <dl className="mt-3 grid grid-cols-3 gap-3">
+        {macros.map(([label, m, goal, color]) => (
+          <div key={label} className="min-w-0">
+            <dt className="flex items-center gap-1.5 truncate text-xs text-muted"><span className="size-2 shrink-0 rounded-full" style={{ background: color }} aria-hidden />{label}</dt>
             <dd className="font-semibold tabular-nums">
               {formatDecimal(m.value)}
               {goal !== null && <span className="font-normal text-muted"> / {formatDecimal(goal)}</span>} g
             </dd>
-            {goal !== null && goal > 0 && m.unknown === 0 && <dd className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface ring-1 ring-line"><div className="h-full rounded-full bg-brand" style={{ width: `${Math.min(100, Math.max(0, m.value / goal * 100))}%` }} /></dd>}
+            {goal !== null && goal > 0 && m.unknown === 0 && <dd className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-brand-soft"><div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${Math.min(100, Math.max(0, m.value / goal * 100))}%`, background: color }} /></dd>}
             {m.unknown > 0 && <dd className="text-xs text-muted">{t('diary.unknownMacro', { count: m.unknown })}</dd>}
           </div>
         ))}

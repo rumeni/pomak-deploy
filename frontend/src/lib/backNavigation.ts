@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
+import { useLeaveGuard } from './leaveGuard'
+
 /**
  * Going back, on the screen and with the phone's button.
  *
@@ -89,6 +91,7 @@ export function useCloseOnBack(onClose: () => void, enabled = true): void {
  */
 export function useAskBeforeBack(active: boolean, question: string): () => void {
   const allowed = useRef(false)
+  useLeaveGuard(active, question) // the tab bar asks too
   useEffect(() => {
     if (!active) return
     const address = () => window.location.pathname + window.location.search

@@ -154,7 +154,10 @@ APK: `frontend/android/app/build/outputs/apk/debug/app-debug.apk`
 
 - **Namirnice:** [USDA FoodData Central](https://fdc.nal.usda.gov/) (SR Legacy), javno dobro.
   Kako se baza ažurira: [`docs/STATUS.md`](docs/STATUS.md#baza-namirnica--kako-se-ažurira).
-- **Crteži vežbi:** [Everkinetic](https://github.com/everkinetic/data), licenca CC BY-SA 4.0, bez izmena —
+- **Ilustracije vežbi:** Exercise data by RepDB ([repdb.co](https://repdb.co)), RepDB Free Tier License v1.0.
+  Slike su smanjene i prebojene u boje aplikacije (bez AI obrade) i služe samo kao deo aplikacije
+  (`frontend/public/exercises/repdb`), ne kao javni skup podataka ili API.
+- **Crteži vežbi (rezerva za vežbe bez RepDB ilustracije):** [Everkinetic](https://github.com/everkinetic/data), licenca CC BY-SA 4.0, bez izmena —
   [`frontend/public/exercises/README.md`](frontend/public/exercises/README.md).
 - **Uputstva za vežbe:** sopstveni tekst (`backend/training/data/instructions.py`).
 

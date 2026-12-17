@@ -102,6 +102,7 @@ export function useExercises(q: string, muscle: Muscle | '', focus = '', joint =
 export function useCreateExercise() {
   const queryClient = useQueryClient()
   return useMutation({
+    meta: { success: 'toast.exerciseCreated' },
     mutationFn: async (body: NewExercise) => (await api.post<Exercise>('/training/exercises/', body)).data,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['exercises'] }),
   })

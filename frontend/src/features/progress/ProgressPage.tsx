@@ -40,18 +40,18 @@ export function ProgressPage() {
   return (
     <>
       <PageHeader compact title={t('progress.title')} />
-      <div className="flex flex-col gap-3 px-4 pb-8">
+      <div className="progress-grid px-4 pb-8">
         {goalConflictNotice && (
-          <p role="alert" className="rounded-2xl bg-card p-3 text-sm text-ink ring-1 ring-line">
+          <p role="alert" className="progress-wide rounded-2xl bg-card p-3 text-sm text-ink ring-1 ring-line">
             {t('progress.goalConflictNotice')}
           </p>
         )}
-        <ThisWeek />
-        <WeeklyStreakSection ownerId={me?.id} />
-        <WeightCard />
-        <RecordsCard />
-        <ActiveGoals shown={goalConflictNotice} />
-        <MoreLinks />
+        <div><ThisWeek /></div>
+        <div><WeeklyStreakSection ownerId={me?.id} /></div>
+        <div className="progress-wide"><WeightCard /></div>
+        <div><RecordsCard /></div>
+        <div><MoreLinks /></div>
+        <div className="progress-wide"><ActiveGoals shown={goalConflictNotice} /></div>
       </div>
     </>
   )
@@ -70,26 +70,26 @@ function ThisWeek() {
   const count = workouts?.count ?? data?.workouts.count
   const target = workouts?.target ?? data?.workouts.target
   const change = data?.weight?.change != null ? Number(data.weight.change) : null
-  const tile = 'flex min-w-0 flex-col gap-0.5 rounded-2xl bg-surface px-3 py-2.5'
+  const tile = 'flex min-w-0 flex-col gap-0.5 rounded-2xl bg-white/10 px-3 py-2.5'
   return (
-    <Link to="/napredak/nedelja" className="block rounded-3xl bg-card p-4 ring-1 ring-line/60 active:bg-brand-soft" aria-label={t('week.open')}>
+    <Link to="/napredak/nedelja" className="hero-panel progress-week block !p-4 active:brightness-110" aria-label={t('week.open')}>
       <div className="flex items-center justify-between">
-        <h2 className="text-xs font-bold uppercase tracking-widest text-muted">{t('progress.thisWeek')}</h2>
-        <span aria-hidden className="text-lg text-accent">›</span>
+        <h2 className="text-base font-semibold text-white">{t('progress.thisWeek')}</h2>
+        <span aria-hidden className="text-xl text-[#5fe3a8]">›</span>
       </div>
       {summary && <div className="mt-3"><WeekDays summary={summary} /></div>}
       <div className="mt-3 grid grid-cols-3 gap-2">
         <div className={tile}>
-          <span className="font-display text-2xl font-bold tabular-nums">{count ?? '–'}{target ? <span className="text-base text-muted">/{target}</span> : null}</span>
-          <span className="text-xs text-muted">{t('progress.tileWorkouts')}</span>
+          <span className="font-display text-2xl font-bold tabular-nums">{count ?? '–'}{target ? <span className="text-base text-white/60">/{target}</span> : null}</span>
+          <span className="text-xs text-white/70">{t('progress.tileWorkouts')}</span>
         </div>
         <div className={tile}>
-          <span className="font-display text-2xl font-bold tabular-nums">{data ? data.nutrition.complete_days : '–'}<span className="text-base text-muted">/7</span></span>
-          <span className="text-xs text-muted">{t('progress.tileNutritionDays')}</span>
+          <span className="font-display text-2xl font-bold tabular-nums">{data ? data.nutrition.complete_days : '–'}<span className="text-base text-white/60">/7</span></span>
+          <span className="text-xs text-white/70">{t('progress.tileNutritionDays')}</span>
         </div>
         <div className={tile}>
           <span className="font-display text-2xl font-bold tabular-nums">{change === null ? '–' : `${change > 0 ? '+' : change < 0 ? '−' : '±'}${formatDecimal(Math.abs(change))}`}</span>
-          <span className="text-xs text-muted">{t('progress.tileWeightChange')}</span>
+          <span className="text-xs text-white/70">{t('progress.tileWeightChange')}</span>
         </div>
       </div>
     </Link>
@@ -117,7 +117,7 @@ function WeightCard() {
     ? adultBmi(Number(latest.value), me.profile.height_cm ? Number(me.profile.height_cm) : NaN,
       me.profile.birth_date, latest.measured_on)
     : null
-  const chip = (active: boolean) => `min-h-10 shrink-0 rounded-full px-3.5 text-sm font-semibold ring-1 ${active ? 'bg-ink text-white ring-ink' : 'bg-surface ring-line active:bg-brand-soft'}`
+  const chip = (active: boolean) => `min-h-10 shrink-0 rounded-full px-3.5 text-sm font-semibold ring-1 ${active ? 'bg-accent text-white ring-accent' : 'bg-surface ring-line active:bg-brand-soft'}`
   return (
     <Card>
       <div className="flex items-start justify-between gap-3">
@@ -139,7 +139,7 @@ function WeightCard() {
           <p className="mt-2 flex flex-wrap items-baseline gap-x-3 tabular-nums">
             <span className="dashboard-metric">{formatDecimal(Number(latest.value))} <span className="text-base font-medium text-muted">{unit}</span></span>
             {since && (
-              <span className={`text-sm font-semibold ${since.change < 0 ? 'text-emerald-600' : 'text-muted'}`}>
+              <span className={`text-sm font-semibold ${since.change < 0 ? 'text-brand-dark' : 'text-muted'}`}>
                 {t('progress.changeSince', { change: `${since.change > 0 ? '+' : since.change < 0 ? '−' : '±'}${formatDecimal(Math.abs(since.change))} ${unit}`, date: formatShortDate(since.from) })}
               </span>
             )}

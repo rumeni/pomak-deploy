@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useId, useRef, useState, type PointerEvent } from 'react'
 
 import { formatShortDate } from '../lib/format'
 import { nearestIndex, plot, type ChartPoint } from './chart'
@@ -20,6 +20,7 @@ export function LineChart({ points, format, label, compact = false }: {
   compact?: boolean
 }) {
   const box = useRef<HTMLDivElement>(null)
+  const fillId = useId()
   const [width, setWidth] = useState(320)
   const [active, setActive] = useState<number | null>(null)
   const height = compact ? 80 : 160
@@ -62,14 +63,14 @@ export function LineChart({ points, format, label, compact = false }: {
       <div ref={box} className="relative w-full">
         {hovered && (
           <div
-            className={`pointer-events-none absolute z-10 -translate-y-full whitespace-nowrap rounded-lg bg-ink px-2 py-1 text-xs text-white shadow-md tabular-nums ${
+            className={`pointer-events-none absolute z-10 -translate-y-full whitespace-nowrap rounded-xl border border-line bg-card px-2.5 py-1.5 text-xs text-ink shadow-[var(--shadow-card)] tabular-nums ${
               align === 'center' ? '-translate-x-1/2' : align === 'right' ? '-translate-x-full' : ''
             }`}
             style={{ left: align === 'left' ? Math.max(hovered.x - 8, 0) : align === 'right' ? Math.min(hovered.x + 8, width) : hovered.x, top: Math.max(hovered.y - 10, 0) }}
             role="status"
           >
             <span className="font-semibold">{format(hovered.value)}</span>
-            <span className="text-white/70"> · {formatShortDate(hovered.date)}</span>
+            <span className="ml-1.5 text-muted">{formatShortDate(hovered.date)}</span>
           </div>
         )}
         <svg
@@ -83,13 +84,25 @@ export function LineChart({ points, format, label, compact = false }: {
           onPointerDown={pick}
           onPointerLeave={() => setActive(null)}
         >
+          <defs>
+            <linearGradient id={fillId} x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stopColor="var(--color-accent)" stopOpacity=".22" />
+              <stop offset="1" stopColor="var(--color-accent)" stopOpacity="0" />
+            </linearGradient>
+          </defs>
           <line x1={PAD} y1={height - PAD} x2={width - PAD} y2={height - PAD} className="stroke-line" strokeWidth={1} />
-          <line x1={PAD} y1={PAD} x2={width - PAD} y2={PAD} className="stroke-line" strokeWidth={1} strokeDasharray="4 4" />
+          <line x1={PAD} y1={PAD} x2={width - PAD} y2={PAD} className="stroke-line" strokeWidth={1} strokeDasharray="2 4" />
+          {xy.length > 1 && <path d={`${path} L${last.x.toFixed(1)},${height - PAD} L${first.x.toFixed(1)},${height - PAD} Z`} fill={`url(#${fillId})`} />}
           {hovered && <line x1={hovered.x} y1={PAD} x2={hovered.x} y2={height - PAD} className="stroke-muted/60" strokeWidth={1} />}
           <path d={path} fill="none" className="stroke-accent" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-          {xy.map((p, i) => (
-            <circle key={`${p.date}-${i}`} cx={p.x} cy={p.y} r={i === active ? 6 : compact ? 3 : 4} className="fill-card stroke-accent" strokeWidth={2} />
-          ))}
+          {xy.map((p, i) => {
+            // Few points: each one is a marker. Many: only the latest and the touched one, so the line stays clean.
+            const shown = xy.length <= 12 || i === active || i === xy.length - 1
+            return shown ? (
+              <circle key={`${p.date}-${i}`} cx={p.x} cy={p.y} r={i === active ? 6 : i === xy.length - 1 ? 4.5 : compact ? 3 : 3.5}
+                className={i === xy.length - 1 || i === active ? 'fill-accent stroke-card' : 'fill-card stroke-accent'} strokeWidth={2} />
+            ) : null
+          })}
         </svg>
       </div>
       {min !== max && !compact && <div className="text-xs text-muted tabular-nums">{format(min)}</div>}

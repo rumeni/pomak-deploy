@@ -98,7 +98,7 @@ export function ChangeSheet({ program, week, routines, index, saving, error, onS
 
         {preview.length > 0 && !empty && (
           <div aria-live="polite" className="rounded-2xl bg-card p-3 text-sm ring-1 ring-line">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t('myProgram.change.result', { week })}</p>
+            <p className="text-xs font-semibold text-muted">{t('myProgram.change.result', { week })}</p>
             {preview.map((p) => (
               <p key={p.id} className="mt-1 tabular-nums">
                 {all && <span className="block text-muted">{p.name}</span>}

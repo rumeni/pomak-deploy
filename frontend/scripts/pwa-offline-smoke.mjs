@@ -10,7 +10,11 @@ import { chromium } from 'playwright'
 /** WCAG contrast of a text colour on the dock glass composited over the page colour. */
 function dockContrast(text, glass, page) {
   const rgb = (value) => {
-    if (value.startsWith('#')) return { c: [1, 3, 5].map((i) => parseInt(value.slice(i, i + 2), 16)), a: 1 }
+    if (value.startsWith('#')) {
+      // The build minifies #ffffff to #fff: expand short hex first.
+      const hex = value.length === 4 ? '#' + [...value.slice(1)].map((d) => d + d).join('') : value
+      return { c: [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)), a: 1 }
+    }
     const parts = value.match(/[\d.]+/g).map(Number)
     return { c: parts.slice(0, 3), a: parts[3] ?? 1 }
   }
@@ -137,8 +141,8 @@ try {
   }
   // Real compiled CSS on narrow phone viewports: all five tab targets
   // must remain distinct, aligned and tappable in BOTH appearance modes.
-  // Dark keeps the light glass; on the light page the glass is denser so the
-  // inactive tab names stay readable (checked as a contrast ratio below).
+  // A floating pill in both themes: white glass on the light page, deep green glass on the dark one.
+  // The selected tab is one solid accent pill; the other tabs show icons in the muted colour.
   for (const width of [320, 390, 430]) {
     await page.setViewportSize({ width, height: 700 })
     const navResult = await page.evaluate(() => {
@@ -153,6 +157,8 @@ try {
           + '<span>' + title + '</span></a></li>',
         ).join('') + '</ul>'
       document.body.append(host)
+      // Tab colours animate on a theme change; read the settled colours, not the first frame.
+      host.querySelectorAll('.app-nav-link').forEach((link) => { link.style.transition = 'none' })
       const readings = []
       for (const mode of ['light', 'dark']) {
         document.documentElement.dataset.pomakMode = mode
@@ -175,7 +181,7 @@ try {
           pageColor: getComputedStyle(document.documentElement).getPropertyValue('--color-card').trim(),
           gliderBorder: gliderStyle.borderTopWidth,
           gliderShadow: gliderStyle.boxShadow,
-          gliderAlpha: Number(gliderStyle.backgroundColor.split(',').at(-1)?.replace(')', '').trim() ?? 1),
+          gliderColor: gliderStyle.backgroundColor,
           cardColor: getComputedStyle(document.documentElement).getPropertyValue('--color-card').trim(),
           inside: sizes.every(item => item.left >= navRect.left - .5 && item.right <= navRect.right + .5),
           separate: sizes.every((item, i) => item.width >= 42 && (i === 0 || item.left >= sizes[i-1].right - .5)),
@@ -189,23 +195,21 @@ try {
     })
     for (const state of navResult) {
       assert.ok(state.inside && state.separate && state.tappable, 'Mobile dock layout broke at ' + width + 'px, ' + state.mode + ': ' + JSON.stringify(state))
-      assert.equal(state.activeColor, 'rgb(255, 90, 31)', 'Selected tab lost Pomak orange')
       assert.equal(state.gliderBorder, '0px', 'Active tab acquired a second outline')
       assert.equal(state.gliderShadow, 'none', 'Active tab acquired a second shadow')
-      assert.ok(state.gliderAlpha < .35, 'Active tab became too opaque: ' + state.gliderAlpha)
-      if (state.mode === 'dark') {
-        assert.ok(state.navAlpha < .6, 'Dark dock became too opaque: ' + state.navAlpha)
-      } else {
-        // Still glass (not an opaque bar), but dense enough to read the tab names.
-        assert.ok(state.navAlpha >= .7 && state.navAlpha < .9, 'Light dock glass out of range: ' + state.navAlpha)
-        const contrast = dockContrast(state.inactiveColor, state.navBackground, state.pageColor)
-        assert.ok(contrast >= 4.5, 'Inactive tab names unreadable on the light page: ' + contrast.toFixed(2) + ':1')
-      }
+      // The selected tab reads on its pill, and the icon-only tabs read on the glass.
+      const active = dockContrast(state.activeColor, state.gliderColor, state.pageColor)
+      assert.ok(active >= 4.5, 'Selected tab unreadable on its pill (' + state.mode + '): ' + active.toFixed(2) + ':1')
+      // Still glass (not an opaque bar), but dense enough to read what is on it.
+      assert.ok(state.navAlpha >= .7 && state.navAlpha < .9, state.mode + ' dock glass out of range: ' + state.navAlpha)
+      const inactive = dockContrast(state.inactiveColor, state.navBackground, state.pageColor)
+      assert.ok(inactive >= 4.5, 'Inactive tabs unreadable on the ' + state.mode + ' dock: ' + inactive.toFixed(2) + ':1')
     }
     const [light, dark] = navResult
-    assert.equal(dark.navBackground, 'rgba(25, 26, 28, 0.46)', 'Dark dock glass changed: ' + dark.navBackground)
-    assert.notEqual(light.navBackground, dark.navBackground, 'Light page needs its denser dock glass')
-    assert.equal(navResult[1].cardColor, '#212223', 'Dark cards should stay neutral charcoal, not blue')
+    assert.equal(light.gliderColor, 'rgb(15, 122, 78)', 'Light selected tab lost POMAK green: ' + light.gliderColor)
+    assert.equal(dark.gliderColor, 'rgb(95, 227, 168)', 'Dark selected tab lost POMAK mint: ' + dark.gliderColor)
+    assert.notEqual(light.navBackground, dark.navBackground, 'Light and dark pages need their own dock glass')
+    assert.equal(dark.cardColor, '#121c17', 'Dark cards should stay deep graphite green')
   }
   console.log('Mobile dock tabs fit and stay tappable at 320px/390px/430px in Light and Dark')
 
@@ -225,7 +229,7 @@ try {
     nodes.forEach(node => node.remove())
     return colors
   })
-  assert.deepEqual(darkPanelColors, ['rgb(20, 22, 21)', 'rgb(20, 22, 21)', 'rgb(20, 22, 21)'],
+  assert.deepEqual(darkPanelColors, ['rgb(18, 56, 38)', 'rgb(18, 56, 38)', 'rgb(18, 56, 38)'],
     'White text on photo/hero/desktop nav must retain a dark background')
 
   // Codex P2: after an animated tab transition, an inline fixed descendant

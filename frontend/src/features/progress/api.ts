@@ -97,6 +97,7 @@ export function useAddMeasurement() {
 export function useDeleteMeasurement() {
   const queryClient = useQueryClient()
   return useMutation({
+    meta: { success: 'toast.measurementDeleted' },
     mutationFn: async (id: string) => api.delete(`/progress/measurements/${id}/`),
     onSuccess: () => invalidateBody(queryClient),
   })
@@ -139,6 +140,7 @@ export function useGoals(enabled = true) {
 export function useCreateGoal() {
   const queryClient = useQueryClient()
   return useMutation({
+    meta: { success: 'toast.goalCreated' },
     mutationFn: async (body: { id: string; kind: GoalKind; target_value: string; start_value: string | null; target_date: string | null }) =>
       (await api.post<Goal>('/progress/goals/', body)).data,
     onSuccess: () => invalidateBody(queryClient),
@@ -152,6 +154,7 @@ export function useCreateGoal() {
 export function useCloseGoal() {
   const queryClient = useQueryClient()
   return useMutation({
+    meta: { success: 'toast.goalClosed' },
     mutationFn: async ({ id, status }: { id: string; status: 'achieved' | 'abandoned' }) =>
       (await api.post<Goal>(`/progress/goals/${id}/close/`, { status })).data,
     onSuccess: () => {

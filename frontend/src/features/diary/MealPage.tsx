@@ -186,7 +186,7 @@ function PlannedRow({ ownerId, date, meal, entries, onNotice }: { ownerId: strin
   if (logged) return <p className="rounded-2xl bg-brand-soft px-4 py-3 text-sm font-medium text-brand-dark">✓ {t('nutritionHub.planLogged', { name: saved.name })}</p>
   return (
     <section className="rounded-2xl bg-card p-4 ring-1 ring-accent/50">
-      <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t('nutritionHub.fromMyPlan')}</p>
+      <p className="text-xs font-semibold text-muted">{t('nutritionHub.fromMyPlan')}</p>
       <p className="mt-1 font-semibold">{saved.name} <span className="font-normal text-muted tabular-nums">· {mealTotals(saved).kcal} {t('nutrition.kcal')}</span></p>
       <p className="line-clamp-2 text-sm text-muted">{saved.items.map((i) => i.food?.name ?? i.name).filter(Boolean).join(', ')}</p>
       <FormError message={log.isError ? logError(log.error) : null} />

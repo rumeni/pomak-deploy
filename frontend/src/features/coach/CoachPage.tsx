@@ -242,7 +242,7 @@ function Collaboration({ connection, coach, notes, assignments, archived, unread
       <section className="app-card flex items-center gap-3 !p-4" aria-label={t('coach.myCoach')}>
         <Avatar name={name || '?'} size="lg" photo={coach ? coachPhotoPath(coach) : null} />
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t('coach.myCoach')}</p>
+          <p className="text-xs font-semibold text-muted">{t('coach.myCoach')}</p>
           <p className="truncate text-lg font-bold">{name}</p>
           <p className="text-xs text-muted">{t('coach.connectedAt', { date: dateLabel(connection.connected_at) })}</p>
         </div>

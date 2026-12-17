@@ -473,6 +473,31 @@ export function setProgress(workout: ActiveWorkout): { done: number; total: numb
   return { done, total }
 }
 
+/**
+ * Weight times reps over confirmed working sets of weight-and-reps exercises (kg), counting both
+ * sides of per-side and unilateral exercises. The single source for the live workout card and the
+ * finish summary.
+ */
+export function doneVolume(workout: ActiveWorkout): number {
+  let volumeKg = 0
+  for (const item of workout.exercises) {
+    if (item.exercise.measurement !== 'weight_reps') continue
+    const perSide = volumeFactor(item.exercise)
+    for (const s of item.sets) {
+      if (!s.done || s.set_type !== 'working') continue
+      // Old persisted workouts may contain a now-invalid number. Never crash
+      // the screen; Save will report an actionable validation error.
+      try {
+        const r = setResult(s, item.exercise)
+        volumeKg += Number(r.weight_kg ?? 0) * (r.reps ?? 0) * perSide
+      } catch (error) {
+        if (!(error instanceof SetInputError)) throw error
+      }
+    }
+  }
+  return Math.round(volumeKg)
+}
+
 /** Sets with typed results that were never confirmed: finishing would not save them. */
 export function unconfirmedWithValues(workout: ActiveWorkout): number {
   return workout.exercises.reduce((n, item) => n + item.sets.filter((s) => !s.done && hasEnteredValues(s)).length, 0)
@@ -552,28 +577,14 @@ export interface WorkoutSummary {
 /** Sažetak za kraj treninga. Obim (kg × ponavljanja) računa samo radne serije sa težinom. */
 export function summarize(workout: ActiveWorkout, now: Date): WorkoutSummary {
   let doneSets = 0
-  let volumeKg = 0
   let exercisesWithSets = 0
   for (const item of workout.exercises) {
     const done = item.sets.filter((s) => s.done)
     if (done.length) exercisesWithSets += 1
     doneSets += done.length
-    if (item.exercise.measurement !== 'weight_reps') continue
-    const perSide = volumeFactor(item.exercise)
-    for (const s of done) {
-      if (s.set_type !== 'working') continue
-      // Old persisted workouts may contain a now-invalid number. Never crash
-      // the finish screen; Save will report an actionable validation error.
-      try {
-        const r = setResult(s, item.exercise)
-        volumeKg += Number(r.weight_kg ?? 0) * (r.reps ?? 0) * perSide
-      } catch (error) {
-        if (!(error instanceof SetInputError)) throw error
-      }
-    }
   }
   const durationSeconds = Math.max(0, Math.round((now.getTime() - new Date(workout.startedAt).getTime()) / 1000))
-  return { durationSeconds, doneSets, exercisesWithSets, volumeKg: Math.round(volumeKg) }
+  return { durationSeconds, doneSets, exercisesWithSets, volumeKg: doneVolume(workout) }
 }
 
 /**

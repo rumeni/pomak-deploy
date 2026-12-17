@@ -23,7 +23,7 @@ export function MyPlanCard() {
       {current ? <PlanWeek version={current} highlightToday previewTo={`/trening/od-trenera/${current.id}`} /> : <p className="text-muted">{t('coachSpace.plan.noneNow')}</p>}
       {upcoming.map((version) => (
         <div key={version.id} className="mt-3 border-t border-line pt-3">
-          <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">{t('coachSpace.plan.upcoming')}</p>
+          <p className="mb-1 text-xs font-semibold text-muted">{t('coachSpace.plan.upcoming')}</p>
           <PlanWeek version={version} previewTo={`/trening/od-trenera/${version.id}`} />
         </div>
       ))}

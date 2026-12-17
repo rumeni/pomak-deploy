@@ -39,7 +39,7 @@ export function CoachInboxPage() {
       {active.length > 0 && <ConversationList rows={active} selectedId={id} selfId={me?.id ?? ''} />}
       {archived.length > 0 && (
         <>
-          <h2 className="mt-2 text-sm font-semibold uppercase tracking-wide text-muted">{t('coachSpace.inbox.archived')}</h2>
+          <h2 className="mt-2 text-sm font-semibold text-muted">{t('coachSpace.inbox.archived')}</h2>
           <ConversationList rows={archived} selectedId={id} selfId={me?.id ?? ''} />
         </>
       )}

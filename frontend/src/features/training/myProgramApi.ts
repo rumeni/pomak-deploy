@@ -33,6 +33,7 @@ export function useSaveMyProgram() {
 export function useDeleteMyProgram() {
   const qc = useQueryClient()
   return useMutation({
+    meta: { success: 'toast.programDeleted' },
     mutationFn: async () => api.delete('/training/program/'),
     onSuccess: () => {
       // The server clears the older weekly schedule too; a cached one must not become week 1 again.

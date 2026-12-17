@@ -5,7 +5,7 @@ import { useCloseOnBack } from '../lib/backNavigation'
 import { useFocusTrap } from '../lib/focusTrap'
 
 /**
- * Modal panel from the bottom of the screen. Closes on Escape, a tap outside or ✕; locks the
+ * Modal dialog in the middle of the screen (the name is historical: it used to rise from the bottom). Closes on Escape, a tap outside or ✕; locks the
  * page scroll and keeps keyboard focus inside until it closes (then returns it to the trigger).
  */
 export function BottomSheet({
@@ -44,7 +44,7 @@ export function BottomSheet({
   }, [onClose])
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40" onClick={onClose} role="presentation">
+    <div className="sheet-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4" onClick={onClose} role="presentation">
       <section
         ref={dialog}
         tabIndex={-1}
@@ -52,11 +52,11 @@ export function BottomSheet({
         aria-modal="true"
         aria-label={label}
         onClick={(e) => e.stopPropagation()}
-        className="pb-safe max-h-[88vh] w-full max-w-xl overflow-y-auto overscroll-contain rounded-t-3xl bg-surface p-4 shadow-xl"
+        className="sheet-dialog max-h-[min(88dvh,760px)] w-full max-w-lg overflow-y-auto overscroll-contain rounded-3xl bg-surface p-5 shadow-2xl"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            {kicker && <p className="truncate text-xs font-semibold uppercase tracking-wide text-muted">{kicker}</p>}
+            {kicker && <p className="truncate text-xs font-semibold text-muted">{kicker}</p>}
             <h2 className="text-lg font-semibold">{title}</h2>
           </div>
           <button type="button" onClick={onClose} aria-label={t('common.close')} className="-mr-2 -mt-1 flex size-11 shrink-0 items-center justify-center rounded-full text-muted active:bg-line">

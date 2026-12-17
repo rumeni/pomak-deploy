@@ -38,6 +38,7 @@ export function useCoachPlan() {
 export function usePlanSeen() {
   const qc = useQueryClient()
   return useMutation({
+    meta: { silent: true },
     mutationFn: async (revision: string) => api.post('/coach/nutrition-plan/seen/', { revision }),
     onMutate: (revision) => {
       qc.setQueriesData<CoachPlan>({ queryKey: ['my-coach-plan'] }, (old) => (

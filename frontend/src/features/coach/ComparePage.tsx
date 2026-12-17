@@ -85,7 +85,7 @@ function CompareTable({ rows, onRemove }: { rows: CompareRow[]; onRemove: (id: s
 
   const line = (label: string, cell: (row: CompareRow) => ReactNode, hint?: string) => (
     <section className="border-t border-line py-3" aria-label={label}>
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">{label}</h3>
+      <h3 className="text-xs font-semibold text-muted">{label}</h3>
       {hint && <p className="text-xs text-muted">{hint}</p>}
       <div className="mt-1.5 grid gap-2 text-sm" style={columns}>
         {rows.map((row) => <div key={row.coach.id} className="min-w-0 [overflow-wrap:anywhere]">{cell(row)}</div>)}

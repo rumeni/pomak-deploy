@@ -67,7 +67,7 @@ export function PublicCoachPage() {
         <Card title={t('coachSpace.reviews.title')}>
           <div className="flex items-center gap-2">
             {average != null ? <>
-              <span className="text-2xl font-bold tabular-nums">{ratingLabel(average, getFormatLocale())}</span>
+              <span className="font-display text-4xl leading-none tabular-nums">{ratingLabel(average, getFormatLocale())}</span>
               <Stars value={average} size={18} />
               <span className="text-sm text-muted">{t('coachSpace.reviews.count', { count: coach.rating!.count })}</span>
             </> : <span className="text-sm text-muted">{t('coachSpace.reviews.none')}</span>}

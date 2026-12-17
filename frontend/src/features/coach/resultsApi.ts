@@ -89,6 +89,7 @@ export interface ConsentInput { kind: ResultKind; show_name: boolean; before_pho
 export function useSaveConsent(coachId: string) {
   const qc = useQueryClient()
   return useMutation({
+    meta: { success: 'toast.consentSaved' },
     mutationFn: async (input: ConsentInput) => (await api.put<MyConsent>('/coach/transformation/', { coach: coachId, ...input })).data,
     onSettled: () => Promise.all([qc.invalidateQueries({ queryKey: MINE(coachId) }), qc.invalidateQueries({ queryKey: ['coach-directory'] })]),
   })
@@ -97,6 +98,7 @@ export function useSaveConsent(coachId: string) {
 export function useWithdrawConsent(coachId: string) {
   const qc = useQueryClient()
   return useMutation({
+    meta: { success: 'toast.consentWithdrawn' },
     mutationFn: async () => { await api.delete('/coach/transformation/', { params: { coach: coachId } }) },
     onSettled: () => Promise.all([qc.invalidateQueries({ queryKey: MINE(coachId) }), qc.invalidateQueries({ queryKey: ['coach-directory'] })]),
   })

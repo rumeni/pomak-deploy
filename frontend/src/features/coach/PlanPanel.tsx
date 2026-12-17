@@ -33,13 +33,13 @@ export function PlanPanel({ clientId }: { clientId: string }) {
       {data && !current && upcoming.length === 0 && <p className="text-muted">{t('coachSpace.plan.noneNow')}</p>}
       {current && (
         <div className="mb-3">
-          <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">{t('coachSpace.plan.current')}</p>
+          <p className="mb-1 text-xs font-semibold text-muted">{t('coachSpace.plan.current')}</p>
           <PlanWeek version={current} highlightToday previewTo={`/trener/klijenti/${clientId}/program/${current.id}`} />
         </div>
       )}
       {upcoming.map((version) => (
         <div key={version.id} className="mb-3 border-t border-line pt-3">
-          <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">{t('coachSpace.plan.upcoming')}</p>
+          <p className="mb-1 text-xs font-semibold text-muted">{t('coachSpace.plan.upcoming')}</p>
           <PlanWeek version={version} previewTo={`/trener/klijenti/${clientId}/program/${version.id}`} />
           {guard.state === 'ok' && plan.data?.access && (
             <Button variant="ghost" className="mt-2 text-danger" disabled={cancel.isPending || plan.isError}

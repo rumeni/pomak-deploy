@@ -51,6 +51,7 @@ export function useClientWorkout(clientId: string, workoutId: string) {
 export function useMarkReviewed(clientId: string, workoutId: string) {
   const qc = useQueryClient()
   return useMutation({
+    meta: { silent: true },
     networkMode: 'always',
     mutationFn: async (connectionId: string) =>
       (await api.post<{ reviewed_at: string }>(`/coach/clients/${clientId}/workouts/${workoutId}/reviewed/`, { connection_id: connectionId })).data,

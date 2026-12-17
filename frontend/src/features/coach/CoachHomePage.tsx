@@ -31,13 +31,16 @@ export function CoachHomePage() {
     <>
       <CoachHeader title={t('coachSpace.overviewTitle')} />
       <div className="flex flex-col gap-3 px-4 pb-8">
-        <div className="grid grid-cols-2 gap-2 min-[560px]:grid-cols-4" aria-live="polite">
+        <div className="hero-panel grid grid-cols-2 gap-2 !p-3 min-[560px]:grid-cols-4" aria-live="polite">
+          <span className="topo-layer" aria-hidden />
           <Stat value={data ? activeClients : null} label={t('coachSpace.stats.activeClients')} to="/trener/klijenti" />
           <Stat value={data?.workouts_today ?? null} label={t('coachSpace.stats.workoutsToday')} />
           <Stat value={tasks.data ? groups.open.length : null} label={t('coachSpace.stats.toReview')} />
           <Stat value={data?.bookings_today ?? null} label={t('coachSpace.stats.sessionsToday')} to="/trener/kalendar" />
         </div>
 
+        <div className="coach-home-grid">
+        <div className="flex min-w-0 flex-col gap-3">
         <Link to="/trener/klijenti?dodaj=1" className="app-card flex items-center gap-3 !p-4">
           <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-2xl leading-none text-white" aria-hidden>+</span>
           <span className="min-w-0 flex-1">
@@ -63,6 +66,8 @@ export function CoachHomePage() {
           </Link>
         )}
 
+        </div>
+        <div className="flex min-w-0 flex-col gap-3">
         <div className="flex gap-2" role="tablist" aria-label={t('coachSpace.tasksTitle')}>
           {(['open', 'snoozed', 'done'] as const).map((state) => (
             <button
@@ -97,6 +102,8 @@ export function CoachHomePage() {
         <ul className="flex flex-col gap-2">
           {groups[view].map((task) => <TaskItem key={task.id} task={task} />)}
         </ul>
+        </div>
+        </div>
       </div>
     </>
   )
@@ -105,11 +112,11 @@ export function CoachHomePage() {
 function Stat({ value, label, to }: { value: number | null; label: string; to?: string }) {
   const body = (
     <>
-      <span className="block text-2xl font-extrabold tracking-tight">{value ?? '–'}</span>
-      <span className="block text-xs leading-tight text-muted">{label}</span>
+      <span className="font-display block text-3xl leading-none text-white tabular-nums">{value ?? '–'}</span>
+      <span className="mt-1.5 block text-xs leading-tight text-muted">{label}</span>
     </>
   )
-  const className = 'app-card !p-3 block min-h-20'
+  const className = 'relative block min-h-20 rounded-2xl bg-white/8 p-3 transition-colors hover:bg-white/12 active:bg-white/16'
   return to ? <Link to={to} className={className}>{body}</Link> : <div className={className}>{body}</div>
 }
 

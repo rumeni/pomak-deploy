@@ -53,3 +53,12 @@ describe('dock finger-release navigation', () => {
     expect(dockSwipeTarget(0, 51, 670, -30, 670, 12, 350, 5)).toBeNull()
   })
 })
+
+describe('the tab that owns a nested screen', () => {
+  it('keeps its parent tab highlighted, and none for screens outside every tab', () => {
+    expect(tabIndex('/trening/istorija', CLIENT_TABS)).toBe(1)
+    expect(tabIndex('/ishrana/dodaj', CLIENT_TABS)).toBe(2)
+    expect(tabIndex('/treneri/omiljeni', CLIENT_TABS)).toBe(4)
+    expect(tabIndex('/profil', CLIENT_TABS)).toBe(-1)
+  })
+})

@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OutboxRow } from '../../lib/db'
 import type { StreakSummary } from './streakModel'
 
-const server = vi.hoisted(() => ({ calls: [] as string[], summary: null as unknown }))
+const server = vi.hoisted(() => ({ calls: [] as string[], summary: null as unknown, fail: false }))
 const identity = vi.hoisted(() => ({ ownerId: 'u', sessionId: 'login-a' }))
 const outbox = vi.hoisted(() => ({ rows: [] as unknown[] }))
 const haptics = vi.hoisted(() => ({ impact: vi.fn(async () => {}) }))
@@ -17,6 +17,7 @@ vi.mock('../../lib/api', () => ({
   api: {
     get: vi.fn(async (url: string, config?: { params?: Record<string, unknown> }) => {
       server.calls.push(`GET ${url} ${JSON.stringify(config?.params ?? {})}`)
+      if (server.fail) throw new Error('offline')
       return { data: server.summary }
     }),
     put: vi.fn(async (url: string, body: unknown) => { server.calls.push(`PUT ${url} ${JSON.stringify(body)}`); return { data: server.summary } }),
@@ -36,7 +37,7 @@ vi.mock('react-i18next', () => ({
 }))
 
 const { withPending, streakMessage, workoutDay, athleteToday } = await import('./streakModel')
-const { StreakLine, WeeklyStreakSection } = await import('./WeeklyGoal')
+const { StreakLine, WeekTile, WeeklyStreakSection } = await import('./WeeklyGoal')
 const { useSetWeeklyGoal, useStopWeeklyGoal } = await import('./streakApi')
 const { api } = await import('../../lib/api')
 
@@ -144,6 +145,7 @@ beforeEach(() => {
   identity.ownerId = 'u'
   identity.sessionId = 'login-a'
   server.calls = []
+  server.fail = false
   outbox.rows = []
   haptics.impact.mockClear()
   window.matchMedia = vi.fn(() => ({ matches: false })) as unknown as typeof window.matchMedia
@@ -190,6 +192,35 @@ describe('the line on the home screen', () => {
     window.matchMedia = vi.fn(() => ({ matches: true })) as unknown as typeof window.matchMedia
     await render(<StreakLine ownerId="u" />)
     expect(haptics.impact).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('the week tile on the home screen', () => {
+  it('shows workouts against the goal and a bar for each day', async () => {
+    server.summary = summary()
+    await render(<WeekTile ownerId="u" />)
+    expect(host.querySelector('a')!.getAttribute('href')).toBe('/napredak')
+    expect(host.textContent).toContain('1/3')
+    expect(host.querySelectorAll('li')).toHaveLength(7)
+  })
+
+  it('while loading shows a busy placeholder, not an empty card', async () => {
+    const { api } = await import('../../lib/api')
+    vi.mocked(api.get).mockImplementationOnce(() => new Promise(() => {}))
+    await render(<WeekTile ownerId="u" />)
+    expect(host.querySelector('[aria-busy="true"]')).not.toBeNull()
+  })
+
+  it('a failed request says so and can be retried', async () => {
+    server.fail = true
+    await render(<WeekTile ownerId="u" />)
+    expect(host.querySelector('[role="alert"]')!.textContent).toContain('errors.loadFailed')
+    server.fail = false
+    server.summary = summary()
+    const retry = [...host.querySelectorAll('button')].find((b) => b.textContent === 'common.retry')!
+    await act(async () => { retry.click() })
+    await settle()
+    expect(host.textContent).toContain('1/3')
   })
 })
 

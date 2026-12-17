@@ -74,7 +74,7 @@ function TargetLine({ target, label }: { target: CoachTarget; label: string }) {
   ] as const
   return (
     <div className="py-2">
-      <p className="text-xs font-semibold uppercase tracking-wide text-muted">{label} · {planDate(target.valid_from)}</p>
+      <p className="text-xs font-semibold text-muted">{label} · {planDate(target.valid_from)}</p>
       <p className="text-xl font-bold tabular-nums">{formatDecimal(target.kcal)} <span className="text-sm font-medium text-muted">{t('target.kcalPerDay')}</span></p>
       <p className="text-sm tabular-nums">{macros.map(([l, v]) => `${l} ${v == null ? '–' : `${formatDecimal(v)} g`}`).join(' · ')}</p>
       <p className="text-xs text-muted">{t(`target.mode_${target.mode}`)}{target.note ? ` · „${target.note}“` : ''}</p>

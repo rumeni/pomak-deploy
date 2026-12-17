@@ -29,7 +29,7 @@ export function WeekTable({ today, rows, cell, totals }: {
         <thead>
           <tr>
             {WEEKDAYS.map((weekday) => (
-              <th key={weekday} scope="col" data-today={weekday === today || undefined} className={`${line} px-1 py-3 text-sm font-bold uppercase ${weekday === today ? 'bg-accent text-black' : 'bg-brand-soft text-ink'}`}>
+              <th key={weekday} scope="col" data-today={weekday === today || undefined} className={`${line} px-1 py-3 text-sm font-bold ${weekday === today ? 'bg-accent text-black' : 'bg-brand-soft text-ink'}`}>
                 {t(`mySchedule.dayAria.${weekday}`)}
               </th>
             ))}
@@ -48,7 +48,7 @@ export function WeekTable({ today, rows, cell, totals }: {
               const tot = totals(weekday)
               return (
                 <td key={weekday} className={`${line} bg-brand-soft px-1 py-3 text-center align-top text-sm font-bold tabular-nums`}>
-                  <span className="block uppercase">{t('nutritionHub.total')}:</span>
+                  <span className="block">{t('nutritionHub.total')}:</span>
                   <span className="block">{formatDecimal(tot.kcal)} {t('nutrition.kcal')}</span>
                   {([['proteinShort', tot.protein], ['carbsShort', tot.carbs], ['fatShort', tot.fat]] as const).map(([name, macro]) => (
                     <span key={name} className="block">{t(`nutrition.${name}`)} = {formatDecimal(macro.value)} g{macro.unknown > 0 && '*'}</span>

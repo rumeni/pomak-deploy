@@ -56,6 +56,7 @@ export function forgetClientPhotos(qc: QueryClient, clientId: string): void {
 export function useUploadPhoto() {
   const qc = useQueryClient()
   return useMutation({
+    meta: { success: 'toast.photoSaved' },
     networkMode: 'always',
     mutationFn: async (input: { id: string; picture: Blob; taken_on: string; pose: Pose; note: string }) => {
       const form = new FormData()
@@ -73,6 +74,7 @@ export function useUploadPhoto() {
 export function useDeletePhoto() {
   const qc = useQueryClient()
   return useMutation({
+    meta: { success: 'toast.photoDeleted' },
     mutationFn: async (id: string) => api.delete(`/progress/photos/${id}/`),
     onSuccess: () => qc.invalidateQueries({ queryKey: photosKey({ kind: 'own' }) }),
   })

@@ -26,7 +26,7 @@ export async function setupNative(): Promise<void> {
     const dark = document.documentElement.dataset.pomakMode === 'dark'
     void Promise.allSettled([
       StatusBar.setStyle({ style: dark ? Style.Dark : Style.Light }),
-      StatusBar.setBackgroundColor({ color: dark ? '#11171c' : '#f2efe9' }),
+      StatusBar.setBackgroundColor({ color: dark ? '#0a110e' : '#edf1ee' }),
     ])
   }
   syncStatusBar()

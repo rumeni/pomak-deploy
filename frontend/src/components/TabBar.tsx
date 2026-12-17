@@ -5,6 +5,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useUnreadTotal } from '../features/coach/inboxApi'
 import { usePushSync } from '../lib/usePushSync'
 import { useAuth } from '../lib/auth'
+import { mayLeave } from '../lib/leaveGuard'
 import { dockSwipeTarget, tabIndex, tabRoutes } from './tabNavigation'
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
@@ -59,6 +60,8 @@ export function TabBar() {
       bounds.left, bounds.width, tabs.length,
     )
     if (target === null || target === start.active) { setDrag(null); return }
+    // Unsaved work on this screen: the swipe asks first, like a tap on a tab.
+    if (!mayLeave()) { setDrag(null); suppressClick.current = true; return }
 
     // Commit the selected tab, don't snap the lens back before router state updates.
     // Suppress Safari's delayed link click, which used to navigate to the old tab.
@@ -82,10 +85,11 @@ export function TabBar() {
       onTouchCancel={() => { touch.current = null; setDrag(null); suppressClick.current = false }}>
       <div className="app-nav-brand" aria-hidden>
         <span className="brand-wordmark">POMAK</span>
-        {coachSpace && <span className="app-nav-brand-sub">COACH</span>}
+        {coachSpace && <span className="app-nav-brand-sub">Coach</span>}
       </div>
       <ul className="app-nav-list" style={{ '--dock-count': tabs.length } as CSSProperties}>
-        <li aria-hidden="true" className={isDragging ? 'app-nav-glider is-dragging' : 'app-nav-glider'}
+        {/* On a screen outside every tab (Profile), no tab is highlighted. */}
+        <li aria-hidden="true" className={`app-nav-glider${isDragging ? ' is-dragging' : ''}${active < 0 && !isDragging ? ' is-idle' : ''}`}
           style={{ transform: `translate3d(${indicator * 100}%, 0, 0)`, transition: isDragging ? 'none' : undefined }}>
           <span key={routeKey} className="app-nav-liquid-sheen" />
         </li>
@@ -93,7 +97,9 @@ export function TabBar() {
           <li key={tab.to}>
             <NavLink to={tab.to} end={tab.end}
               state={index === active ? null : { tabMotion: index > active ? 'next' : 'prev' }}
-              className={({ isActive }) => `app-nav-link ${isActive ? 'is-active' : ''}`}
+              onClick={(event) => { if (!mayLeave()) event.preventDefault() }}
+              // The tab that owns the screen, also for pages under it (e.g. /treneri under Coach).
+              className={`app-nav-link ${index === active ? 'is-active' : ''}`}
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                 <path d={tab.icon} />

@@ -230,6 +230,7 @@ export function useCreateBooking() {
 export function useBookingAction() {
   const qc = useQueryClient()
   return useMutation({
+    meta: { success: 'toast.bookingUpdated' },
     networkMode: 'always',
     mutationFn: async ({ id, action, reason = '', charge = false }: { id: string; action: 'confirm' | 'decline' | 'cancel'; reason?: string; charge?: boolean }) =>
       (await api.post<Booking>(`/schedule/bookings/${id}/${action}/`, { reason, charge })).data,
@@ -269,6 +270,7 @@ function storeIfCurrent(qc: ReturnType<typeof useQueryClient>, clientId: string,
 export function useAddPackage(clientId: string) {
   const qc = useQueryClient()
   return useMutation({
+    meta: { success: 'toast.packageAdded' },
     networkMode: 'always',
     mutationFn: async (body: { id: string; connection_id: string; name: string; total: number; valid_from: string; expires_on: string | null; note: string }) =>
       (await api.post<ClientPackages>(`/schedule/clients/${clientId}/packages/`, body)).data,
@@ -279,6 +281,7 @@ export function useAddPackage(clientId: string) {
 export function useChangePackage(clientId: string) {
   const qc = useQueryClient()
   return useMutation({
+    meta: { success: 'toast.packageChanged' },
     networkMode: 'always',
     mutationFn: async ({ id, ...body }: { id: string; connection_id: string; adjustment?: number; expected_adjustment?: number; close?: boolean }) =>
       (await api.patch<ClientPackages>(`/schedule/clients/${clientId}/packages/${id}/`, body)).data,

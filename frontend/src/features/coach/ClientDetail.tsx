@@ -395,7 +395,7 @@ function NoteItem({ note, connectionId, readOnly }: { note: CoachNote; connectio
   }
   return (
     <li className={`rounded-xl border p-3 ${note.visible_to_client ? 'border-brand/40 bg-brand-soft/40' : 'border-line bg-card'}`}>
-      <p className={`mb-1 text-xs font-semibold uppercase tracking-wide ${note.visible_to_client ? 'text-brand-dark' : 'text-muted'}`}>
+      <p className={`mb-1 text-xs font-semibold ${note.visible_to_client ? 'text-brand-dark' : 'text-muted'}`}>
         {t(note.visible_to_client ? 'coachSpace.notes.sharedBadge' : 'coachSpace.notes.privateBadge')} · {dateLabel(note.created_at)}
       </p>
       <p className="whitespace-pre-wrap break-words text-sm">{note.text}</p>

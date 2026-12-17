@@ -165,7 +165,7 @@ export function SessionDetailPage() {
         )}
 
         {remote.data?.coach_reviewed_at && (
-          <p className="rounded-xl bg-emerald-500/10 px-3 py-2 text-sm font-semibold text-emerald-700">
+          <p className="rounded-xl bg-accent/12 px-3 py-2 text-sm font-semibold text-brand-dark">
             ✓ {t('history.coachReviewed', { date: new Date(remote.data.coach_reviewed_at).toLocaleDateString(getFormatLocale(), { day: 'numeric', month: 'short' }) })}
           </p>
         )}

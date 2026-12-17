@@ -62,6 +62,74 @@ export function StreakLine({ ownerId }: { ownerId: string | undefined }) {
   )
 }
 
+/**
+ * Today's week as a tile: workouts against the weekly goal and Monday to Sunday as small bars
+ * (a tall bar for a day with a workout). Without a goal it invites to set one.
+ */
+export function WeekTile({ ownerId }: { ownerId: string | undefined }) {
+  const { t } = useTranslation()
+  const { data, isError, refetch, isFetching } = useWeeklyStreak(ownerId)
+  useGoalReachedFeedback(ownerId, data)
+  if (!data && isError) {
+    return (
+      <div className="app-card flex min-w-0 flex-col justify-between gap-2 !p-4" role="alert">
+        <span className="text-sm font-medium text-muted">{t('progress.thisWeek')}</span>
+        <span className="text-xs text-muted">{t('errors.loadFailed')}</span>
+        <button type="button" onClick={() => void refetch()} disabled={isFetching}
+          className="min-h-9 self-start rounded-full bg-brand-soft px-3.5 text-sm font-semibold text-brand-dark disabled:opacity-60">
+          {t('common.retry')}
+        </button>
+      </div>
+    )
+  }
+  if (!data) {
+    return (
+      <div className="app-card flex min-w-0 flex-col gap-3 !p-4" aria-busy="true" aria-label={t('common.loading')}>
+        <span className="h-3.5 w-24 animate-pulse rounded-full bg-brand-soft" />
+        <span className="h-8 w-16 animate-pulse rounded-lg bg-brand-soft" />
+        <span className="mt-auto h-10 animate-pulse rounded-lg bg-brand-soft" />
+      </div>
+    )
+  }
+  const weekday = new Intl.DateTimeFormat(getFormatLocale(), { weekday: 'narrow' })
+  const long = new Intl.DateTimeFormat(getFormatLocale(), { weekday: 'long' })
+  const target = data.goal ? data.week.target : null
+  return (
+    <Link to={data.goal ? '/napredak' : '/napredak#nedeljni-cilj'} className="app-card flex min-w-0 flex-col !p-4 active:scale-[.99]" aria-label={t('progress.thisWeek')}>
+      <span className="flex items-center justify-between gap-2">
+        <span className="truncate text-sm font-medium text-muted">{t('progress.thisWeek')}</span>
+        {data.streak.current > 0 && (
+          <span className="inline-flex shrink-0 items-center gap-0.5 text-xs font-semibold text-brand-dark" title={t('streak.currentLabel')}>
+            <svg aria-hidden viewBox="0 0 24 24" className="size-3.5" fill="currentColor"><path d="M12 2c1 3.5-1.5 5-1.5 7.5 0 1.4 1 2.5 2.3 2.5 1.6 0 2.4-1.4 2.2-3 2.3 1.6 3.5 4.1 3.5 6.5A6.5 6.5 0 0 1 12 22a6.5 6.5 0 0 1-6.5-6.5C5.5 10 12 7.5 12 2Z"/></svg>
+            {t('streak.weeksShort', { count: data.streak.current })}
+          </span>
+        )}
+      </span>
+      <span className="mt-2 flex items-baseline gap-1.5">
+        <span className="font-display text-4xl leading-none tabular-nums">{data.week.count}{target ? <span className="text-muted">/{target}</span> : null}</span>
+        <span className="text-sm text-muted">{t('progress.tileWorkouts')}</span>
+      </span>
+      {!data.goal && <span className="mt-1 text-xs font-semibold text-brand-dark">{t('streak.setShort')}</span>}
+      <ol className="mt-auto grid grid-cols-7 gap-1 pt-3" aria-label={t('streak.daysLabel')}>
+        {data.week.days.map((day) => {
+          const date = fromISODate(day.date)
+          const today = day.date === data.today
+          const future = day.date > data.today
+          return (
+            <li key={day.date} className="flex flex-col items-center gap-1"
+              aria-label={`${long.format(date)}: ${day.count ? t('streak.dayDone', { count: day.count }) : future ? t('streak.dayAhead') : t('streak.dayRest')}`}>
+              <span aria-hidden className="flex h-10 w-full items-end">
+                <span className={`block w-full rounded-md ${day.count ? 'h-full bg-accent' : today ? 'h-full border-2 border-dashed border-accent/60' : 'h-2 bg-brand-soft'}`} />
+              </span>
+              <span aria-hidden className={`text-[11px] ${today ? 'font-bold text-ink' : 'text-muted'}`}>{weekday.format(date)}</span>
+            </li>
+          )
+        })}
+      </ol>
+    </Link>
+  )
+}
+
 function StreakBadge({ weeks }: { weeks: number }) {
   const { t } = useTranslation()
   if (!weeks) return null
@@ -88,7 +156,7 @@ export function WeekDays({ summary }: { summary: StreakSummary }) {
           <li key={day.date} className="flex flex-col items-center gap-1 text-xs text-muted"
             aria-label={`${long.format(date)}: ${day.count ? t('streak.dayDone', { count: day.count }) : future ? t('streak.dayAhead') : t('streak.dayRest')}`}>
             <span aria-hidden className={`grid size-8 place-items-center rounded-full text-[11px] font-bold ${
-              day.count ? 'bg-accent text-black' : future ? 'border border-dashed border-line' : 'bg-line/70'} ${today ? 'ring-2 ring-ink ring-offset-2 ring-offset-card' : ''}`}>
+              day.count ? 'bg-accent text-white' : future ? 'border border-dashed border-line' : 'bg-line/70'} ${today ? 'ring-2 ring-ink ring-offset-2 ring-offset-card' : ''}`}>
               {day.count > 1 ? day.count : ''}
             </span>
             <span aria-hidden className={today ? 'font-bold text-ink' : ''}>{weekday.format(date)}</span>
@@ -152,10 +220,11 @@ export function WeeklyStreakSection({ ownerId }: { ownerId: string | undefined }
         ) : (
           <Card>
             <div className="flex items-center justify-between gap-3">
-              <h2 id="weekly-goal-title" className="font-semibold">{t('streak.title')}</h2>
+              <h2 id="weekly-goal-title" className="shrink-0 font-semibold">{t('streak.title')}</h2>
               {data.goal && (
-                <button type="button" onClick={() => setChanging(true)} className="-my-2 flex min-h-11 items-center gap-1 px-1 text-sm font-semibold text-brand-dark">
-                  {t('streak.perWeek', { count: data.goal.target })} · {t('streak.changeShort')}
+                <button type="button" onClick={() => setChanging(true)} className="-my-2 flex min-h-11 min-w-0 items-center gap-2 text-right text-sm font-semibold text-brand-dark">
+                  <span className="min-w-0 text-muted">{t('streak.perWeek', { count: data.goal.target })}</span>
+                  <span className="shrink-0 rounded-full bg-brand-soft px-3 py-1.5">{t('streak.changeShort')}</span>
                 </button>
               )}
             </div>
@@ -181,7 +250,7 @@ export function WeeklyStreakSection({ ownerId }: { ownerId: string | undefined }
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-2xl bg-surface p-3">
-      <p className="text-xs font-semibold uppercase tracking-wide text-muted">{label}</p>
+      <p className="text-xs font-semibold text-muted">{label}</p>
       <p className="mt-0.5 font-display text-xl font-bold tabular-nums">{value}</p>
     </div>
   )
@@ -215,14 +284,14 @@ function WeeksBars({ summary }: { summary: StreakSummary }) {
   if (weeks.length < 2) return null
   return (
     <div className="mt-4">
-      <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t('streak.lastWeeks', { count: weeks.length })}</p>
+      <p className="text-xs font-semibold text-muted">{t('streak.lastWeeks', { count: weeks.length })}</p>
       <ol className="mt-2 flex h-14 items-end gap-1">
         {weeks.map((w) => {
           const share = w.target ? Math.min(1, w.count / w.target) : w.count ? 0.5 : 0
           const text = w.target === null ? t('streak.noGoalWeek', { count: w.count }) : `${w.count}/${w.target}${w.met ? ' ✓' : ''}`
           return (
             <li key={w.week_start} className="flex h-full flex-1 items-end" aria-label={`${formatShortDate(w.week_start)}: ${text}`} title={text}>
-              <span className={`block w-full rounded-md ${w.met ? 'bg-emerald-500' : w.count ? 'bg-accent/70' : 'bg-line'} ${w.current ? 'ring-2 ring-ink ring-offset-1 ring-offset-card' : ''}`}
+              <span className={`block w-full rounded-md ${w.met ? 'bg-accent' : w.count ? 'bg-accent/70' : 'bg-line'} ${w.current ? 'ring-2 ring-ink ring-offset-1 ring-offset-card' : ''}`}
                 style={{ height: `${Math.max(8, Math.round(share * 100))}%` }} />
             </li>
           )

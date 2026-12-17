@@ -20,6 +20,7 @@ export function useUnreadTotal(enabled: boolean) {
 export function useMarkRead() {
   const qc = useQueryClient()
   return useMutation({
+    meta: { silent: true },
     mutationFn: async (messageId: string) =>
       (await api.post<{ connection_id: string; unread: number }>('/coach/messages/read/', { message_id: messageId })).data,
     onSuccess: () => Promise.all([
@@ -50,6 +51,7 @@ export function useClientInstructions(clientId: string) {
 export function useSaveInstruction(clientId: string) {
   const qc = useQueryClient()
   return useMutation({
+    meta: { success: 'toast.instructionSaved' },
     networkMode: 'always',
     mutationFn: async (body: { connection_id: string; exercise_id: string; text: string }) =>
       (await api.put<{ access: ServerAccess; results: ExerciseInstruction[] }>(`/coach/clients/${clientId}/instructions/`, body)).data,
