@@ -79,6 +79,10 @@ import { ManualEntryPage } from '../features/diary/ManualEntryPage'
 import { MealSettingsPage } from '../features/diary/MealSettingsPage'
 import { useOutboxSync } from '../features/workout/sync'
 import { useAuth } from '../lib/auth'
+import { CoachesSitePage } from '../features/site/CoachesSitePage'
+import { DownloadPage } from '../features/site/DownloadPage'
+import { LandingPage } from '../features/site/LandingPage'
+import { isInstalledApp } from '../features/site/siteConfig'
 import { AppLayout } from './AppLayout'
 import { canAccessAccountDeletion } from './verificationGate'
 import { ShareResultPage } from '../features/coach/CoachResults'
@@ -112,6 +116,10 @@ export function App() {
   if (!me) {
     return (
       <Routes>
+        {/* The public site; the installed app (Android, home screen) opens straight on login. */}
+        <Route path="/" element={isInstalledApp() ? <Navigate to="/prijava" replace /> : <LandingPage />} />
+        <Route path="/za-trenere" element={<CoachesSitePage />} />
+        <Route path="/preuzmi" element={<DownloadPage />} />
         <Route path="/prijava" element={<LoginPage />} />
         <Route path="/registracija" element={<RegisterPage />} />
         <Route path="/lozinka/zaboravljena" element={<ForgotPasswordPage />} />
@@ -222,6 +230,9 @@ export function App() {
         <Route path="/trening/rutine/nova" element={<RoutineEditorPage />} />
         <Route path="/trening/rutine/:id" element={<RoutineEditorPage />} />
       </Route>
+      {/* The public site stays readable when logged in (its header then offers to open the app). */}
+      <Route path="/za-trenere" element={<CoachesSitePage />} />
+      <Route path="/preuzmi" element={<DownloadPage />} />
       {/* Full screen, without the tab bar: the live workout, onboarding, and pages with their own bottom action bar. */}
       <Route path="/trener/pocetak" element={me.profile.is_coach ? <CoachProfilePage onboarding /> : <Navigate to="/trener" replace />} />
       <Route path="/t/:id" element={<ShortCoachLink />} />

@@ -1,0 +1,98 @@
+name: Android release
+# Builds the signed Android app from main and publishes it as the latest GitHub release,
+# which the site's download page links to:
+#   https://github.com/rumeni/pomak-deploy/releases/latest/download/pomak.apk
+# Runs only when the signing key secrets exist; without them it skips with a notice.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/android-release.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+    steps:
+      - name: Signing key not configured
+        if: env.HAS_KEY != 'true'
+        working-directory: .
+        run: echo '::notice::ANDROID_KEYSTORE_BASE64 is not set; no APK is published.'
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        if: env.HAS_KEY == 'true'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        if: env.HAS_KEY == 'true'
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        if: env.HAS_KEY == 'true'
+        with:
+          distribution: temurin
+          java-version: '21'
+      - if: env.HAS_KEY == 'true'
+        run: npm ci
+      - name: Configure Firebase
+        if: env.HAS_KEY == 'true'
+        env:
+          ANDROID_GOOGLE_SERVICES_JSON: ${{ secrets.ANDROID_GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -z "$ANDROID_GOOGLE_SERVICES_JSON" ]; then
+            echo 'ANDROID_GOOGLE_SERVICES_JSON secret is not set; FCM disabled'
+            exit 0
+          fi
+          printf '%s' "$ANDROID_GOOGLE_SERVICES_JSON" > android/app/google-services.json
+          echo 'VITE_FCM_ENABLED=1' >> "$GITHUB_ENV"
+      - if: env.HAS_KEY == 'true'
+        run: npm run build
+      - if: env.HAS_KEY == 'true'
+        run: npx cap sync android
+      - name: Build signed release APK
+        if: env.HAS_KEY == 'true'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          POMAK_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          POMAK_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          POMAK_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          POMAK_VERSION_CODE: ${{ github.run_number }}
+          POMAK_VERSION_NAME: 1.0.${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          export POMAK_KEYSTORE_FILE="$RUNNER_TEMP/pomak-upload.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$POMAK_KEYSTORE_FILE"
+          cd android
+          chmod +x ./gradlew
+          ./gradlew assembleRelease --no-daemon --no-build-cache --init-script "$GITHUB_WORKSPACE/.github/gradle/maven-central-mirror.gradle"
+          rm -f "$POMAK_KEYSTORE_FILE"
+          apk=app/build/outputs/apk/release/app-release.apk
+          apksigner=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner
+          "$apksigner" verify --print-certs "$apk" | head -3
+          cp "$apk" "$RUNNER_TEMP/pomak.apk"
+      - name: Publish as the latest release
+        if: env.HAS_KEY == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="android-1.0.${{ github.run_number }}"
+          gh release create "$tag" "$RUNNER_TEMP/pomak.apk" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+            --title "Pomak za Android 1.0.${{ github.run_number }}" \
+            --notes "Android app built from ${GITHUB_SHA::7}. Download: pomak.apk"

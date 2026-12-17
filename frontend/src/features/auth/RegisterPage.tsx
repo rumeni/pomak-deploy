@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMemo, useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { z } from 'zod'
 
 import { Button, ChoiceCards, Field, FormError } from '../../components/ui'
@@ -15,6 +15,7 @@ import { PasswordField } from './PasswordField'
 export function RegisterPage() {
   const { t } = useTranslation()
   const { register: registerUser } = useAuth()
+  const [searchParams] = useSearchParams()
   const [error, setError] = useState<string | null>(null)
 
   const schema = useMemo(
@@ -29,7 +30,8 @@ export function RegisterPage() {
   )
   const { register, control, handleSubmit, formState } = useForm<z.infer<typeof schema>>({
     resolver: zodResolver(schema),
-    defaultValues: { accountType: 'client', displayName: '' },
+    // "Become a coach" on the site opens registration with the coach account chosen.
+    defaultValues: { accountType: searchParams.get('nalog') === 'trener' ? 'coach' : 'client', displayName: '' },
   })
 
   const accountTypes = [
