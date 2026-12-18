@@ -18,12 +18,12 @@ export function unlockWebRestAudio(): void {
   } catch { /* Unsupported browser or disabled audio: vibration remains available. */ }
 }
 
-function playCue() {
+function playCue(notes = [[880, 0, 0.22], [1174.66, 0.31, 0.28]]) {
   if (!audio || audio.state !== 'running') return
   try {
     const start = audio.currentTime
     // Same two-tone cue as the Android resource; avoid sharp clicks.
-    for (const [frequency, offset, duration] of [[880, 0, 0.22], [1174.66, 0.31, 0.28]]) {
+    for (const [frequency, offset, duration] of notes) {
       const oscillator = audio.createOscillator()
       const gain = audio.createGain()
       oscillator.frequency.value = frequency
@@ -38,6 +38,42 @@ function playCue() {
       oscillator.onended = () => { oscillator.disconnect(); gain.disconnect() }
     }
   } catch { /* Never let unavailable audio interrupt a workout. */ }
+}
+
+/** One owner for preparation cues. Unchanged snapshots never restart a tick,
+ * and a delayed background timer skips missed beats rather than replaying them. */
+export function createWebRestCountdown() {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let key = ''
+  let lastSecond = 4
+  const cancel = () => { clearTimeout(timer); timer = undefined }
+  return {
+    cancel,
+    sync(id: string, end: string | null, isCurrent: () => boolean) {
+      cancel()
+      const nextKey = end ? `${id}:${end}` : ''
+      if (nextKey !== key) { key = nextKey; lastSecond = 4 }
+      if (!end) return
+      const deadline = Date.parse(end)
+      const check = () => {
+        if (!isCurrent()) return
+        const remaining = deadline - Date.now()
+        if (!Number.isFinite(remaining) || remaining <= 0) return
+        if (remaining <= 3000) {
+          const second = Math.ceil(remaining / 1000)
+          if (second < lastSecond && second * 1000 - remaining <= 500) {
+            lastSecond = second
+            playCue([[880, 0, 0.11]])
+          }
+        }
+        if (remaining > 1000) {
+          const delay = remaining > 3000 ? remaining - 3000 : (remaining - 1) % 1000 + 1
+          timer = setTimeout(check, delay)
+        }
+      }
+      check()
+    },
+  }
 }
 
 /** The screen and global timer can reach the same deadline; only one emits feedback. */
@@ -71,6 +107,7 @@ export function useWebWorkoutFeedback(ownerId: string | undefined, authPending: 
   useEffect(() => {
     if (Capacitor.isNativePlatform() || !ownerId || authPending) return
     let alive = true
+    const countdown = createWebRestCountdown()
     let current: { id: string; end: string | null } | null = null
     let timeout: ReturnType<typeof setTimeout> | undefined
     const isCurrent = () => alive && getCurrentUserId() === ownerId
@@ -88,6 +125,7 @@ export function useWebWorkoutFeedback(ownerId: string | undefined, authPending: 
         const previous = current
         const workout = row?.ownerId === ownerId ? row.workout : null
         current = workout ? { id: `${ownerId}:${workout.id}`, end: workout.rest?.endsAt ?? null } : null
+        countdown.sync(current?.id ?? '', current?.end ?? null, isCurrent)
         if (!current) return
         // If the page clears a naturally expired rest before the timer callback,
         // still emit once. Skip and workout replacement must remain silent.
@@ -106,6 +144,7 @@ export function useWebWorkoutFeedback(ownerId: string | undefined, authPending: 
     })
     return () => {
       alive = false
+      countdown.cancel()
       clearTimeout(timeout)
       subscription.unsubscribe()
       document.removeEventListener('click', gesture, true)
