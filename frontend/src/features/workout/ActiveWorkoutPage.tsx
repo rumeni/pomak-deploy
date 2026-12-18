@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, useNavigate } from 'react-router-dom'
@@ -42,6 +43,7 @@ import { loadPrevious } from './previous'
 import { cancelRestEnd, restEndedFeedback, restNotificationAction, scheduleRestEnd } from './restNotification'
 import { usePersistentWorkout } from './store'
 import { nativeWorkoutFeedbackActive, usesAndroidWorkoutNotification } from './nativeWorkoutNotification'
+import { unlockWebRestAudio, webRestEnded } from './webRestFeedback'
 import { ConfirmSetsHint } from './ConfirmSetsHint'
 import { ExerciseSetTimer } from './ExerciseSetTimer'
 import { applyExerciseTime, elapsedMs, MAX_TIMER_SECONDS, startExerciseTimer, supportsExerciseTimer, timerSet, timerTarget, toggleExerciseClock, type RunningExerciseTimer } from './exerciseTimer'
@@ -103,6 +105,16 @@ export function ActiveWorkoutPage() {
 
   // Obaveštenje za kraj pauze prati tajmer: novo vreme -> novo obaveštenje. Otkazuje se samo
   // ako je pauza prekinuta pre kraja (Preskoči, ±15 s); kad istekne, obaveštenje mora da ostane.
+  useEffect(() => {
+    if (Capacitor.isNativePlatform()) return
+    document.addEventListener('click', unlockWebRestAudio, true)
+    document.addEventListener('keydown', unlockWebRestAudio, true)
+    return () => {
+      document.removeEventListener('click', unlockWebRestAudio, true)
+      document.removeEventListener('keydown', unlockWebRestAudio, true)
+    }
+  }, [])
+
   const restEndsAt = workout?.rest?.endsAt
   const scheduledEnd = useRef<string | null>(null)
   useEffect(() => {
@@ -331,7 +343,7 @@ export function ActiveWorkoutPage() {
           </div>
         </BottomSheet>
       )}
-      {workout.rest && <RestTimer rest={workout.rest} now={now} update={update} />}
+      {workout.rest && <RestTimer id={`${row.ownerId}:${workout.id}`} rest={workout.rest} now={now} update={update} />}
       {pickerOpen && <ExercisePicker onClose={() => setPickerOpen(false)} onAdd={(list) => void addExercises(list)} />}
       {replaceFor && (
         <ExercisePicker
@@ -755,16 +767,20 @@ function SetRow({
   )
 }
 
-function RestTimer({ rest, now, update }: { rest: NonNullable<ActiveWorkout['rest']>; now: Date; update: Update }) {
+function RestTimer({ id, rest, now, update }: { id: string; rest: NonNullable<ActiveWorkout['rest']>; now: Date; update: Update }) {
   const { t } = useTranslation()
   const remaining = Math.ceil((new Date(rest.endsAt).getTime() - now.getTime()) / 1000)
   const finished = remaining <= 0
 
   useEffect(() => {
     if (!finished) return
-    if (!nativeWorkoutFeedbackActive()) void restEndedFeedback()
+    if (!Capacitor.isNativePlatform()) {
+      void webRestEnded(id, rest.endsAt, t('workout.restDoneTitle'), t('workout.restDoneBody'))
+    } else if (!nativeWorkoutFeedbackActive(rest.endsAt)) {
+      void restEndedFeedback()
+    }
     update((w) => w.rest?.endsAt === rest.endsAt ? { ...w, rest: null } : w)
-  }, [finished, rest.endsAt, update])
+  }, [finished, id, rest.endsAt, t, update])
 
   const shift = (seconds: number) =>
     update((w) =>

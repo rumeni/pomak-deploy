@@ -9,8 +9,6 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
-import android.media.AudioAttributes;
-import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
@@ -22,14 +20,18 @@ import android.view.View;
 import android.widget.RemoteViews;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.ServiceCompat;
+import androidx.core.content.ContextCompat;
+import java.util.function.Consumer;
 
 /** A user-visible workout, not a background fitness sensor or data-sync service. */
 public class WorkoutNotificationService extends Service {
     private static final int ONGOING_ID = 7101;
     private static final int REST_DONE_ID = 7102;
     private static final String WORKOUT_CHANNEL = "active-workout";
-    private static final String REST_CHANNEL = "rest-timer";
     private static final long MAX_WAKE_MS = 30 * 60 * 1000L;
+    private static final long START_TIMEOUT_MS = 8000;
+    private static final String START_REQUEST = "workoutStartRequest";
+    private static final WorkoutStartRequests START_REQUESTS = new WorkoutStartRequests();
     private static WorkoutNotificationService running;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final WorkoutClock clock = new WorkoutClock();
@@ -48,16 +50,21 @@ public class WorkoutNotificationService extends Service {
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
-        if (intent == null || intent.getStringExtra("id") == null) {
-            stopSelf();
+        long request = intent == null ? 0 : intent.getLongExtra(START_REQUEST, 0);
+        if (!START_REQUESTS.contains(request)) {
+            // A timed-out or canceled launch must not resurrect a workout after fallback.
+            if (!foreground) stopSelf(startId);
             return START_NOT_STICKY;
         }
         try {
+            if (intent.getStringExtra("id") == null) throw new IllegalArgumentException("Missing workout");
             apply(intent);
+            START_REQUESTS.finish(request, null);
         } catch (RuntimeException error) {
-            // A permission/foreground-start policy can change between the bridge call
-            // and Android delivering the start command. Do not crash the workout UI.
+            // Foreground promotion, notification creation, and alarm scheduling must
+            // actually succeed before the bridge relinquishes its fallback timer.
             stopSelf();
+            START_REQUESTS.finish(request, error);
         }
         return START_NOT_STICKY;
     }
@@ -87,11 +94,41 @@ public class WorkoutNotificationService extends Service {
         scheduleDeadline();
     }
 
-    // Called on the main looper by the Capacitor bridge; no background restart required.
-    static boolean updateIfRunning(Intent intent) {
-        if (running == null || !running.foreground) return false;
-        running.apply(intent);
-        return true;
+    // Called on the main looper by the Capacitor bridge. A new Android start is
+    // asynchronous, so acknowledge only after onStartCommand has applied the workout.
+    static void sync(Context context, Intent intent, Consumer<RuntimeException> completion) {
+        if (running != null && running.foreground) {
+            try {
+                running.apply(intent);
+            } catch (RuntimeException error) {
+                running.stopSelf();
+                completion.accept(error);
+                return;
+            }
+            completion.accept(null);
+            return;
+        }
+        long request = START_REQUESTS.begin(completion);
+        intent.putExtra(START_REQUEST, request);
+        try {
+            ContextCompat.startForegroundService(context, intent);
+        } catch (RuntimeException error) {
+            START_REQUESTS.finish(request, error);
+            return;
+        }
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            if (START_REQUESTS.contains(request)) {
+                // Reject even if Android never delivers onStartCommand. A late start
+                // won't consume the expired request or take over from the fallback.
+                try {
+                    context.stopService(new Intent(context, WorkoutNotificationService.class));
+                } catch (RuntimeException ignored) {
+                    // Even if cleanup is restricted, the expired request cannot take ownership.
+                } finally {
+                    START_REQUESTS.finish(request, new IllegalStateException("Workout service start timed out"));
+                }
+            }
+        }, START_TIMEOUT_MS);
     }
 
     private String label(String key) {
@@ -105,12 +142,7 @@ public class WorkoutNotificationService extends Service {
         ongoing.setSound(null, null);
         ongoing.setShowBadge(false);
         notifications.createNotificationChannel(ongoing);
-        // Keep Pomak's existing rest channel and any user-selected sound/vibration settings.
-        NotificationChannel rest = new NotificationChannel(REST_CHANNEL, label("restChannel"), NotificationManager.IMPORTANCE_HIGH);
-        rest.enableVibration(true);
-        rest.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
-            new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build());
-        notifications.createNotificationChannel(rest);
+        WorkoutRestChannel.ensure(this, label("restChannel"));
     }
 
     private PendingIntent openWorkout() {
@@ -147,13 +179,14 @@ public class WorkoutNotificationService extends Service {
     }
 
     private void notifyRestDone() {
-        notifications.notify(REST_DONE_ID, new NotificationCompat.Builder(this, REST_CHANNEL)
+        notifications.notify(REST_DONE_ID, new NotificationCompat.Builder(this, WorkoutRestChannel.ID)
             .setSmallIcon(R.drawable.ic_workout_notification)
             .setContentTitle(label("doneTitle")).setContentText(label("doneBody"))
             .setContentIntent(openWorkout()).setAutoCancel(true)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setDefaults(NotificationCompat.DEFAULT_SOUND | NotificationCompat.DEFAULT_VIBRATE)
+            .setSound(WorkoutRestChannel.sound(this))
+            .setDefaults(NotificationCompat.DEFAULT_VIBRATE)
             .build());
     }
 

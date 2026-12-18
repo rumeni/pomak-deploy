@@ -4,7 +4,6 @@ import android.content.Intent;
 import android.os.Handler;
 import android.os.Looper;
 import androidx.core.app.NotificationManagerCompat;
-import androidx.core.content.ContextCompat;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
@@ -34,14 +33,27 @@ public class WorkoutNotificationPlugin extends Plugin {
         }
         new Handler(Looper.getMainLooper()).post(() -> {
             try {
-                // Updating an existing foreground service does not require launching another
-                // service from the background (Android 12+ can prohibit new launches).
-                if (!WorkoutNotificationService.updateIfRunning(intent)) {
-                    ContextCompat.startForegroundService(getContext(), intent);
-                }
+                // Prepare the same sound channel even if Android later refuses to
+                // promote the service; the Capacitor fallback can reuse it.
+                WorkoutRestChannel.ensure(getContext(), intent.getStringExtra("restChannel"));
+                WorkoutNotificationService.sync(getContext(), intent, error -> {
+                    if (error == null) call.resolve();
+                    else call.reject("Cannot start workout notification", error);
+                });
+            } catch (RuntimeException error) {
+                call.reject("Cannot create workout notification", error);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void openRestSettings(PluginCall call) {
+        new Handler(Looper.getMainLooper()).post(() -> {
+            try {
+                getActivity().startActivity(WorkoutRestChannel.settings(getContext()));
                 call.resolve();
-            } catch (RuntimeException e) {
-                call.reject("Cannot start workout notification", e);
+            } catch (RuntimeException error) {
+                call.reject("Cannot open rest notification settings", error);
             }
         });
     }

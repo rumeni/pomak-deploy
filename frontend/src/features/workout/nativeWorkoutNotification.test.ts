@@ -49,6 +49,8 @@ describe('native active workout notification', () => {
     expect(mocks.sync).toHaveBeenLastCalledWith(resting)
     expect(mocks.schedule).not.toHaveBeenCalled()
     expect(nativeWorkoutFeedbackActive()).toBe(true)
+    expect(nativeWorkoutFeedbackActive(new Date(resting.restEnd).toISOString())).toBe(true)
+    expect(nativeWorkoutFeedbackActive(new Date(resting.restEnd + 15_000).toISOString())).toBe(false)
     await reconcileNativeWorkoutNotice(null)
     expect(mocks.stop).toHaveBeenCalled()
     expect(nativeWorkoutFeedbackActive()).toBe(false)
@@ -63,6 +65,38 @@ describe('native active workout notification', () => {
     await reconcileNativeWorkoutNotice(resting, true)
     expect(nativeWorkoutFeedbackActive()).toBe(true)
     expect(mocks.schedule).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps a pending fallback until the native startup actually acknowledges', async () => {
+    const resting = notice(Date.now() + 30_000)
+    mocks.sync.mockRejectedValueOnce(new Error('foreground promotion failed'))
+    await reconcileNativeWorkoutNotice(resting)
+    vi.clearAllMocks()
+    let acknowledge!: () => void
+    let called!: () => void
+    const started = new Promise<void>((resolve) => { called = resolve })
+    mocks.sync.mockImplementationOnce(() => {
+      called()
+      return new Promise<void>((resolve) => { acknowledge = resolve })
+    })
+    const retry = reconcileNativeWorkoutNotice(resting, true)
+    await started
+    expect(mocks.cancel).not.toHaveBeenCalled()
+    expect(nativeWorkoutFeedbackActive(new Date(resting.restEnd).toISOString())).toBe(false)
+    acknowledge()
+    await retry
+    expect(mocks.cancel).toHaveBeenCalledTimes(1)
+    expect(nativeWorkoutFeedbackActive(new Date(resting.restEnd).toISOString())).toBe(true)
+  })
+
+  it('keeps a very short rest with the fallback rather than risking a startup timeout', async () => {
+    const resting = notice(Date.now() + 5000)
+    await reconcileNativeWorkoutNotice(resting)
+    expect(mocks.schedule).toHaveBeenCalledTimes(1)
+    expect(mocks.sync).not.toHaveBeenCalled()
+    await reconcileNativeWorkoutNotice(resting, true)
+    expect(mocks.schedule).toHaveBeenCalledTimes(1)
+    expect(nativeWorkoutFeedbackActive()).toBe(false)
   })
 
   it('does not repeatedly request denied notification permission during one workout', async () => {

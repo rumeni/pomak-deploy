@@ -25,6 +25,7 @@ export type WorkoutNotice = {
 type WorkoutPlugin = {
   sync(options: WorkoutNotice): Promise<void>
   stop(): Promise<void>
+  openRestSettings(): Promise<void>
 }
 let plugin: WorkoutPlugin | undefined
 function nativeWorkout(): WorkoutPlugin {
@@ -36,8 +37,14 @@ export function usesAndroidWorkoutNotification(): boolean {
 }
 
 let nativeActive = false
-export function nativeWorkoutFeedbackActive(): boolean {
-  return usesAndroidWorkoutNotification() && nativeActive
+let acknowledgedRestEnd = 0
+export function nativeWorkoutFeedbackActive(restEndsAt?: string): boolean {
+  return usesAndroidWorkoutNotification() && nativeActive &&
+    (restEndsAt === undefined || Date.parse(restEndsAt) === acknowledgedRestEnd)
+}
+
+export async function openRestNotificationSettings(): Promise<void> {
+  await nativeWorkout().openRestSettings()
 }
 
 // Serialize durable snapshots, permission dialogs, cancellation and replacement.
@@ -47,6 +54,9 @@ let latestKey = ''
 let permissionAskedFor = ''
 let fallbackEnd: string | null = null
 let fallbackWorkout = ''
+// Native startup has an 8 s acknowledgement timeout. Near expiry the existing
+// system alarm stays the owner instead of risking a missed or double cue.
+const HANDOFF_GUARD_MS = 9_000
 
 export async function reconcileNativeWorkoutNotice(notice: WorkoutNotice | null, force = false, isCurrent = () => true): Promise<void> {
   const key = JSON.stringify(notice)
@@ -54,6 +64,7 @@ export async function reconcileNativeWorkoutNotice(notice: WorkoutNotice | null,
   latestKey = key
   if (!notice) {
     nativeActive = false
+    acknowledgedRestEnd = 0
     permissionAskedFor = ''
     fallbackEnd = null
     fallbackWorkout = ''
@@ -71,6 +82,7 @@ export async function reconcileNativeWorkoutNotice(notice: WorkoutNotice | null,
     if (!isCurrent()) { latestKey = ''; return }
     if (display !== 'granted') {
       nativeActive = false
+      acknowledgedRestEnd = 0
       await nativeWorkout().stop().catch(() => undefined)
       await cancelRestEnd()
       fallbackEnd = null
@@ -78,20 +90,36 @@ export async function reconcileNativeWorkoutNotice(notice: WorkoutNotice | null,
       return
     }
 
-    // Remove legacy/fallback alarms before switching to the native owner of rest feedback.
-    if (!nativeActive) {
+    const end = notice.restEnd ? new Date(notice.restEnd).toISOString() : null
+    const remaining = notice.restEnd - Date.now()
+    const samePendingFallback = !nativeActive && end !== null && remaining > 0 &&
+      fallbackWorkout === notice.id && fallbackEnd === end
+    if (!nativeActive && !samePendingFallback) {
+      // Cancel only an obsolete fallback; an unchanged pending alarm stays armed
+      // until the service acknowledges its own replacement deadline.
       await cancelRestEnd()
-      fallbackEnd = null // If start fails, the cancelled alarm must be re-created.
+      fallbackEnd = null
     }
     if (!isCurrent()) { latestKey = ''; return }
+    if (!nativeActive && end && remaining > 0 && remaining <= HANDOFF_GUARD_MS) {
+      if (!samePendingFallback) {
+        await scheduleRestEnd(new Date(end), notice.doneTitle, notice.doneBody, notice.restChannel)
+      }
+      fallbackEnd = end
+      fallbackWorkout = notice.id
+      return
+    }
     await nativeWorkout().sync(notice)
     nativeActive = true
+    acknowledgedRestEnd = notice.restEnd
+    if (samePendingFallback) await cancelRestEnd()
     fallbackEnd = null
     fallbackWorkout = ''
   } catch {
     // Unsupported plugin, Android foreground-start restriction, etc. Keep the
     // existing Capacitor alarm as a fallback; resume attempts the service again.
     nativeActive = false
+    acknowledgedRestEnd = 0
     await nativeWorkout().stop().catch(() => undefined)
     if (!isCurrent()) { latestKey = ''; return }
     if (fallbackWorkout !== notice.id) {
