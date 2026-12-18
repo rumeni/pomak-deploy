@@ -11,29 +11,17 @@ import { ClientWorkoutsSetting, PushSetting } from './PushSetting'
 import { toISODate } from '../../lib/format'
 import { saveFile } from '../../lib/saveFile'
 import { ExactAlarmSetting } from '../workout/ExactAlarmSetting'
-import { clearLocalData, unsentSummary } from '../workout/localData'
 import { TrackingSetting } from './TrackingSetting'
 import { googleEnabled } from './googleClient'
 import { ThemeSetting } from './ThemeSetting'
 
-/** Profil i podešavanja: jezik, obroci, cilj, izvoz podataka, brisanje naloga, odjava. */
+/** Profil i podešavanja: jezik, obroci, cilj, izvoz podataka, brisanje naloga (odjava je u meniju naloga). */
 export function ProfilePage() {
-  const { me, logout } = useAuth()
+  const { me } = useAuth()
   const navigate = useNavigate()
   const { t } = useTranslation()
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState<string | null>(null)
-
-  // Neposlati treninzi pripadaju ovom nalogu; posle odjave ih niko ne bi video ni poslao.
-  const onLogout = async () => {
-    if (me) {
-      const { active, pending } = await unsentSummary(me.id)
-      if (pending > 0 && !window.confirm(t('profile.logoutUnsent', { count: pending }))) return
-      if (active && !window.confirm(t('profile.logoutActive'))) return
-      await clearLocalData(me.id)
-    }
-    logout()
-  }
 
   const onExport = async () => {
     setExportError(null)
@@ -99,9 +87,6 @@ export function ProfilePage() {
           <p className="text-muted">{t('profile.sourcePhotos')}</p>
         </Card>
 
-        <Button variant="secondary" className="mt-2" onClick={() => void onLogout()}>
-          {t('profile.logout')}
-        </Button>
         <Link to="/profil/obrisi-nalog" className="flex min-h-12 items-center justify-center rounded-xl font-semibold text-danger active:bg-line">
           {t('profile.deleteAccount')}
         </Link>

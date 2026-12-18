@@ -3,6 +3,8 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { TabBar } from '../components/TabBar'
+import { HeaderAccount } from '../components/headerAccount'
+import { AccountMenu } from '../features/auth/AccountMenu'
 import { swipeDestination, tabRoutes } from '../components/tabNavigation'
 import { isCoachSpacePath, rememberSpace } from '../features/coach/workspace'
 import { useAuth } from '../lib/auth'
@@ -55,7 +57,10 @@ export function AppLayout() {
     <div className="app-shell pt-safe">
       <div aria-hidden className="fixed inset-x-0 top-0 z-30 h-[env(safe-area-inset-top)] bg-surface min-[980px]:hidden" />
       <main className="app-content" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} onTouchCancel={() => { start.current = null }}>
-        <div key={pathname} className={animation}><ErrorBoundary resetKey={pathname}><Outlet /></ErrorBoundary></div>
+        {/* The account menu in the header of every screen. */}
+        <HeaderAccount.Provider value={<AccountMenu />}>
+          <div key={pathname} className={animation}><ErrorBoundary resetKey={pathname}><Outlet /></ErrorBoundary></div>
+        </HeaderAccount.Provider>
       </main>
       <TabBar />
     </div>

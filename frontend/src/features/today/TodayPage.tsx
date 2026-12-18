@@ -50,18 +50,7 @@ export function TodayPage() {
         compact
         title={name ? t('today.greeting', { name }) : t('today.title')}
         subtitle={formatLongDate(new Date())}
-        action={
-          <>
-            <SpaceSwitch />
-            <Link
-              to="/profil"
-              aria-label={t('today.profileAria')}
-              className="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-soft font-bold text-brand-dark"
-            >
-              {(name || me?.email || '?').charAt(0).toUpperCase()}
-            </Link>
-          </>
-        }
+        action={<SpaceSwitch />}
       />
       <div className="today-main flex flex-col gap-3">
         <CoachPlanNotice />

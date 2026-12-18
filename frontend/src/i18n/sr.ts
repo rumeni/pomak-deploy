@@ -2214,6 +2214,11 @@ export const sr = {
     clientWorkoutsText: 'Obaveštenje za svaki završen trening tvojih klijenata.',
     denied: 'Obaveštenja su blokirana u podešavanjima uređaja ili pregledača. Dozvoli ih tamo, pa pokušaj ponovo.',
   },
+  account: {
+    menuAria: 'Nalog: podešavanja i odjava',
+    settings: 'Podešavanja',
+    coachProfile: 'Profil trenera',
+  },
   profile: {
     exactAlarmsTitle: 'Tačna obaveštenja za pauzu',
     exactAlarmsOn: 'Uključeno: obaveštenje stiže tačno kad pauza istekne.',
