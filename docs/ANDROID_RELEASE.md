@@ -24,10 +24,12 @@ That release is built and published by `.github/workflows/android-release.yml`.
    ```
    keytool -genkeypair -v -keystore pomak-upload.jks -alias pomak -keyalg RSA -keysize 4096 -validity 10000
    ```
-2. **Read its SHA-256 fingerprint:**
+2. **Read its SHA-1 and SHA-256 fingerprints:**
    ```
    keytool -list -v -keystore pomak-upload.jks -alias pomak
    ```
+   - In the same Google Cloud project as the Web OAuth client, create an Android OAuth client with package `rs.pomak.app` and the permanent release key's SHA-1. The debug fingerprint does not authorize the release APK.
+   - Set the public GitHub Actions repository variable `GOOGLE_WEB_CLIENT_ID` to the Web OAuth client ID (the same ID used by `VITE_GOOGLE_CLIENT_ID` on web and `GOOGLE_CLIENT_IDS` on the API). Do not use the Android OAuth client ID or a client secret. The release workflow explicitly builds with the production API URL and fails if this variable is missing or malformed.
 3. **In Vercel production, set `ANDROID_CERT_SHA256`** to include this fingerprint, then redeploy. The variable is comma-separated, and `frontend/scripts/assetlinks.mjs` turns it into `assetlinks.json`.
    - Keep any fingerprint that is already there for builds people use today, until those builds are retired.
    - Check that `https://pomak-web.vercel.app/.well-known/assetlinks.json` lists the new fingerprint.
