@@ -10,7 +10,7 @@ import { useAuth } from '../../lib/auth'
 import { ClientWorkoutsSetting, PushSetting } from './PushSetting'
 import { toISODate } from '../../lib/format'
 import { saveFile } from '../../lib/saveFile'
-import { ExactAlarmSetting } from '../workout/ExactAlarmSetting'
+import { ExactAlarmSetting, WebRestFeedbackSetting } from '../workout/ExactAlarmSetting'
 import { TrackingSetting } from './TrackingSetting'
 import { googleEnabled } from './googleClient'
 import { ThemeSetting } from './ThemeSetting'
@@ -59,6 +59,7 @@ export function ProfilePage() {
         <NavRow to="/ishrana/cilj">{t('profile.targetLink')}</NavRow>
         <ProgramsSetting />
         <ExactAlarmSetting />
+        <WebRestFeedbackSetting />
         <PushSetting />
         {me?.profile.is_coach && <ClientWorkoutsSetting />}
 

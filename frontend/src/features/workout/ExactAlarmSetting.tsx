@@ -5,6 +5,8 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button, Card } from '../../components/ui'
+import { openRestNotificationSettings, usesAndroidWorkoutNotification } from './nativeWorkoutNotification'
+import { webRestNotificationsSupported } from './webRestFeedback'
 
 /**
  * Android dozvola za tačne alarme. Bez nje obaveštenje o kraju pauze može da zakasni kad je
@@ -46,6 +48,30 @@ export function ExactAlarmSetting() {
       >
         {t('profile.exactAlarmsChange')}
       </Button>
+      {usesAndroidWorkoutNotification() && (
+        <Button variant="secondary" onClick={() => void openRestNotificationSettings().catch(() => undefined)}>
+          {t('profile.restSoundSettings')}
+        </Button>
+      )}
+    </Card>
+  )
+}
+
+/** Browser permission is optional; it does not promise exact delivery when Chrome is suspended. */
+export function WebRestFeedbackSetting() {
+  const { t } = useTranslation()
+  const [permission, setPermission] = useState(() => webRestNotificationsSupported() ? Notification.permission : null)
+  if (permission === null) return null
+  return (
+    <Card className="flex flex-col gap-2">
+      <p className="font-medium">{t('profile.webRestTitle')}</p>
+      <p className="text-sm text-muted">{t('profile.webRestText')}</p>
+      {permission === 'denied' && <p className="text-sm text-danger">{t('push.denied')}</p>}
+      {permission === 'default' && (
+        <Button variant="secondary" onClick={() => void Notification.requestPermission().then(setPermission).catch(() => undefined)}>
+          {t('profile.webRestEnable')}
+        </Button>
+      )}
     </Card>
   )
 }

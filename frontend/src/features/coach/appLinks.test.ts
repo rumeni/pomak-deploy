@@ -41,6 +41,18 @@ describe('invite links in the Android app', () => {
     expect(window.location.pathname).toBe('/povezi/ABCD2345')
   })
 
+  it('a workout notification opens the active workout while the app is running', async () => {
+    await listenForAppLinks()
+    native.listener!({ url: 'pomak://workout/active' })
+    expect(window.location.pathname).toBe('/trening/aktivan')
+  })
+
+  it('a workout notification opens the active workout on cold launch', async () => {
+    native.launch = { url: 'pomak://workout/active' }
+    await listenForAppLinks()
+    expect(window.location.pathname).toBe('/trening/aktivan')
+  })
+
   it('other links change nothing', async () => {
     await listenForAppLinks()
     native.listener!({ url: 'https://pomak-web.vercel.app/treneri' })

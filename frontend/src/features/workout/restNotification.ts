@@ -3,8 +3,9 @@ import { Haptics } from '@capacitor/haptics'
 import { LocalNotifications } from '@capacitor/local-notifications'
 
 const REST_NOTIFICATION_ID = 7001
-const CHANNEL_ID = 'rest-timer'
-let channelReady = false
+const LEGACY_CHANNEL_ID = 'rest-timer'
+const NATIVE_CHANNEL_ID = 'rest-timer-v2'
+let legacyChannelReady = false
 
 /**
  * Šta uraditi sa obaveštenjem kad se kraj pauze promeni.
@@ -42,9 +43,16 @@ export function scheduleRestEnd(endsAt: Date, title: string, body: string, chann
     if (display === 'prompt' || display === 'prompt-with-rationale') display = (await LocalNotifications.requestPermissions()).display
     if (display !== 'granted') return
 
-    if (!channelReady) {
-      await LocalNotifications.createChannel({ id: CHANNEL_ID, name: channelName, importance: 5, vibration: true, visibility: 1 })
-      channelReady = true
+    // The native bridge prepares the dedicated sound channel before attempting
+    // foreground promotion. On an older build or failure before channel creation,
+    // use the existing channel (including the user's sound settings).
+    const channels = await LocalNotifications.listChannels().catch(() => ({ channels: [] }))
+    const channelId = channels.channels.some((channel) => channel.id === NATIVE_CHANNEL_ID)
+      ? NATIVE_CHANNEL_ID : LEGACY_CHANNEL_ID
+    if (channelId === LEGACY_CHANNEL_ID && !legacyChannelReady) {
+      // Channel APIs are unavailable on Android 7; still schedule the alert.
+      await LocalNotifications.createChannel({ id: LEGACY_CHANNEL_ID, name: channelName, importance: 5, vibration: true, visibility: 1 })
+        .then(() => { legacyChannelReady = true }, () => undefined)
     }
     // Bez dozvole za tačne alarme plugin bi pri svakom zakazivanju otvarao Android
     // podešavanja, usred treninga. Zato tačan alarm tražimo samo ako je dozvola već data;
@@ -56,7 +64,7 @@ export function scheduleRestEnd(endsAt: Date, title: string, body: string, chann
           id: REST_NOTIFICATION_ID,
           title,
           body,
-          channelId: CHANNEL_ID,
+          channelId,
           schedule: { at: endsAt, allowWhileIdle: true },
           isExactNotification: exact,
         },
