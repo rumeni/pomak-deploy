@@ -10,6 +10,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.net.Uri;
+import android.media.AudioManager;
+import android.media.ToneGenerator;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
@@ -36,6 +38,9 @@ public class WorkoutNotificationService extends Service {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final WorkoutClock clock = new WorkoutClock();
     private final Runnable deadlineCheck = this::checkDeadline;
+    private final WorkoutCountdown countdown = new WorkoutCountdown();
+    private final Runnable countdownCheck = this::checkCountdown;
+    private ToneGenerator countdownTone;
     private PowerManager.WakeLock wakeLock;
     private Intent details;
     private long startedElapsed;
@@ -75,6 +80,7 @@ public class WorkoutNotificationService extends Service {
         long wall = System.currentTimeMillis();
         long elapsed = SystemClock.elapsedRealtime();
         if (!same) {
+            countdown.reset();
             notifications.cancel(REST_DONE_ID);
             startedElapsed = elapsed - Math.max(0, wall - intent.getLongExtra("startedAt", wall));
         }
@@ -159,12 +165,12 @@ public class WorkoutNotificationService extends Service {
         content.setTextViewText(R.id.workout_duration_label, label("duration"));
         content.setChronometer(R.id.workout_duration, startedElapsed, null, true);
         content.setTextViewText(R.id.workout_rest_label, label("rest"));
-        content.setViewVisibility(R.id.workout_rest_label, deadline > 0 ? View.VISIBLE : View.GONE);
-        content.setViewVisibility(R.id.workout_rest, deadline > 0 ? View.VISIBLE : View.GONE);
+        content.setViewVisibility(R.id.workout_rest_chip, deadline > 0 ? View.VISIBLE : View.GONE);
         content.setChronometerCountDown(R.id.workout_rest, true);
         content.setChronometer(R.id.workout_rest, deadline, null, deadline > 0);
         return new NotificationCompat.Builder(this, WORKOUT_CHANNEL)
             .setSmallIcon(R.drawable.ic_workout_notification)
+            .setColor(ContextCompat.getColor(this, R.color.pomak_notification_green))
             .setContentTitle(label("inProgress"))
             .setContentText(label("name"))
             .setContentIntent(openWorkout())
@@ -181,6 +187,7 @@ public class WorkoutNotificationService extends Service {
     private void notifyRestDone() {
         notifications.notify(REST_DONE_ID, new NotificationCompat.Builder(this, WorkoutRestChannel.ID)
             .setSmallIcon(R.drawable.ic_workout_notification)
+            .setColor(ContextCompat.getColor(this, R.color.pomak_notification_green))
             .setContentTitle(label("doneTitle")).setContentText(label("doneBody"))
             .setContentIntent(openWorkout()).setAutoCancel(true)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
@@ -197,6 +204,8 @@ public class WorkoutNotificationService extends Service {
 
     private void cancelDeadline() {
         handler.removeCallbacks(deadlineCheck);
+        handler.removeCallbacks(countdownCheck);
+        if (countdownTone != null) countdownTone.stopTone();
         getSystemService(AlarmManager.class).cancel(alarmIntent());
         if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
         wakeLock = null;
@@ -205,13 +214,17 @@ public class WorkoutNotificationService extends Service {
     private void scheduleDeadline() {
         cancelDeadline();
         long deadline = clock.deadline();
-        if (deadline == 0) return;
+        if (deadline == 0) {
+            countdown.reset();
+            return;
+        }
         long remaining = Math.max(0, deadline - SystemClock.elapsedRealtime());
         // Keep the CPU awake only during a bounded active rest, not the whole workout.
         PowerManager power = getSystemService(PowerManager.class);
         wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Pomak:WorkoutRest");
         wakeLock.acquire(Math.min(MAX_WAKE_MS, remaining + 2000));
         handler.postDelayed(deadlineCheck, remaining);
+        checkCountdown();
         AlarmManager alarms = getSystemService(AlarmManager.class);
         try {
             if (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()) {
@@ -222,6 +235,35 @@ public class WorkoutNotificationService extends Service {
         } catch (SecurityException ignored) {
             // Permission may be revoked during a workout; the foreground timer remains usable.
             alarms.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, deadline, alarmIntent());
+        }
+    }
+
+    private void checkCountdown() {
+        long deadline = clock.deadline();
+        long now = SystemClock.elapsedRealtime();
+        if (deadline == 0 || deadline <= now) return;
+        if (countdown.claim(deadline, now) != 0) playCountdownCue();
+        long delay = WorkoutCountdown.nextDelay(deadline - now);
+        if (delay >= 0) handler.postDelayed(countdownCheck, delay);
+    }
+
+    private void playCountdownCue() {
+        // A preparation tone is optional. Never bypass muted notifications,
+        // silent/vibrate mode, or Do Not Disturb to play it.
+        try {
+            AudioManager audio = getSystemService(AudioManager.class);
+            if (!notifications.areNotificationsEnabled() ||
+                    audio.getRingerMode() != AudioManager.RINGER_MODE_NORMAL ||
+                    notifications.getCurrentInterruptionFilter() != NotificationManager.INTERRUPTION_FILTER_ALL) return;
+            if (Build.VERSION.SDK_INT >= 26) {
+                NotificationChannel channel = notifications.getNotificationChannel(WorkoutRestChannel.ID);
+                if (channel == null || channel.getImportance() < NotificationManager.IMPORTANCE_DEFAULT ||
+                        channel.getSound() == null) return;
+            }
+            if (countdownTone == null) countdownTone = new ToneGenerator(AudioManager.STREAM_NOTIFICATION, 80);
+            countdownTone.startTone(ToneGenerator.TONE_PROP_BEEP, 110);
+        } catch (RuntimeException ignored) {
+            // Optional preparation cue must never interrupt the existing rest alarm.
         }
     }
 
@@ -244,6 +286,10 @@ public class WorkoutNotificationService extends Service {
         foreground = false;
         running = null;
         cancelDeadline();
+        if (countdownTone != null) {
+            countdownTone.release();
+            countdownTone = null;
+        }
         notifications.cancel(REST_DONE_ID);
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
         super.onDestroy();
