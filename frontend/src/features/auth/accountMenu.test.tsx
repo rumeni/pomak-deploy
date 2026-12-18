@@ -12,6 +12,7 @@ vi.mock('../workout/localData', () => local)
 import { HeaderAccount } from '../../components/headerAccount'
 import { PageHeader, ScreenHeader } from '../../components/ui'
 import i18n from '../../i18n'
+import { useLeaveGuard } from '../../lib/leaveGuard'
 import { AccountMenu } from './AccountMenu'
 
 let host: HTMLDivElement
@@ -74,6 +75,28 @@ it("a coach also gets the coach's profile; logging out asks about the device's u
   await click([...host.querySelectorAll('[role=menuitem]')].at(-1)!)
   expect(local.unsentSummary).toHaveBeenCalledWith('c1')
   expect(auth.logout).toHaveBeenCalled()
+})
+
+it('unsaved work on the screen is asked about before going to settings or logging out', async () => {
+  const Editing = () => { useLeaveGuard(true, 'Odbaciti izmene?'); return <PageHeader title="Trening" /> }
+  root = createRoot(host)
+  await act(async () => root.render(
+    <MemoryRouter initialEntries={['/trening']}>
+      <Where />
+      <HeaderAccount.Provider value={<AccountMenu />}>
+        <Routes><Route path="/trening" element={<Editing />} /><Route path="*" element={null} /></Routes>
+      </HeaderAccount.Provider>
+    </MemoryRouter>,
+  ))
+  const confirm = vi.fn((_question?: string) => false)
+  window.confirm = confirm
+  await click(button())
+  await click(host.querySelector('[role=menuitem]'))
+  await click([...host.querySelectorAll('[role=menuitem]')].at(-1)!)
+  expect([confirm.mock.calls.map((c) => c[0]), host.querySelector('#where')?.textContent, auth.logout.mock.calls.length]).toEqual([['Odbaciti izmene?', 'Odbaciti izmene?'], '/trening', 0])
+  confirm.mockReturnValue(true)
+  await click(host.querySelector('[role=menuitem]'))
+  expect(host.querySelector('#where')?.textContent).toBe('/profil')
 })
 
 it('Escape and a tap outside close it; nobody logged in, no menu', async () => {

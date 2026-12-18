@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useLocation } from 'react-router-dom'
 
 import { useAuth } from '../../lib/auth'
+import { mayLeave } from '../../lib/leaveGuard'
 import { initials } from '../coach/workspace'
 import { useLogout } from './useLogout'
 
@@ -34,6 +35,8 @@ export function AccountMenu() {
   }, [open])
 
   if (!me) return null
+  // Unsaved work on this screen (a workout being edited) is asked about first, as by the tab bar.
+  const guard = (event: { preventDefault: () => void }) => { if (!mayLeave()) event.preventDefault() }
   const name = me.profile.display_name || me.email || '?'
   const item = 'flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left font-medium active:bg-brand-soft hover:bg-brand-soft'
   return (
@@ -52,19 +55,19 @@ export function AccountMenu() {
             <p className="truncate text-sm text-muted">{me.email}</p>
           </div>
           <div className="border-t border-line pt-1">
-            <Link role="menuitem" to="/profil" className={item}>
+            <Link role="menuitem" to="/profil" onClick={guard} className={item}>
               <Icon path="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
               {t('account.settings')}
             </Link>
             {me.profile.is_coach && (
-              <Link role="menuitem" to="/trener/profil" className={item}>
+              <Link role="menuitem" to="/trener/profil" onClick={guard} className={item}>
                 <Icon path="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z" />
                 {t('account.coachProfile')}
               </Link>
             )}
           </div>
           <div className="mt-1 border-t border-line pt-1">
-            <button role="menuitem" type="button" onClick={() => { setOpen(false); void logout() }} className={`${item} text-danger`}>
+            <button role="menuitem" type="button" onClick={() => { if (!mayLeave()) return; setOpen(false); void logout() }} className={`${item} text-danger`}>
               <Icon path="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
               {t('profile.logout')}
             </button>
