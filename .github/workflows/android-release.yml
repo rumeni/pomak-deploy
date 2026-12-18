@@ -120,6 +120,8 @@ jobs:
         env:
           VITE_API_URL: https://pomak-api.vercel.app/api
           VITE_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
+          # Public widget key; leave unset until native WebView verification is staged.
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.ANDROID_TURNSTILE_SITE_KEY }}
         run: |
           set -euo pipefail
           if [[ ! "$VITE_GOOGLE_CLIENT_ID" =~ ^[0-9]+-[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$ ]]; then
