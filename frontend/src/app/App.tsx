@@ -81,6 +81,7 @@ import { EntryPage } from '../features/diary/EntryPage'
 import { ManualEntryPage } from '../features/diary/ManualEntryPage'
 import { MealSettingsPage } from '../features/diary/MealSettingsPage'
 import { useOutboxSync } from '../features/workout/sync'
+import { useNativeWorkoutNotification } from '../features/workout/nativeWorkoutNotification'
 import { useAuth } from '../lib/auth'
 import { isInstalledApp } from '../features/site/siteConfig'
 import { AppLayout } from './AppLayout'
@@ -105,6 +106,7 @@ export function App() {
   const location = useLocation()
   const { t } = useTranslation()
   useOutboxSync(me?.id)
+  useNativeWorkoutNotification(me?.id, loading || unreachable)
   // Choose exactly one post-login destination, prioritizing a client's private invitation.
   const readyForRedirect = !!me && !loading && !unreachable && (!!me.profile.onboarding_completed_at || me.profile.is_coach)
     && (!me.email_verification_required || !!me.email_verified)

@@ -41,6 +41,7 @@ import {
 import { loadPrevious } from './previous'
 import { cancelRestEnd, restEndedFeedback, restNotificationAction, scheduleRestEnd } from './restNotification'
 import { usePersistentWorkout } from './store'
+import { nativeWorkoutFeedbackActive, usesAndroidWorkoutNotification } from './nativeWorkoutNotification'
 import { ConfirmSetsHint } from './ConfirmSetsHint'
 import { ExerciseSetTimer } from './ExerciseSetTimer'
 import { applyExerciseTime, elapsedMs, MAX_TIMER_SECONDS, startExerciseTimer, supportsExerciseTimer, timerSet, timerTarget, toggleExerciseClock, type RunningExerciseTimer } from './exerciseTimer'
@@ -105,6 +106,7 @@ export function ActiveWorkoutPage() {
   const restEndsAt = workout?.rest?.endsAt
   const scheduledEnd = useRef<string | null>(null)
   useEffect(() => {
+    if (usesAndroidWorkoutNotification()) return // Android observes the saved workout globally.
     const action = restNotificationAction(scheduledEnd.current, restEndsAt, new Date())
     if (action.cancel) void cancelRestEnd()
     if (action.schedule) {
@@ -760,9 +762,9 @@ function RestTimer({ rest, now, update }: { rest: NonNullable<ActiveWorkout['res
 
   useEffect(() => {
     if (!finished) return
-    void restEndedFeedback()
-    update((w) => ({ ...w, rest: null }))
-  }, [finished, update])
+    if (!nativeWorkoutFeedbackActive()) void restEndedFeedback()
+    update((w) => w.rest?.endsAt === rest.endsAt ? { ...w, rest: null } : w)
+  }, [finished, rest.endsAt, update])
 
   const shift = (seconds: number) =>
     update((w) =>

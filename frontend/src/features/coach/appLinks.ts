@@ -11,7 +11,15 @@ export function appIntentLink(code: string, origin: string): string {
   return `intent://povezi/${code}#Intent;scheme=pomak;package=rs.pomak.app;S.browser_fallback_url=${fallback};end`
 }
 
-function openInvite(url: string | undefined) {
+function openAppLink(url: string | undefined) {
+  // A notification uses an explicit MainActivity intent, not a public app-link filter.
+  if (url === 'pomak://workout/active') {
+    if (window.location.pathname !== '/trening/aktivan') {
+      window.history.pushState({}, '', '/trening/aktivan')
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    }
+    return
+  }
   const code = url ? inviteCodeFromUrl(url) : null
   if (!code) return
   const path = `/povezi/${code}`
@@ -22,7 +30,7 @@ function openInvite(url: string | undefined) {
 
 /** In the Android app: an invite link (https://…/povezi/CODE or pomak://…) opens its screen. */
 export async function listenForAppLinks(): Promise<void> {
-  await App.addListener('appUrlOpen', ({ url }) => openInvite(url))
+  await App.addListener('appUrlOpen', ({ url }) => openAppLink(url))
   const launch = await App.getLaunchUrl().catch(() => undefined)
-  openInvite(launch?.url)
+  openAppLink(launch?.url)
 }
