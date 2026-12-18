@@ -5,7 +5,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { PageHeader } from '../../components/ui'
 import { useAuth } from '../../lib/auth'
 import { useOnline } from '../../lib/useOnline'
-import { initials, isCoachSpacePath } from './workspace'
+import { isCoachSpacePath } from './workspace'
 
 /** Coach only: one tap between the coach space and the coach's own training and food. */
 export function SpaceSwitch() {
@@ -31,8 +31,6 @@ export function SpaceSwitch() {
 /** Header of the coach space's main screens: switch and the coach's profile (language is under Profil). */
 export function CoachHeader({ title, subtitle, action }: { title: string; subtitle?: string; action?: ReactNode }) {
   const { t } = useTranslation()
-  const { me } = useAuth()
-  const name = me?.profile.display_name || me?.email || '?'
   const online = useOnline()
   return (
     <>
@@ -43,13 +41,6 @@ export function CoachHeader({ title, subtitle, action }: { title: string; subtit
         <>
           {action}
           <SpaceSwitch />
-          <Link
-            to="/trener/profil"
-            aria-label={t('coachSpace.profileAria')}
-            className="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-soft text-sm font-bold text-brand-dark"
-          >
-            {initials(name)}
-          </Link>
         </>
       }
     />

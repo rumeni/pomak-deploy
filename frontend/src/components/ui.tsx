@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next'
-import { forwardRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
+import { forwardRef, useContext, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
 
 import { photoStyle } from '../lib/photoStyle'
+import { HeaderAccount } from './headerAccount'
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
 
@@ -73,7 +74,7 @@ export function PageHeader({ title, subtitle, action, photo, compact }: { title:
         <h1 className={`${compact ? 'page-header-compact' : 'text-3xl'} font-extrabold tracking-tight`}>{title}</h1>
         {subtitle && <p className="page-header-subtitle">{subtitle}</p>}
       </div>
-      {action && <div className="flex shrink-0 items-center gap-2 pt-1">{action}</div>}
+      <HeaderActions action={action} />
     </header>
   )
 }
@@ -173,8 +174,15 @@ export function Segmented<T extends string>({
 }
 
 /** Zaglavlje ekrana preko celog prikaza (bez donje navigacije): nazad, naslov, akcija. */
+function HeaderActions({ action }: { action?: ReactNode }) {
+  const account = useContext(HeaderAccount)
+  if (!action && !account) return null
+  return <div className="flex shrink-0 items-center gap-2 pt-1">{action}{account}</div>
+}
+
 export function ScreenHeader({ title, onBack, action }: { title: string; onBack: () => void; action?: ReactNode }) {
   const { t } = useTranslation()
+  const account = useContext(HeaderAccount)
   return (
     <header className="pt-safe sticky top-0 z-20 border-b border-line bg-surface/95 backdrop-blur">
       <div className="mx-auto flex min-h-14 max-w-xl items-center gap-2 pl-2 pr-3">
@@ -185,6 +193,7 @@ export function ScreenHeader({ title, onBack, action }: { title: string; onBack:
         </button>
         <h1 className="flex-1 truncate text-lg font-semibold">{title}</h1>
         {action}
+        {account}
       </div>
     </header>
   )

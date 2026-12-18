@@ -2148,6 +2148,11 @@ export const en = {
     clientWorkoutsText: 'A notification for every finished workout of your clients.',
     denied: 'Notifications are blocked in the device or browser settings. Allow them there, then try again.',
   },
+  account: {
+    menuAria: 'Account: settings and log out',
+    settings: 'Settings',
+    coachProfile: 'Coach profile',
+  },
   profile: {
     exactAlarmsTitle: 'Exact rest notifications',
     exactAlarmsOn: 'On: the notification arrives exactly when the rest ends.',
