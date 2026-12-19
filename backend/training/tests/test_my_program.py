@@ -1,8 +1,12 @@
+from datetime import date, datetime, time, timedelta
+from unittest import mock
+
+from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from accounts.export import collect
 from accounts.models import User
-from training.models import Exercise, ProgramChange, ProgramDay, Routine, TrainingProgram
+from training.models import Exercise, ProgramChange, ProgramDay, Routine, TrainingProgram, WorkoutSession
 
 URL = '/api/training/program/'
 MONDAY = '2026-12-14'
@@ -37,6 +41,77 @@ class MyProgramTests(APITestCase):
 
     def put(self, body):
         return self.client.put(URL, body, format='json')
+
+    def test_next_slot_repeats_then_prioritizes_new_week_over_old_repeats(self):
+        body = self.payload()
+        body['weeks'] = body['weeks'][:1]
+        today = date.fromisoformat(MONDAY) + timedelta(days=28)
+        with mock.patch('django.utils.timezone.localdate', return_value=today):
+            saved = self.put(body).data['program']
+
+            def next_slot():
+                return self.client.get(URL).data['program']['next_slot']
+
+            def log(slot, n, marked=True):
+                stamp = timezone.make_aware(datetime.combine(date.fromisoformat(MONDAY) + timedelta(days=n), time(12)))
+                marker = {k: v for k, v in slot.items() if k != 'routine_id'}
+                return WorkoutSession.objects.create(owner=self.user, routine_id=slot['routine_id'], name='Done',
+                    started_at=stamp, finished_at=stamp + timedelta(hours=1), plan_snapshot={'personal_slot': marker} if marked else None)
+
+            first = next_slot()
+            self.assertEqual((first['week'], first['weekday'], first['cycle']), (1, 0, 0))
+            log(first, 0)
+            second = next_slot()
+            self.assertEqual((second['week'], second['weekday']), (1, 1))
+            log(second, 1)
+            repeat = next_slot()
+            self.assertEqual((repeat['week'], repeat['weekday'], repeat['cycle']), (1, 0, 1))
+            log(repeat, 2, marked=False)
+            log(next_slot(), 3, marked=False)
+            extended = self.payload(revision=saved['revision'])
+            with mock.patch('django.utils.timezone.now', return_value=timezone.make_aware(datetime.combine(date.fromisoformat(MONDAY) + timedelta(days=4), time(0)))):
+                self.assertEqual(self.put(extended).status_code, 200)
+            new = next_slot()
+            self.assertEqual((new['week'], new['weekday'], new['cycle']), (2, 0, 0))
+            self.assertEqual(WorkoutSession.objects.filter(owner=self.user).count(), 4)
+            log(new, 4)
+            self.assertEqual((next_slot()['week'], next_slot()['weekday']), (2, 1))
+
+    def test_future_legacy_monday_does_not_prevent_training_on_friday(self):
+        friday = date(2026, 12, 18)
+        stamp = timezone.make_aware(datetime.combine(friday, time(12)))
+        with mock.patch('django.utils.timezone.now', return_value=stamp), mock.patch('django.utils.timezone.localdate', return_value=friday):
+            saved = self.put(self.payload(starts_on='2026-12-21')).data['program']
+            slot = saved['next_slot']
+            self.assertEqual((slot['week'], slot['weekday']), (1, 0))
+            WorkoutSession.objects.create(owner=self.user, routine=self.upper, name='Done',
+                started_at=stamp, finished_at=stamp + timedelta(hours=1),
+                plan_snapshot={'personal_slot': {k: v for k, v in slot.items() if k != 'routine_id'}})
+            next_slot = self.client.get(URL).data['program']['next_slot']
+            self.assertEqual((next_slot['week'], next_slot['weekday']), (1, 1))
+
+    def test_explicit_skip_is_not_a_workout_and_cannot_skip_twice_on_retry(self):
+        friday = date(2026, 12, 18)
+        stamp = timezone.make_aware(datetime.combine(friday, time(12)))
+        with mock.patch('django.utils.timezone.now', return_value=stamp), mock.patch('django.utils.timezone.localdate', return_value=friday):
+            saved = self.put(self.payload(starts_on=friday.isoformat())).data['program']
+            first = saved['next_slot']
+            WorkoutSession.objects.create(owner=self.user, routine=self.upper, name='Done',
+                started_at=stamp - timedelta(minutes=30), finished_at=stamp,
+                plan_snapshot={'personal_slot': {k: v for k, v in first.items() if k != 'routine_id'}})
+            second = self.client.get(URL).data['program']['next_slot']
+            self.assertEqual(second['weekday'], 1)
+            response = self.client.post(URL, {'next_slot': second}, format='json')
+            self.assertEqual(response.status_code, 200, response.data)
+            program = response.data['program']
+            self.assertEqual(program['skipped_weeks'], {'1': 1})
+            self.assertEqual((program['next_slot']['week'], program['next_slot']['weekday']), (2, 0))
+            self.assertEqual(self.client.post(URL, {'next_slot': second}, format='json').status_code, 409)
+            self.assertEqual(WorkoutSession.objects.filter(owner=self.user).count(), 1)
+            self.assertEqual(self.client.get(URL).data['program']['next_slot'], program['next_slot'])
+            third = self.client.post(URL, {'next_slot': program['next_slot']}, format='json').data['program']
+            self.assertEqual(third['next_slot']['week'], 3)
+            self.assertEqual(self.client.post(URL, {'next_slot': third['next_slot']}, format='json').status_code, 400)
 
     def test_saved_as_sent_and_read_back(self):
         self.assertEqual(self.client.get(URL).data, {'program': None})
@@ -83,7 +158,7 @@ class MyProgramTests(APITestCase):
             return {'weeks': [{'days': [], 'changes': []}, {'days': [], 'changes': [], **extra}]}
 
         for case, extra in {
-            'not a monday': {'starts_on': '2026-12-15'},
+            'invalid date': {'starts_on': 'invalid'},
             'no weeks': {'weeks': []},
             'too many weeks': {'weeks': [{'days': [], 'changes': []}] * 53},
             'empty name': {'name': '  '},
@@ -142,8 +217,8 @@ class MyProgramTests(APITestCase):
         self.client.delete(URL)
         self.assertEqual(self.client.get('/api/training/schedule/').data, {'days': []})
 
-    def test_errors_are_in_serbian(self):
-        self.assertIn('Program počinje u ponedeljak.', str(self.put(self.payload(starts_on='2026-12-15')).data))
+    def test_any_start_day_is_accepted(self):
+        self.assertEqual(self.put(self.payload(starts_on='2026-12-18')).status_code, 200)
 
     def test_needs_an_account(self):
         self.client.force_authenticate(None)

@@ -30,6 +30,11 @@ vi.mock('../../lib/api', () => ({
       server.program = { ...structuredClone(body), revision: `r${server.puts}` }
       return { data: { program: server.program } }
     }),
+    post: vi.fn(async (_url: string, body: { next_slot: NonNullable<MyProgram['next_slot']> }) => {
+      if (!server.program) throw new Error('404')
+      server.program = { ...server.program, skipped_weeks: { '1': 0 }, next_slot: { ...body.next_slot, week: 2 } }
+      return { data: { program: server.program } }
+    }),
     delete: vi.fn(async () => { server.program = null; server.schedule = [] }),
   },
   errorMessage: () => 'Program je promenjen na drugom uređaju.',
@@ -102,13 +107,32 @@ afterEach(() => {
 })
 
 describe('My program', () => {
+  it('skips a week only after confirmation and does not mark it completed', async () => {
+    const week: MyProgram['weeks'][number] = { days: [{ weekday: 0, routine_id: 'upper' }], changes: [] }
+    server.program = { name: 'Plan', starts_on: '2026-12-18', revision: 'r1', weeks: [week, week],
+      next_slot: { program_id: 'p1', starts_on: '2026-12-18', week: 1, weekday: 0, cycle: 0, routine_id: 'upper' } }
+    const confirm = vi.fn(() => false)
+    vi.stubGlobal('confirm', confirm)
+    try {
+      await open('/trening/program')
+      await tap('Započni sledeću nedelju')
+      expect(server.program?.next_slot?.week).toBe(1)
+      confirm.mockReturnValue(true)
+      await tap('Započni sledeću nedelju')
+      expect(server.program?.next_slot?.week).toBe(2)
+      expect(host.textContent).toContain('Preskočena')
+      expect(host.textContent).toContain('0/1')
+      expect(find('Započni sledeću nedelju')).toBeUndefined()
+    } finally { vi.unstubAllGlobals() }
+  })
+
   it('from nothing to week 2 with +2 reps: the week opens its workout with both actions', async () => {
     await open('/trening/program')
     expect(host.textContent).toContain('Nedelja 1')
     expect(server.puts).toBe(0) // looking does not save anything
 
     await tap('Nedelja 1')
-    await tap('Dodaj trening: Ponedeljak')
+    await tap('Dodaj trening: Trening 1')
     await tap('Upper')
     expect(server.program?.weeks).toEqual([{ days: [{ weekday: 0, routine_id: 'upper' }], changes: [], notes: [] }])
 
@@ -179,6 +203,44 @@ describe('changes', () => {
       name: 'Snaga', starts_on: '2026-12-14', revision: 'r0',
       weeks: [{ days, changes: [] }, { days, changes: [{ exercise_id: 'bench', scope: 'onward', reps: 2, weight_kg: '0.00', sets: 0, seconds: 0 }] }, { days, changes: [] }],
     }
+  })
+
+  it('shows completed training slots without calendar dates or a start selector', async () => {
+    server.program!.next_slot = { program_id: 'p', starts_on: server.program!.starts_on, week: 2, weekday: 3, cycle: 0, routine_id: 'upper' }
+    server.program!.weeks[1].days = [{ weekday: 0, routine_id: 'upper' }, { weekday: 3, routine_id: 'upper' }]
+    await open('/trening/program')
+    expect(host.querySelector('[name="program-start"]')).toBeNull()
+    expect(host.textContent).not.toContain('14. 12. 2026.')
+    expect(host.textContent).toContain('1/2')
+    expect(host.textContent).toContain('1/1')
+  })
+
+  it('removes a week directly from progression, only after confirmation', async () => {
+    await open('/trening/program/progresija')
+    await tap('Opcije: Nedelja 2')
+    expect(document.querySelector('[role=dialog]')?.textContent).toContain('Ukloniti nedelju 2?')
+    expect(server.puts).toBe(0)
+    await tap('Zatvori')
+    expect(server.program?.weeks).toHaveLength(3)
+    await tap('Opcije: Nedelja 2')
+    await tap('Ukloni nedelju')
+    expect(server.program?.weeks).toHaveLength(2)
+    expect(server.program?.weeks[1].changes).toEqual([])
+    expect(host.textContent).not.toContain('Nedelja 3')
+    expect(path()).toBe('/trening/program/progresija')
+    expect(document.querySelector('[role=dialog]')).toBeNull()
+  })
+
+  it('removes weeks from the overview without opening them and protects the only week', async () => {
+    await open('/trening/program')
+    await tap('Opcije: Nedelja 3')
+    await tap('Ukloni nedelju')
+    expect(server.program?.weeks).toHaveLength(2)
+    await tap('Opcije: Nedelja 2')
+    await tap('Ukloni nedelju')
+    expect(server.program?.weeks).toHaveLength(1)
+    expect(find('Opcije: Nedelja 1')).toBeUndefined()
+    expect(path()).toBe('/trening/program')
   })
 
   it('all weeks are entered on the progression screen; an existing change can be removed', async () => {
@@ -274,7 +336,7 @@ describe('changes', () => {
     expect(path()).toBe('/trening/program/nedelja/2')
     await tap('Ukloni trening iz ovog dana')
     expect(server.program?.weeks.map((w) => w.days.length)).toEqual([1, 0, 1])
-    expect(host.textContent).toContain('Uklonjeno: Ponedeljak')
+    expect(host.textContent).toContain('Uklonjeno: Trening 1')
     await tap('Vrati')
     expect(server.program?.weeks.map((w) => w.days.length)).toEqual([1, 1, 1])
     expect(host.textContent).not.toContain('Uklonjeno')

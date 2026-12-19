@@ -23,6 +23,7 @@ import json
 from datetime import timedelta
 
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from django.utils.translation import gettext_lazy as _
 from rest_framework import status
 from rest_framework.exceptions import APIException, ValidationError
@@ -344,15 +345,13 @@ def _day_summary(day):
 
 
 def sequential_program(version):
-    """Only originally multi-week programs advance by completion.
+    """Assigned templates advance by completion; manually scheduled plans do not.
 
-    Materialized repeats retain their original progression_week in the frozen
-    prescription. A repeat of week one is still a single-week calendar plan,
-    even when editing has expanded its stored program_weeks. Do not consult
-    the mutable (or deleted) source template.
+    Legacy calendar-only materialized repeats stay calendar-based. New
+    completion-based repeats are explicitly identified in their prescriptions.
     """
-    return version.program_weeks > 1 and not any(
-        day.week > 1 and day.prescription.get('progression_week') == 1
+    return (version.template_id is not None or version.program_weeks > 1) and not any(
+        day.week > 1 and day.prescription.get('progression_week') == 1 and not day.prescription.get('sequence_repeat')
         for day in version.days.all()
     )
 
@@ -375,11 +374,12 @@ def sequence_slot(version, slots, index):
     if index < len(slots):
         day = slots[index]
         return day, day.week
-    last = [d for d in slots if d.week == version.program_weeks]
+    last_week = slots[-1].week if slots else version.program_weeks
+    last = [d for d in slots if d.week == last_week]
     if not last:
         return None, version.program_weeks
     repeats, offset = divmod(index - len(slots), len(last))
-    week = version.program_weeks + repeats + 1
+    week = last_week + repeats + 1
     if version.weeks is not None and week > version.weeks:
         return None, version.program_weeks
     return last[offset], week
@@ -398,9 +398,16 @@ def sequence_progress(version, today):
         started_at__date__lte=today + timedelta(days=1),
     ).order_by('started_at', 'id').values_list('routine_id', 'started_at', 'utc_offset_minutes', 'plan_snapshot')
     index = 0
+    cutoff = None
+    if version.skipped_weeks:
+        skipped = max(map(int, version.skipped_weeks))
+        target = next((i for i, slot in enumerate(slots) if slot.week > skipped), None)
+        if target is not None:
+            index = target
+            cutoff = parse_datetime(version.skipped_weeks[str(skipped)]['at'])
     for routine_id, started_at, offset, snapshot in sessions.iterator():
         day = (started_at + timedelta(minutes=offset)).date() if offset is not None else timezone.localtime(started_at).date()
-        if not version.valid_from <= day <= today:
+        if not version.valid_from <= day <= today or (cutoff and started_at < cutoff):
             continue
         expected, _logical_week = sequence_slot(version, slots, index)
         if expected is None:
@@ -465,7 +472,9 @@ def plan_summary(plan, today=None, *, sequential=False):
             # One week, as the app knew it before programs had weeks.
             'week': shown_week(version),
             **({'sequential': True, 'next_weekday': next_day.weekday if next_day else None,
-                'sequence_index': index, 'sequence_complete': next_day is None} if version is current and sequence else {}),
+                'sequence_index': index, 'sequence_complete': next_day is None,
+                'can_skip_week': bool(next_day and any(d.week > next_day.week for d in slots)),
+                'skipped_weeks': {k: v['done'] for k, v in version.skipped_weeks.items()}} if version is current and sequence else {}),
             'days': [{'weekday': d.weekday, 'routine': _day_summary(d)} for d in days if d.week == shown_week(version)],
             'program_weeks': [
                 [{'weekday': d.weekday, 'name': d.prescription.get('name', '')} for d in days if d.week == week]

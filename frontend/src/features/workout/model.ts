@@ -663,6 +663,7 @@ export function uploadSafePlanSnapshot(snapshot: Routine | null): Routine | null
   const compact: Routine = {
     id: snapshot.id,
     ...(snapshot.assigned_slot ? { assigned_slot: snapshot.assigned_slot } : {}),
+    ...(snapshot.personal_slot ? { personal_slot: snapshot.personal_slot } : {}),
     name: unicodePrefix(snapshot.name, 100),
     notes: unicodePrefix(snapshot.notes, 8192),
     created_at: snapshot.created_at,

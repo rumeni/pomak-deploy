@@ -13,6 +13,7 @@ export function useMyProgram(enabled = true) {
     queryFn: async () => (await api.get<{ program: MyProgram | null }>('/training/program/')).data.program,
     enabled,
     staleTime: 60_000,
+    refetchOnMount: 'always',
   })
 }
 
@@ -40,5 +41,15 @@ export function useDeleteMyProgram() {
       qc.setQueryData<Schedule>(SCHEDULE_KEY, { days: [] })
       qc.setQueryData(KEY, null)
     },
+  })
+}
+
+export function useSkipMyProgramWeek() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (slot: NonNullable<MyProgram['next_slot']>) =>
+      (await api.post<{ program: MyProgram }>('/training/program/', { next_slot: slot })).data.program,
+    onSuccess: (program) => qc.setQueryData(KEY, program),
+    onError: () => qc.invalidateQueries({ queryKey: KEY }),
   })
 }

@@ -1,5 +1,4 @@
-import { addDays, formatDecimal, fromISODate } from '../../lib/format'
-import { mondayOf } from '../progress/week'
+import { formatDecimal } from '../../lib/format'
 import type { Weekday } from '../coach/plansApi'
 import type { Routine, RoutineExercise, RoutineSet } from './api'
 import { bothSides, formatDuration } from './labels'
@@ -58,33 +57,34 @@ export function concerns(item: Pick<ProgramChange, 'exercise_id' | 'routine_id' 
 
 export interface MyProgram {
   name: string
-  /** The Monday of week 1. */
+  /** History boundary and legacy API field; never a calendar schedule. */
   starts_on: string
   weeks: ProgramWeek[]
   /** Missing until the program is saved for the first time. */
   revision?: string | null
+  /** Server-derived next completion slot; missing on older servers. */
+  next_slot?: (NonNullable<Routine['personal_slot']> & { routine_id: string }) | null
+  skipped_weeks?: Record<string, number>
 }
 
 /** A program to start from: week 1 with the days of the athlete's schedule, if there is one. */
 export function newProgram(name: string, today: string, days: ProgramDay[] = []): MyProgram {
-  // Started at the weekend, the current week is nearly over.
-  const weekend = [0, 6].includes(fromISODate(today).getDay())
-  const monday = mondayOf(today)
-  return { name, starts_on: weekend ? addDays(monday, 7) : monday, weeks: [{ days, changes: [] }] }
+  return { name, starts_on: today, weeks: [{ days, changes: [] }] }
 }
 
-export const weekStart = (program: Pick<MyProgram, 'starts_on'>, week: number) => addDays(program.starts_on, (week - 1) * 7)
+/** The active training week is resolved from completed workouts, not the calendar. */
+export function programStatus(program: MyProgram): { state: 'running' | 'repeating'; week: number } {
+  const slot = program.next_slot
+  return slot ? { state: slot.cycle ? 'repeating' : 'running', week: slot.week } : { state: 'running', week: 1 }
+}
 
-/**
- * Which week it is today (1 = the first), or null before the program starts. After the last week
- * that week repeats until another one is added, so one week alone is a weekly schedule.
- */
-export function programStatus(program: MyProgram, today: string): { state: 'upcoming' | 'running' | 'repeating'; week: number | null } {
-  if (today < program.starts_on) return { state: 'upcoming', week: null }
-  for (let week = 1; week <= program.weeks.length; week++) {
-    if (today < weekStart(program, week + 1)) return { state: 'running', week }
-  }
-  return { state: 'repeating', week: program.weeks.length }
+/** Completed occurrences in this training week; unused slots never count. */
+export function weekCompletion(program: MyProgram, week: number): { done: number; total: number } {
+  const days = program.weeks[week - 1].days
+  const slot = program.next_slot
+  const done = program.skipped_weeks?.[week] ?? (!slot ? 0 : week < slot.week ? days.length : week === slot.week
+    ? days.filter((d) => d.weekday < slot.weekday).length : 0)
+  return { done, total: days.length }
 }
 
 export type Field = 'reps' | 'weight' | 'sets' | 'seconds' | 'rpe'
@@ -180,15 +180,13 @@ export function routineInWeek(routine: Routine, weeks: ProgramWeek[], week: numb
   return { ...routine, exercises, ...(day.length ? { notes: joined(routine.notes, ...day) } : {}) }
 }
 
-/** Today's workout: null on a rest day, undefined before the program starts or while it has no workouts. */
-export function programToday(program: MyProgram | null | undefined, routines: Routine[] | undefined, today: string): { week: number; routine: Routine | null } | undefined {
-  if (!program || !routines) return undefined
-  const { week } = programStatus(program, today)
-  if (week === null || !program.weeks.some((w) => w.days.length)) return undefined
-  const weekday = (fromISODate(today).getDay() + 6) % 7
-  const day = program.weeks[week - 1].days.find((d) => d.weekday === weekday)
-  const routine = day && routines.find((r) => r.id === day.routine_id)
-  return { week, routine: routine ? routineInWeek(routine, program.weeks, week) : null }
+/** The server's next completed-workout-based occurrence, with its own prescription. */
+export function programToday(program: MyProgram | null | undefined, routines: Routine[] | undefined): { week: number; routine: Routine | null } | undefined {
+  if (!program?.next_slot || !routines) return undefined
+  const slot = program.next_slot
+  const { routine_id, ...personal_slot } = slot
+  const routine = routines.find((r) => r.id === routine_id)
+  return { week: slot.week, routine: routine ? { ...routineInWeek(routine, program.weeks, slot.week), personal_slot } : null }
 }
 
 /* ---------- Editing: each returns a new program ---------- */
@@ -197,14 +195,10 @@ const replaceWeek = (program: MyProgram, week: number, change: (w: ProgramWeek) 
   ...program, weeks: program.weeks.map((w, i) => (i === week - 1 ? change(w) : w)),
 })
 
-/**
- * The next week: the same days as the last one (changes that stay apply by themselves), or empty.
- * While the last week is repeating, the new one comes next Monday and not back when it would have been.
- */
-export function addWeek(program: MyProgram, copy: boolean, today: string): MyProgram {
+/** Append a training week without shifting the program's history boundary. */
+export function addWeek(program: MyProgram, copy: boolean): MyProgram {
   const last = program.weeks[program.weeks.length - 1]
-  const starts_on = programStatus(program, today).state === 'repeating' ? addDays(mondayOf(today), -7 * (program.weeks.length - 1)) : program.starts_on
-  return { ...program, starts_on, weeks: [...program.weeks, { days: copy ? last.days.map((d) => ({ ...d })) : [], changes: [] }] }
+  return { ...program, weeks: [...program.weeks, { days: copy ? last.days.map((d) => ({ ...d })) : [], changes: [] }] }
 }
 
 /** Later weeks move up; the week that becomes the first is the starting plan, without changes. */

@@ -288,9 +288,14 @@ class TrainingProgram(TimeStampedModel):
 
     owner = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='training_program')
     name = models.CharField(max_length=100)
-    # The Monday of week 1.
+    # History boundary for legacy clients, not a calendar schedule.
     starts_on = models.DateField()
     weeks = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(MAX_WEEKS)])
+    # Earliest start allowed for a later-added week, so old unmarked repeats cannot
+    # be replayed as training in a week that did not exist at the time.
+    week_added_at = models.JSONField(default=dict, db_default={}, blank=True)
+    # Explicit progress decisions, never synthetic workout sessions.
+    skipped_weeks = models.JSONField(default=dict, db_default={}, blank=True)
 
     def __str__(self):
         return self.name

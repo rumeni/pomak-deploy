@@ -1,3 +1,4 @@
+from datetime import timedelta
 from uuid import UUID
 
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -463,6 +464,60 @@ def create_imported_routines(request, payloads):
         serializer.save(owner=request.user)
 
 
+def personal_program_next(program, weeks):
+    """Replay the whole program, not just the latest page of workout history."""
+    today = timezone.localdate()
+    # Existing future Monday dates were scheduling artifacts. Keep the stored
+    # identity for old snapshots; start counting from creation if earlier.
+    history_start = min(program.starts_on, timezone.localtime(program.created_at).date())
+    slots = [(week, day['weekday'], day['routine_id'])
+             for week, definition in enumerate(weeks, 1) for day in definition['days']]
+    if not slots:
+        return None
+    last = [slot for slot in slots if slot[0] == slots[-1][0]]
+
+    def at(index):
+        if index < len(slots):
+            return slots[index], 0
+        cycle, offset = divmod(index - len(slots), len(last))
+        return last[offset], cycle + 1
+
+    def marker(slot, cycle):
+        return {'program_id': str(program.pk), 'starts_on': program.starts_on.isoformat(),
+                'week': slot[0], 'weekday': slot[1], 'cycle': cycle}
+
+    index = 0
+    cutoff = None
+    if program.skipped_weeks:
+        skipped = max(map(int, program.skipped_weeks))
+        target = next((i for i, slot in enumerate(slots) if slot[0] > skipped), None)
+        if target is not None:
+            index = target
+            cutoff = parse_datetime(program.skipped_weeks[str(skipped)]['at'])
+    added_at = {int(week): parse_datetime(stamp) for week, stamp in program.week_added_at.items()}
+    sessions = WorkoutSession.objects.filter(
+        owner_id=program.owner_id, routine_id__in={s[2] for s in slots},
+        started_at__date__gte=history_start - timedelta(days=1),
+        started_at__date__lte=today + timedelta(days=1),
+    ).order_by('started_at', 'id').values_list('routine_id', 'started_at', 'utc_offset_minutes', 'plan_snapshot')
+    for routine_id, started, offset, snapshot in sessions.iterator():
+        day = (started + timedelta(minutes=offset)).date() if offset is not None else timezone.localtime(started).date()
+        if not history_start <= day <= today or (cutoff and started < cutoff):
+            continue
+        slot, cycle = at(index)
+        if str(routine_id) != slot[2] or (added_at.get(slot[0]) and started < added_at[slot[0]]):
+            continue
+        if isinstance(snapshot, dict):
+            if snapshot.get('assigned_slot') is not None:
+                continue
+            saved = snapshot.get('personal_slot')
+            if saved is not None and saved != marker(slot, cycle):
+                continue
+        index += 1
+    slot, cycle = at(index)
+    return {**marker(slot, cycle), 'routine_id': slot[2]}
+
+
 class MyProgramView(APIView):
     """The athlete's own program (weeks, days and progression); PUT saves the whole program.
 
@@ -490,7 +545,12 @@ class MyProgramView(APIView):
 
     @classmethod
     def body(cls, program):
-        return {'program': {**cls.content(program), 'revision': program.updated_at} if program else None}
+        if program is None:
+            return {'program': None}
+        content = cls.content(program)
+        return {'program': {**content, 'revision': program.updated_at,
+                            'next_slot': personal_program_next(program, content['weeks']),
+                            'skipped_weeks': {k: v['done'] for k, v in program.skipped_weeks.items()}}}
 
     @staticmethod
     def requested(data):
@@ -517,6 +577,26 @@ class MyProgramView(APIView):
         return Response(self.body(TrainingProgram.objects.filter(owner=request.user).first()))
 
     @transaction.atomic
+    def post(self, request):
+        """Explicitly leave the current training week without recording fake workouts."""
+        body = require_object_body(request)
+        User.objects.select_for_update().filter(pk=request.user.pk).first()
+        program = TrainingProgram.objects.filter(owner=request.user).first()
+        if program is None:
+            raise NotFound()
+        weeks = self.content(program)['weeks']
+        slot = personal_program_next(program, weeks)
+        if not slot or body.get('next_slot') != slot:
+            raise AlreadySavedConflict()
+        week = slot['week']
+        if not any(w['days'] for w in weeks[week:]):
+            raise ValidationError({'detail': _('There is no next training week.')})
+        done = sum(d['weekday'] < slot['weekday'] for d in weeks[week - 1]['days'])
+        program.skipped_weeks[str(week)] = {'at': timezone.now().isoformat(), 'done': done}
+        program.save(update_fields=['skipped_weeks', 'updated_at'])
+        return Response(self.body(program))
+
+    @transaction.atomic
     def put(self, request):
         body = require_object_body(request)
         # One save of this person at a time, also for the first program (no row to lock yet).
@@ -538,6 +618,22 @@ class MyProgramView(APIView):
             raise AlreadySavedConflict()
         if program is None:
             program = TrainingProgram(owner=request.user)
+        elif program.starts_on == data['starts_on']:
+            # Retain these boundaries on ordinary edits; only newly appended weeks
+            # get a new boundary. Removing and re-adding a week starts it anew.
+            old_weeks = self.content(program)['weeks']
+            new_weeks = self.requested(data)['weeks']
+            program.skipped_weeks = {k: v for k, v in program.skipped_weeks.items()
+                                     if int(k) < len(new_weeks) and
+                                     [w['days'] for w in old_weeks[:int(k)]] ==
+                                     [w['days'] for w in new_weeks[:int(k)]]}
+            count = len(data['weeks'])
+            program.week_added_at = {k: v for k, v in program.week_added_at.items() if int(k) <= count}
+            program.week_added_at.update({str(week): timezone.now().isoformat()
+                                          for week in range(program.weeks + 1, count + 1)})
+        else:
+            program.week_added_at = {}
+            program.skipped_weeks = {}
         program.name, program.starts_on, program.weeks = data['name'], data['starts_on'], len(data['weeks'])
         program.save()
         program.days.all().delete()
