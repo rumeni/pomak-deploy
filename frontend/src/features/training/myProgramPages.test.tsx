@@ -181,6 +181,34 @@ describe('changes', () => {
     }
   })
 
+  it('removes a week directly from progression, only after confirmation', async () => {
+    await open('/trening/program/progresija')
+    await tap('Opcije: Nedelja 2')
+    expect(document.querySelector('[role=dialog]')?.textContent).toContain('Ukloniti nedelju 2?')
+    expect(server.puts).toBe(0)
+    await tap('Zatvori')
+    expect(server.program?.weeks).toHaveLength(3)
+    await tap('Opcije: Nedelja 2')
+    await tap('Ukloni nedelju')
+    expect(server.program?.weeks).toHaveLength(2)
+    expect(server.program?.weeks[1].changes).toEqual([])
+    expect(host.textContent).not.toContain('Nedelja 3')
+    expect(path()).toBe('/trening/program/progresija')
+    expect(document.querySelector('[role=dialog]')).toBeNull()
+  })
+
+  it('removes weeks from the overview without opening them and protects the only week', async () => {
+    await open('/trening/program')
+    await tap('Opcije: Nedelja 3')
+    await tap('Ukloni nedelju')
+    expect(server.program?.weeks).toHaveLength(2)
+    await tap('Opcije: Nedelja 2')
+    await tap('Ukloni nedelju')
+    expect(server.program?.weeks).toHaveLength(1)
+    expect(find('Opcije: Nedelja 1')).toBeUndefined()
+    expect(path()).toBe('/trening/program')
+  })
+
   it('all weeks are entered on the progression screen; an existing change can be removed', async () => {
     await open('/trening/program/progresija')
     expect(host.textContent).toContain('Potisak: +2 pon.')

@@ -75,6 +75,7 @@ const open = async (url: string) => {
         <Routes>
           <Route path="/trener/programi" element={<CoachProgramsPage />} />
           <Route path="/trener/programi/sablon/:id" element={<TemplateEditorPage />} />
+          <Route path="/trener/programi/sablon/:id/progresija" element={<TemplateWeekPage screen="progression" />} />
           <Route path="/trener/programi/sablon/:id/nedelja/:week" element={<TemplateWeekPage screen="week" />} />
           <Route path="/trener/programi/sablon/:id/nedelja/:week/:weekday" element={<TemplateWeekPage screen="workout" />} />
           <Route path="*" element={null} />
@@ -133,6 +134,17 @@ it('a new program has Nedelja 1 at once, then week 2 with more weight, as in the
   await tap('Upper')
   expect(host.textContent).toContain('52,5 kg')
   expect(find('Započni trening')).toBeUndefined() // the client trains it, not the coach
+})
+
+it('the coach can delete a week directly in a template progression', async () => {
+  const week = { days: [{ weekday: 0 as const, routine_id: 'upper' }], changes: [] }
+  server.templates = [{ id: 'p1', name: 'Snaga', notes: '', weeks: 3, days: [], program_weeks: [week, week, week], updated_at: 'r0' }]
+  await open('/trener/programi/sablon/p1/progresija')
+  await tap('Opcije: Nedelja 2')
+  await tap('Ukloni nedelju')
+  expect(server.templates[0].program_weeks).toHaveLength(2)
+  expect(server.templates[0].weeks).toBe(2)
+  expect(path()).toBe('/trener/programi/sablon/p1/progresija')
 })
 
 it('the program can end after its last week', async () => {

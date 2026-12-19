@@ -8,6 +8,7 @@ import { formatShortDate } from '../../lib/format'
 import { addWeek, MAX_PROGRAM_WEEKS, programStatus, weekStart } from './myProgram'
 import { useChangeText } from './useChangeText'
 import type { ProgramEditor } from './useProgramEditor'
+import { WeekOptions } from './WeekOptions'
 
 /** "Nedelja 1, Nedelja 2 ..." of a program, adding a week, and the progression. */
 export function WeekList({ editor, saveFirst = false }: {
@@ -44,18 +45,21 @@ export function WeekList({ editor, saveFirst = false }: {
         if (number === 1) progress = t('myProgram.startingPlan')
         else if (week.changes.length) progress = week.changes.slice(0, 2).map(changeText).join('; ') + (more > 0 ? ` +${more}` : '')
         return (
-          <Link key={number} to={`${base}/nedelja/${number}`} onClick={(e) => openWeek(e, number)} className={`app-card flex items-center gap-3 !p-4 active:bg-brand-soft ${current === number ? 'ring-2 ring-accent' : ''}`}>
-            <span className="min-w-0 flex-1">
-              <span className="flex flex-wrap items-center gap-2">
-                <span className="text-lg font-bold tracking-tight">{t('myProgram.week', { week: number })}</span>
-                {current === number && <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-black">{t('myProgram.thisWeek')}</span>}
-                {dated && <span className="text-xs text-muted">{formatShortDate(weekStart(program, number))}</span>}
+          <div key={number} className={`app-card flex items-center gap-1 !p-4 ${current === number ? 'ring-2 ring-accent' : ''}`}>
+            <Link to={`${base}/nedelja/${number}`} onClick={(e) => openWeek(e, number)} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl active:bg-brand-soft">
+              <span className="min-w-0 flex-1">
+                <span className="flex flex-wrap items-center gap-2">
+                  <span className="text-lg font-bold tracking-tight">{t('myProgram.week', { week: number })}</span>
+                  {current === number && <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-black">{t('myProgram.thisWeek')}</span>}
+                  {dated && <span className="text-xs text-muted">{formatShortDate(weekStart(program, number))}</span>}
+                </span>
+                <span className="block text-sm text-muted">{trained.length ? trained.join(' · ') : t('myProgram.noWorkouts')}</span>
+                <span className="mt-0.5 block text-sm">{progress}</span>
               </span>
-              <span className="block text-sm text-muted">{trained.length ? trained.join(' · ') : t('myProgram.noWorkouts')}</span>
-              <span className="mt-0.5 block text-sm">{progress}</span>
-            </span>
-            <svg viewBox="0 0 24 24" aria-hidden className="size-5 shrink-0 text-muted" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="m9 6 6 6-6 6" /></svg>
-          </Link>
+              <svg viewBox="0 0 24 24" aria-hidden className="size-5 shrink-0 text-muted" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="m9 6 6 6-6 6" /></svg>
+            </Link>
+            <WeekOptions editor={editor} week={number} />
+          </div>
         )
       })}
 
