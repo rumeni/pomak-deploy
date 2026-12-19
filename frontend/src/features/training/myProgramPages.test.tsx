@@ -108,7 +108,7 @@ afterEach(() => {
 
 describe('My program', () => {
   it('skips a week only after confirmation and does not mark it completed', async () => {
-    const week = { days: [{ weekday: 0, routine_id: 'upper' }], changes: [] }
+    const week: MyProgram['weeks'][number] = { days: [{ weekday: 0, routine_id: 'upper' }], changes: [] }
     server.program = { name: 'Plan', starts_on: '2026-12-18', revision: 'r1', weeks: [week, week],
       next_slot: { program_id: 'p1', starts_on: '2026-12-18', week: 1, weekday: 0, cycle: 0, routine_id: 'upper' } }
     const confirm = vi.fn(() => false)
@@ -116,10 +116,10 @@ describe('My program', () => {
     try {
       await open('/trening/program')
       await tap('Započni sledeću nedelju')
-      expect(server.program.next_slot?.week).toBe(1)
+      expect(server.program?.next_slot?.week).toBe(1)
       confirm.mockReturnValue(true)
       await tap('Započni sledeću nedelju')
-      expect(server.program.next_slot?.week).toBe(2)
+      expect(server.program?.next_slot?.week).toBe(2)
       expect(host.textContent).toContain('Preskočena')
       expect(host.textContent).toContain('0/1')
       expect(find('Započni sledeću nedelju')).toBeUndefined()
