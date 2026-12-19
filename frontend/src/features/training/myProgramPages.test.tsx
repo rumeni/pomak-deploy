@@ -108,7 +108,7 @@ describe('My program', () => {
     expect(server.puts).toBe(0) // looking does not save anything
 
     await tap('Nedelja 1')
-    await tap('Dodaj trening: Ponedeljak')
+    await tap('Dodaj trening: Trening 1')
     await tap('Upper')
     expect(server.program?.weeks).toEqual([{ days: [{ weekday: 0, routine_id: 'upper' }], changes: [], notes: [] }])
 
@@ -179,6 +179,16 @@ describe('changes', () => {
       name: 'Snaga', starts_on: '2026-12-14', revision: 'r0',
       weeks: [{ days, changes: [] }, { days, changes: [{ exercise_id: 'bench', scope: 'onward', reps: 2, weight_kg: '0.00', sets: 0, seconds: 0 }] }, { days, changes: [] }],
     }
+  })
+
+  it('shows completed training slots without calendar dates or a start selector', async () => {
+    server.program!.next_slot = { program_id: 'p', starts_on: server.program!.starts_on, week: 2, weekday: 3, cycle: 0, routine_id: 'upper' }
+    server.program!.weeks[1].days = [{ weekday: 0, routine_id: 'upper' }, { weekday: 3, routine_id: 'upper' }]
+    await open('/trening/program')
+    expect(host.querySelector('[name="program-start"]')).toBeNull()
+    expect(host.textContent).not.toContain('14. 12. 2026.')
+    expect(host.textContent).toContain('1/2')
+    expect(host.textContent).toContain('1/1')
   })
 
   it('removes a week directly from progression, only after confirmation', async () => {
@@ -302,7 +312,7 @@ describe('changes', () => {
     expect(path()).toBe('/trening/program/nedelja/2')
     await tap('Ukloni trening iz ovog dana')
     expect(server.program?.weeks.map((w) => w.days.length)).toEqual([1, 0, 1])
-    expect(host.textContent).toContain('Uklonjeno: Ponedeljak')
+    expect(host.textContent).toContain('Uklonjeno: Trening 1')
     await tap('Vrati')
     expect(server.program?.weeks.map((w) => w.days.length)).toEqual([1, 1, 1])
     expect(host.textContent).not.toContain('Uklonjeno')

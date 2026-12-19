@@ -77,6 +77,19 @@ class MyProgramTests(APITestCase):
             log(new, 4)
             self.assertEqual((next_slot()['week'], next_slot()['weekday']), (2, 1))
 
+    def test_future_legacy_monday_does_not_prevent_training_on_friday(self):
+        friday = date(2026, 12, 18)
+        stamp = timezone.make_aware(datetime.combine(friday, time(12)))
+        with mock.patch('django.utils.timezone.now', return_value=stamp), mock.patch('django.utils.timezone.localdate', return_value=friday):
+            saved = self.put(self.payload(starts_on='2026-12-21')).data['program']
+            slot = saved['next_slot']
+            self.assertEqual((slot['week'], slot['weekday']), (1, 0))
+            WorkoutSession.objects.create(owner=self.user, routine=self.upper, name='Done',
+                started_at=stamp, finished_at=stamp + timedelta(hours=1),
+                plan_snapshot={'personal_slot': {k: v for k, v in slot.items() if k != 'routine_id'}})
+            next_slot = self.client.get(URL).data['program']['next_slot']
+            self.assertEqual((next_slot['week'], next_slot['weekday']), (1, 1))
+
     def test_saved_as_sent_and_read_back(self):
         self.assertEqual(self.client.get(URL).data, {'program': None})
         saved = self.put(self.payload())
@@ -122,7 +135,7 @@ class MyProgramTests(APITestCase):
             return {'weeks': [{'days': [], 'changes': []}, {'days': [], 'changes': [], **extra}]}
 
         for case, extra in {
-            'not a monday': {'starts_on': '2026-12-15'},
+            'invalid date': {'starts_on': 'invalid'},
             'no weeks': {'weeks': []},
             'too many weeks': {'weeks': [{'days': [], 'changes': []}] * 53},
             'empty name': {'name': '  '},
@@ -181,8 +194,8 @@ class MyProgramTests(APITestCase):
         self.client.delete(URL)
         self.assertEqual(self.client.get('/api/training/schedule/').data, {'days': []})
 
-    def test_errors_are_in_serbian(self):
-        self.assertIn('Program počinje u ponedeljak.', str(self.put(self.payload(starts_on='2026-12-15')).data))
+    def test_any_start_day_is_accepted(self):
+        self.assertEqual(self.put(self.payload(starts_on='2026-12-18')).status_code, 200)
 
     def test_needs_an_account(self):
         self.client.force_authenticate(None)

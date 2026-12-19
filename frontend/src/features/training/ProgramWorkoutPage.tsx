@@ -50,7 +50,7 @@ export function DayWorkout({ editor }: { editor: ProgramEditor }) {
       cycle: slot.week === week && slot.weekday === weekday && slot.routine_id === routine.id ? slot.cycle : -1,
     } } : {}),
   }
-  const day = `${t('myProgram.week', { week })} · ${t(`mySchedule.dayAria.${weekday}`)}`
+  const day = `${t('myProgram.week', { week })} · ${t('myProgram.workout')} ${weekday + 1}`
   const close = () => setSheet(null)
   const onStart = async () => {
     setStarting(true)

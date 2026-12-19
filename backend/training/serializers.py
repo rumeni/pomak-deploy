@@ -574,11 +574,6 @@ class TrainingProgramSerializer(serializers.Serializer):
     # `updated_at` the app loaded; missing when it makes the first program.
     revision = serializers.DateTimeField(required=False, allow_null=True, default=None)
 
-    def validate_starts_on(self, value):
-        if value.weekday() != 0:
-            raise serializers.ValidationError(_('A program starts on a Monday.'))
-        return value
-
     def validate_weeks(self, value):
         if value[0]['changes']:
             raise serializers.ValidationError(_('The first week is the starting plan; changes begin with week 2.'))

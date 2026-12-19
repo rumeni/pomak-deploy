@@ -6,7 +6,6 @@ import { PageHeader } from '../../components/ui'
 import { useAuth } from '../../lib/auth'
 import { useMyPlan } from '../coach/plansApi'
 import { planDate } from '../coach/plans'
-import { athleteToday } from '../progress/streakModel'
 import { ActiveWorkoutBanner } from '../workout/ActiveWorkoutBanner'
 import { IMPORT_ICON } from '../import/icon'
 import { usePendingSessions } from '../workout/outbox'
@@ -38,14 +37,12 @@ export function TrainingPage() {
   useHistory(me?.id)
   const unsent = usePendingSessions(me?.id)?.length ?? 0
 
-  const today = athleteToday()
-  const status = program ? programStatus(program, today) : null
-  const planned = programToday(program, routines, today)
+  const status = program ? programStatus(program) : null
+  const planned = programToday(program, routines)
   let programText = t('trainingHub.programText')
-  if (program && status?.state === 'upcoming') programText = t('trainingHub.programUpcoming', { name: program.name })
-  else if (program && status) {
+  if (program && status) {
     programText = t('trainingHub.programWeek', { week: status.week, count: program.weeks.length })
-    if (planned) programText += ` · ${planned.routine ? (program.next_slot ? t('today.nextWorkout') + ': ' + planned.routine.name : t('trainingHub.today', { name: planned.routine.name })) : t('trainingHub.todayRest')}`
+    if (planned) programText += ` · ${planned.routine ? t('today.nextWorkout') + ': ' + planned.routine.name : t('trainingHub.todayRest')}`
   }
 
   return (

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { Exercise, Routine, RoutineSet } from './api'
 import {
   addWeek, applyEdits, changeTotals, describeAmounts, describeSets, editValue, newProgram, plannedRange, programStatus, programToday, removeWeek, routineInWeek, setChange, setDay,
-  spreadOverWeek, stepped, weekExercises, type MyProgram, type ProgramChange,
+  spreadOverWeek, stepped, weekCompletion, weekExercises, type MyProgram, type ProgramChange,
 } from './myProgram'
 
 const set = (extra: Partial<RoutineSet> = {}): RoutineSet => ({ set_type: 'working', reps_min: 10, reps_max: 10, weight_kg: '50.00', duration_seconds: null, distance_m: null, rpe: null, ...extra })
@@ -62,49 +62,41 @@ describe('progression through the weeks', () => {
 
 describe('which week it is', () => {
   const p = program([], [change({ reps: 2 })])
-  it('before, during and after the program', () => {
-    expect(programStatus(p, '2026-12-13')).toEqual({ state: 'upcoming', week: null })
-    expect(programStatus(p, '2026-12-14')).toEqual({ state: 'running', week: 1 })
-    expect(programStatus(p, '2026-12-20')).toEqual({ state: 'running', week: 1 })
-    expect(programStatus(p, '2026-12-21')).toEqual({ state: 'running', week: 2 })
-    expect(programStatus(p, '2026-12-28')).toEqual({ state: 'repeating', week: 2 })
-  })
-  it('today’s workout already has the week’s numbers; another day is a rest day', () => {
-    expect(programToday(p, [upper], '2026-12-21')?.routine?.exercises[0].sets[1].reps_min).toBe(12)
-    expect(programToday(p, [upper], '2026-12-22')).toEqual({ week: 2, routine: null })
-    // The last week repeats, and its numbers stay where they are.
-    expect(programToday(p, [upper], '2027-02-01')).toMatchObject({ week: 2, routine: { exercises: [{ sets: [{}, { reps_min: 12 }, {}, {}] }, {}] } })
-    expect(programToday(p, [upper], '2026-12-07')).toBeUndefined()
-    expect(programToday(null, [upper], '2026-12-21')).toBeUndefined()
-    // A program without any workout yet decides nothing.
-    expect(programToday({ ...p, weeks: [{ days: [], changes: [] }] }, [upper], '2026-12-14')).toBeUndefined()
-  })
-  it('uses the completion slot and progressed weights even after missing calendar weeks', () => {
-    const slot = { program_id: 'p1', starts_on: p.starts_on, week: 2, weekday: 0, cycle: 0, routine_id: 'upper' }
+  const slot = { program_id: 'p1', starts_on: p.starts_on, week: 2, weekday: 0, cycle: 0, routine_id: 'upper' }
+  it('uses only the server completion slot, not the date, and applies that week’s numbers', () => {
+    expect(programStatus(p)).toEqual({ state: 'running', week: 1 })
+    expect(programToday(p, [upper])).toBeUndefined()
     const sequential = { ...p, next_slot: slot }
-    const next = programToday(sequential, [upper], '2027-02-01')
-    expect(next?.week).toBe(2)
-    expect(next?.routine?.personal_slot).toMatchObject({ week: 2, cycle: 0 })
-    expect(next?.routine?.exercises[0].sets[1].reps_min).toBe(12)
-    expect(addWeek({ ...sequential, next_slot: { ...slot, cycle: 2 } }, true, '2027-02-01').starts_on).toBe(p.starts_on)
+    expect(programStatus(sequential)).toEqual({ state: 'running', week: 2 })
+    expect(programToday(sequential, [upper])?.routine?.exercises[0].sets[1].reps_min).toBe(12)
+    expect(programToday(sequential, [upper])?.routine?.personal_slot).toMatchObject({ week: 2, cycle: 0 })
+    expect(programStatus({ ...sequential, next_slot: { ...slot, cycle: 1 } })).toEqual({ state: 'repeating', week: 2 })
+    expect(programToday(null, [upper])).toBeUndefined()
   })
-  it('a new program starts this week, or next week when it is already the weekend', () => {
-    expect(newProgram('P', '2026-12-16').starts_on).toBe('2026-12-14')
-    expect(newProgram('P', '2026-12-13').starts_on).toBe('2026-12-14')
+  it('counts actual workouts in sparse slots, not weekdays', () => {
+    const sparse = { ...p, weeks: p.weeks.map((w) => ({ ...w, days: spreadOverWeek(['upper', 'upper', 'upper', 'upper'], 4) })), next_slot: { ...slot, weekday: 3 } }
+    expect(weekCompletion(sparse, 1)).toEqual({ done: 4, total: 4 })
+    expect(weekCompletion(sparse, 2)).toEqual({ done: 2, total: 4 })
   })
+  it('starts a new program on any day, including weekends', () => {
+    expect(newProgram('P', '2026-12-18').starts_on).toBe('2026-12-18')
+    expect(newProgram('P', '2026-12-13').starts_on).toBe('2026-12-13')
+  })
+
 })
 
 describe('editing', () => {
   it('adds a copy of the last week without its changes, or an empty one', () => {
     const p = program([], [change({ reps: 2 })])
-    expect(addWeek(p, true, '2026-12-21').weeks[2]).toEqual({ days: p.weeks[1].days, changes: [] })
-    expect(addWeek(p, false, '2026-12-21').weeks[2]).toEqual({ days: [], changes: [] })
-    expect(addWeek(p, true, '2026-12-21').starts_on).toBe(p.starts_on)
+    expect(addWeek(p, true).weeks[2]).toEqual({ days: p.weeks[1].days, changes: [] })
+    expect(addWeek(p, false).weeks[2]).toEqual({ days: [], changes: [] })
+    expect(addWeek(p, true).starts_on).toBe(p.starts_on)
   })
-  it('a week added while the last one repeats starts next Monday', () => {
-    const p = addWeek(program([], []), true, '2027-02-03')
-    expect(programStatus(p, '2027-02-03')).toEqual({ state: 'running', week: 2 })
-    expect(programStatus(p, '2027-02-08')).toEqual({ state: 'running', week: 3 })
+  it('adding a week never moves the original history boundary', () => {
+    const current = program([], [])
+    const extended = addWeek(current, true)
+    expect(extended.starts_on).toBe(current.starts_on)
+    expect(extended.weeks).toHaveLength(3)
   })
   it('removing the first week makes the next one the starting plan', () => {
     const p = program([], [change({ reps: 2 })], [change({ reps: 3 })])

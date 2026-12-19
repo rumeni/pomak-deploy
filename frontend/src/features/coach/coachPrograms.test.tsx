@@ -111,7 +111,7 @@ it('a new program has Nedelja 1 at once, then week 2 with more weight, as in the
   await tap('Nedelja 1')
   const id = server.templates[0].id
   expect(path()).toBe(`/trener/programi/sablon/${id}/nedelja/1`)
-  await tap('Dodaj trening: Ponedeljak')
+  await tap('Dodaj trening: Trening 1')
   await tap('Upper')
   await tap('Nazad')
   await tap('+ Dodaj nedelju')

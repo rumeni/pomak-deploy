@@ -4,8 +4,7 @@ import { Link, useNavigate } from 'react-router-dom'
 
 import { BottomSheet } from '../../components/BottomSheet'
 import { Button, FormError } from '../../components/ui'
-import { formatShortDate } from '../../lib/format'
-import { addWeek, MAX_PROGRAM_WEEKS, programStatus, weekStart } from './myProgram'
+import { addWeek, MAX_PROGRAM_WEEKS, programStatus, weekCompletion } from './myProgram'
 import { useChangeText } from './useChangeText'
 import type { ProgramEditor } from './useProgramEditor'
 import { WeekOptions } from './WeekOptions'
@@ -20,10 +19,10 @@ export function WeekList({ editor, saveFirst = false }: {
   const navigate = useNavigate()
   const changeText = useChangeText(editor.routines)
   const [adding, setAdding] = useState(false)
-  const { program, routines, today, saving, base, dated } = editor
+  const { program, routines, saving, base, dated } = editor
   if (!program || !routines) return null
 
-  const current = dated ? programStatus(program, today).week : null
+  const current = dated ? programStatus(program).week : null
   const names = (week: number) => program.weeks[week - 1].days.flatMap((d) => routines.find((r) => r.id === d.routine_id)?.name ?? [])
   const openWeek = (event: MouseEvent, week: number) => {
     if (!saveFirst) return
@@ -31,7 +30,7 @@ export function WeekList({ editor, saveFirst = false }: {
     editor.save(program, () => navigate(`${base}/nedelja/${week}`))
   }
   const onAdd = (copy: boolean) => {
-    const next = addWeek(program, copy, today)
+    const next = addWeek(program, copy)
     editor.save(next, () => { setAdding(false); navigate(`${base}/nedelja/${next.weeks.length}`) })
   }
 
@@ -40,6 +39,7 @@ export function WeekList({ editor, saveFirst = false }: {
       {program.weeks.map((week, i) => {
         const number = i + 1
         const trained = names(number)
+        const completion = weekCompletion(program, number)
         const more = week.changes.length - 2
         let progress = t('myProgram.noChanges')
         if (number === 1) progress = t('myProgram.startingPlan')
@@ -51,7 +51,7 @@ export function WeekList({ editor, saveFirst = false }: {
                 <span className="flex flex-wrap items-center gap-2">
                   <span className="text-lg font-bold tracking-tight">{t('myProgram.week', { week: number })}</span>
                   {current === number && <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-black">{t('myProgram.thisWeek')}</span>}
-                  {dated && <span className="text-xs text-muted">{formatShortDate(weekStart(program, number))}</span>}
+                  {dated && completion.total > 0 && <span className="text-xs text-muted tabular-nums">{completion.done}/{completion.total}</span>}
                 </span>
                 <span className="block text-sm text-muted">{trained.length ? trained.join(' · ') : t('myProgram.noWorkouts')}</span>
                 <span className="mt-0.5 block text-sm">{progress}</span>

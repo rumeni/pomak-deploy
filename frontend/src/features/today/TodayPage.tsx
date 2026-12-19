@@ -31,7 +31,7 @@ import { useMyPlan, type PlanRoutine } from '../coach/plansApi'
 import { weekdayOf } from '../coach/plans'
 import { assignedRoutine } from '../coach/assignedRoutine'
 import { scheduledToday, useSchedule } from '../training/schedule'
-import { programStatus, programToday, routineInWeek } from '../training/myProgram'
+import { programToday, routineInWeek } from '../training/myProgram'
 import { useMyProgram } from '../training/myProgramApi'
 import { SpaceSwitch } from '../coach/SpaceSwitch'
 import { CoachLine } from '../coach/Connected'
@@ -239,9 +239,9 @@ function useTodayTraining() {
   const ownPlan = !!me && (me.profile.is_coach || plan.isFetched) && !coachPlan
   // "Moj program" with this week's numbers; the older weekly schedule only until a program starts.
   const program = useMyProgram(ownPlan)
-  const fromProgram = ownPlan ? programToday(program.data, routines, today) : undefined
-  const own = useSchedule(ownPlan && program.isFetched && (!program.data || programStatus(program.data, today).state === 'upcoming'))
-  const ownToday = !ownPlan ? undefined : program.data && programStatus(program.data, today).state !== 'upcoming'
+  const fromProgram = ownPlan ? programToday(program.data, routines) : undefined
+  const own = useSchedule(ownPlan && program.isFetched && !program.data)
+  const ownToday = !ownPlan ? undefined : program.data
     ? fromProgram && (fromProgram.routine?.id ?? null)
     : scheduledToday(own.data, weekdayOf(new Date()))
   const currentVersion = plan.data?.versions.find((v) => v.state === 'current')

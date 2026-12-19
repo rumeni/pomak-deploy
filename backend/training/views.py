@@ -467,8 +467,9 @@ def create_imported_routines(request, payloads):
 def personal_program_next(program, weeks):
     """Replay the whole program, not just the latest page of workout history."""
     today = timezone.localdate()
-    if today < program.starts_on:
-        return None
+    # Existing future Monday dates were scheduling artifacts. Keep the stored
+    # identity for old snapshots; start counting from creation if earlier.
+    history_start = min(program.starts_on, timezone.localtime(program.created_at).date())
     slots = [(week, day['weekday'], day['routine_id'])
              for week, definition in enumerate(weeks, 1) for day in definition['days']]
     if not slots:
@@ -489,12 +490,12 @@ def personal_program_next(program, weeks):
     added_at = {int(week): parse_datetime(stamp) for week, stamp in program.week_added_at.items()}
     sessions = WorkoutSession.objects.filter(
         owner_id=program.owner_id, routine_id__in={s[2] for s in slots},
-        started_at__date__gte=program.starts_on - timedelta(days=1),
+        started_at__date__gte=history_start - timedelta(days=1),
         started_at__date__lte=today + timedelta(days=1),
     ).order_by('started_at', 'id').values_list('routine_id', 'started_at', 'utc_offset_minutes', 'plan_snapshot')
     for routine_id, started, offset, snapshot in sessions.iterator():
         day = (started + timedelta(minutes=offset)).date() if offset is not None else timezone.localtime(started).date()
-        if not program.starts_on <= day <= today:
+        if not history_start <= day <= today:
             continue
         slot, cycle = at(index)
         if str(routine_id) != slot[2] or (added_at.get(slot[0]) and started < added_at[slot[0]]):

@@ -23,12 +23,12 @@ export function PlanWeek({ version, highlightToday = false, previewTo }: { versi
         <p className="mt-2 text-sm text-muted">{t('coachSpace.plan.paused')}</p>
       ) : (
         <ul className="mt-2 grid grid-cols-1 gap-1 text-sm">
-          {WEEKDAYS.map((weekday) => {
+          {(version.sequential ? version.days.map((d) => d.weekday) : WEEKDAYS).map((weekday, index) => {
             const day = version.days.find((d) => d.weekday === weekday)
             const isToday = highlightToday && weekday === (version.sequential ? version.next_weekday : today)
             return (
               <li key={weekday} className={`flex gap-2 rounded-lg px-2 py-1 ${isToday ? 'bg-brand-soft font-semibold' : ''}`}>
-                <span className="w-10 shrink-0 text-muted">{t(`coachSpace.weekdayShort.${weekday}`)}</span>
+                <span className={`${version.sequential ? 'w-20' : 'w-10'} shrink-0 text-muted`}>{version.sequential ? `${t('myProgram.workout')} ${index + 1}` : t(`coachSpace.weekdayShort.${weekday}`)}</span>
                 <span className={day?.routine ? '' : 'text-muted'}>
                   {day ? day.routine?.name ?? t('coachSpace.plan.routineGone') : t('coachSpace.templates.rest')}
                 </span>
@@ -45,7 +45,7 @@ export function PlanWeek({ version, highlightToday = false, previewTo }: { versi
               <li key={i}>
                 <span className="font-semibold">{t('myProgram.week', { week: i + 1 })}</span>
                 <span className="block text-muted">
-                  {days.length ? days.map((d) => `${t(`coachSpace.weekdayShort.${d.weekday}`)}: ${d.name}`).join(' · ') : t('coachSpace.templates.rest')}
+                  {days.length ? days.map((d, index) => `${version.sequential ? index + 1 : t(`coachSpace.weekdayShort.${d.weekday}`)}: ${d.name}`).join(' · ') : t('coachSpace.templates.rest')}
                 </span>
               </li>
             ))}
