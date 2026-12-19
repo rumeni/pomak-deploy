@@ -100,6 +100,8 @@ def materialize_repetitions(version, days, selected, occurrence, scope, *, seque
             prescription = deepcopy(day.prescription)
             if prescription:
                 prescription.setdefault('progression_week', original_week)
+                if sequential:
+                    prescription['sequence_repeat'] = True
             copies.append(ClientPlanDay(version=version, week=week, weekday=day.weekday,
                                         routine=day.routine, prescription=prescription))
     ClientPlanDay.objects.bulk_create(copies)

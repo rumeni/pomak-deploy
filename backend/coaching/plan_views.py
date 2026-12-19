@@ -15,7 +15,7 @@ from training.progression import changes_in_week
 from training.serializers import ProgramWeekSerializer, check_program_targets, has_notes_everywhere
 from training.views import create_imported_routines, requested_target
 
-from .models import ClientPlan, ClientPlanVersion, CoachConnection, PlanRequest, ProgramTemplate, ProgramTemplateDay
+from .models import ClientPlan, ClientPlanDay, ClientPlanVersion, CoachConnection, PlanRequest, ProgramTemplate, ProgramTemplateDay
 from .plans import (
     ClientExerciseConfigurationMismatch, assignable_routine, attribute, check_valid_from, copy_routine, kept_workout, payload_hash, plan_routine_ids,
     _day_summary, plan_summary, prescription_in_week, prescription_of, prior_request, record_request, save_version, tailored_routine, with_contents,
@@ -238,6 +238,7 @@ class TemplatesView(APIView):
                 return Response(template_summary(template))
             refuse_older_app(template, request)
             write_template(request, template, data)
+            extend_assigned_programs(request, template)
             return Response(template_summary(template))
         if ProgramTemplate.objects.filter(coach=request.user, archived_at__isnull=True).count() >= MAX_TEMPLATES:
             raise ValidationError({'detail': _('Archive an old program before adding another one.')})
@@ -264,8 +265,9 @@ class TemplateView(APIView):
             if same_template(template, data):
                 return Response(template_summary(template))
             raise AlreadySavedConflict()
-        # The template only: clients' plans hold their own copies and stay as they are.
+        # Existing prescriptions stay frozen; only new trailing weeks are appended.
         write_template(request, template, data)
+        extend_assigned_programs(request, template)
         return Response(template_summary(template))
 
     def delete(self, request, pk):
@@ -331,6 +333,41 @@ def prescribed_program(template, connection, sources, days):
             for d in days
         ],
     }
+
+
+def extend_assigned_programs(request, template):
+    """Append newly populated weeks to the latest live assignment, without replacing its ID.
+
+    New weeks get fresh routine IDs: workouts from replays of the old last week cannot
+    be mistaken for completion of the newly added slots, even with older app snapshots.
+    Existing prescriptions, individual edits and workout history are never rewritten.
+    """
+    today = timezone.localdate()
+    candidates = ClientPlanVersion.objects.filter(
+        template=template, plan__connection__ended_at__isnull=True,
+        valid_from__lte=today, program_weeks__lt=template.program_weeks,
+    ).values_list('pk', 'plan__connection_id')
+    for version_id, connection_id in list(candidates):
+        connection = lock_active(connection_id)
+        if connection is None:
+            continue
+        version = ClientPlanVersion.objects.filter(pk=version_id).first()
+        if version is None or version.plan.versions.filter(
+                valid_from__gt=version.valid_from, valid_from__lte=today).exists():
+            continue
+        days = list(template.days.filter(week__gt=version.program_weeks, routine__archived_at__isnull=True))
+        if not days:
+            continue  # An empty draft week does not interrupt the repeating prescription.
+        sources = {d.routine_id: assignable_routine(request.user, d.routine_id) for d in days}
+        extension = prescribed_program(template, connection, sources, days)
+        ClientPlanDay.objects.bulk_create([
+            ClientPlanDay(version=version, week=w, weekday=weekday, routine=routine, prescription=prescription)
+            for w, weekday, routine, prescription in extension['days']
+        ])
+        version.program_weeks = max(d.week for d in days)
+        version.weeks = template.weeks
+        version.changes = [*version.changes, *extension['changes']]
+        version.save(update_fields=['program_weeks', 'weeks', 'changes', 'updated_at'])
 
 
 class AssignTemplateView(APIView):

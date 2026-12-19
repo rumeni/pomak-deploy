@@ -79,6 +79,15 @@ describe('which week it is', () => {
     // A program without any workout yet decides nothing.
     expect(programToday({ ...p, weeks: [{ days: [], changes: [] }] }, [upper], '2026-12-14')).toBeUndefined()
   })
+  it('uses the completion slot and progressed weights even after missing calendar weeks', () => {
+    const slot = { program_id: 'p1', starts_on: p.starts_on, week: 2, weekday: 0, cycle: 0, routine_id: 'upper' }
+    const sequential = { ...p, next_slot: slot }
+    const next = programToday(sequential, [upper], '2027-02-01')
+    expect(next?.week).toBe(2)
+    expect(next?.routine?.personal_slot).toMatchObject({ week: 2, cycle: 0 })
+    expect(next?.routine?.exercises[0].sets[1].reps_min).toBe(12)
+    expect(addWeek({ ...sequential, next_slot: { ...slot, cycle: 2 } }, true, '2027-02-01').starts_on).toBe(p.starts_on)
+  })
   it('a new program starts this week, or next week when it is already the weekend', () => {
     expect(newProgram('P', '2026-12-16').starts_on).toBe('2026-12-14')
     expect(newProgram('P', '2026-12-13').starts_on).toBe('2026-12-14')

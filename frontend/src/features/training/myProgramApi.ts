@@ -13,6 +13,7 @@ export function useMyProgram(enabled = true) {
     queryFn: async () => (await api.get<{ program: MyProgram | null }>('/training/program/')).data.program,
     enabled,
     staleTime: 60_000,
+    refetchOnMount: 'always',
   })
 }
 

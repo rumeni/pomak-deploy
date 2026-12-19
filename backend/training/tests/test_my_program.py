@@ -1,8 +1,12 @@
+from datetime import date, datetime, time, timedelta
+from unittest import mock
+
+from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from accounts.export import collect
 from accounts.models import User
-from training.models import Exercise, ProgramChange, ProgramDay, Routine, TrainingProgram
+from training.models import Exercise, ProgramChange, ProgramDay, Routine, TrainingProgram, WorkoutSession
 
 URL = '/api/training/program/'
 MONDAY = '2026-12-14'
@@ -37,6 +41,40 @@ class MyProgramTests(APITestCase):
 
     def put(self, body):
         return self.client.put(URL, body, format='json')
+
+    def test_next_slot_repeats_then_prioritizes_new_week_over_old_repeats(self):
+        body = self.payload()
+        body['weeks'] = body['weeks'][:1]
+        today = date.fromisoformat(MONDAY) + timedelta(days=28)
+        with mock.patch('django.utils.timezone.localdate', return_value=today):
+            saved = self.put(body).data['program']
+
+            def next_slot():
+                return self.client.get(URL).data['program']['next_slot']
+
+            def log(slot, n):
+                stamp = timezone.make_aware(datetime.combine(date.fromisoformat(MONDAY) + timedelta(days=n), time(12)))
+                marker = {k: v for k, v in slot.items() if k != 'routine_id'}
+                return WorkoutSession.objects.create(owner=self.user, routine_id=slot['routine_id'], name='Done',
+                    started_at=stamp, finished_at=stamp + timedelta(hours=1), plan_snapshot={'personal_slot': marker})
+
+            first = next_slot()
+            self.assertEqual((first['week'], first['weekday'], first['cycle']), (1, 0, 0))
+            log(first, 0)
+            second = next_slot()
+            self.assertEqual((second['week'], second['weekday']), (1, 1))
+            log(second, 1)
+            repeat = next_slot()
+            self.assertEqual((repeat['week'], repeat['weekday'], repeat['cycle']), (1, 0, 1))
+            log(repeat, 2)
+            log(next_slot(), 3)
+            extended = self.payload(revision=saved['revision'])
+            self.assertEqual(self.put(extended).status_code, 200)
+            new = next_slot()
+            self.assertEqual((new['week'], new['weekday'], new['cycle']), (2, 0, 0))
+            self.assertEqual(WorkoutSession.objects.filter(owner=self.user).count(), 4)
+            log(new, 4)
+            self.assertEqual((next_slot()['week'], next_slot()['weekday']), (2, 1))
 
     def test_saved_as_sent_and_read_back(self):
         self.assertEqual(self.client.get(URL).data, {'program': None})

@@ -45,7 +45,7 @@ export function TrainingPage() {
   if (program && status?.state === 'upcoming') programText = t('trainingHub.programUpcoming', { name: program.name })
   else if (program && status) {
     programText = t('trainingHub.programWeek', { week: status.week, count: program.weeks.length })
-    if (planned) programText += ` · ${planned.routine ? t('trainingHub.today', { name: planned.routine.name }) : t('trainingHub.todayRest')}`
+    if (planned) programText += ` · ${planned.routine ? (program.next_slot ? t('today.nextWorkout') + ': ' + planned.routine.name : t('trainingHub.today', { name: planned.routine.name })) : t('trainingHub.todayRest')}`
   }
 
   return (

@@ -1,3 +1,4 @@
+from datetime import timedelta
 from uuid import UUID
 
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -463,6 +464,51 @@ def create_imported_routines(request, payloads):
         serializer.save(owner=request.user)
 
 
+def personal_program_next(program, weeks):
+    """Replay the whole program, not just the latest page of workout history."""
+    today = timezone.localdate()
+    if today < program.starts_on:
+        return None
+    slots = [(week, day['weekday'], day['routine_id'])
+             for week, definition in enumerate(weeks, 1) for day in definition['days']]
+    if not slots:
+        return None
+    last = [slot for slot in slots if slot[0] == slots[-1][0]]
+
+    def at(index):
+        if index < len(slots):
+            return slots[index], 0
+        cycle, offset = divmod(index - len(slots), len(last))
+        return last[offset], cycle + 1
+
+    def marker(slot, cycle):
+        return {'program_id': str(program.pk), 'starts_on': program.starts_on.isoformat(),
+                'week': slot[0], 'weekday': slot[1], 'cycle': cycle}
+
+    index = 0
+    sessions = WorkoutSession.objects.filter(
+        owner_id=program.owner_id, routine_id__in={s[2] for s in slots},
+        started_at__date__gte=program.starts_on - timedelta(days=1),
+        started_at__date__lte=today + timedelta(days=1),
+    ).order_by('started_at', 'id').values_list('routine_id', 'started_at', 'utc_offset_minutes', 'plan_snapshot')
+    for routine_id, started, offset, snapshot in sessions.iterator():
+        day = (started + timedelta(minutes=offset)).date() if offset is not None else timezone.localtime(started).date()
+        if not program.starts_on <= day <= today:
+            continue
+        slot, cycle = at(index)
+        if str(routine_id) != slot[2]:
+            continue
+        if isinstance(snapshot, dict):
+            if snapshot.get('assigned_slot') is not None:
+                continue
+            saved = snapshot.get('personal_slot')
+            if saved is not None and saved != marker(slot, cycle):
+                continue
+        index += 1
+    slot, cycle = at(index)
+    return {**marker(slot, cycle), 'routine_id': slot[2]}
+
+
 class MyProgramView(APIView):
     """The athlete's own program (weeks, days and progression); PUT saves the whole program.
 
@@ -490,7 +536,11 @@ class MyProgramView(APIView):
 
     @classmethod
     def body(cls, program):
-        return {'program': {**cls.content(program), 'revision': program.updated_at} if program else None}
+        if program is None:
+            return {'program': None}
+        content = cls.content(program)
+        return {'program': {**content, 'revision': program.updated_at,
+                            'next_slot': personal_program_next(program, content['weeks'])}}
 
     @staticmethod
     def requested(data):

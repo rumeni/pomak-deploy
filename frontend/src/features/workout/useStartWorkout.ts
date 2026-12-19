@@ -23,11 +23,15 @@ export function useStartWorkout() {
     const ownerId = current?.ownerId ?? getCurrentUserId()
     if (!ownerId) return
     const slot = routine?.assigned_slot
-    if (slot) {
+    const personal = routine?.personal_slot
+    if (slot || personal) {
       const pending = await pendingSessions(ownerId)
       if (pending.some((row) => !row.deleteRequested && !row.error &&
-        row.payload.plan_snapshot?.assigned_slot?.version_id === slot.version_id &&
-        row.payload.plan_snapshot.assigned_slot.index === slot.index)) {
+        (slot ? row.payload.plan_snapshot?.assigned_slot?.version_id === slot.version_id &&
+          row.payload.plan_snapshot.assigned_slot.index === slot.index
+          : personal && row.payload.routine_id === routine?.id &&
+            (!row.payload.plan_snapshot?.personal_slot ||
+              Object.keys(personal).every((key) => personal[key as keyof typeof personal] === row.payload.plan_snapshot?.personal_slot?.[key as keyof typeof personal])) ))) {
         window.alert(t('today.assignedSync'))
         return
       }

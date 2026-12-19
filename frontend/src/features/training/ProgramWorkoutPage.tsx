@@ -41,7 +41,15 @@ export function DayWorkout({ editor }: { editor: ProgramEditor }) {
   const routine = routines.find((r) => r.id === routineId)
   if (!routine) return <Navigate to={weekUrl} replace />
 
-  const planned = routineInWeek(routine, program.weeks, week)
+  const slot = program.next_slot
+  const planned = {
+    ...routineInWeek(routine, program.weeks, week),
+    ...(editor.dated && slot ? { personal_slot: {
+      program_id: slot.program_id, starts_on: slot.starts_on, week, weekday,
+      // A manually selected other week/day is a valid workout, not the next occurrence.
+      cycle: slot.week === week && slot.weekday === weekday && slot.routine_id === routine.id ? slot.cycle : -1,
+    } } : {}),
+  }
   const day = `${t('myProgram.week', { week })} · ${t(`mySchedule.dayAria.${weekday}`)}`
   const close = () => setSheet(null)
   const onStart = async () => {

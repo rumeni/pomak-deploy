@@ -63,6 +63,8 @@ export interface MyProgram {
   weeks: ProgramWeek[]
   /** Missing until the program is saved for the first time. */
   revision?: string | null
+  /** Server-derived next completion slot; missing on older servers. */
+  next_slot?: (NonNullable<Routine['personal_slot']> & { routine_id: string }) | null
 }
 
 /** A program to start from: week 1 with the days of the athlete's schedule, if there is one. */
@@ -81,6 +83,7 @@ export const weekStart = (program: Pick<MyProgram, 'starts_on'>, week: number) =
  */
 export function programStatus(program: MyProgram, today: string): { state: 'upcoming' | 'running' | 'repeating'; week: number | null } {
   if (today < program.starts_on) return { state: 'upcoming', week: null }
+  if (program.next_slot) return { state: program.next_slot.cycle ? 'repeating' : 'running', week: program.next_slot.week }
   for (let week = 1; week <= program.weeks.length; week++) {
     if (today < weekStart(program, week + 1)) return { state: 'running', week }
   }
@@ -183,6 +186,13 @@ export function routineInWeek(routine: Routine, weeks: ProgramWeek[], week: numb
 /** Today's workout: null on a rest day, undefined before the program starts or while it has no workouts. */
 export function programToday(program: MyProgram | null | undefined, routines: Routine[] | undefined, today: string): { week: number; routine: Routine | null } | undefined {
   if (!program || !routines) return undefined
+  if (program.next_slot !== undefined) {
+    const slot = program.next_slot
+    if (!slot || today < program.starts_on) return undefined
+    const { routine_id, ...personal_slot } = slot
+    const routine = routines.find((r) => r.id === routine_id)
+    return { week: slot.week, routine: routine ? { ...routineInWeek(routine, program.weeks, slot.week), personal_slot } : null }
+  }
   const { week } = programStatus(program, today)
   if (week === null || !program.weeks.some((w) => w.days.length)) return undefined
   const weekday = (fromISODate(today).getDay() + 6) % 7
@@ -203,7 +213,7 @@ const replaceWeek = (program: MyProgram, week: number, change: (w: ProgramWeek) 
  */
 export function addWeek(program: MyProgram, copy: boolean, today: string): MyProgram {
   const last = program.weeks[program.weeks.length - 1]
-  const starts_on = programStatus(program, today).state === 'repeating' ? addDays(mondayOf(today), -7 * (program.weeks.length - 1)) : program.starts_on
+  const starts_on = program.next_slot === undefined && programStatus(program, today).state === 'repeating' ? addDays(mondayOf(today), -7 * (program.weeks.length - 1)) : program.starts_on
   return { ...program, starts_on, weeks: [...program.weeks, { days: copy ? last.days.map((d) => ({ ...d })) : [], changes: [] }] }
 }
 

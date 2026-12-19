@@ -344,15 +344,13 @@ def _day_summary(day):
 
 
 def sequential_program(version):
-    """Only originally multi-week programs advance by completion.
+    """Assigned templates advance by completion; manually scheduled plans do not.
 
-    Materialized repeats retain their original progression_week in the frozen
-    prescription. A repeat of week one is still a single-week calendar plan,
-    even when editing has expanded its stored program_weeks. Do not consult
-    the mutable (or deleted) source template.
+    Legacy calendar-only materialized repeats stay calendar-based. New
+    completion-based repeats are explicitly identified in their prescriptions.
     """
-    return version.program_weeks > 1 and not any(
-        day.week > 1 and day.prescription.get('progression_week') == 1
+    return (version.template_id is not None or version.program_weeks > 1) and not any(
+        day.week > 1 and day.prescription.get('progression_week') == 1 and not day.prescription.get('sequence_repeat')
         for day in version.days.all()
     )
 
@@ -375,11 +373,12 @@ def sequence_slot(version, slots, index):
     if index < len(slots):
         day = slots[index]
         return day, day.week
-    last = [d for d in slots if d.week == version.program_weeks]
+    last_week = slots[-1].week if slots else version.program_weeks
+    last = [d for d in slots if d.week == last_week]
     if not last:
         return None, version.program_weeks
     repeats, offset = divmod(index - len(slots), len(last))
-    week = version.program_weeks + repeats + 1
+    week = last_week + repeats + 1
     if version.weeks is not None and week > version.weeks:
         return None, version.program_weeks
     return last[offset], week
