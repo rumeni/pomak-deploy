@@ -13,7 +13,6 @@ import { bothSides, formatDuration } from '../training/labels'
 import { FinishWorkout } from './FinishWorkout'
 import {
   confirmSet,
-  describeLogged,
   emptyActiveSet,
   MAX_EXERCISE_NOTES,
   moveExercise,
@@ -54,7 +53,7 @@ import { useAuth } from '../../lib/auth'
 import { ExerciseHeading } from '../training/ExerciseHeading'
 import { ReadinessRow, ReadinessStep } from './ReadinessCard'
 import { asksCheckIn, setAsksCheckIn } from './checkInPreference'
-import { formatRpe, parseRpe } from './rpe'
+import { formatRpe } from './rpe'
 import { ExerciseThumb } from '../training/ExerciseImage'
 import { formatDecimal } from '../../lib/format'
 import { RpeSheet } from './RpeSheet'
@@ -562,10 +561,9 @@ function WorkoutExerciseCard({
 
       <div
         className="mt-3 grid items-center gap-x-1.5 gap-y-2"
-        style={{ gridTemplateColumns: `2.25rem minmax(0, 1.2fr) repeat(${fields.length}, minmax(0, 1fr))${showRpe ? ' 2.6rem' : ''} 2.75rem` }}
+        style={{ gridTemplateColumns: `2.25rem repeat(${fields.length}, minmax(0, 1fr))${showRpe ? ' 2.6rem' : ''} 2.75rem` }}
       >
         <span className="text-center text-[11px] font-medium text-muted">{t('routine.set')}</span>
-        <span className="text-center text-[11px] font-medium text-muted">{t('workout.colPrevious')}</span>
         {fields.map((f) => (
           <span key={f.field} className="text-center text-[11px] font-medium text-muted">
             {f.label}
@@ -576,14 +574,11 @@ function WorkoutExerciseCard({
 
         {item.sets.map((set, index) => {
           const hint = suggestion(workout, item, index)
-          const last = previousSet(workout, item, index)
           return (
             <SetRow
               key={set.key}
               label={labels[index]}
               set={set}
-              previous={describeLogged(last, exercise, t('routine.phReps'))}
-              previousRpe={showRpe ? parseRpe(last?.rpe) : null}
               fields={fields}
               hint={hint}
               hintFromRpe={rpeTargetWeight(workout, item, index)?.weight != null}
@@ -666,8 +661,6 @@ function MenuItem({ label, detail, onClick, disabled, danger }: { label: string;
 function SetRow({
   label,
   set,
-  previous,
-  previousRpe,
   fields,
   hint,
   hintFromRpe,
@@ -680,9 +673,6 @@ function SetRow({
 }: {
   label: string
   set: ActiveSet
-  previous: string
-  /** RPE of last time's matching set, shown under it. */
-  previousRpe: number | null
   fields: Field[]
   hint: Record<Field['field'], string>
   hintFromRpe: boolean
@@ -696,7 +686,6 @@ function SetRow({
   const { t } = useTranslation()
   const isWarmup = set.set_type === 'warmup'
 
-  const rowTone = set.done ? 'bg-accent/10' : ''
   return (
     <>
       <button
@@ -712,10 +701,6 @@ function SetRow({
       >
         {label}
       </button>
-      <span className={`flex min-h-11 min-w-0 flex-col items-center justify-center rounded-xl text-center text-sm tabular-nums leading-tight text-muted ${rowTone}`}>
-        <span className="max-w-full truncate">{previous}</span>
-        {previousRpe !== null && <span className="text-[11px] leading-none">@{formatRpe(previousRpe)}</span>}
-      </span>
       {fields.map((f) => (
         <input
           key={f.field}

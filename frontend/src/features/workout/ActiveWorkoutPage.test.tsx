@@ -72,19 +72,23 @@ describe('marking sets as done', () => {
     rpe: null, target: null, done: false, completedAt: null, ...patch,
   })
 
-  function renderSets() {
+  function renderSets(planFirst = false) {
     store.value = {
       loaded: true, conflict: false, update: vi.fn(), flush: vi.fn(),
       row: {
         slot: 'u1', ownerId: 'u1',
         workout: {
-          ...workout, checkInDone: true,
+          ...workout, checkInDone: true, planFirst,
+          previous: { bench: { session_id: 's0', started_at: '2026-11-16T10:00:00Z', sets: [
+            { set_type: 'working', weight_kg: '60.00', reps: 12, duration_seconds: null, distance_m: null, rpe: '9' },
+            { set_type: 'working', weight_kg: '60.00', reps: 12, duration_seconds: null, distance_m: null, rpe: '9' },
+          ] } },
           exercises: [{
             key: 'e1', exercise: bench, notes: '', rest_seconds: 90,
             sets: [
               set({ set_type: 'warmup', weight: '40', reps: '10', done: true, completedAt: '2026-11-17T10:05:00Z' }),
               set({ weight: '60', reps: '8' }),
-              set({}),
+              set({ target: { weight_kg: '65.00', reps_min: 8, reps_max: 8 } }),
             ],
           }],
         },
@@ -92,6 +96,19 @@ describe('marking sets as done', () => {
     }
     return renderToStaticMarkup(<MemoryRouter><ActiveWorkoutPage /></MemoryRouter>)
   }
+
+  it('removes the previous-results column without changing suggestions or planned progression', () => {
+    const planned = renderSets(true)
+    expect(planned).not.toContain('workout.colPrevious')
+    expect(planned).not.toContain('60 × 12')
+    expect(planned).toContain('workout.lastTime')
+    expect(planned).toContain('placeholder="65"')
+    expect(planned).toContain('placeholder="8"')
+    const free = renderSets()
+    expect(free).not.toContain('workout.colPrevious')
+    expect(free).toContain('placeholder="60"')
+    expect(free).toContain('placeholder="12"')
+  })
 
   it('shows an empty box for a set not done and a filled one with a check when done', () => {
     const html = renderSets()
