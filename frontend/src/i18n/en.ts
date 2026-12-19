@@ -1573,7 +1573,7 @@ export const en = {
       unavailableHint: 'Workouts without exercises are disabled. Add at least one exercise to assign them.',
       title: 'Programs',
       new: 'New program',
-      explanation: 'A program goes week by week: for each one you choose the workouts by day. You assign it to clients; each gets their own copies, so changing the program does not change existing plans.',
+      explanation: 'A program goes week by week: for each one you choose the workouts by day. You assign it to clients; each gets their own copies, existing assigned weeks stay unchanged, and new weeks are appended to active assignments.',
       empty: 'You have no program yet.',
       weeks_one: '{{count}} week',
       weeks_other: '{{count}} weeks',

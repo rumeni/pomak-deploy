@@ -486,6 +486,7 @@ def personal_program_next(program, weeks):
                 'week': slot[0], 'weekday': slot[1], 'cycle': cycle}
 
     index = 0
+    added_at = {int(week): parse_datetime(stamp) for week, stamp in program.week_added_at.items()}
     sessions = WorkoutSession.objects.filter(
         owner_id=program.owner_id, routine_id__in={s[2] for s in slots},
         started_at__date__gte=program.starts_on - timedelta(days=1),
@@ -496,7 +497,7 @@ def personal_program_next(program, weeks):
         if not program.starts_on <= day <= today:
             continue
         slot, cycle = at(index)
-        if str(routine_id) != slot[2]:
+        if str(routine_id) != slot[2] or (added_at.get(slot[0]) and started < added_at[slot[0]]):
             continue
         if isinstance(snapshot, dict):
             if snapshot.get('assigned_slot') is not None:
@@ -588,6 +589,15 @@ class MyProgramView(APIView):
             raise AlreadySavedConflict()
         if program is None:
             program = TrainingProgram(owner=request.user)
+        elif program.starts_on == data['starts_on']:
+            # Retain these boundaries on ordinary edits; only newly appended weeks
+            # get a new boundary. Removing and re-adding a week starts it anew.
+            count = len(data['weeks'])
+            program.week_added_at = {k: v for k, v in program.week_added_at.items() if int(k) <= count}
+            program.week_added_at.update({str(week): timezone.now().isoformat()
+                                          for week in range(program.weeks + 1, count + 1)})
+        else:
+            program.week_added_at = {}
         program.name, program.starts_on, program.weeks = data['name'], data['starts_on'], len(data['weeks'])
         program.save()
         program.days.all().delete()

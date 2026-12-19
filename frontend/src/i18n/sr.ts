@@ -1620,7 +1620,7 @@ export const sr = {
       unavailableHint: 'Treninzi bez vežbi su sivi. Dodaj im bar jednu vežbu da bi mogli da se dodele.',
       title: 'Programi',
       new: 'Novi program',
-      explanation: 'Program ide po nedeljama: za svaku biraš treninge po danima. Dodeljuješ ga klijentima; svaki dobija svoje kopije, pa izmena programa ne menja postojeće planove.',
+      explanation: 'Program ide po nedeljama: za svaku biraš treninge po danima. Dodeljuješ ga klijentima; svaki dobija svoje kopije, postojeće dodeljene nedelje se ne menjaju, a nove se dodaju aktivnim planovima.',
       empty: 'Još nemaš program.',
       weeks_one: '{{count}} nedelja',
       weeks_few: '{{count}} nedelje',

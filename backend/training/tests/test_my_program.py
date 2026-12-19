@@ -52,11 +52,11 @@ class MyProgramTests(APITestCase):
             def next_slot():
                 return self.client.get(URL).data['program']['next_slot']
 
-            def log(slot, n):
+            def log(slot, n, marked=True):
                 stamp = timezone.make_aware(datetime.combine(date.fromisoformat(MONDAY) + timedelta(days=n), time(12)))
                 marker = {k: v for k, v in slot.items() if k != 'routine_id'}
                 return WorkoutSession.objects.create(owner=self.user, routine_id=slot['routine_id'], name='Done',
-                    started_at=stamp, finished_at=stamp + timedelta(hours=1), plan_snapshot={'personal_slot': marker})
+                    started_at=stamp, finished_at=stamp + timedelta(hours=1), plan_snapshot={'personal_slot': marker} if marked else None)
 
             first = next_slot()
             self.assertEqual((first['week'], first['weekday'], first['cycle']), (1, 0, 0))
@@ -66,10 +66,11 @@ class MyProgramTests(APITestCase):
             log(second, 1)
             repeat = next_slot()
             self.assertEqual((repeat['week'], repeat['weekday'], repeat['cycle']), (1, 0, 1))
-            log(repeat, 2)
-            log(next_slot(), 3)
+            log(repeat, 2, marked=False)
+            log(next_slot(), 3, marked=False)
             extended = self.payload(revision=saved['revision'])
-            self.assertEqual(self.put(extended).status_code, 200)
+            with mock.patch('django.utils.timezone.now', return_value=timezone.make_aware(datetime.combine(date.fromisoformat(MONDAY) + timedelta(days=4), time(0)))):
+                self.assertEqual(self.put(extended).status_code, 200)
             new = next_slot()
             self.assertEqual((new['week'], new['weekday'], new['cycle']), (2, 0, 0))
             self.assertEqual(WorkoutSession.objects.filter(owner=self.user).count(), 4)
