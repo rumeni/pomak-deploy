@@ -111,7 +111,8 @@ describe('My program', () => {
     const week = { days: [{ weekday: 0, routine_id: 'upper' }], changes: [] }
     server.program = { name: 'Plan', starts_on: '2026-12-18', revision: 'r1', weeks: [week, week],
       next_slot: { program_id: 'p1', starts_on: '2026-12-18', week: 1, weekday: 0, cycle: 0, routine_id: 'upper' } }
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const confirm = vi.fn(() => false)
+    vi.stubGlobal('confirm', confirm)
     try {
       await open('/trening/program')
       await tap('Započni sledeću nedelju')
@@ -122,7 +123,7 @@ describe('My program', () => {
       expect(host.textContent).toContain('Preskočena')
       expect(host.textContent).toContain('0/1')
       expect(find('Započni sledeću nedelju')).toBeUndefined()
-    } finally { confirm.mockRestore() }
+    } finally { vi.unstubAllGlobals() }
   })
 
   it('from nothing to week 2 with +2 reps: the week opens its workout with both actions', async () => {
