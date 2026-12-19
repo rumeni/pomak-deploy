@@ -3,10 +3,11 @@ import { useTranslation } from 'react-i18next'
 
 import { Button, Field, FormError, LoadingScreen, ScreenHeader } from '../../components/ui'
 import { useBackTo } from '../../lib/backNavigation'
+import { errorMessage } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import { useMyPlan } from '../coach/plansApi'
 import { programStatus, type MyProgram } from './myProgram'
-import { useDeleteMyProgram } from './myProgramApi'
+import { useDeleteMyProgram, useSkipMyProgramWeek } from './myProgramApi'
 import { useProgramEditor } from './useProgramEditor'
 import { WeekList } from './WeekList'
 
@@ -17,6 +18,7 @@ export function MyProgramPage() {
   const editor = useProgramEditor()
   const coachPlan = useMyPlan(!!me && !me.profile.is_coach)
   const remove = useDeleteMyProgram()
+  const skip = useSkipMyProgramWeek()
   const { program, routines, saving } = editor
 
   const back = useBackTo('/trening')
@@ -38,6 +40,11 @@ export function MyProgramPage() {
         <FormError message={editor.error} />
 
         <WeekList editor={editor} />
+        {program.next_slot && program.weeks.slice(program.next_slot.week).some((week) => week.days.length > 0) &&
+          <Button variant="secondary" disabled={saving || skip.isPending} onClick={() => {
+            if (program.next_slot && window.confirm(t('myProgram.skipWeekConfirm'))) skip.mutate(program.next_slot)
+          }}>{t('myProgram.skipWeek')}</Button>}
+        <FormError message={skip.isError ? errorMessage(skip.error) : null} />
 
         {!editor.isNew && <Button variant="ghost" className="mt-4 text-danger" onClick={onDelete} disabled={remove.isPending}>{t('myProgram.delete')}</Button>}
       </div>

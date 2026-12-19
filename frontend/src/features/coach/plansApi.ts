@@ -85,6 +85,8 @@ export interface PlanVersion {
   next_weekday?: Weekday | null
   sequence_index?: number
   sequence_complete?: boolean
+  can_skip_week?: boolean
+  skipped_weeks?: Record<string, number>
   /** All its weeks, names only. */
   program_weeks?: { weekday: Weekday; name: string }[][]
 }
@@ -259,6 +261,16 @@ export function useMyPlan(enabled: boolean, live = false) {
     enabled,
     staleTime: 60_000,
     ...(live ? { refetchOnMount: 'always' as const, refetchInterval: 30_000 } : {}),
+  })
+}
+
+export function useSkipAssignedWeek() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (slot: { version_id: string; index: number }) =>
+      (await api.post<ClientPlan>('/coach/plan/', { assigned_slot: slot })).data,
+    onSuccess: (plan) => qc.setQueryData(MY_PLAN, plan),
+    onError: () => qc.invalidateQueries({ queryKey: MY_PLAN }),
   })
 }
 

@@ -398,6 +398,29 @@ class ProgramWeeksTests(PlanTestCase):
         third.delete()
         self.assertEqual(plan()['today']['assigned_slot']['index'], 2)
 
+    def test_client_can_explicitly_skip_to_next_training_week_without_fake_history(self):
+        start = self.monday()
+        saved = self.program([
+            self.week([(0, self.upper), (2, self.lower)]),
+            self.week([(0, self.upper), (2, self.lower)]),
+        ], weeks=2)
+        self.assign(saved['id'], [self.ana], start)
+        self.as_user(self.ana)
+        url = '/api/coach/plan/?sequential=1'
+        with mock.patch('django.utils.timezone.localdate', return_value=start + timedelta(days=25)):
+            first = self.client.get(url).data
+            marker = first['today']['assigned_slot']
+            response = self.client.post(url, {'assigned_slot': marker}, format='json')
+            self.assertEqual(response.status_code, 200, response.data)
+            plan = response.data
+            self.assertEqual((plan['today']['week'], plan['today']['assigned_slot']['index']), (2, 2))
+            self.assertEqual(plan['versions'][0]['skipped_weeks'], {'1': 0})
+            self.assertFalse(plan['versions'][0]['can_skip_week'])
+            self.assertEqual(self.client.post(url, {'assigned_slot': marker}, format='json').status_code, 409)
+            self.assertEqual(self.client.post(url, {'assigned_slot': plan['today']['assigned_slot']}, format='json').status_code, 400)
+            self.assertEqual(self.client.get(url).data['today']['assigned_slot']['index'], 2)
+            self.assertFalse(WorkoutSession.objects.filter(owner=self.ana).exists())
+
     def test_sequential_completion_survives_exercise_replacement(self):
         from datetime import datetime, time
         from coaching.plans import sequence_progress, sequential_program

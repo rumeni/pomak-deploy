@@ -43,3 +43,13 @@ export function useDeleteMyProgram() {
     },
   })
 }
+
+export function useSkipMyProgramWeek() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (slot: NonNullable<MyProgram['next_slot']>) =>
+      (await api.post<{ program: MyProgram }>('/training/program/', { next_slot: slot })).data.program,
+    onSuccess: (program) => qc.setQueryData(KEY, program),
+    onError: () => qc.invalidateQueries({ queryKey: KEY }),
+  })
+}

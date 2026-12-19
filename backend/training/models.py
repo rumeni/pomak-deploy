@@ -294,6 +294,8 @@ class TrainingProgram(TimeStampedModel):
     # Earliest start allowed for a later-added week, so old unmarked repeats cannot
     # be replayed as training in a week that did not exist at the time.
     week_added_at = models.JSONField(default=dict, db_default={}, blank=True)
+    # Explicit progress decisions, never synthetic workout sessions.
+    skipped_weeks = models.JSONField(default=dict, db_default={}, blank=True)
 
     def __str__(self):
         return self.name

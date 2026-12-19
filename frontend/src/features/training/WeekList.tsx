@@ -51,6 +51,7 @@ export function WeekList({ editor, saveFirst = false }: {
                 <span className="flex flex-wrap items-center gap-2">
                   <span className="text-lg font-bold tracking-tight">{t('myProgram.week', { week: number })}</span>
                   {current === number && <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-black">{t('myProgram.thisWeek')}</span>}
+                  {dated && program.skipped_weeks?.[number] != null && <span className="text-xs text-muted">{t('myProgram.skippedWeek')}</span>}
                   {dated && completion.total > 0 && <span className="text-xs text-muted tabular-nums">{completion.done}/{completion.total}</span>}
                 </span>
                 <span className="block text-sm text-muted">{trained.length ? trained.join(' · ') : t('myProgram.noWorkouts')}</span>

@@ -90,6 +90,29 @@ class MyProgramTests(APITestCase):
             next_slot = self.client.get(URL).data['program']['next_slot']
             self.assertEqual((next_slot['week'], next_slot['weekday']), (1, 1))
 
+    def test_explicit_skip_is_not_a_workout_and_cannot_skip_twice_on_retry(self):
+        friday = date(2026, 12, 18)
+        stamp = timezone.make_aware(datetime.combine(friday, time(12)))
+        with mock.patch('django.utils.timezone.now', return_value=stamp), mock.patch('django.utils.timezone.localdate', return_value=friday):
+            saved = self.put(self.payload(starts_on=friday.isoformat())).data['program']
+            first = saved['next_slot']
+            WorkoutSession.objects.create(owner=self.user, routine=self.upper, name='Done',
+                started_at=stamp - timedelta(minutes=30), finished_at=stamp,
+                plan_snapshot={'personal_slot': {k: v for k, v in first.items() if k != 'routine_id'}})
+            second = self.client.get(URL).data['program']['next_slot']
+            self.assertEqual(second['weekday'], 1)
+            response = self.client.post(URL, {'next_slot': second}, format='json')
+            self.assertEqual(response.status_code, 200, response.data)
+            program = response.data['program']
+            self.assertEqual(program['skipped_weeks'], {'1': 1})
+            self.assertEqual((program['next_slot']['week'], program['next_slot']['weekday']), (2, 0))
+            self.assertEqual(self.client.post(URL, {'next_slot': second}, format='json').status_code, 409)
+            self.assertEqual(WorkoutSession.objects.filter(owner=self.user).count(), 1)
+            self.assertEqual(self.client.get(URL).data['program']['next_slot'], program['next_slot'])
+            third = self.client.post(URL, {'next_slot': program['next_slot']}, format='json').data['program']
+            self.assertEqual(third['next_slot']['week'], 3)
+            self.assertEqual(self.client.post(URL, {'next_slot': third['next_slot']}, format='json').status_code, 400)
+
     def test_saved_as_sent_and_read_back(self):
         self.assertEqual(self.client.get(URL).data, {'program': None})
         saved = self.put(self.payload())

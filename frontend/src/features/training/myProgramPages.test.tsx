@@ -30,6 +30,11 @@ vi.mock('../../lib/api', () => ({
       server.program = { ...structuredClone(body), revision: `r${server.puts}` }
       return { data: { program: server.program } }
     }),
+    post: vi.fn(async (_url: string, body: { next_slot: NonNullable<MyProgram['next_slot']> }) => {
+      if (!server.program) throw new Error('404')
+      server.program = { ...server.program, skipped_weeks: { '1': 0 }, next_slot: { ...body.next_slot, week: 2 } }
+      return { data: { program: server.program } }
+    }),
     delete: vi.fn(async () => { server.program = null; server.schedule = [] }),
   },
   errorMessage: () => 'Program je promenjen na drugom uređaju.',
@@ -102,6 +107,24 @@ afterEach(() => {
 })
 
 describe('My program', () => {
+  it('skips a week only after confirmation and does not mark it completed', async () => {
+    const week = { days: [{ weekday: 0, routine_id: 'upper' }], changes: [] }
+    server.program = { name: 'Plan', starts_on: '2026-12-18', revision: 'r1', weeks: [week, week],
+      next_slot: { program_id: 'p1', starts_on: '2026-12-18', week: 1, weekday: 0, cycle: 0, routine_id: 'upper' } }
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    try {
+      await open('/trening/program')
+      await tap('Započni sledeću nedelju')
+      expect(server.program.next_slot?.week).toBe(1)
+      confirm.mockReturnValue(true)
+      await tap('Započni sledeću nedelju')
+      expect(server.program.next_slot?.week).toBe(2)
+      expect(host.textContent).toContain('Preskočena')
+      expect(host.textContent).toContain('0/1')
+      expect(find('Započni sledeću nedelju')).toBeUndefined()
+    } finally { confirm.mockRestore() }
+  })
+
   it('from nothing to week 2 with +2 reps: the week opens its workout with both actions', async () => {
     await open('/trening/program')
     expect(host.textContent).toContain('Nedelja 1')

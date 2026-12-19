@@ -487,6 +487,13 @@ def personal_program_next(program, weeks):
                 'week': slot[0], 'weekday': slot[1], 'cycle': cycle}
 
     index = 0
+    cutoff = None
+    if program.skipped_weeks:
+        skipped = max(map(int, program.skipped_weeks))
+        target = next((i for i, slot in enumerate(slots) if slot[0] > skipped), None)
+        if target is not None:
+            index = target
+            cutoff = parse_datetime(program.skipped_weeks[str(skipped)]['at'])
     added_at = {int(week): parse_datetime(stamp) for week, stamp in program.week_added_at.items()}
     sessions = WorkoutSession.objects.filter(
         owner_id=program.owner_id, routine_id__in={s[2] for s in slots},
@@ -495,7 +502,7 @@ def personal_program_next(program, weeks):
     ).order_by('started_at', 'id').values_list('routine_id', 'started_at', 'utc_offset_minutes', 'plan_snapshot')
     for routine_id, started, offset, snapshot in sessions.iterator():
         day = (started + timedelta(minutes=offset)).date() if offset is not None else timezone.localtime(started).date()
-        if not history_start <= day <= today:
+        if not history_start <= day <= today or (cutoff and started < cutoff):
             continue
         slot, cycle = at(index)
         if str(routine_id) != slot[2] or (added_at.get(slot[0]) and started < added_at[slot[0]]):
@@ -542,7 +549,8 @@ class MyProgramView(APIView):
             return {'program': None}
         content = cls.content(program)
         return {'program': {**content, 'revision': program.updated_at,
-                            'next_slot': personal_program_next(program, content['weeks'])}}
+                            'next_slot': personal_program_next(program, content['weeks']),
+                            'skipped_weeks': {k: v['done'] for k, v in program.skipped_weeks.items()}}}
 
     @staticmethod
     def requested(data):
@@ -569,6 +577,26 @@ class MyProgramView(APIView):
         return Response(self.body(TrainingProgram.objects.filter(owner=request.user).first()))
 
     @transaction.atomic
+    def post(self, request):
+        """Explicitly leave the current training week without recording fake workouts."""
+        body = require_object_body(request)
+        User.objects.select_for_update().filter(pk=request.user.pk).first()
+        program = TrainingProgram.objects.filter(owner=request.user).first()
+        if program is None:
+            raise NotFound()
+        weeks = self.content(program)['weeks']
+        slot = personal_program_next(program, weeks)
+        if not slot or body.get('next_slot') != slot:
+            raise AlreadySavedConflict()
+        week = slot['week']
+        if not any(w['days'] for w in weeks[week:]):
+            raise ValidationError({'detail': _('There is no next training week.')})
+        done = sum(d['weekday'] < slot['weekday'] for d in weeks[week - 1]['days'])
+        program.skipped_weeks[str(week)] = {'at': timezone.now().isoformat(), 'done': done}
+        program.save(update_fields=['skipped_weeks', 'updated_at'])
+        return Response(self.body(program))
+
+    @transaction.atomic
     def put(self, request):
         body = require_object_body(request)
         # One save of this person at a time, also for the first program (no row to lock yet).
@@ -593,12 +621,19 @@ class MyProgramView(APIView):
         elif program.starts_on == data['starts_on']:
             # Retain these boundaries on ordinary edits; only newly appended weeks
             # get a new boundary. Removing and re-adding a week starts it anew.
+            old_weeks = self.content(program)['weeks']
+            new_weeks = self.requested(data)['weeks']
+            program.skipped_weeks = {k: v for k, v in program.skipped_weeks.items()
+                                     if int(k) < len(new_weeks) and
+                                     [w['days'] for w in old_weeks[:int(k)]] ==
+                                     [w['days'] for w in new_weeks[:int(k)]]}
             count = len(data['weeks'])
             program.week_added_at = {k: v for k, v in program.week_added_at.items() if int(k) <= count}
             program.week_added_at.update({str(week): timezone.now().isoformat()
                                           for week in range(program.weeks + 1, count + 1)})
         else:
             program.week_added_at = {}
+            program.skipped_weeks = {}
         program.name, program.starts_on, program.weeks = data['name'], data['starts_on'], len(data['weeks'])
         program.save()
         program.days.all().delete()

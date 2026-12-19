@@ -64,6 +64,7 @@ export interface MyProgram {
   revision?: string | null
   /** Server-derived next completion slot; missing on older servers. */
   next_slot?: (NonNullable<Routine['personal_slot']> & { routine_id: string }) | null
+  skipped_weeks?: Record<string, number>
 }
 
 /** A program to start from: week 1 with the days of the athlete's schedule, if there is one. */
@@ -81,8 +82,8 @@ export function programStatus(program: MyProgram): { state: 'running' | 'repeati
 export function weekCompletion(program: MyProgram, week: number): { done: number; total: number } {
   const days = program.weeks[week - 1].days
   const slot = program.next_slot
-  const done = !slot ? 0 : week < slot.week ? days.length : week === slot.week
-    ? days.filter((d) => d.weekday < slot.weekday).length : 0
+  const done = program.skipped_weeks?.[week] ?? (!slot ? 0 : week < slot.week ? days.length : week === slot.week
+    ? days.filter((d) => d.weekday < slot.weekday).length : 0)
   return { done, total: days.length }
 }
 

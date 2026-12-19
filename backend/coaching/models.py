@@ -353,6 +353,7 @@ class ClientPlanVersion(TimeStampedModel):
     # As in ProgramTemplate, with the client's own exercises. Week 1 starts on `valid_from`.
     program_weeks = models.PositiveSmallIntegerField(default=1, db_default=1)
     changes = models.JSONField(default=list, db_default=[], blank=True)
+    skipped_weeks = models.JSONField(default=dict, db_default={}, blank=True)
 
     class Meta:
         ordering = ['valid_from', 'created_at']

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router-dom'
 
 import { Button, Card, FormError, LoadingScreen, ScreenHeader } from '../../components/ui'
+import { errorMessage } from '../../lib/api'
 import { useBackTo } from '../../lib/backNavigation'
 import { formatDecimal } from '../../lib/format'
 import { useRoutines } from '../training/api'
@@ -12,7 +13,7 @@ import { useStartWorkout } from '../workout/useStartWorkout'
 import { bothSides } from '../training/labels'
 import { useClientGuard } from './guard'
 import { planDate } from './plans'
-import { useClientAssignedWeek, useClientPlan, useMyAssignedWeek, useMyPlan, WEEKDAYS, type AssignedWeek, type PlanRoutine, type PlanSet, type PlanVersion } from './plansApi'
+import { useClientAssignedWeek, useClientPlan, useMyAssignedWeek, useMyPlan, useSkipAssignedWeek, WEEKDAYS, type AssignedWeek, type PlanRoutine, type PlanSet, type PlanVersion } from './plansApi'
 
 const BASE = '/trening/od-trenera'
 
@@ -53,6 +54,7 @@ function ProgramView({ base, parent = '/trening', versions, selected, versionId,
   editContext?: { clientId: string; connectionId: string }
 }) {
   const { t } = useTranslation()
+  const skip = useSkipAssignedWeek()
   const back = useBackTo(rawWeek ? `${base}/${versionId}` : versionId && athlete ? base : parent)
   const week = Number(rawWeek)
   const available = versions.filter((v) => v.state !== 'past')
@@ -73,9 +75,14 @@ function ProgramView({ base, parent = '/trening', versions, selected, versionId,
             {!rawWeek ? <>
               {athlete && <p className="text-sm text-muted">{t('trainingHub.assignedReadOnly')}</p>}
               {weeks.map((days, i) => <Link key={i} to={`${base}/${selected.id}/nedelja/${i + 1}`} className="app-card block min-h-12">
-                <p className="font-semibold">{t('myProgram.week', { week: i + 1 })} ›</p>
+                <p className="font-semibold">{t('myProgram.week', { week: i + 1 })} › {selected.skipped_weeks?.[i + 1] != null && <span className="text-xs text-muted">{t('myProgram.skippedWeek')}</span>}</p>
                 <p className="text-sm text-muted">{days.length ? days.map((d) => d.name).join(' · ') : t('coachSpace.templates.rest')}</p>
               </Link>)}
+              {athlete && selected.can_skip_week && selected.sequence_index != null &&
+                <Button variant="secondary" disabled={skip.isPending} onClick={() => {
+                  if (selected.sequence_index != null && window.confirm(t('myProgram.skipWeekConfirm'))) skip.mutate({ version_id: selected.id, index: selected.sequence_index })
+                }}>{t('myProgram.skipWeek')}</Button>}
+              <FormError message={skip.isError ? errorMessage(skip.error) : null} />
             </> : details ? <>
               {athlete && !current && <p className="text-sm text-muted">{t('trainingHub.assignedPreview')}</p>}
               {(selected.sequential ? details.days.map((d) => d.weekday) : WEEKDAYS).map((weekday, index) => {
