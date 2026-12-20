@@ -43,6 +43,7 @@ EXERCISES = [
     ('seated-cable-row', 'Veslanje na sajli sedeći', 'seated cable row, veslanje sajla', 'cable', W, 'back', TOTAL),
     ('deadlift', 'Mrtvo dizanje', 'deadlift, mrtvo', 'barbell', W, 'back', TOTAL),
     ('back-extension', 'Hiperekstenzije', 'back extension, hyperextension, leđni', 'bodyweight', BW, 'back', TOTAL),
+    ('shrug', 'Slegovanje ramenima', 'shrug, šrag, trapez', 'dumbbell', W, 'back', SIDE),
     # Ramena
     ('overhead-press', 'Potisak iznad glave (šipka)', 'overhead press, military press, OHP, vojnički potisak', 'barbell', W, 'shoulders', TOTAL),
     ('dumbbell-shoulder-press', 'Potisak iznad glave (bučice)', 'dumbbell shoulder press, rame potisak', 'dumbbell', W, 'shoulders', SIDE),
@@ -50,7 +51,6 @@ EXERCISES = [
     ('front-raise', 'Predručenje bučicama', 'front raise, prednje podizanje', 'dumbbell', W, 'shoulders', SIDE),
     ('rear-delt-fly', 'Odručenje u pretklonu', 'rear delt fly, reverse fly, zadnje rame', 'dumbbell', W, 'shoulders', SIDE),
     ('face-pull', 'Face pull na sajli', 'face pull, vuča ka licu', 'cable', W, 'shoulders', TOTAL),
-    ('shrug', 'Slegovanje ramenima', 'shrug, šrag, trapez', 'dumbbell', W, 'shoulders', SIDE),
     # Ruke
     ('barbell-curl', 'Pregib sa šipkom', 'barbell curl, biceps šipka', 'barbell', W, 'biceps', TOTAL),
     ('dumbbell-curl', 'Pregib sa bučicama', 'dumbbell curl, biceps bučice', 'dumbbell', W, 'biceps', SIDE),
@@ -121,6 +121,7 @@ EXERCISES = [
     ('trap-bar-deadlift', 'Mrtvo dizanje heks šipkom', 'trap bar deadlift, hex bar, heks šipka', 'barbell', W, 'back', TOTAL),
     ('single-arm-cable-row', 'Veslanje na sajli jednom rukom', 'single arm cable row, jednoručno veslanje sajla', 'cable', W, 'back', TOTAL),
     ('superman', 'Superman (podizanje na stomaku)', 'superman, leđa na podu, ekstenzija na stomaku', 'bodyweight', BW, 'back', TOTAL),
+    ('barbell-shrug', 'Slegovanje ramenima (šipka)', 'barbell shrug, šrag šipka, trapez šipka', 'barbell', W, 'back', TOTAL),
     # Proširenje: Noge
     ('good-morning', 'Dobro jutro (šipka)', 'good morning, dobro jutro, pretklon sa šipkom', 'barbell', W, 'legs', TOTAL),
     # Proširenje: Ramena
@@ -134,7 +135,6 @@ EXERCISES = [
     ('push-press', 'Potisak iz nogu (push press)', 'push press, potisak sa zamahom', 'barbell', W, 'shoulders', TOTAL),
     ('pike-push-up', 'Pike sklekovi', 'pike push up, sklekovi za ramena', 'bodyweight', BW, 'shoulders', TOTAL),
     ('plate-front-raise', 'Predručenje sa tegom', 'plate front raise, predručenje teg', 'other', W, 'shoulders', TOTAL),
-    ('barbell-shrug', 'Slegovanje ramenima (šipka)', 'barbell shrug, šrag šipka, trapez šipka', 'barbell', W, 'shoulders', TOTAL),
     ('band-pull-apart', 'Razvlačenje elastične trake', 'band pull apart, razvlačenje gume, guma', 'band', BW, 'shoulders', TOTAL),
     # Proširenje: Biceps
     ('cable-curl', 'Pregib na sajli', 'cable curl, biceps sajla', 'cable', W, 'biceps', TOTAL),

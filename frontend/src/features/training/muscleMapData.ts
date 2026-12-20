@@ -25,7 +25,7 @@ const maleFront: Zone[] = [
   {muscle:'glutes',region:'gluteMed',path:'M146 300 C152 304 150 314 144 322 C139 329 134 335 129 341 C128 330 130 316 134 308 C137 302 141 299 146 300 Z',hitPadding:3},
 ]
 const maleBack: Zone[] = [
-  {muscle:'shoulders',region:'traps',path:'M180 89 C178 106 168 114 149 126 C154 132 165 140 175 152 C184 163 190 177 193 186 L193 98 Q187 96 180 89 Z',hitPadding:5},
+  {muscle:'back',region:'traps',path:'M180 89 C178 106 168 114 149 126 C154 132 165 140 175 152 C184 163 190 177 193 186 L193 98 Q187 96 180 89 Z',hitPadding:5},
   {muscle:'shoulders',region:'rearDelt',path:'M145 138 C131 131 113 136 101 148 C92 159 90 174 95 184 Q99 189 105 183 C116 172 126 161 140 154 Q147 148 145 138 Z',hitPadding:5},
   {muscle:'back',region:'upperBack',path:'M145 158 C153 145 165 150 174 162 C182 176 187 188 191 204 C186 218 181 225 174 233 C169 220 163 205 155 196 C143 198 131 193 126 181 Q134 169 145 158 Z',hitPadding:5},
   {muscle:'back',region:'lats',path:'M130 194 C140 200 150 200 159 200 C165 211 170 227 176 239 C167 255 158 270 150 282 C145 272 143 263 140 253 C132 237 128 216 130 194 Z',hitPadding:5},
@@ -54,7 +54,7 @@ const femaleFront: Zone[] = [
   {muscle:'glutes',region:'gluteMed',path:'M150 303 C155 308 152 316 147 322 C142 330 137 336 132 342 C131 330 133 318 137 310 C141 304 145 302 150 303 Z',hitPadding:3},
 ]
 const femaleBack: Zone[] = [
-  {muscle:'shoulders',region:'traps',path:'M178 109 C178 123 168 132 153 140 C166 150 180 160 192 168 L192 136 C185 130 180 119 178 109 Z',hitPadding:5},
+  {muscle:'back',region:'traps',path:'M178 109 C178 123 168 132 153 140 C166 150 180 160 192 168 L192 136 C185 130 180 119 178 109 Z',hitPadding:5},
   {muscle:'shoulders',region:'rearDelt',path:'M143 150 C129 143 116 149 109 161 C102 173 103 188 110 195 C119 185 130 175 143 169 Q149 159 143 150 Z',hitPadding:5},
   {muscle:'back',region:'upperBack',path:'M143 171 C154 158 169 166 176 177 C182 187 188 198 191 211 L174 229 Q164 216 153 213 C141 211 136 200 137 188 Q139 178 143 171 Z',hitPadding:5},
   {muscle:'back',region:'lats',path:'M145 222 C157 224 166 225 174 231 L179 242 C170 260 161 279 153 295 C148 288 148 275 150 264 C149 252 144 237 145 222 Z',hitPadding:5},
@@ -92,7 +92,7 @@ export function sideForRegion(region: string, current: Side): Side {
 
 const crops: Partial<Record<Muscle, Box>> = {
   chest:[75,110,240,145], shoulders:[55,85,280,175],
-  back:[80,95,230,240], biceps:[35,155,320,230],
+  back:[80,80,230,255], biceps:[35,155,320,230],
   triceps:[35,150,320,200], core:[105,195,180,155],
   legs:[90,305,210,365], glutes:[95,280,200,130],
 }

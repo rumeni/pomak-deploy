@@ -12,7 +12,7 @@ const exercise = (id: string, muscle: string, name: string) => ({
 const library = vi.hoisted(() => ({ rows: [] as Record<string, unknown>[] }))
 vi.mock('../../lib/api', () => ({
   api: { get: vi.fn(async (_url: string, { params }: { params: { muscle?: string; q?: string } }) => ({
-    data: library.rows.filter((e) => (!params.muscle || e.muscle === params.muscle) && (!params.q || (e.name as string).includes(params.q))),
+    data: library.rows.filter((e) => (!params.muscle || e.muscle === params.muscle || (e.kal_categories as { muscle: string }[])?.some(c => c.muscle === params.muscle)) && (!params.q || (e.name as string).includes(params.q))),
   })) },
   errorMessage: () => 'greška',
 }))
@@ -154,4 +154,35 @@ it('a name not found in the group can be searched in all exercises', async () =>
   expect(host.textContent).toContain('Nema rezultata')
   await tap('Traži „Veslanje“ u svim vežbama')
   expect([...host.querySelectorAll('li label')].map((l) => l.textContent)).toHaveLength(1)
+})
+
+it('opens trapezius through the back map, not through shoulders, and lists both primary and secondary exercises', async () => {
+  library.rows.push(
+    exercise('shrug', 'back', 'Slegovanje ramenima'),
+    { ...exercise('upright-row', 'shoulders', 'Veslanje do brade'), kal_categories: [{ muscle: 'back', focus: 'back_thickness', joint: 'compound' }] },
+    exercise('lateral-raise', 'shoulders', 'Odručenje'),
+  )
+  await tap('Ramena')
+  expect(button('Trapez')).toBeUndefined()
+  await browserBack()
+  await tap('Leđa')
+  const zone = host.querySelector<SVGGElement>('[aria-label="Trapez"][role="button"]')!
+  expect(zone).toBeTruthy()
+  await act(async () => zone.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+  expect(button('Trapez')?.getAttribute('aria-pressed')).toBe('true')
+  await tap('Prikaži vežbe')
+  expect(host.textContent).toContain('Slegovanje ramenima')
+  expect(host.textContent).toContain('Veslanje do brade')
+  expect(host.textContent).not.toContain('Odručenje')
+  expect([...host.querySelectorAll('label')].some(l => l.textContent?.trim() === 'Veslanje')).toBe(false)
+})
+
+it('shows clarified triceps emphasis labels and keeps the corresponding exercises', async () => {
+  library.rows.push(exercise('skull-crusher', 'triceps', 'Francuski potisak'), exercise('rope-pushdown', 'triceps', 'Opružanje na sajli'))
+  await tap('Triceps')
+  expect(button('Naglasak na medijalnu i lateralnu glavu')).toBeTruthy()
+  await tap('Naglasak na dugu glavu')
+  await tap('Prikaži vežbe')
+  expect(host.textContent).toContain('Francuski potisak')
+  expect(host.textContent).not.toContain('Opružanje na sajli')
 })
