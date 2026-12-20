@@ -11,6 +11,7 @@ import type { MealSetting } from './types'
 
 const server = vi.hoisted(() => ({ meals: [] as (SavedMeal & { deleted?: boolean })[], plan: [] as PlanSlot[], foods: [] as unknown[], entries: [] as unknown[], coach: '' as unknown, seen: [] as string[], profileMeals: null as MealSetting[] | null }))
 const drafts = vi.hoisted(() => vi.fn())
+const deleteMeal = vi.hoisted(() => vi.fn())
 vi.mock('../../lib/api', () => ({
   api: {
     get: vi.fn(async (url: string) => {
@@ -43,7 +44,7 @@ vi.mock('../../lib/api', () => ({
 vi.mock('../../lib/auth', () => ({ useAuth: () => ({ me: { id: 'u1', profile: { is_coach: false, meals: server.profileMeals } } }) }))
 vi.mock('./store', () => ({
   useDiaryDay: () => ({ offline: false, day: { status: null, entries: server.entries, target: { kcal: 2000 }, pendingIds: new Set(), errors: new Map() } }),
-  saveDrafts: drafts, rememberFood: vi.fn(), loadDayEntries: vi.fn(), setDayStatus: vi.fn(), discardRejectedDayOps: vi.fn(), useRecentFoods: () => [],
+  saveDrafts: drafts, deleteMealEntries: deleteMeal, rememberFood: vi.fn(), loadDayEntries: vi.fn(), setDayStatus: vi.fn(), discardRejectedDayOps: vi.fn(), useRecentFoods: () => [],
 }))
 
 import i18n from '../../i18n'
@@ -111,6 +112,10 @@ beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   localStorage.clear()
   drafts.mockReset()
+  deleteMeal.mockReset().mockImplementation(async (_ownerId, _date, _meal, ids: string[]) => {
+    server.entries = server.entries.filter((e) => !ids.includes((e as { id: string }).id))
+    return ids.length
+  })
   Object.assign(server, { meals: [meal('a', 'Ovsena kaša', [[oats, '60.0'], [milk, '200.0']])], plan: [], foods: [oats, milk], entries: [], coach: '', seen: [], profileMeals: null })
   host = document.createElement('div')
   document.body.appendChild(host)
@@ -240,7 +245,7 @@ it('diary follows enabled profile meals and preserves custom names', async () =>
 
 it('opens every screen without a coach, whichever was first to ask about his plan', async () => {
   server.plan = [{ weekday: 1, meal: 'breakfast', saved_meal_id: 'a' }]
-  server.entries = [oats, milk].map((f, i) => ({ id: String(i), meal: 'breakfast', food_id: f.id, name: f.name, kcal: '100.0', protein_g: null, carbs_g: null, fat_g: null, grams: '50.0' }))
+  server.entries = [oats, milk].map((f, i) => ({ id: String(i), date: '2026-12-15', meal: 'breakfast', food_id: f.id, name: f.name, kcal: '100.0', protein_g: null, carbs_g: null, fat_g: null, grams: '50.0' }))
   await open('/ishrana/obrok?datum=2026-12-15&obrok=breakfast')
   expect(host.textContent).toContain('Upisano po planu: Ovsena kaša')
   expect(find('Upiši iz plana')).toBeUndefined() // not twice
@@ -331,4 +336,49 @@ it("with a coach who has not sent a plan one's own cannot be changed", async () 
   expect(find('Dozvoli treneru')).toBeTruthy()
   expect(host.textContent).toContain('Ovsena kaša')
   expect([host.querySelectorAll('table button').length, find('+ Proširi plan')]).toEqual([0, undefined])
+})
+
+it('holds a logged meal to confirm removal; cancel preserves it, confirming updates only its entries', async () => {
+  const date = '2026-12-15'
+  server.entries = [
+    { id: 'a', date, meal: 'breakfast', name: 'Ovas', kcal: '100', protein_g: '10', carbs_g: '10', fat_g: '1' },
+    { id: 'b', date, meal: 'breakfast', name: 'Mleko', kcal: '50', protein_g: '5', carbs_g: '5', fat_g: '1' },
+    { id: 'c', date, meal: 'lunch', name: 'Ručak', kcal: '200', protein_g: '20', carbs_g: '20', fat_g: '2' },
+  ]
+  server.plan = [{ weekday: 1, meal: 'breakfast', saved_meal_id: 'a' }]
+  await open('/ishrana?datum=' + date)
+  const tile = find('Obrok 1:')!
+  await act(async () => {
+    tile.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch', clientX: 10, clientY: 10 }))
+    await new Promise((r) => setTimeout(r, 550))
+  })
+  await act(async () => {
+    tile.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch' }))
+    tile.click()
+  })
+  expect(where()).toBe('/ishrana?datum=' + date)
+  expect(document.querySelector('[role=dialog]')?.textContent).toContain('Broj stavki: 2 (150 kcal)')
+  expect(deleteMeal).not.toHaveBeenCalled()
+  await tap('Zatvori')
+  expect(deleteMeal).not.toHaveBeenCalled()
+  expect(find('Opcije: Obrok 3')).toBeUndefined() // empty meals have no destructive option
+  await tap('Opcije: Obrok 1')
+  await pick('Ukloni ceo obrok')
+  expect(deleteMeal).toHaveBeenCalledExactlyOnceWith('u1', date, 'breakfast', ['a', 'b'])
+  expect(find('Obrok 1: 0 kcal')).toBeTruthy()
+  expect(find('Obrok 2: 200 kcal')).toBeTruthy()
+  expect(host.querySelector('.dashboard-metric')?.textContent).toContain('200')
+  expect(server.meals).toHaveLength(1)
+  expect(server.plan).toHaveLength(1)
+})
+
+it('also offers removal in the meal detail and keeps the meal on failure', async () => {
+  const date = '2026-12-15'
+  server.entries = [{ id: 'a', date, meal: 'meal5', name: 'Ovas', kcal: '100', protein_g: null, carbs_g: null, fat_g: null }]
+  deleteMeal.mockRejectedValueOnce(new Error('disk full'))
+  await open('/ishrana/obrok?datum=' + date + '&obrok=meal5')
+  await tap('Opcije: Obrok 5')
+  await pick('Ukloni ceo obrok')
+  expect(document.querySelector('[role=dialog]')?.textContent).toContain('greška')
+  expect(server.entries).toHaveLength(1)
 })

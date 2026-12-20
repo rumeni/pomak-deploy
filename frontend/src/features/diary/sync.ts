@@ -53,7 +53,7 @@ export function diaryRequest(op: DiaryOpRow): { method: 'put' | 'delete'; url: s
     case 'upsert':
       return { method: 'put', url: `/nutrition/entries/${op.entryId}/`, body: op.body }
     case 'delete':
-      return { method: 'delete', url: `/nutrition/entries/${op.entryId}/` }
+      return { method: 'delete', url: `/nutrition/entries/${op.entryId}/${op.meal ? '?' + new URLSearchParams({ date: op.date, meal: op.meal }) : ''}` }
     case 'status':
       return { method: 'put', url: `/nutrition/days/${op.date}/`, body: { status: op.status } }
   }

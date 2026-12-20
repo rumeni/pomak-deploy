@@ -1,6 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie'
 
-import type { DayStatus, DiaryDay, DiaryEntry, EntryWrite } from '../features/diary/types'
+import type { DayStatus, DiaryDay, DiaryEntry, EntryWrite, MealKey } from '../features/diary/types'
 import type { Food } from '../features/nutrition/api'
 import type { Exercise } from '../features/training/api'
 import type { ActiveWorkout, SessionPayload } from '../features/workout/model'
@@ -52,7 +52,7 @@ export type DiaryOpRow = {
   error: string | null
 } & (
   | { type: 'upsert'; entryId: string; body: EntryWrite; preview: DiaryEntry }
-  | { type: 'delete'; entryId: string }
+  | { type: 'delete'; entryId: string; meal?: MealKey }
   | { type: 'status'; status: DayStatus }
 )
 
