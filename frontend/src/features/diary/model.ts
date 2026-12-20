@@ -195,7 +195,7 @@ export function applyOps(date: string, server: DiaryDay | null, ops: DiaryOpRow[
       else if (i >= 0) entries[i] = op.preview
       else entries.push(op.preview)
     } else {
-      entries = entries.filter((e) => e.id !== op.entryId)
+      entries = entries.filter((e) => e.id !== op.entryId || (op.meal !== undefined && (e.date !== op.date || e.meal !== op.meal)))
     }
   }
   return { date, status, entries, target: server?.target ?? null, pendingIds, errors, statusPending }

@@ -72,6 +72,7 @@ describe('syncDiary', () => {
 describe('diaryRequest', () => {
   it('svaka izmena ima svoj idempotentni zahtev', () => {
     expect(diaryRequest(row(1, { type: 'delete', entryId: 'e1' }))).toEqual({ method: 'delete', url: '/nutrition/entries/e1/' })
+    expect(diaryRequest(row(1, { type: 'delete', entryId: 'e1', meal: 'meal6' }))).toEqual({ method: 'delete', url: '/nutrition/entries/e1/?date=2026-09-30&meal=meal6' })
     expect(diaryRequest(row(1, { type: 'status', status: 'complete' } as Partial<DiaryOpRow>))).toEqual({
       method: 'put',
       url: '/nutrition/days/2026-09-30/',

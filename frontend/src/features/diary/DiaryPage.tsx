@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 
@@ -7,6 +8,9 @@ import { HubLink } from '../../components/HubLink'
 import { Card, PageHeader } from '../../components/ui'
 import { Arc } from '../../components/Viz'
 import { MACRO_COLORS } from '../../components/macroColors'
+import { useLongPress } from '../../lib/useLongPress'
+import { MoreButton } from '../training/MoreButton'
+import { MealDeleteDialog, type MealDeletion } from './MealDeleteDialog'
 import { useAuth } from '../../lib/auth'
 import { errorMessage } from '../../lib/api'
 import { addDays, formatDecimal, toISODate } from '../../lib/format'
@@ -23,7 +27,7 @@ import { usePlannedMeals } from './plannedMeals'
 import { roundParts, totals, type DayTotals as Totals, type DisplayDay, type MacroTotal } from './model'
 import { discardRejectedDayOps, useDiaryDay } from './store'
 import { RemainingLine } from './TargetSuggestions'
-import type { DayTarget, MealSetting } from './types'
+import type { DayTarget, DiaryEntry, MealKey, MealSetting } from './types'
 import { dayTotals, itemsTotals, planItems, weekdayOfDate } from './weeklyPlan'
 
 const ICONS = {
@@ -81,7 +85,7 @@ export function DiaryPage() {
           {day && (
             <>
               <DayTotals totals={totals(day.entries)} target={day.target ?? null} past={date < today} />
-              <MealTiles date={date} day={day} settings={settings} />
+              {me && <MealTiles key={`${me.id}:${date}`} ownerId={me.id} date={date} day={day} settings={settings} onNotice={publish} />}
               <Link to="/profil/obroci" className="mt-1 flex min-h-11 items-center justify-center text-sm font-semibold text-accent">
                 {t('mealSettings.manage')}
               </Link>
@@ -105,26 +109,40 @@ export function DiaryPage() {
  * The day's meals side by side: the name opens the meal, "+" adds to it at once. Their calories are
  * rounded so that they add up to the day's total above them.
  */
-function MealTiles({ date, day, settings }: { date: string; day: DisplayDay; settings: MealSetting[] }) {
+function MealTiles({ ownerId, date, day, settings, onNotice }: { ownerId: string; date: string; day: DisplayDay; settings: MealSetting[]; onNotice: (message: string, kind?: 'queued' | 'info') => void }) {
   const { t } = useTranslation()
+  const [selection, setSelection] = useState<MealDeletion | null>(null)
   const meals = visibleMeals(settings, day.entries, usePlannedMeals(date))
   const kcal = roundParts(meals.map((m) => day.entries.filter((e) => e.meal === m.key).reduce((sum, e) => sum + Number(e.kcal), 0)))
   return (
-    <ul className="mt-4 grid gap-2" style={{ gridTemplateColumns: `repeat(${meals.length <= 4 ? Math.max(meals.length, 1) : 3}, minmax(0, 1fr))` }}>
-      {meals.map((m, i) => {
-        const label = mealLabel(m.key, settings, t)
-        const eaten = day.entries.some((e) => e.meal === m.key)
-        return (
-          <li key={m.key} className="flex flex-col overflow-hidden rounded-2xl bg-surface">
-            <Link to={mealUrl(date, m.key)} aria-label={`${label}: ${kcal[i]} ${t('nutrition.kcal')}`} className="flex min-h-14 flex-col items-center justify-center px-1 pt-2 text-center active:bg-brand-soft">
-              <span className="w-full truncate text-xs font-medium text-muted">{label}</span>
-              <span className={`tabular-nums ${eaten ? 'font-bold' : 'text-muted'}`}>{eaten ? kcal[i] : '–'}</span>
-            </Link>
-            <Link to={`/ishrana/dodaj?datum=${date}&obrok=${m.key}`} aria-label={t('diary.addTitle', { meal: label })} className="flex min-h-11 items-center justify-center text-xl font-semibold text-accent active:bg-brand-soft">+</Link>
-          </li>
-        )
-      })}
-    </ul>
+    <>
+      <ul className="mt-4 grid gap-2" style={{ gridTemplateColumns: `repeat(${meals.length <= 4 ? Math.max(meals.length, 1) : 3}, minmax(0, 1fr))` }}>
+        {meals.map((m, i) => {
+          const label = mealLabel(m.key, settings, t)
+          const entries = day.entries.filter((e) => e.date === date && e.meal === m.key)
+          return <MealTile key={m.key} date={date} meal={m.key} label={label} kcal={kcal[i]} entries={entries} onHold={() => setSelection({ meal: m.key, label, entries })} />
+        })}
+      </ul>
+      {selection && <MealDeleteDialog ownerId={ownerId} date={date} selection={selection} onClose={() => setSelection(null)} onNotice={onNotice} />}
+    </>
+  )
+}
+
+function MealTile({ date, meal, label, kcal, entries, onHold }: { date: string; meal: MealKey; label: string; kcal: number; entries: DiaryEntry[]; onHold: () => void }) {
+  const { t } = useTranslation()
+  const hold = useLongPress(onHold)
+  const eaten = entries.length > 0
+  return (
+    <li className="flex flex-col overflow-hidden rounded-2xl bg-surface">
+      <Link to={mealUrl(date, meal)} draggable={false} {...(eaten ? hold : {})} aria-label={`${label}: ${kcal} ${t('nutrition.kcal')}`} className="flex min-h-14 flex-col items-center justify-center px-1 pt-2 text-center active:bg-brand-soft">
+        <span className="w-full truncate text-xs font-medium text-muted">{label}</span>
+        <span className={`tabular-nums ${eaten ? 'font-bold' : 'text-muted'}`}>{eaten ? kcal : '–'}</span>
+      </Link>
+      <div className={`grid ${eaten ? 'grid-cols-2' : 'grid-cols-1'}`}>
+        <Link to={`/ishrana/dodaj?datum=${date}&obrok=${meal}`} aria-label={t('diary.addTitle', { meal: label })} className="flex min-h-11 items-center justify-center text-xl font-semibold text-accent active:bg-brand-soft">+</Link>
+        {eaten && <MoreButton compact name={label} onClick={onHold} />}
+      </div>
+    </li>
   )
 }
 

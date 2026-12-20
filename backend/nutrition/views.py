@@ -17,7 +17,7 @@ from core.views import require_object_body
 from core.views import IdempotentCreateMixin, SharedLibraryMixin
 
 from . import open_food_facts
-from .models import Food, FoodReport, MealEntry, NutritionDay, NutritionTarget, RecipeIngredient, SavedMeal, SavedMealItem
+from .models import Food, FoodReport, Meal, MealEntry, NutritionDay, NutritionTarget, RecipeIngredient, SavedMeal, SavedMealItem
 from .serializers import (
     BARCODE_RE,
     can_edit_food,
@@ -185,7 +185,17 @@ class MealEntryView(APIView):
 
     def delete(self, request, entry_id):
         # Brisanje nepostojeće stavke je uspeh: ponovljeno slanje posle prekida veze ne sme da pukne.
-        MealEntry.objects.filter(pk=entry_id, owner=request.user).delete()
+        entries = MealEntry.objects.filter(pk=entry_id, owner=request.user)
+        # Bulk diary deletes are queued offline: an entry moved to another meal/day
+        # before the request reaches the server must not be removed there.
+        date = request.query_params.get('date')
+        meal = request.query_params.get('meal')
+        if date is not None or meal is not None:
+            day = parse_day(date)
+            if meal not in Meal.values:
+                raise ValidationError({'meal': _('Invalid meal.')})
+            entries = entries.filter(date=day, meal=meal)
+        entries.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

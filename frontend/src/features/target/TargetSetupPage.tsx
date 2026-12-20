@@ -169,6 +169,7 @@ function AppTargetForm({ profile, weight, onManual }: { profile: Profile; weight
         sourceAtOpen.current = { profile: freshUser.data.profile, weight: newestWeight }
         queryClient.setQueryData(['me'], freshUser.data)
         queryClient.setQueryData(['measurements', 'weight', 'latest'], newestWeight)
+        if (sex !== freshUser.data.profile.sex) setSpecial('')
         setSex(freshUser.data.profile.sex)
         setBirthDate(freshUser.data.profile.birth_date ?? '')
         setHeight(freshUser.data.profile.height_cm ? formatDecimal(Number(freshUser.data.profile.height_cm)) : '')
@@ -232,7 +233,12 @@ function AppTargetForm({ profile, weight, onManual }: { profile: Profile; weight
             { value: 'female', label: t('onboarding.female') },
           ]}
           value={sex}
-          onChange={changed(setSex)}
+          onChange={(value) => {
+            if (value !== sex) {
+              changed(setSex)(value)
+              setSpecial('')
+            }
+          }}
         />
         <DateOfBirthField value={birthDate} onChange={changed(setBirthDate)} />
         <div className="grid grid-cols-2 gap-3">
@@ -298,7 +304,7 @@ function AppTargetForm({ profile, weight, onManual }: { profile: Profile; weight
       )}
 
       <Segmented
-        legend={t('target.specialLegend')}
+        legend={t(sex === 'male' ? 'target.specialLegendMale' : 'target.specialLegend')}
         options={[
           { value: 'no', label: t('target.specialNo') },
           { value: 'yes', label: t('target.specialYes') },

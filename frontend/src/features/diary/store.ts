@@ -9,7 +9,7 @@ import type { Food } from '../nutrition/api'
 import { upgradeLegacyFood } from '../nutrition/kalLegacyValues'
 import { requestSync } from '../workout/sync'
 import { applyOps, type DisplayDay, type EntryDraft } from './model'
-import type { DayStatus, DiaryDay, DiaryEntry, EntryWrite } from './types'
+import type { DayStatus, DiaryDay, DiaryEntry, EntryWrite, MealKey } from './types'
 
 const dayKey = (ownerId: string, date: string) => `${ownerId}:${date}`
 
@@ -28,7 +28,7 @@ async function addQueuedOp(ownerId: string, date: string, op: NewOp): Promise<vo
 
 type NewOp =
   | { type: 'upsert'; entryId: string; body: EntryWrite; preview: DiaryEntry }
-  | { type: 'delete'; entryId: string }
+  | { type: 'delete'; entryId: string; meal?: MealKey }
   | { type: 'status'; status: DayStatus }
 
 async function enqueue(ownerId: string, date: string, op: NewOp): Promise<void> {
@@ -44,14 +44,41 @@ export function saveEntry(ownerId: string, entryId: string, draft: EntryDraft, p
   return enqueue(ownerId, previousDate ?? draft.preview.date, { type: 'upsert', entryId, body: draft.body, preview: draft.preview })
 }
 
+/** Queue deletes together and clear rejected writes for the entries being removed. */
+async function queueDeletes(ownerId: string, date: string, entryIds: string[], rows: DiaryOpRow[], meal?: MealKey) {
+  const ids = new Set(entryIds)
+  const rejected = rows.filter((op) => op.type === 'upsert' && ids.has(op.entryId) && op.error)
+  await db.diaryOps.bulkDelete(rejected.map((op) => op.id))
+  for (const entryId of ids) {
+    await addQueuedOp(ownerId, date, { type: 'delete', entryId, ...(meal ? { meal } : {}) })
+  }
+}
+
 export async function deleteEntry(ownerId: string, date: string, entryId: string): Promise<void> {
   await db.transaction('rw', db.diaryOps, async () => {
-    const rows = await db.diaryOps.where('ownerId').equals(ownerId).toArray()
-    const rejected = rows.filter((op) => op.type === 'upsert' && op.entryId === entryId && op.error)
-    await db.diaryOps.bulkDelete(rejected.map((op) => op.id))
-    await addQueuedOp(ownerId, date, { type: 'delete', entryId })
+    await queueDeletes(ownerId, date, [entryId], await db.diaryOps.where('ownerId').equals(ownerId).toArray())
   })
   requestSync()
+}
+
+/**
+ * Remove only the entries shown in the confirmation, still in that meal and day.
+ * The whole batch is committed locally or not at all, including offline entries.
+ */
+export async function deleteMealEntries(ownerId: string, date: string, meal: MealKey, confirmedIds: string[]): Promise<number> {
+  const count = await db.transaction('rw', db.diaryOps, db.diaryDays, async () => {
+    const rows = await db.diaryOps.where('ownerId').equals(ownerId).toArray()
+    const cached = await db.diaryDays.get(dayKey(ownerId, date))
+    const dayOps = rows.filter((op) => op.date === date || (op.type === 'upsert' && op.preview.date === date))
+    const confirmed = new Set(confirmedIds)
+    const ids = applyOps(date, cached?.day ?? null, dayOps).entries
+      .filter((entry) => entry.date === date && entry.meal === meal && confirmed.has(entry.id))
+      .map((entry) => entry.id)
+    await queueDeletes(ownerId, date, ids, rows, meal)
+    return ids.length
+  })
+  if (count) requestSync()
+  return count
 }
 
 /** Clear errors after the user has reviewed them, without deleting confirmed data. */

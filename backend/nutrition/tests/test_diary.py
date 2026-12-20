@@ -158,6 +158,24 @@ class DiaryTests(APITestCase):
         self.assertEqual(self.client.delete(f'/api/nutrition/entries/{eid}/').status_code, 204)
         self.assertEqual(MealEntry.objects.count(), 0)
 
+    def test_scoped_delete_preserves_moved_entries_and_other_diary_data(self):
+        first, moved_day, moved_meal, foreign = (uuid.uuid4() for _ in range(4))
+        for eid in (first, moved_day, moved_meal):
+            self.assertEqual(self.put(eid, name='Meal', kcal='100').status_code, 201)
+        self.put(moved_day, name='Meal', kcal='100', date='2026-10-01')
+        self.put(moved_meal, name='Meal', kcal='100', meal='lunch')
+        other = User.objects.create_user('other@b.rs', 'jaka-lozinka-123')
+        self.client.force_authenticate(other)
+        self.put(foreign, name='Other meal', kcal='100')
+        self.client.force_authenticate(self.user)
+
+        for eid in (first, moved_meal, moved_day, foreign, first):
+            response = self.client.delete(f'/api/nutrition/entries/{eid}/?date={DAY}&meal=breakfast')
+            self.assertEqual(response.status_code, 204)
+        self.assertEqual(set(MealEntry.objects.values_list('pk', flat=True)), {moved_day, moved_meal, foreign})
+        self.assertEqual(self.client.delete(f'/api/nutrition/entries/{moved_meal}/?meal=lunch').status_code, 400)
+        self.assertTrue(MealEntry.objects.filter(pk=moved_meal).exists())
+
     def test_food_of_entry_cannot_change(self):
         eid = uuid.uuid4()
         self.put(eid, food_id=str(self.egg.id), grams='100')
