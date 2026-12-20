@@ -44,6 +44,20 @@ for slug, muscle, focus in (
     CATEGORIES[slug] = [{'muscle': muscle, 'focus': focus, 'source_joint': 'unspecified', 'joint': 'compound'}]
 
 
+# These are additional anatomical memberships, not changes to the source rows.
+# Upright rows remain available under side delts as well as the trapezius.
+for slug, joint in (
+    ('barbell-shrug', 'isolation'),
+    ('upright-row', 'compound'),
+    ('dumbbell-upright-row', 'compound'),
+    ('cable-upright-row', 'compound'),
+):
+    CATEGORIES.setdefault(slug, []).append({
+        'muscle': 'back', 'focus': 'back_thickness',
+        'source_joint': 'unspecified', 'joint': joint,
+    })
+
+
 def matches(muscle='', focus='', joint=''):
     return {
         slug for slug, categories in CATEGORIES.items()

@@ -24,6 +24,25 @@ describe('muscle region filter', () => {
     expect(muscleRegions('cardio')).toEqual({})
     expect(muscleRegions('biceps').brachialis).toContain('hammer-curl')
   })
+  it('returns the dedicated shrug and all upright-row variants under trapezius without removing the latter from delts', () => {
+    const shrugs = ['shrug', 'barbell-shrug'].map(slug => make(slug, 'back'))
+    const rows = ['upright-row', 'dumbbell-upright-row', 'cable-upright-row'].map(slug => ({
+      ...make(slug, 'shoulders'),
+      kal_categories: [
+        { muscle: 'shoulders' as const, focus: 'side_delts', joint: 'compound' },
+        { muscle: 'back' as const, focus: 'back_thickness', joint: 'compound' },
+      ],
+    }))
+    const exercises = [...shrugs, ...rows, make('barbell-row', 'back'), make('lateral-raise', 'shoulders')]
+    expect(filterRegion(exercises, 'back', 'traps')).toEqual([...shrugs, ...rows])
+    expect(filterRegion(exercises, 'shoulders', 'sideDelt')).toEqual([...rows, exercises.at(-1)])
+  })
+  it('keeps the existing triceps exercise emphasis mappings', () => {
+    const long = make('skull-crusher', 'triceps')
+    const lateralMedial = make('rope-pushdown', 'triceps')
+    expect(filterRegion([long, lateralMedial], 'triceps', 'overhead')).toEqual([long])
+    expect(filterRegion([long, lateralMedial], 'triceps', 'pressing')).toEqual([lateralMedial])
+  })
   it('does not confuse stale data from a different muscle group', () => {
     expect(filterRegion([make('incline-bench-press', 'back')], 'chest', 'upper')).toEqual([])
     expect(filterRegion(undefined, 'chest', 'upper')).toBeUndefined()

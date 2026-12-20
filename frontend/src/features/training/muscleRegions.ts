@@ -12,12 +12,12 @@ export const REGIONS = {
     lats: ['pull-up','weighted-pull-up','assisted-pull-up','lat-pulldown','chin-up','close-grip-pulldown','straight-arm-pulldown','dumbbell-row','single-arm-cable-row'],
     upperBack: ['barbell-row','seated-cable-row','t-bar-row','chest-supported-row','machine-row','inverted-row','rack-pull'],
     lowerBack: ['deadlift','back-extension','superman','trap-bar-deadlift'],
+    traps: ['shrug','barbell-shrug','upright-row','dumbbell-upright-row','cable-upright-row'],
   },
   shoulders: {
     frontDelt: ['overhead-press','dumbbell-shoulder-press','front-raise','arnold-press','machine-shoulder-press','landmine-press','push-press','pike-push-up','plate-front-raise'],
     sideDelt: ['lateral-raise','cable-lateral-raise','machine-lateral-raise','upright-row','overhead-press','dumbbell-shoulder-press'],
     rearDelt: ['rear-delt-fly','face-pull','reverse-pec-deck','band-pull-apart'],
-    traps: ['shrug','barbell-shrug','upright-row'],
   },
   legs: {
     quads: ['back-squat','front-squat','goblet-squat','leg-press','dumbbell-lunge','bulgarian-split-squat','leg-extension','step-up','hack-squat','smith-squat','bodyweight-squat','walking-lunge','reverse-lunge','split-squat','wall-sit','jump-squat','box-jump'],
