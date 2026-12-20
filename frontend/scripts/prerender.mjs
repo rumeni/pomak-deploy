@@ -1,6 +1,6 @@
 // Prerenders the public landing page into dist/index.html after `vite build`.
 //
-// The page is rendered once per language into <template> elements. An inline script right after
+// The page is rendered once per language into <template> elements in <head>. An inline script right after
 // #root copies the visitor's language into #root before the first paint, but only for an anonymous
 // visit to `/` in a browser; main.tsx then hydrates it. Every other address, a signed-in browser,
 // the installed web app and the Android app get the empty #root and render as before.
@@ -60,9 +60,22 @@ for (const [tag] of templates[0].matchAll(/<img\b[^>]*>/g)) {
 }
 if (eager.size > 4) throw new Error(`Unexpectedly many eager landing images (${eager.size}): mark offscreen ones loading="lazy"`)
 index = index.replace('</head>', `  ${[...eager.values()].join('\n    ')}\n  </head>`)
+
+// Each language is its own chunk (src/i18n); start the visitor's one with the entry script.
+const manifest = JSON.parse(readFileSync(new URL('.vite/manifest.json', dist), 'utf8'))
+const chunks = { 'sr-Latn': manifest['src/i18n/sr.ts']?.file, en: manifest['src/i18n/en.ts']?.file }
+if (!chunks['sr-Latn'] || !chunks.en) throw new Error('The build manifest must list both language chunks')
+const entryScript = /<script type="module" crossorigin src="[^"]+"><\/script>/
+if (!entryScript.test(index)) throw new Error('dist/index.html must load one module entry')
+index = index.replace(entryScript, (tag) => `<script>${app.languagePreloadScript({ 'sr-Latn': `/${chunks['sr-Latn']}`, en: `/${chunks.en}` })}</script>\n    ${tag}`)
 const anchor = '<div id="root"></div>'
 if (index.split(anchor).length !== 2) throw new Error('dist/index.html must contain exactly one empty #root')
-const prerendered = index.replace(anchor, `${anchor}\n    ${templates.join('\n    ')}\n    <script>${app.LANDING_INJECT_SCRIPT}</script>`)
+// The templates go in <head>: parsed before <body> exists, nothing (not even the page background)
+// paints until #root already holds the landing page, so the first paint is the whole hero.
+const prerendered = index
+  // After the stylesheet: decide whether this visit gets the landing page (see LANDING_DECIDE_SCRIPT).
+  .replace('</head>', `  <script>${app.LANDING_DECIDE_SCRIPT}</script>\n    ${templates.join('\n    ')}\n  </head>`)
+  .replace(anchor, `${anchor}\n    <script>${app.LANDING_INJECT_SCRIPT}</script>`)
 writeFileSync(indexUrl, prerendered)
 
 // The service worker precaches index.html under the revision of the file vite wrote; give it the
@@ -75,6 +88,8 @@ const revision = createHash('md5').update(prerendered).digest('hex')
 writeFileSync(swUrl, sw.replace(entry, `{url:"index.html",revision:"${revision}"}`))
 
 rmSync(outDir, { recursive: true, force: true })
+// Only this script needs the manifest; keep it out of the deployed site and the APK.
+rmSync(new URL('.vite/', dist), { recursive: true, force: true })
 console.log(`Prerendered the landing page (${app.LANGUAGES.join(', ')}) into dist/index.html`)
 // The rendered app leaves timers behind (query cache, auth retries); nothing else is pending.
 process.exit(0)

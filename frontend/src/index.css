@@ -81,6 +81,8 @@
 :root[data-pomak-mode='dark'] .bg-danger.text-white { color: #2a0705; }
 
 html, body, #root { min-height: 100%; }
+/* The prerendered landing page covers the body; its texture would only be a premature first paint. */
+:root[data-landing] body { background-image: none; }
 html { scroll-behavior: smooth; }
 body {
   margin: 0;

@@ -1,9 +1,7 @@
-import i18n from 'i18next'
+import i18n, { type BackendModule } from 'i18next'
 import { initReactI18next } from 'react-i18next'
 
 import { setFormatLocale } from '../lib/format'
-import { en } from './en'
-import { sr } from './sr'
 
 export type Language = 'sr-Latn' | 'en'
 export const LANGUAGES: Language[] = ['sr-Latn', 'en']
@@ -45,10 +43,28 @@ function applyLanguage(language: string) {
 
 i18n.on('languageChanged', applyLanguage)
 
-void i18n.use(initReactI18next).init({
-  resources: { 'sr-Latn': { translation: sr }, en: { translation: en } },
+/**
+ * Each language is its own chunk (about 170 KB of text), so the app downloads and evaluates only
+ * the one it shows; the other loads when someone switches. Both have the same keys (i18n.test.ts),
+ * so English needs no Serbian fallback. Any other code (`sr` in tests) falls back to sr-Latn.
+ */
+const loadTranslations: BackendModule = {
+  type: 'backend',
+  init() {},
+  read(language, _namespace, done) {
+    const load = language === 'en' ? import('./en').then((m) => m.en)
+      : language === 'sr-Latn' ? import('./sr').then((m) => m.sr)
+        : Promise.resolve({})
+    load.then((data) => done(null, data), (error: Error) => done(error, null))
+  },
+}
+
+// Top-level await: every module that imports i18n runs with the active language already loaded,
+// exactly as when both languages were bundled in.
+await i18n.use(loadTranslations).use(initReactI18next).init({
   lng: detectLanguage(),
-  fallbackLng: 'sr-Latn',
+  load: 'currentOnly',
+  fallbackLng: (code: string) => (code === 'en' ? [] : ['sr-Latn']),
   interpolation: { escapeValue: false }, // React već štiti od ubacivanja HTML-a
   returnNull: false,
 })
