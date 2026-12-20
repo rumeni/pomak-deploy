@@ -154,6 +154,55 @@ try {
   await desktop.waitForFunction(() => document.querySelectorAll('.site-flow-peek').length === 4 && !document.querySelector('.site-flow-sticky'))
   await desktop.setViewportSize({ width: 1365, height: 768 })
   await desktop.waitForFunction(() => document.querySelectorAll('.site-flow-sticky .site-screen').length === 4 && !document.querySelector('.site-flow-peek'))
+  // The overlapping offline-demo labels must never fade to an unreadable colour,
+  // including between states, during staggered delays, and at the loop boundary.
+  await desktop.locator('.site-sync').scrollIntoViewIfNeeded()
+  for (const reducedMotion of ['reduce', 'no-preference']) {
+    await desktop.emulateMedia({ reducedMotion })
+    const samples = await desktop.evaluate(({ reducedMotion }) => {
+      const sync = document.querySelector('.site-sync')
+      const groups = [...sync.querySelectorAll('.site-sync-signal, .site-sync-state')]
+      const labels = groups.flatMap(group => [...group.children])
+      const animations = labels.flatMap(label => label.getAnimations())
+      animations.forEach(animation => animation.pause())
+      const times = reducedMotion === 'reduce' ? [0] : [...Array.from({ length: 90 }, (_, i) => i * 100),
+        3599, 3600, 3601, 4319, 4320, 4321, 7599, 7600, 7601]
+      return ['light', 'dark'].map(mode => {
+        document.documentElement.dataset.pomakMode = mode
+        return {
+          mode, animationCount: animations.length,
+          frames: times.map(time => {
+            animations.forEach(animation => { animation.currentTime = time })
+            return groups.map(group => [...group.children].map(node => {
+              const style = getComputedStyle(node)
+              const parentBg = getComputedStyle(node.closest('.site-sync-row') || sync).backgroundColor
+              return { name: node.className, visibility: style.visibility, opacity: Number(style.opacity),
+                color: style.color, background: style.backgroundColor, parentBg }
+            }))
+          }),
+        }
+      })
+    }, { reducedMotion })
+    for (const { mode, animationCount, frames } of samples) {
+      assert.equal(animationCount, reducedMotion === 'reduce' ? 0 : 8, 'Unexpected sync animation count')
+      const visibleStates = new Set()
+      for (const frame of frames) {
+        assert.equal(frame.length, 4)
+        for (const group of frame) {
+          const visible = group.filter(label => label.visibility === 'visible')
+          assert.equal(visible.length, 1, 'Sync labels overlap or disappear: ' + JSON.stringify(group))
+          const [label] = visible
+          visibleStates.add(label.name)
+          assert.equal(label.opacity, 1, 'Sync text must never fade')
+          assert.ok(dockContrast(label.color, label.background, label.parentBg) >= 4.5,
+            'Sync text contrast failed in ' + mode + ': ' + JSON.stringify(label))
+        }
+      }
+      assert.deepEqual([...visibleStates].sort(), reducedMotion === 'reduce'
+        ? ['site-sync-done', 'site-sync-on'] : ['site-sync-done', 'site-sync-off', 'site-sync-on', 'site-sync-pending'])
+    }
+  }
+  console.log('Sync demo labels retain contrast throughout the animation and in reduced motion, in both themes')
   await desktopContext.close()
   console.log('Desktop hero preload, private route split, scrolling step selection and deferred QR verified')
 

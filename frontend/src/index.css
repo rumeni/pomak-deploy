@@ -944,19 +944,22 @@ a, button { -webkit-tap-highlight-color: transparent; }
 .site-sync-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 15px; }
 .site-sync-signal { display: grid; font-size: 12px; font-weight: 650; }
 .site-sync-off, .site-sync-on { grid-area: 1 / 1; justify-self: end; display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; white-space: nowrap; }
-.site-sync-off { background: color-mix(in srgb, var(--color-muted) 14%, transparent); color: var(--color-muted); animation: site-sync-a 8s infinite; }
-.site-sync-on { background: var(--color-brand-soft); color: var(--color-brand-dark); animation: site-sync-b 8s infinite; }
+/* Switch readable, fully opaque labels at the same instant. Cross-fading overlaid
+   text makes both labels low-contrast mid-transition. Visibility keeps the grid
+   reserved, and backwards fill covers the staggered row delays. */
+.site-sync-off { background: var(--color-surface); color: var(--color-muted); animation: site-sync-a 8s step-end infinite both; }
+.site-sync-on { background: var(--color-brand-soft); color: var(--color-brand-dark); animation: site-sync-b 8s step-end infinite both; }
 :root[data-pomak-mode='dark'] .site-sync-on { color: var(--color-accent); }
 .site-sync-dot { width: 7px; height: 7px; border-radius: 999px; background: var(--color-accent); }
 .site-sync-row { display: grid; grid-template-columns: 1fr auto 84px; align-items: center; gap: 14px; padding: 13px 15px; border-radius: 16px; background: var(--color-surface); font-size: 14px; }
 .site-sync-state { display: grid; justify-items: end; font-size: 12.5px; font-weight: 650; }
 .site-sync-pending, .site-sync-done { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: 4px; }
-.site-sync-pending { color: var(--color-muted); animation: site-sync-c 8s infinite; animation-delay: calc(var(--sync-i) * .45s); }
-.site-sync-done { color: var(--color-accent); animation: site-sync-d 8s infinite; animation-delay: calc(var(--sync-i) * .45s); }
-@keyframes site-sync-a { 0%, 42% { opacity: 1; } 47%, 94% { opacity: 0; } 100% { opacity: 1; } }
-@keyframes site-sync-b { 0%, 42% { opacity: 0; } 47%, 94% { opacity: 1; } 100% { opacity: 0; } }
-@keyframes site-sync-c { 0%, 52% { opacity: 1; } 56%, 94% { opacity: 0; } 100% { opacity: 1; } }
-@keyframes site-sync-d { 0%, 52% { opacity: 0; transform: scale(.85); } 57%, 94% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+.site-sync-pending { color: var(--color-muted); animation: site-sync-c 8s step-end infinite both; animation-delay: calc(var(--sync-i) * .45s); }
+.site-sync-done { color: var(--color-brand-dark); animation: site-sync-d 8s step-end infinite both; animation-delay: calc(var(--sync-i) * .45s); }
+@keyframes site-sync-a { 0%, 95%, 100% { visibility: visible; } 45% { visibility: hidden; } }
+@keyframes site-sync-b { 0%, 95%, 100% { visibility: hidden; } 45% { visibility: visible; } }
+@keyframes site-sync-c { 0%, 95%, 100% { visibility: visible; } 54% { visibility: hidden; } }
+@keyframes site-sync-d { 0%, 95%, 100% { visibility: hidden; } 54% { visibility: visible; } }
 
 /*
  * Reduced motion (also what Windows reports with its animation effects off): nothing moves, but
@@ -971,8 +974,8 @@ a, button { -webkit-tap-highlight-color: transparent; }
   .site-exercise-alt, .site-exercise:hover .site-exercise-alt { animation: none; }
   .site-exercise:hover .site-exercise-alt { opacity: 1; }
   .site-exercise:hover .site-exercise-art { transform: none; }
-  .site-sync-off, .site-sync-pending { animation: none; opacity: 0; }
-  .site-sync-on, .site-sync-done { animation: none; opacity: 1; }
+  .site-sync-off, .site-sync-pending { animation: none; visibility: hidden; }
+  .site-sync-on, .site-sync-done { animation: none; visibility: visible; }
 }
 @media (max-width: 639px) { .site-chips { display: none; } }
 
