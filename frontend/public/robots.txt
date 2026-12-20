@@ -1,0 +1,16 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /povezi/
+Disallow: /lozinka/
+Disallow: /potvrda-emaila
+Disallow: /profil
+Disallow: /danas
+Disallow: /trening
+Disallow: /ishrana
+Disallow: /napredak
+Disallow: /studio
+Disallow: /trener$
+Disallow: /trener/
+Disallow: /prijava
+Disallow: /registracija

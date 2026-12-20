@@ -1,6 +1,7 @@
 // Real browser verification of generated POMAK service worker and offline navigation.
 // Run after npm run build; requires a local playwright runtime and Chromium.
 import assert from 'node:assert/strict'
+import { checkDiscovery } from './check-discovery.mjs'
 import { spawn } from 'node:child_process'
 import { readdir, readFile } from 'node:fs/promises'
 import { build as viteBuild } from 'vite'
@@ -54,6 +55,7 @@ async function waitForPreview() {
 
 try {
   await waitForPreview()
+  await checkDiscovery(url)
   const { version: ocrVersion } = JSON.parse(await readFile('dist/ocr/asset-version.json', 'utf8'))
   assert.match(ocrVersion, /^[a-f0-9]{16}$/, 'OCR version must be a deterministic asset fingerprint')
   // Compile an isolated test-only entry from the SAME real scanner source. Do this
@@ -78,6 +80,29 @@ try {
     },
   })
   browser = await chromium.launch({ headless: true, args: ['--no-sandbox'], ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}) })
+  // Audit the real public page, not mocked components, in both appearance modes.
+  const siteContext = await browser.newContext({ viewport: { width: 412, height: 823 }, serviceWorkers: 'block', reducedMotion: 'reduce' })
+  const sitePage = await siteContext.newPage()
+  await sitePage.goto(url, { waitUntil: 'domcontentloaded' })
+  await sitePage.waitForSelector('.site-logo')
+  for (const mode of ['light', 'dark']) {
+    const readings = await sitePage.evaluate(mode => {
+      document.documentElement.dataset.pomakMode = mode
+      const logo = document.querySelector('.site-logo')
+      const chat = document.querySelector('.site-phone-screen p.bg-accent.text-on-accent')
+      const copy = document.querySelector('.site-tile span.bg-accent.text-on-accent')
+      return [logo, chat, copy].map((node, index) => ({
+        color: getComputedStyle(node).color,
+        background: getComputedStyle(index === 0 ? node.closest('.site-header') : node).backgroundColor,
+      }))
+    }, mode)
+    for (const state of readings) {
+      assert.ok(dockContrast(state.color, state.background, '#ffffff') >= 4.5,
+        'Landing-page text contrast failed in ' + mode + ': ' + JSON.stringify(state))
+    }
+  }
+  await siteContext.close()
+  console.log('Public page logo, chat message and copy button contrast verified in light and dark')
   const context = await browser.newContext({ serviceWorkers: 'allow' })
   const page = await context.newPage()
   page.on('pageerror', error => console.error('PAGE ERROR:', error.message))
