@@ -97,5 +97,7 @@ export default defineConfig(({ isSsrBuild }) => ({
       },
     }),
   ],
+  // scripts/prerender.mjs reads it to find each language's chunk.
+  build: { manifest: !isSsrBuild },
   server: { host: true, proxy: { '/api': { target: 'http://localhost:8001', changeOrigin: true } } },
 }))

@@ -12,7 +12,7 @@ import { AppShell } from './app/AppShell'
 import i18n, { LANGUAGES, type Language } from './i18n'
 import { createQueryClient } from './lib/queryClient'
 
-export { LANDING_INJECT_SCRIPT, landingTemplateId } from './prerenderGate'
+export { LANDING_DECIDE_SCRIPT, LANDING_INJECT_SCRIPT, landingTemplateId, languagePreloadScript } from './prerenderGate'
 export { LANGUAGES }
 
 export async function renderLanding(language: Language): Promise<string> {

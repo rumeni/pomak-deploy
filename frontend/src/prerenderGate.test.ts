@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { detectLanguage } from './i18n'
-import { LANDING_INJECT_SCRIPT, PRERENDER_ATTRIBUTE, landingTemplateId } from './prerenderGate'
+import { LANDING_ATTRIBUTE, LANDING_DECIDE_SCRIPT, LANDING_INJECT_SCRIPT, PRERENDER_ATTRIBUTE, landingTemplateId } from './prerenderGate'
 
 function page(path = '/') {
   window.history.replaceState(null, '', path)
@@ -11,7 +11,10 @@ function page(path = '/') {
     + `<template id="${landingTemplateId('en')}"><main>en</main></template>`
 }
 
+/** The head script, then the one after #root, as the built index.html runs them. */
 function runInline() {
+  document.documentElement.removeAttribute(LANDING_ATTRIBUTE)
+  new Function(LANDING_DECIDE_SCRIPT)()
   new Function(LANDING_INJECT_SCRIPT)()
   return document.getElementById('root')!
 }
@@ -52,6 +55,14 @@ describe('landing prerender inline script', () => {
   it('leaves #root empty on any other address', () => {
     page('/prijava')
     expect(runInline().childNodes).toHaveLength(0)
+    expect(document.documentElement.hasAttribute(LANDING_ATTRIBUTE)).toBe(false)
+  })
+
+  it('keeps the body texture when the page has no prerendered landing page', () => {
+    window.history.replaceState(null, '', '/')
+    document.body.innerHTML = '<div id="root"></div>'
+    expect(runInline().childNodes).toHaveLength(0)
+    expect(document.documentElement.hasAttribute(LANDING_ATTRIBUTE)).toBe(false)
   })
 
   it.each(['pomak.session-id', 'pomak.refresh'])('leaves #root empty for a signed-in browser (%s)', (key) => {
