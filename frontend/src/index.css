@@ -752,6 +752,11 @@ a, button { -webkit-tap-highlight-color: transparent; }
 /* Stage: a composition of app pieces around a phone, scaled as one picture. */
 .site-stage { position: relative; width: 100%; max-width: 620px; justify-self: center; --px: 0; --py: 0; }
 .site-stage-inner { position: absolute; top: 0; left: 0; transform-origin: top left; }
+/* The prerendered page has no measurement yet: scale the stage in CSS where lengths divide. */
+.site-stage { container-type: inline-size; }
+@supports (width: calc(1px * (100cqw / 1px))) {
+  .site-stage-inner { transform: scale(min(1, 100cqw / var(--stage-w))); }
+}
 .site-layer { position: absolute; color: var(--color-ink); animation: site-layer-in 1s var(--site-ease, ease) both; }
 .site-layer-drift { transform: translate3d(calc(var(--px) * var(--depth) * 1px), calc(var(--py) * var(--depth) * 1px), 0); transition: transform .6s cubic-bezier(.2, .8, .2, 1); }
 .site-layer .app-card { box-shadow: 0 30px 60px -28px rgba(0, 0, 0, .6); }
@@ -760,6 +765,8 @@ a, button { -webkit-tap-highlight-color: transparent; }
 @keyframes site-layer-in { from { opacity: 0; transform: translateY(40px) scale(.97); } }
 .site-hero-stage { align-self: center; }
 @media (min-width: 1000px) { .site-hero-stage { justify-self: end; } }
+@media (max-width: 639px) { .site-hero-stage--wide { display: none; } }
+@media (min-width: 640px) { .site-hero-stage--narrow { display: none; } }
 .site-home-title { font-size: clamp(44px, 7.2vw, 92px); letter-spacing: -.055em; }
 .site-chip--still { position: static; animation: none; }
 

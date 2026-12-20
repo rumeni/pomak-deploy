@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useSyncExternalStore } from 'react'
 import { Capacitor } from '@capacitor/core'
 
 /**
@@ -13,21 +13,22 @@ export function isInstalledApp(): boolean {
   return typeof window !== 'undefined' && window.matchMedia?.('(display-mode: standalone)').matches === true
 }
 
-/** Subscribe to a CSS media query without measuring layout. */
-export function useMediaQuery(query: string): boolean {
-  const [matches, setMatches] = useState(() => typeof window !== 'undefined' && window.matchMedia?.(query).matches === true)
-  useEffect(() => {
-    const list = window.matchMedia?.(query)
-    if (!list) return
-    const update = () => setMatches(list.matches)
-    update()
-    list.addEventListener('change', update)
-    return () => list.removeEventListener('change', update)
+/**
+ * Subscribe to a CSS media query without measuring layout. `serverValue` is what the prerendered
+ * landing page was built with (a phone): hydration starts from it, then follows the real screen.
+ */
+export function useMediaQuery(query: string, serverValue = false): boolean {
+  const subscribe = useCallback((onChange: () => void) => {
+    const list = typeof window !== 'undefined' ? window.matchMedia?.(query) : undefined
+    if (!list) return () => {}
+    list.addEventListener('change', onChange)
+    return () => list.removeEventListener('change', onChange)
   }, [query])
-  return matches
+  const current = () => typeof window !== 'undefined' && window.matchMedia?.(query).matches === true
+  return useSyncExternalStore(subscribe, current, () => serverValue)
 }
 
 /** True on phone-width screens, where the hero compositions switch to their compact layout. */
 export function useNarrow(): boolean {
-  return useMediaQuery('(max-width: 639px)')
+  return useMediaQuery('(max-width: 639px)', true)
 }

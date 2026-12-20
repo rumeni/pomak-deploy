@@ -14,7 +14,8 @@ Colour treatment and darkening happen in CSS (`index.css`, "Photos"), not in the
 | `nutrition.webp` | Nutrition header | Marta Filipczyk | https://unsplash.com/photos/4KLNtB58WOM |
 | `progress.webp` | Progress header | Paweł Bulwan | https://unsplash.com/photos/JWK2H-2qz1Y |
 | `coach.webp` | Coach header | Salman Sidheek | https://unsplash.com/photos/iW79tgCbiMs |
-| `auth.webp` | Login and registration background | Andrii Solok | https://unsplash.com/photos/3WSidr2Yqkc |
+| `auth.webp` | Login and registration background, site hero | Andrii Solok | https://unsplash.com/photos/3WSidr2Yqkc |
+| `auth-narrow.webp` | Site hero on phones: the middle 520 px of `auth.webp` | Andrii Solok | https://unsplash.com/photos/3WSidr2Yqkc |
 | `card-training.webp` | Training card on Today | Andrew Valdivia | https://unsplash.com/photos/yNHg9dZ9I_o |
 | `card-weight.webp` | Body weight card on Today (whole image on black) | Paweł Bulwan | https://unsplash.com/photos/JWK2H-2qz1Y |
 | `card-nutrition.webp` | Nutrition today card on Today | Katie Smith | https://unsplash.com/photos/uQs1802D0CQ |

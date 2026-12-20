@@ -7,10 +7,12 @@ import { ANDROID_APK_URL } from './siteConfig'
 import { icons } from './siteIcons'
 
 /** A dark hero over a darkened gym photo; the header floats over it. */
-export function PhotoHero({ photo, children, className = '' }: { photo: string; children: ReactNode; className?: string }) {
+export function PhotoHero({ photo, narrowPhoto, children, className = '' }: { photo: string; narrowPhoto?: string; children: ReactNode; className?: string }) {
+  const img = <img className="site-hero-photo" src={photo} alt="" decoding="async" fetchPriority="high" />
   return (
     <section className={`site-hero ${className}`}>
-      <img className="site-hero-photo" src={photo} alt="" decoding="async" fetchPriority="high" />
+      {/* A phone shows only the middle of a wide photo (the hero is tall): a crop of it at the same sharpness. */}
+      {narrowPhoto ? <picture><source media="(max-width: 639px)" srcSet={narrowPhoto} />{img}</picture> : img}
       <span className="topo-layer" aria-hidden />
       {children}
       {/* The hero ends on a contour, like the lines behind it, instead of a straight cut. */}
