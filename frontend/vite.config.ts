@@ -54,6 +54,7 @@ export default defineConfig({
         // OCR is large and optional: never download it for users who do not scan.
         // After the first online scan, CacheFirst keeps the worker, selected LSTM core
         // and language model locally for later offline use.
+        navigateFallbackDenylist: [/^\/(?:robots\.txt|llms\.txt|\.well-known\/[^/?]+)(?:\?|$)/],
         globPatterns: ['**/*.{js,css,html,ico,png,svg,webp}'],
         // RepDB exercise illustrations (3.4 MB) are cached on first view, not at install:
         // the precached Everkinetic drawings cover them offline until then.

@@ -18,6 +18,7 @@
   --color-brand-dark: #0a5a39;
   --color-brand-soft: #e2ebe5;
   --color-accent: #0f7a4e;
+  --color-on-accent: #ffffff;
   --color-lime: #0f7a4e;
   --color-danger: #b42318;
 }
@@ -32,8 +33,7 @@
   --topo: url('./assets/topo.svg');
   /* Dark photo/hero panels need a stable dark background in every theme: deep POMAK green. */
   --color-dark-panel: #10291d;
-  /* Text on accent and brand fills, and the panel gradient of the signature cards. */
-  --color-on-accent: #ffffff;
+  /* Panel gradient of the signature cards. The on-accent token lives in @theme so Tailwind generates text-on-accent. */
   --panel-gradient: linear-gradient(150deg, #1d5a3f 0%, #123826 48%, #0c2419 100%);
   /* Photo overlays: deep green toward graphite, so stock photos read as one set. */
   --photo-shade: 8, 28, 19;
@@ -661,8 +661,8 @@ a, button { -webkit-tap-highlight-color: transparent; }
 .site-btn--quiet { color: inherit; }
 .site-btn--quiet:hover { background: rgba(127, 127, 127, .14); }
 
-/* Header: transparent over the hero, solid once the page moves. */
-.site-header { position: fixed; inset: 0 0 auto; z-index: 50; color: #fff; transition: background-color .25s ease, color .25s ease, box-shadow .25s ease; }
+/* Header: a dark surface guarantees text contrast over the hero; light/dark surface after scrolling. */
+.site-header { position: fixed; inset: 0 0 auto; z-index: 50; color: #fff; background-color: #10291d; transition: background-color .25s ease, color .25s ease, box-shadow .25s ease; }
 .site-header.is-solid {
   color: var(--color-ink);
   background: color-mix(in srgb, var(--color-surface) 88%, transparent);

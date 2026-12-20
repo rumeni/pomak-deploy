@@ -1,0 +1,13 @@
+# Pomak
+
+> Pomak is a fitness application for logging workouts, nutrition and progress, with optional coaching and offline support.
+
+The app supports Serbian and English. Personal records and coach-client communication require an authenticated account. The following links describe the public product; no private account data is included here.
+
+## Public pages
+
+- [Pomak home](https://pomak-web.vercel.app/): Product overview.
+- [For athletes](https://pomak-web.vercel.app/za-vezbace): Workout, nutrition and progress tracking.
+- [For coaches](https://pomak-web.vercel.app/za-trenere): Coaching and client management features.
+- [Download](https://pomak-web.vercel.app/preuzmi): Installation and availability information.
+- [Frequently asked questions](https://pomak-web.vercel.app/pitanja): Answers about the app and its features.

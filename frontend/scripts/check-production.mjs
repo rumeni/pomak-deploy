@@ -1,6 +1,7 @@
 // Runs only after successful push-to-main CI. No credentials and no test user accounts.
 // Do not accept an old healthy deployment: the web release must match GitHub's commit.
 import assert from 'node:assert/strict'
+import { checkDiscovery } from './check-discovery.mjs'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 const expected = process.env.EXPECTED_SHA
@@ -53,4 +54,5 @@ for (const [url, type] of [
   }
   console.log('OK ' + url)
 }
+await checkDiscovery(web, request)
 console.log('PASS production smoke: matching web SHA + anonymous API availability')

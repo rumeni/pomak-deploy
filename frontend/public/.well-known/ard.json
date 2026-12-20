@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "identifier": "urn:air:pomak-web.vercel.app:product-information",
+      "displayName": "Pomak product information",
+      "type": "text/plain",
+      "url": "https://pomak-web.vercel.app/llms.txt",
+      "description": "Public documentation links and product overview for Pomak.",
+      "representativeQueries": [
+        "What is Pomak?",
+        "How can athletes and coaches use Pomak?",
+        "Where can I download Pomak?"
+      ]
+    }
+  ]
+}
