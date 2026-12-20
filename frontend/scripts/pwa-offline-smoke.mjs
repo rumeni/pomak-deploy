@@ -370,6 +370,9 @@ try {
   await context.setOffline(true)
   const offlineResponse = await page.reload({ waitUntil: 'domcontentloaded', timeout: 15000 })
   assert.equal(offlineResponse?.status(), 200, 'Offline root navigation was not precached')
+  // DOMContentLoaded does not wait for the lazy login chunk. Require the actual
+  // offline login form, not the shell or the temporary Suspense loading message.
+  await page.waitForSelector('.auth-stage--fit form button[type=submit]', { timeout: 15000 })
   const body = await page.locator('#root').innerText()
   assert.match(body, /POMAK/i, 'Offline page did not render the app')
   console.log('Offline root navigation renders POMAK')
