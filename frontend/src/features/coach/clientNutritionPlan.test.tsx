@@ -42,6 +42,7 @@ vi.mock('../../lib/auth', () => ({ useAuth: () => ({ me: { id: 'coach', profile:
 vi.mock('./guard', () => ({ useClientGuard: () => ({ state: 'ok' }) }))
 vi.mock('./api', () => ({ useCoachClient: () => ({ data: { connection: { client: { name: 'Marko' } } } }) }))
 
+import { withWideWeekTable } from '../diary/wideWeekTable.testUtil'
 import i18n from '../../i18n'
 import { ClientNutritionPlanPage } from './ClientNutritionPlanPage'
 
@@ -79,6 +80,8 @@ const open = async () => {
 const sent = () => server.sent as Sent[]
 
 beforeAll(async () => { await i18n.changeLanguage('sr') })
+withWideWeekTable()
+
 beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   Object.assign(server, { foods: [oats, milk], meals: [{ id: 'a', name: 'Kaša', items: [{ ...empty, food: oats, grams: '60.0' }] }], items: [], revision: null, allowed: true, sent: [], lose: false })

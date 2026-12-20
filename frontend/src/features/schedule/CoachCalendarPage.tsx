@@ -65,9 +65,18 @@ export function CoachCalendarPage() {
 function DayCard({ day, today, bookings, exceptions }: { day: string; today: boolean; bookings: Booking[]; exceptions: ScheduleException[] }) {
   const { t } = useTranslation()
   const closedAllDay = exceptions.some((e) => e.kind === 'closed' && spanOnDay(e.starts_at, e.ends_at, day).wholeDay)
+  // A day with nothing on it is one quiet line, so the days that do have sessions stand out.
+  if (!bookings.length && !exceptions.length) {
+    return (
+      <section aria-label={dayLabel(day, true)} className={`flex min-h-11 items-center justify-between gap-3 rounded-2xl px-3 ${today ? 'bg-card ring-2 ring-brand' : 'ring-1 ring-line'}`}>
+        <h2 className="text-sm font-semibold first-letter:uppercase">{dayLabel(day, true)}</h2>
+        <p className="text-sm text-muted">{t('schedule.calendar.freeShort')}</p>
+      </section>
+    )
+  }
   return (
     <section aria-label={dayLabel(day, true)} className={`app-card !p-3 ${today ? 'ring-2 ring-brand' : ''}`}>
-      <h2 className="mb-2 text-sm font-bold capitalize">{dayLabel(day, true)}</h2>
+      <h2 className="mb-2 text-sm font-bold first-letter:uppercase">{dayLabel(day, true)}</h2>
       {exceptions.map((e) => (
         <p key={e.id} className={`mb-2 rounded-lg px-3 py-1.5 text-xs font-semibold ${e.kind === 'closed' ? 'bg-line text-muted' : 'bg-brand-soft text-brand-dark'}`}>
           {e.kind === 'closed' ? t('schedule.exceptions.closed') : t('schedule.exceptions.open')}: <Span start={e.starts_at} end={e.ends_at} day={day} />

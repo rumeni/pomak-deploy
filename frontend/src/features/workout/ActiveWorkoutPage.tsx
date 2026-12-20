@@ -258,17 +258,18 @@ export function ActiveWorkoutPage() {
           </div>
         </div>
         {workout.exercises.length > 1 && (
-          <nav aria-label={t('workout.exerciseNav')} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+          // Two columns that grow downward: every exercise is visible at once, none cut at the edge.
+          <nav aria-label={t('workout.exerciseNav')} className="grid grid-cols-2 gap-2">
             {workout.exercises.map((item) => {
               const done = item.sets.filter((s) => s.done).length
               const complete = item.sets.length > 0 && done === item.sets.length
               return (
                 <button key={item.key} type="button"
                   onClick={() => document.getElementById(`exercise-${item.key}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-                  className={`flex min-h-14 max-w-44 shrink-0 items-center gap-2 rounded-full border py-1 pl-1 pr-3.5 text-left active:scale-[.98] ${complete ? 'border-accent/50 bg-accent/10' : 'border-line bg-card'}`}>
+                  className={`flex min-h-14 min-w-0 items-center gap-2 rounded-[22px] border py-1 pl-1 pr-3 text-left active:scale-[.98] ${complete ? 'border-accent/50 bg-accent/10' : 'border-line bg-card'}`}>
                   <ExerciseThumb exercise={item.exercise} size="sm" round />
                   <span className="min-w-0">
-                    <span className="block truncate text-sm font-semibold">{item.exercise.name}</span>
+                    <span className="line-clamp-2 text-sm font-semibold leading-tight [overflow-wrap:anywhere]">{item.exercise.name}</span>
                     <span className="block text-xs tabular-nums text-muted">{done}/{item.sets.length}</span>
                   </span>
                 </button>

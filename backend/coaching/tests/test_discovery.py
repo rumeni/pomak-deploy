@@ -32,7 +32,7 @@ class ReviewTests(DirectoryTestCase):
     def test_only_after_14_days_of_an_accepted_collaboration(self):
         refused = self.review(self.ana, 5)
         self.assertEqual(refused.status_code, 403)
-        self.assertIn('Možeš da oceniš samo trenera sa kojim radiš ili si radio.', str(refused.data))
+        self.assertIn('Možeš da oceniš samo trenera sa kojim radiš ili je saradnja postojala.', str(refused.data))
         # A request alone is no collaboration.
         self.ask(self.ana)
         self.assertEqual(self.review(self.ana, 5).status_code, 403)

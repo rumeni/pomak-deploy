@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useLocation } from 'react-router-dom'
 
 import { LanguageMenu } from '../../components/LanguageMenu'
+import { ThemeToggle } from '../../components/ThemeToggle'
 import { useAuth } from '../../lib/auth'
 import { appHome } from '../coach/workspace'
 import { useReveal } from './useReveal'
@@ -89,6 +90,7 @@ export function SiteLayout({ children }: { children: ReactNode }) {
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-2">
+            <ThemeToggle />
             <LanguageMenu />
             <div className="site-header-account">{account}</div>
             <button type="button" className="site-menu-button" aria-expanded={open} aria-controls="site-menu" aria-label={t('site.nav.menu')} onClick={() => setOpen((v) => !v)}>

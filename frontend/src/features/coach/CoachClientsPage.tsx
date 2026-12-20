@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
-import { Button, Card, FormError } from '../../components/ui'
+import { Button, Card, ChipTabs, FormError } from '../../components/ui'
 import { getFormatLocale } from '../../lib/format'
 import { useCoachDashboard, type ClientRow, type Connection } from './api'
 import { ClientDetail } from './ClientDetail'
@@ -42,32 +42,27 @@ export function CoachClientsPage() {
   const list = (
     <div className="flex flex-col gap-3">
       <div className="flex gap-2">
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={t('coachSpace.clients.search')}
-          aria-label={t('coachSpace.clients.search')}
-          className="app-input min-h-12 min-w-0 flex-1 rounded-2xl border border-line bg-card px-4 outline-none focus:border-brand"
-        />
+        {/* Next to the invite button the field is narrow on a phone: a magnifier and a one-word hint fit. */}
+        <label className="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-2xl border border-line bg-card px-3 focus-within:border-brand">
+          <svg aria-hidden className="size-5 shrink-0 text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></svg>
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t('coachSpace.clients.searchShort')}
+            aria-label={t('coachSpace.clients.search')}
+            className="min-w-0 flex-1 bg-transparent py-2 text-base outline-none"
+          />
+        </label>
         <Button onClick={() => setInviting({ id: null })} disabled={!data}>
           <span className="inline-flex items-center gap-1.5"><span aria-hidden className="text-xl leading-none">+</span>{t('coachSpace.clients.invite')}</span>
         </Button>
       </div>
-      <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="tablist" aria-label={t('coachSpace.clients.statusFilter')}>
-        {(['active', 'paused', 'invited', 'archived'] as const).map((value) => (
-          <button
-            key={value}
-            type="button"
-            role="tab"
-            aria-selected={filter === value}
-            onClick={() => setFilter(value)}
-            className={`min-h-10 shrink-0 rounded-full border px-4 text-sm font-semibold ${filter === value ? 'border-brand bg-brand text-white' : 'border-line bg-card'}`}
-          >
-            {t(`coachSpace.clients.filters.${value}`)}{data ? ` · ${count(data, value)}` : ''}
-          </button>
-        ))}
-      </div>
+      <ChipTabs label={t('coachSpace.clients.statusFilter')} value={filter} onChange={setFilter}
+        items={(['active', 'paused', 'invited', 'archived'] as const).map((value) => ({
+          value,
+          label: <>{t(`coachSpace.clients.filters.${value}`)}{data && <span className="tabular-nums opacity-70">{count(data, value)}</span>}</>,
+        }))} />
       {dashboard.isLoading && <p className="text-muted">{t('common.loading')}</p>}
       {dashboard.isError && !data && (
         <Card>

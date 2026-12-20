@@ -42,7 +42,7 @@ export function BookSessionPage() {
         <ScreenHeader title={t('schedule.book.title')} onBack={back} />
         <Card className="m-4 text-center">
           <p className="text-lg font-bold">{t(`schedule.book.outcome.${done.status}`)}</p>
-          <p className="mt-1 capitalize">{dayLabel(dayKey(done.starts_at), true)}, {timeLabel(done.starts_at)}</p>
+          <p className="mt-1 first-letter:uppercase">{dayLabel(dayKey(done.starts_at), true)}, {timeLabel(done.starts_at)}</p>
           <p className="text-sm text-muted">{done.session_type.name}</p>
           <Button className="mt-4 w-full" onClick={back}>{t('schedule.book.backToCoach')}</Button>
         </Card>
@@ -156,7 +156,7 @@ function ConfirmBooking({ connectionId, slot, typeId, typeName, autoConfirm, can
   }
   return (
     <Card title={t('schedule.book.confirmTitle')}>
-      <p className="font-semibold capitalize">{dayLabel(dayKey(slot), true)}, {timeLabel(slot)}</p>
+      <p className="font-semibold first-letter:uppercase">{dayLabel(dayKey(slot), true)}, {timeLabel(slot)}</p>
       <p className="mb-3 text-sm text-muted">{typeName}</p>
       <Field label={`${t('schedule.note')} (${t('common.optional')})`} name="booking-note" maxLength={300} value={note}
         placeholder={t('schedule.book.notePlaceholder')} onChange={(e) => setNote(e.target.value)} />

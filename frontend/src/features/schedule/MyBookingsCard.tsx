@@ -62,7 +62,7 @@ function MyBookingRow({ booking }: { booking: Booking }) {
   return (
     <li className={`rounded-xl border border-line px-3 py-2 ${inactive ? 'opacity-60' : ''}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <span className="font-semibold capitalize">{dayLabel(dayKey(booking.starts_at))}, {timeLabel(booking.starts_at)}</span>
+        <span className="inline-block font-semibold first-letter:uppercase">{dayLabel(dayKey(booking.starts_at))}, {timeLabel(booking.starts_at)}</span>
         <BookingStatusChip status={booking.status} expired={booking.expired} />
       </div>
       <p className="text-sm text-muted">{booking.session_type.name}</p>

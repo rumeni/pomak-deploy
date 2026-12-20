@@ -86,13 +86,18 @@ function OwnPlan({ ownerId, coach }: { ownerId: string; coach: CoachPlan | null 
   const slotMeal = params.get('obrok') as MealKey
   const placed = useRef<string | null>(null)
   const { mutate } = edit
+  // On a phone the plan shows one day; it stays in the address (?dan=) so that coming back from
+  // making or editing a meal opens the same day, not today.
+  const shownDay = day !== null && /^[0-6]$/.test(day) ? Number(day) as Weekday : null
+  const showDay = (weekday: Weekday) => navigate(`${HERE}?dan=${weekday}`, { replace: true })
   useEffect(() => {
     if (!incoming || placed.current === incoming) return
     placed.current = incoming
-    if (day !== null && /^[0-6]$/.test(day) && MEALS.includes(slotMeal)) mutate({ weekday: Number(day) as Weekday, meal: slotMeal, savedMealId: incoming })
-    // Forget it, so that opening this address again does not put it back over a later change.
-    navigate(HERE, { replace: true, state: null })
-  }, [incoming, day, slotMeal, mutate, navigate])
+    if (shownDay !== null && MEALS.includes(slotMeal)) mutate({ weekday: shownDay, meal: slotMeal, savedMealId: incoming })
+    // Forget the meal and the field, so that opening this address again does not put it back over
+    // a later change; the day stays, so the new meal is in sight.
+    navigate(shownDay === null ? HERE : `${HERE}?dan=${shownDay}`, { replace: true, state: null })
+  }, [incoming, shownDay, slotMeal, mutate, navigate])
 
   if ((plan.isError && !plan.data) || (meals.isError && !meals.data)) {
     return (
@@ -128,6 +133,7 @@ function OwnPlan({ ownerId, coach }: { ownerId: string; coach: CoachPlan | null 
         </div>
       )}
       <WeekTable today={weekdayOfDate(toISODate(new Date()))} rows={rows} totals={(weekday) => dayTotals(plan.data, meals.data, weekday)}
+        day={shownDay} onDayChange={showDay}
         cell={(weekday, meal) => {
           const saved = plannedMeal(plan.data, meals.data, weekday, meal)
           return <MealCell name={saved?.name} items={saved?.items ?? []} place={placeName(weekday, meal)}
@@ -152,7 +158,7 @@ function OwnPlan({ ownerId, coach }: { ownerId: string; coach: CoachPlan | null 
       {opened && (
         <WorkoutOptions
           title={opened.saved.name} kicker={place(opened)} editTo={`/ishrana/obroci/${opened.saved.id}`} editLabel={t('nutritionHub.editMeal')} editNote={t('nutritionHub.editEverywhere')}
-          from={HERE} removeLabel={t('nutritionHub.removeFromDay')} busy={edit.isPending} error={error}
+          from={`${HERE}?dan=${opened.weekday}`} removeLabel={t('nutritionHub.removeFromDay')} busy={edit.isPending} error={error}
           also={{ label: t('nutritionHub.replaceMeal'), onClick: () => { setChoosing({ weekday: opened.weekday, meal: opened.meal }); setOpened(null) } }}
           onClose={() => setOpened(null)}
           onRemove={() => edit.mutate({ weekday: opened.weekday, meal: opened.meal, savedMealId: null }, {
