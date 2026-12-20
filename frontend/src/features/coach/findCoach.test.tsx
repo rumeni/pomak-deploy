@@ -263,6 +263,37 @@ describe('the coach list: simple filters and orders', () => {
     expect(host.textContent).toContain('coachSpace.discovery.kmFromYou(0,5)')
   })
 
+  it('"Nearest" stays chosen while the location is pending, and "Recommended" cancels it', async () => {
+    let resolve: (fix: { lat: number; lon: number; accuracy: number }) => void = () => {}
+    vi.mocked(currentPoint).mockReturnValue(new Promise((r) => { resolve = r }))
+    await mount('/treneri')
+    await chooseOrder('distance')
+    await settle()
+    // The list waits in the recommended order, but the menu shows what was asked for.
+    expect(sortSelect().value).toBe('distance')
+    expect(lastQuery()).toMatchObject({ sort: 'recommended' })
+    await chooseOrder('recommended')
+    await settle()
+    expect(sortSelect().value).toBe('recommended')
+    // The location arriving later does not switch the list to Nearest.
+    await act(async () => resolve({ lat: 45.25541, lon: 19.84528, accuracy: 12 }))
+    await settle()
+    expect(lastQuery()).toMatchObject({ sort: 'recommended' })
+    expect(sortSelect().value).toBe('recommended')
+  })
+
+  it('after a denied location "Recommended" can still be chosen back', async () => {
+    vi.mocked(currentPoint).mockRejectedValue(new Error('denied'))
+    await mount('/treneri')
+    await chooseOrder('distance')
+    await settle()
+    expect(sortSelect().value).toBe('distance')
+    await chooseOrder('recommended')
+    await settle()
+    expect(sortSelect().value).toBe('recommended')
+    expect(host.textContent).not.toContain('coachSpace.discovery.distanceNeedsLocation')
+  })
+
   it('without a location "Nearest" says what it needs and keeps the list usable', async () => {
     vi.mocked(currentPoint).mockRejectedValue(new Error('denied'))
     await mount('/treneri')

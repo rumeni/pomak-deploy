@@ -46,7 +46,7 @@ vi.mock('./store', () => ({
   saveDrafts: drafts, rememberFood: vi.fn(), loadDayEntries: vi.fn(), setDayStatus: vi.fn(), discardRejectedDayOps: vi.fn(), useRecentFoods: () => [],
 }))
 
-import { withWideWeekTable } from './wideWeekTable.testUtil'
+import { weekTableScreen, withWideWeekTable } from './wideWeekTable.testUtil'
 import i18n from '../../i18n'
 import { CoachPlanNotice } from './CoachPlanNotice'
 import { DiaryPage } from './DiaryPage'
@@ -189,9 +189,34 @@ it('a meal made for a place in the plan comes back into that place', async () =>
   await tap('Mleko')
   expect(host.textContent).toContain('430 kcal') // as it is put together
   await tap('Sačuvaj') // without a name
-  expect(where()).toBe('/ishrana/plan')
+  expect(where()).toBe('/ishrana/plan?dan=2')
   expect(server.meals[1].name).toBe('Obrok 2')
   expect(server.plan).toEqual([{ weekday: 2, meal: 'lunch', saved_meal_id: server.meals[1].id }])
+})
+
+it('on a phone a meal made for another day comes back on that day, in sight', async () => {
+  weekTableScreen.wide = false
+  const names = ['Ponedeljak', 'Utorak', 'Sreda', 'Četvrtak', 'Petak', 'Subota', 'Nedelja']
+  const today = (new Date().getDay() + 6) % 7
+  const other = (today + 3) % 7
+  const dayTab = (weekday: number) => document.querySelector<HTMLButtonElement>(`[role=tab][aria-label="${names[weekday]}"]`)!
+  await open('/ishrana/plan')
+  expect(host.querySelector('table')).toBeNull()
+  expect(dayTab(today).getAttribute('aria-selected')).toBe('true')
+  await act(async () => dayTab(other).click())
+  await settle()
+  expect(where()).toBe(`/ishrana/plan?dan=${other}`)
+  await tap(`Dodaj obrok: ${names[other]} · Obrok 2`)
+  await tap('+ Novi obrok')
+  expect(where()).toBe('/ishrana/obroci/novi')
+  await tap('Ovas')
+  await type('input[inputmode="decimal"]', '100')
+  await tap('Sačuvaj')
+  // Back on the same day, with the new meal in its field, not on today.
+  expect(where()).toBe(`/ishrana/plan?dan=${other}`)
+  expect(server.plan).toEqual([{ weekday: other, meal: 'lunch', saved_meal_id: server.meals[1].id }])
+  expect(dayTab(other).getAttribute('aria-selected')).toBe('true')
+  expect(find(`Obrok 2: ${names[other]} · Obrok 2`)).toBeTruthy()
 })
 
 it('writes a planned meal in the diary with one tap', async () => {

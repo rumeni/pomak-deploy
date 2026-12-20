@@ -171,7 +171,9 @@ export function FindCoachPage() {
             <span className="truncate">{t('coachSpace.filters.button')}</span>
             {advancedOn > 0 && <span className="grid min-w-5 place-items-center rounded-full bg-accent px-1 text-xs text-black">{advancedOn}</span>}
           </button>
-          <select aria-label={t('coachSpace.discovery.sortLabel')} value={sort}
+          {/* The order the person asked for: "Nearest" stays chosen while the location is on its way,
+              even though the list meanwhile comes in the recommended order (see baseSort). */}
+          <select aria-label={t('coachSpace.discovery.sortLabel')} value={advanced.priceSort && advanced.price_unit ? advanced.priceSort : filters.sort}
             onChange={(e) => {
               const next = e.target.value
               if (next === 'price_asc' || next === 'price_desc') setAdvanced((a) => ({ ...a, priceSort: next }))

@@ -25,6 +25,12 @@ type WeekTableProps = {
   rows: MealKey[]
   cell: (weekday: Weekday, meal: MealKey) => ReactNode
   totals: (weekday: Weekday) => DayTotals
+  /**
+   * The day shown on a phone, when the page keeps it (e.g. in its address) so that coming back
+   * from making or editing a meal opens the same day. Without it the plan opens at today.
+   */
+  day?: Weekday | null
+  onDayChange?: (day: Weekday) => void
 }
 
 /** The week's meal plan: seven columns on a wide screen, one day at a time on a phone. */
@@ -52,9 +58,11 @@ function DayTotalsLines({ tot }: { tot: DayTotals }) {
 }
 
 /** A phone: the seven days as a row of buttons that fit the screen, and the chosen day's meals as cards. */
-function DayPlan({ today, rows, cell, totals }: WeekTableProps) {
+function DayPlan({ today, rows, cell, totals, day: kept, onDayChange }: WeekTableProps) {
   const { t } = useTranslation()
-  const [day, setDay] = useState<Weekday>(today ?? WEEKDAYS[0])
+  const [own, setOwn] = useState<Weekday>(today ?? WEEKDAYS[0])
+  const day = kept ?? own
+  const setDay = (next: Weekday) => { setOwn(next); onDayChange?.(next) }
   const tot = totals(day)
   return (
     <section aria-label={t('diary.weekPlanTitle')} className="mx-auto flex w-full max-w-xl flex-col gap-3 px-4">
