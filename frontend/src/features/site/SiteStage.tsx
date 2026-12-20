@@ -7,7 +7,9 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type PointerEven
  */
 export function Stage({ width, height, children, className = '' }: { width: number; height: number; children: ReactNode; className?: string }) {
   const ref = useRef<HTMLDivElement>(null)
-  const [scale, setScale] = useState(1)
+  // Until measured (and in the prerendered page) CSS sizes the stage: its height from the aspect
+  // ratio and, where the browser can divide lengths, its scale too. Nothing moves once React measures.
+  const [scale, setScale] = useState<number | null>(null)
   useLayoutEffect(() => {
     const el = ref.current
     if (!el || typeof ResizeObserver === 'undefined') return
@@ -28,8 +30,9 @@ export function Stage({ width, height, children, className = '' }: { width: numb
   }
 
   return (
-    <div ref={ref} className={`site-stage ${className}`} style={{ height: height * scale }} onPointerMove={move} onPointerLeave={leave} aria-hidden>
-      <div className="site-stage-inner" style={{ width, height, transform: `scale(${scale})` }}>{children}</div>
+    <div ref={ref} className={`site-stage ${className}`} style={{ aspectRatio: `${width} / ${height}`, maxHeight: height, '--stage-w': `${width}px` } as CSSProperties}
+      onPointerMove={move} onPointerLeave={leave} aria-hidden>
+      <div className="site-stage-inner" style={{ width, height, transform: scale === null ? undefined : `scale(${scale})` }}>{children}</div>
     </div>
   )
 }

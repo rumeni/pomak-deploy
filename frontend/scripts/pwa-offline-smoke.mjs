@@ -87,24 +87,27 @@ try {
   await sitePage.waitForSelector('.site-logo')
   const mobileHero = await sitePage.evaluate(() => {
     const img = document.querySelector('.site-hero-photo')
-    const preload = document.querySelector('link[rel="preload"][as="image"]')
-    return { src: img.src, preload: preload?.href, initiator: performance.getEntriesByName(img.src, 'resource')[0]?.initiatorType }
+    // The head preloads the phone crop and the wide photo by media query; the matching one is live.
+    const preload = [...document.querySelectorAll('head link[rel="preload"][as="image"]')].find((link) => link.href.includes('/assets/auth') && (!link.media || matchMedia(link.media).matches))
+    return { src: img.currentSrc, preload: preload?.href }
   })
-  assert.equal(mobileHero.src, mobileHero.preload, 'Mobile LCP image must be discoverable in the initial HTML')
+  assert.match(mobileHero.src, /\/assets\/auth-narrow-[^/]+\.webp$/, 'A phone must get the narrow crop of the hero photo')
+  assert.equal(mobileHero.src, mobileHero.preload, 'Mobile hero photo must be discoverable in the initial HTML')
   // Wait independently for the preload resource to finish (the image may still be decoding).
   await sitePage.waitForFunction(() => {
     const img = document.querySelector('.site-hero-photo')
-    return performance.getEntriesByName(img.src, 'resource')[0]?.initiatorType === 'link'
+    return performance.getEntriesByName(img.currentSrc, 'resource')[0]?.initiatorType === 'link'
   })
-  await sitePage.waitForFunction(() => [...document.querySelectorAll('.site-hero .site-exercise-art img')]
+  // Both hero compositions are in the page; CSS shows the phone one here.
+  await sitePage.waitForFunction(() => [...document.querySelectorAll('.site-hero-stage--narrow .site-exercise-art img')]
     .every(img => img.complete && img.naturalWidth > 0))
-  const tileImages = await sitePage.locator('.site-hero .site-exercise-art img').evaluateAll(images => images.map(img => img.currentSrc))
+  const tileImages = await sitePage.locator('.site-hero-stage--narrow .site-exercise-art img').evaluateAll(images => images.map(img => img.currentSrc))
   assert.equal(tileImages.length, 2, 'Both hero exercise frames must render')
   assert.ok(tileImages.every(src => /bench-press-(start|peak)-224-.*\.webp$/.test(src)), 'Phone must select small exercise frames: ' + tileImages.join(', '))
   // The compact mock phone's two thumbnails can likewise use the smaller files.
-  const thumbs = sitePage.locator('.site-hero .site-phone img')
+  const thumbs = sitePage.locator('.site-hero-stage--narrow .site-phone img')
   await thumbs.first().scrollIntoViewIfNeeded()
-  await sitePage.waitForFunction(() => [...document.querySelectorAll('.site-hero .site-phone img')].every(img => img.complete && img.naturalWidth > 0))
+  await sitePage.waitForFunction(() => [...document.querySelectorAll('.site-hero-stage--narrow .site-phone img')].every(img => img.complete && img.naturalWidth > 0))
   assert.equal(await thumbs.count(), 2)
   assert.ok((await thumbs.evaluateAll(images => images.map(img => img.currentSrc))).every(src => /-96-.*\.webp$/.test(src)))
   assert.equal(await sitePage.locator('.site-flow-peek').count(), 4)
@@ -138,9 +141,9 @@ try {
   assert.equal(await desktop.locator('.site-flow-sticky .site-screen').count(), 4)
   const hero = await desktop.evaluate(() => {
     const img = document.querySelector('.site-hero-photo')
-    const preload = document.querySelector('link[rel="preload"][as="image"]')
-    const request = performance.getEntriesByName(img.src, 'resource')[0]
-    return { src: img.src, preload: preload?.href, initiator: request?.initiatorType }
+    const preload = [...document.querySelectorAll('head link[rel="preload"][as="image"]')].find((link) => link.href.includes('/assets/auth') && (!link.media || matchMedia(link.media).matches))
+    const request = performance.getEntriesByName(img.currentSrc, 'resource')[0]
+    return { src: img.currentSrc, preload: preload?.href, initiator: request?.initiatorType }
   })
   assert.equal(hero.src, hero.preload, 'The desktop LCP image must be discoverable in the initial HTML')
   assert.equal(hero.initiator, 'link', 'The LCP image must start from the preload, not a late JS request')

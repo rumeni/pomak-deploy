@@ -133,7 +133,8 @@ export function SiteLayout({ children }: { children: ReactNode }) {
         </div>
         <div className="site-wrap border-t border-white/10 py-6 text-xs text-white/50">
           <p>{t('site.footer.credits')}</p>
-          <p className="mt-1">© {new Date().getFullYear()} Pomak</p>
+          {/* The prerendered landing page carries its build year; a new year must not fail hydration. */}
+          <p className="mt-1" suppressHydrationWarning>© {new Date().getFullYear()} Pomak</p>
         </div>
       </footer>
     </div>

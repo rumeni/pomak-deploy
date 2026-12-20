@@ -32,9 +32,10 @@ function ocrAssetVersion(): string {
 
 const ocrVersion = ocrAssetVersion()
 
-export default defineConfig({
+export default defineConfig(({ isSsrBuild }) => ({
   define: { __POMAK_OCR_VERSION__: JSON.stringify(ocrVersion) },
-  plugins: [
+  // scripts/prerender.mjs builds src/prerender.tsx for Node: no service worker or release metadata.
+  plugins: isSsrBuild ? [react(), tailwindcss()] : [
     {
       name: 'pomak-build-metadata',
       generateBundle() {
@@ -97,4 +98,4 @@ export default defineConfig({
     }),
   ],
   server: { host: true, proxy: { '/api': { target: 'http://localhost:8001', changeOrigin: true } } },
-})
+}))
