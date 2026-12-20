@@ -4,6 +4,9 @@ import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+const qr = vi.hoisted(() => vi.fn(async () => [[true, false], [false, true]]))
+vi.mock('../coach/workspace', async (original) => ({ ...await original<typeof import('../coach/workspace')>(), qrModules: qr }))
+
 const state = vi.hoisted(() => ({ native: false, me: null as null | { id: string; profile?: { is_coach?: boolean } } }))
 
 vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => state.native } }))
@@ -24,6 +27,7 @@ async function show(ui: React.ReactNode) {
 beforeEach(() => {
   state.native = false
   state.me = null
+  qr.mockClear()
   vi.unstubAllEnvs()
   vi.resetModules()
   host = document.createElement('div')
@@ -36,9 +40,41 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount())
   host.remove()
+  vi.unstubAllGlobals()
 })
 
 describe('public site', () => {
+  it('loads the QR encoder only when the card approaches the viewport, once per mount', async () => {
+    let callback: IntersectionObserverCallback
+    const disconnect = vi.fn()
+    const observe = vi.fn()
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(cb: IntersectionObserverCallback) { callback = cb }
+      observe = observe
+      disconnect = disconnect
+    })
+    const { QrCard } = await import('./SitePieces')
+    await show(<QrCard />)
+    const card = host.querySelector('.site-qr')!
+    expect(observe).toHaveBeenCalledWith(card)
+    expect(qr).not.toHaveBeenCalled()
+    const emit = (isIntersecting: boolean) => callback([{ target: card, isIntersecting } as IntersectionObserverEntry], {} as IntersectionObserver)
+    await act(async () => emit(false))
+    expect(qr).not.toHaveBeenCalled()
+    await act(async () => { emit(true); emit(true) })
+    expect(qr).toHaveBeenCalledTimes(1)
+    expect(disconnect).toHaveBeenCalled()
+    expect(host.querySelector('svg[role="img"]')).toBeTruthy()
+  })
+
+  it('keeps the QR card working without IntersectionObserver', async () => {
+    vi.stubGlobal('IntersectionObserver', undefined)
+    const { QrCard } = await import('./SitePieces')
+    await show(<QrCard />)
+    expect(qr).toHaveBeenCalledTimes(1)
+    expect(host.querySelector('svg[role="img"]')).toBeTruthy()
+  })
+
   it('shows the landing page with sign-up and the browser version while no APK is published', async () => {
     const { LandingPage } = await import('./LandingPage')
     await show(<LandingPage />)
