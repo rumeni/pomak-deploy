@@ -81,10 +81,35 @@ try {
   })
   browser = await chromium.launch({ headless: true, args: ['--no-sandbox'], ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}) })
   // Audit the real public page, not mocked components, in both appearance modes.
-  const siteContext = await browser.newContext({ viewport: { width: 412, height: 823 }, serviceWorkers: 'block', reducedMotion: 'reduce' })
+  const siteContext = await browser.newContext({ viewport: { width: 412, height: 823 }, deviceScaleFactor: 2, serviceWorkers: 'block', reducedMotion: 'reduce' })
   const sitePage = await siteContext.newPage()
   await sitePage.goto(url, { waitUntil: 'domcontentloaded' })
   await sitePage.waitForSelector('.site-logo')
+  const mobileHero = await sitePage.evaluate(() => {
+    const img = document.querySelector('.site-hero-photo')
+    const preload = document.querySelector('link[rel="preload"][as="image"]')
+    return { src: img.src, preload: preload?.href, initiator: performance.getEntriesByName(img.src, 'resource')[0]?.initiatorType }
+  })
+  assert.equal(mobileHero.src, mobileHero.preload, 'Mobile LCP image must be discoverable in the initial HTML')
+  // Wait independently for the preload resource to finish (the image may still be decoding).
+  await sitePage.waitForFunction(() => {
+    const img = document.querySelector('.site-hero-photo')
+    return performance.getEntriesByName(img.src, 'resource')[0]?.initiatorType === 'link'
+  })
+  await sitePage.waitForFunction(() => [...document.querySelectorAll('.site-hero .site-exercise-art img')]
+    .every(img => img.complete && img.naturalWidth > 0))
+  const tileImages = await sitePage.locator('.site-hero .site-exercise-art img').evaluateAll(images => images.map(img => img.currentSrc))
+  assert.equal(tileImages.length, 2, 'Both hero exercise frames must render')
+  assert.ok(tileImages.every(src => /bench-press-(start|peak)-224-.*\.webp$/.test(src)), 'Phone must select small exercise frames: ' + tileImages.join(', '))
+  // The compact mock phone's two thumbnails can likewise use the smaller files.
+  const thumbs = sitePage.locator('.site-hero .site-phone img')
+  await thumbs.first().scrollIntoViewIfNeeded()
+  await sitePage.waitForFunction(() => [...document.querySelectorAll('.site-hero .site-phone img')].every(img => img.complete && img.naturalWidth > 0))
+  assert.equal(await thumbs.count(), 2)
+  assert.ok((await thumbs.evaluateAll(images => images.map(img => img.currentSrc))).every(src => /-96-.*\.webp$/.test(src)))
+  assert.equal(await sitePage.locator('.site-flow-peek').count(), 4)
+  assert.equal(await sitePage.locator('.site-flow-sticky').count(), 0)
+  console.log('Mobile hero preload, responsive illustrations, and single week-flow DOM verified')
   for (const mode of ['light', 'dark']) {
     const readings = await sitePage.evaluate(mode => {
       document.documentElement.dataset.pomakMode = mode
@@ -109,6 +134,8 @@ try {
   desktop.on('request', (request) => requested.push(new URL(request.url()).pathname))
   await desktop.goto(url, { waitUntil: 'networkidle' })
   await desktop.waitForSelector('.site-hero h1')
+  assert.equal(await desktop.locator('.site-flow-peek').count(), 0)
+  assert.equal(await desktop.locator('.site-flow-sticky .site-screen').count(), 4)
   const hero = await desktop.evaluate(() => {
     const img = document.querySelector('.site-hero-photo')
     const preload = document.querySelector('link[rel="preload"][as="image"]')
@@ -117,12 +144,16 @@ try {
   })
   assert.equal(hero.src, hero.preload, 'The desktop LCP image must be discoverable in the initial HTML')
   assert.equal(hero.initiator, 'link', 'The LCP image must start from the preload, not a late JS request')
-  assert.ok(!requested.some((path) => /\/SignedInRoutes-.*\.js$/.test(path)), 'The landing page must not load the private application route chunk')
+  assert.ok(!requested.some((path) => /\/(SignedInRoutes|SessionServices|restNotification)-.*\.js$/.test(path)), 'The landing page must not load private routes or workout services')
   assert.equal(await desktop.locator('.site-qr svg[role="img"]').count(), 0, 'Below-the-fold QR must not render or load while the hero is in view')
   await desktop.locator('.site-flow-step[data-step="2"]').scrollIntoViewIfNeeded()
   await desktop.waitForFunction(() => document.querySelector('.site-flow-step.is-active')?.getAttribute('data-step') !== '0')
   await desktop.locator('.site-qr').scrollIntoViewIfNeeded()
   await desktop.waitForSelector('.site-qr svg[role="img"]')
+  await desktop.setViewportSize({ width: 1365, height: 650 })
+  await desktop.waitForFunction(() => document.querySelectorAll('.site-flow-peek').length === 4 && !document.querySelector('.site-flow-sticky'))
+  await desktop.setViewportSize({ width: 1365, height: 768 })
+  await desktop.waitForFunction(() => document.querySelectorAll('.site-flow-sticky .site-screen').length === 4 && !document.querySelector('.site-flow-peek'))
   await desktopContext.close()
   console.log('Desktop hero preload, private route split, scrolling step selection and deferred QR verified')
 

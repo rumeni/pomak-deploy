@@ -12,7 +12,6 @@ const state = vi.hoisted(() => ({ native: false, me: null as null | { id: string
 vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => state.native } }))
 vi.mock('../../lib/auth', () => ({ useAuth: () => ({ me: state.me }) }))
 vi.mock('../../components/LanguageMenu', () => ({ LanguageMenu: () => null }))
-vi.mock('../training/ExerciseImage', () => ({ ExerciseThumb: () => null }))
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => (key === 'common.tagline' ? 'A. B. C.' : key), i18n: { language: 'sr-Latn' } }),
 }))
@@ -116,6 +115,32 @@ describe('public site', () => {
     expect(host.querySelector('[aria-live]')?.textContent).toBe('site.hero.text3')
     // Picking a line stops the automatic advance (no timer bar left).
     expect(host.querySelector('.site-switch-timer')).toBeNull()
+  })
+
+  it('renders only the visible week-flow layout and switches on a viewport change', async () => {
+    const listeners = new Set<(event: MediaQueryListEvent) => void>()
+    let sticky = false
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      get matches() { return query === '(min-width: 900px) and (min-height: 720px)' && sticky },
+      addEventListener: (_event: string, cb: (event: MediaQueryListEvent) => void) => listeners.add(cb),
+      removeEventListener: (_event: string, cb: (event: MediaQueryListEvent) => void) => listeners.delete(cb),
+    }))
+    const { WeekFlow } = await import('./HomeSections')
+    await show(<WeekFlow />)
+    expect(host.querySelectorAll('.site-flow-peek')).toHaveLength(4)
+    expect(host.querySelectorAll('.site-flow-sticky')).toHaveLength(0)
+    await act(async () => {
+      sticky = true
+      listeners.forEach(cb => cb({ matches: true } as MediaQueryListEvent))
+    })
+    expect(host.querySelectorAll('.site-flow-peek')).toHaveLength(0)
+    expect(host.querySelectorAll('.site-flow-sticky .site-screen')).toHaveLength(4)
+    await act(async () => {
+      sticky = false
+      listeners.forEach(cb => cb({ matches: false } as MediaQueryListEvent))
+    })
+    expect(host.querySelectorAll('.site-flow-peek')).toHaveLength(4)
+    expect(host.querySelectorAll('.site-flow-sticky')).toHaveLength(0)
   })
 
   it('offers the APK once its address is configured', async () => {

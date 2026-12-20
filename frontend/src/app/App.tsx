@@ -8,9 +8,6 @@ import { usePendingCoachRedirect } from '../features/coach/pendingCoach'
 import { appHome, isPersonalSpacePath } from '../features/coach/workspace'
 import { RETURN_PATH } from '../features/auth/googleClient'
 import { Button } from '../components/ui'
-import { useOutboxSync } from '../features/workout/sync'
-import { useNativeWorkoutNotification } from '../features/workout/nativeWorkoutNotification'
-import { useWebWorkoutFeedback } from '../features/workout/webRestFeedback'
 import { useAuth } from '../lib/auth'
 import { isInstalledApp } from '../features/site/siteConfig'
 import { canAccessAccountDeletion } from './verificationGate'
@@ -31,6 +28,7 @@ const DeleteAccountPage = lazy(() => import('../features/auth/DeleteAccountPage'
 const RegisterPage = lazy(() => import('../features/auth/RegisterPage').then((m) => ({ default: m.RegisterPage })))
 const OnboardingPage = lazy(() => import('../features/onboarding/OnboardingPage').then((m) => ({ default: m.OnboardingPage })))
 const SignedInRoutes = lazy(() => import('./SignedInRoutes').then((m) => ({ default: m.SignedInRoutes })))
+const SessionServices = lazy(() => import('./SessionServices').then((m) => ({ default: m.SessionServices })))
 
 // The public site loads on demand, so signed-in users and the installed app do not download it
 // at start. Its chunks are still precached by the service worker, so it opens offline too.
@@ -51,12 +49,26 @@ function Screen({ children }: { children: ReactNode }) {
 }
 
 export function App() {
+  const { me, loading, unreachable } = useAuth()
+  // Anonymous browser visitors have no account data to synchronize and no workout
+  // notifications. Android must still reconcile/clear a stale notification at logout.
+  // Keep the services outside route suspense boundaries so navigation never resets them.
+  return (
+    <>
+      {(me || Capacitor.isNativePlatform()) && (
+        <Suspense fallback={null}>
+          <SessionServices ownerId={me?.id} authPending={loading || unreachable} />
+        </Suspense>
+      )}
+      <AppRoutes />
+    </>
+  )
+}
+
+function AppRoutes() {
   const { me, loading, unreachable, retry } = useAuth()
   const location = useLocation()
   const { t } = useTranslation()
-  useOutboxSync(me?.id)
-  useNativeWorkoutNotification(me?.id, loading || unreachable)
-  useWebWorkoutFeedback(me?.id, loading || unreachable)
   // Choose exactly one post-login destination, prioritizing a client's private invitation.
   const readyForRedirect = !!me && !loading && !unreachable && (!!me.profile.onboarding_completed_at || me.profile.is_coach)
     && (!me.email_verification_required || !!me.email_verified)

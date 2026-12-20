@@ -13,16 +13,21 @@ export function isInstalledApp(): boolean {
   return typeof window !== 'undefined' && window.matchMedia?.('(display-mode: standalone)').matches === true
 }
 
-/** True on phone-width screens, where the hero compositions switch to their compact layout. */
-export function useNarrow(): boolean {
-  const query = '(max-width: 639px)'
-  const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.matchMedia?.(query).matches === true)
+/** Subscribe to a CSS media query without measuring layout. */
+export function useMediaQuery(query: string): boolean {
+  const [matches, setMatches] = useState(() => typeof window !== 'undefined' && window.matchMedia?.(query).matches === true)
   useEffect(() => {
     const list = window.matchMedia?.(query)
     if (!list) return
-    const update = () => setNarrow(list.matches)
+    const update = () => setMatches(list.matches)
+    update()
     list.addEventListener('change', update)
     return () => list.removeEventListener('change', update)
-  }, [])
-  return narrow
+  }, [query])
+  return matches
+}
+
+/** True on phone-width screens, where the hero compositions switch to their compact layout. */
+export function useNarrow(): boolean {
+  return useMediaQuery('(max-width: 639px)')
 }
