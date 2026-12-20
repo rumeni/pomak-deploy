@@ -103,6 +103,29 @@ try {
   }
   await siteContext.close()
   console.log('Public page logo, chat message and copy button contrast verified in light and dark')
+  const desktopContext = await browser.newContext({ viewport: { width: 1365, height: 768 }, serviceWorkers: 'block', reducedMotion: 'reduce' })
+  const desktop = await desktopContext.newPage()
+  const requested = []
+  desktop.on('request', (request) => requested.push(new URL(request.url()).pathname))
+  await desktop.goto(url, { waitUntil: 'networkidle' })
+  await desktop.waitForSelector('.site-hero h1')
+  const hero = await desktop.evaluate(() => {
+    const img = document.querySelector('.site-hero-photo')
+    const preload = document.querySelector('link[rel="preload"][as="image"]')
+    const request = performance.getEntriesByName(img.src, 'resource')[0]
+    return { src: img.src, preload: preload?.href, initiator: request?.initiatorType }
+  })
+  assert.equal(hero.src, hero.preload, 'The desktop LCP image must be discoverable in the initial HTML')
+  assert.equal(hero.initiator, 'link', 'The LCP image must start from the preload, not a late JS request')
+  assert.ok(!requested.some((path) => /\/SignedInRoutes-.*\.js$/.test(path)), 'The landing page must not load the private application route chunk')
+  assert.equal(await desktop.locator('.site-qr svg[role="img"]').count(), 0, 'Below-the-fold QR must not render or load while the hero is in view')
+  await desktop.locator('.site-flow-step[data-step="2"]').scrollIntoViewIfNeeded()
+  await desktop.waitForFunction(() => document.querySelector('.site-flow-step.is-active')?.getAttribute('data-step') !== '0')
+  await desktop.locator('.site-qr').scrollIntoViewIfNeeded()
+  await desktop.waitForSelector('.site-qr svg[role="img"]')
+  await desktopContext.close()
+  console.log('Desktop hero preload, private route split, scrolling step selection and deferred QR verified')
+
   const context = await browser.newContext({ serviceWorkers: 'allow' })
   const page = await context.newPage()
   page.on('pageerror', error => console.error('PAGE ERROR:', error.message))

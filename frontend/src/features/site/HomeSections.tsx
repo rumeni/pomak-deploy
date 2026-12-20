@@ -21,12 +21,14 @@ const SCREENS: ReactNode[] = [<TodayScreen key="today" />, <WorkoutScreen key="w
 export function WeekFlow() {
   const { t } = useTranslation()
   const [active, setActive] = useState(0)
+  const section = useRef<HTMLElement>(null)
   const steps = useRef<(HTMLLIElement | null)[]>([])
 
   // The active step is the one whose middle is closest to the middle of the window, measured
   // on scroll and resize, so it does not depend on observer margins or the window's shape.
   useEffect(() => {
     let frame = 0
+    let visible = typeof IntersectionObserver === 'undefined'
     const pick = () => {
       frame = 0
       const middle = window.innerHeight / 2
@@ -40,11 +42,22 @@ export function WeekFlow() {
       })
       setActive(best)
     }
-    const schedule = () => { if (!frame) frame = requestAnimationFrame(pick) }
-    pick()
+    const schedule = () => { if (visible && !frame) frame = requestAnimationFrame(pick) }
+    // No synchronous geometry reads during initial React commit. Measure only when
+    // this below-the-fold section is near the viewport; step zero is the initial view.
+    const observer = section.current && typeof IntersectionObserver !== 'undefined'
+      ? new IntersectionObserver(([entry]) => {
+        visible = entry.isIntersecting
+        if (visible) schedule()
+        else if (frame) { cancelAnimationFrame(frame); frame = 0 }
+      }, { rootMargin: '100px' })
+      : undefined
+    if (observer && section.current) observer.observe(section.current)
+    else { visible = true; schedule() }
     window.addEventListener('scroll', schedule, { passive: true })
     window.addEventListener('resize', schedule)
     return () => {
+      observer?.disconnect()
       window.removeEventListener('scroll', schedule)
       window.removeEventListener('resize', schedule)
       if (frame) cancelAnimationFrame(frame)
@@ -52,7 +65,7 @@ export function WeekFlow() {
   }, [])
 
   return (
-    <section className="site-section site-flow">
+    <section ref={section} className="site-section site-flow">
       <div className="site-wrap">
         <h2 className="site-h2 max-w-3xl">{t('site.flow.title')}</h2>
         <p className="site-lead">{t('site.flow.lead')}</p>

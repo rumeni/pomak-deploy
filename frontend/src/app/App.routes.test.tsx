@@ -57,8 +57,8 @@ function Where() {
 async function open(path: string): Promise<{ screen: string; path: string }> {
   const { App } = await import('./App')
   await act(async () => root.render(<MemoryRouter initialEntries={[path]}><App /><Where /></MemoryRouter>))
-  for (let i = 0; i < 50 && !host.textContent?.includes('screen:'); i++) {
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+  for (let i = 0; i < 500 && !host.textContent?.includes('screen:'); i++) {
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)) })
   }
   return {
     screen: host.textContent?.match(/screen:(\w+)/)?.[1] ?? '',
@@ -73,7 +73,7 @@ const member = (coach = false): Me => ({
   profile: { onboarding_completed_at: '2026-01-01T00:00:00Z', is_coach: coach, is_content_editor: false },
 })
 
-// The first import of the whole app is slow on a cold cache; it must not count against one test's time.
+// Import the entry module once; the private route chunk is still loaded on demand.
 beforeAll(async () => { await import('./App') }, 60_000)
 
 beforeEach(() => {

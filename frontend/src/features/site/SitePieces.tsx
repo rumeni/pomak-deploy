@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 
@@ -52,15 +52,33 @@ export function Icon({ path, className = 'size-6' }: { path: string; className?:
 export function QrCard() {
   const { t } = useTranslation()
   const [modules, setModules] = useState<boolean[][] | null>(null)
+  const card = useRef<HTMLDivElement>(null)
   useEffect(() => {
     let alive = true
-    void qrModules(window.location.origin).then((m) => { if (alive) setModules(m) }, () => { if (alive) setModules([]) })
-    return () => { alive = false }
+    let started = false
+    const load = () => {
+      if (!alive || started) return
+      started = true
+      void qrModules(window.location.origin).then((m) => { if (alive) setModules(m) }, () => { if (alive) setModules([]) })
+    }
+    // The QR encoder is a large optional chunk. Do not download it for a visitor who
+    // never reaches the download strip. The dedicated download page uses the same card.
+    const el = card.current
+    let observer: IntersectionObserver | undefined
+    if (el && typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver((entries) => {
+        if (!alive || !entries.some((entry) => entry.isIntersecting)) return
+        observer?.disconnect()
+        load()
+      }, { rootMargin: '240px' })
+      observer.observe(el)
+    } else load()
+    return () => { alive = false; observer?.disconnect() }
   }, [])
   if (modules && modules.length === 0) return null
   const size = (modules?.length ?? 25) + 4
   return (
-    <div className="site-qr">
+    <div ref={card} className="site-qr">
       <div className="site-qr-code">
         {modules
           ? <svg viewBox={`0 0 ${size} ${size}`} className="size-full" shapeRendering="crispEdges" role="img" aria-label={t('site.download.qrTitle')}><path d={qrPath(modules)} fill="#0f1a14" /></svg>
