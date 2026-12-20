@@ -22,7 +22,10 @@ vi.mock('@capacitor/core', async (original) => {
 vi.mock('../lib/auth', () => ({
   useAuth: () => ({ me: state.me, loading: false, unreachable: false, retry: () => {} }),
 }))
-vi.mock('../features/workout/sync', () => ({ useOutboxSync: () => {} }))
+const serviceCalls = vi.hoisted(() => ({ outbox: vi.fn(), native: vi.fn(), web: vi.fn() }))
+vi.mock('../features/workout/sync', () => ({ useOutboxSync: serviceCalls.outbox }))
+vi.mock('../features/workout/nativeWorkoutNotification', async original => ({ ...await original<typeof import('../features/workout/nativeWorkoutNotification')>(), useNativeWorkoutNotification: serviceCalls.native }))
+vi.mock('../features/workout/webRestFeedback', async original => ({ ...await original<typeof import('../features/workout/webRestFeedback')>(), useWebWorkoutFeedback: serviceCalls.web }))
 vi.mock('../features/coach/pendingCoach', () => ({ usePendingCoachRedirect: () => {} }))
 vi.mock('./AppLayout', () => ({ AppLayout: () => <Outlet /> }))
 vi.mock('../features/site/LandingPage', () => ({ LandingPage: () => <p>screen:site</p> }))
@@ -80,6 +83,7 @@ beforeEach(() => {
   state.native = false
   state.standalone = false
   state.me = null
+  Object.values(serviceCalls).forEach(spy => spy.mockClear())
   localStorage.clear()
   window.matchMedia = ((query: string) => ({
     matches: state.standalone && query.includes('standalone'),
@@ -101,6 +105,25 @@ afterEach(() => {
 describe('app entry routes', () => {
   it('shows the public site to an anonymous browser visitor at /', async () => {
     expect(await open('/')).toEqual({ screen: 'site', path: '/' })
+  })
+
+  it('starts account services only after web sign-in and keeps native logout reconciliation', async () => {
+    const { App } = await import('./App')
+    const render = () => act(async () => root.render(<MemoryRouter><App /></MemoryRouter>))
+    await open('/')
+    expect(serviceCalls.outbox).not.toHaveBeenCalled()
+    state.me = member()
+    await render()
+    for (let i = 0; i < 500 && !serviceCalls.web.mock.calls.length; i++) {
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)) })
+    }
+    expect(serviceCalls.outbox).toHaveBeenLastCalledWith('u1')
+    expect(serviceCalls.web).toHaveBeenLastCalledWith('u1', false)
+    // Native stays mounted across sign-out to clear stale system notifications.
+    state.native = true
+    state.me = null
+    await render()
+    expect(serviceCalls.native).toHaveBeenLastCalledWith(undefined, false)
   })
 
   it('opens login at / in the Android app', async () => {

@@ -4,10 +4,9 @@ import { Link } from 'react-router-dom'
 
 import coachPhoto from '../../assets/photos/coach.webp'
 import trainingPhoto from '../../assets/photos/training.webp'
-import { REPDB_IMAGES } from '../training/exerciseIllustrations'
 import { ChatScreen, Phone, ProgressScreen, TodayScreen, WorkoutScreen } from './Mockups'
 import { Icon, QrCard } from './SitePieces'
-import { ANDROID_APK_URL } from './siteConfig'
+import { ANDROID_APK_URL, useMediaQuery } from './siteConfig'
 import { icons } from './siteIcons'
 
 const STEPS = ['s1', 's2', 's3', 's4'] as const
@@ -20,6 +19,8 @@ const SCREENS: ReactNode[] = [<TodayScreen key="today" />, <WorkoutScreen key="w
  */
 export function WeekFlow() {
   const { t } = useTranslation()
+  // Match the sticky layout's width AND height breakpoint in index.css.
+  const sticky = useMediaQuery('(min-width: 900px) and (min-height: 720px)')
   const [active, setActive] = useState(0)
   const section = useRef<HTMLElement>(null)
   const steps = useRef<(HTMLLIElement | null)[]>([])
@@ -27,6 +28,7 @@ export function WeekFlow() {
   // The active step is the one whose middle is closest to the middle of the window, measured
   // on scroll and resize, so it does not depend on observer margins or the window's shape.
   useEffect(() => {
+    if (!sticky) return
     let frame = 0
     let visible = typeof IntersectionObserver === 'undefined'
     const pick = () => {
@@ -62,7 +64,7 @@ export function WeekFlow() {
       window.removeEventListener('resize', schedule)
       if (frame) cancelAnimationFrame(frame)
     }
-  }, [])
+  }, [sticky])
 
   return (
     <section ref={section} className="site-section site-flow">
@@ -77,16 +79,16 @@ export function WeekFlow() {
                 <div className="min-w-0">
                   <h3 className="site-h3">{t(`site.flow.${step}`)}</h3>
                   <p className="site-flow-text">{t(`site.flow.${step}Text`)}</p>
-                  <div className="site-flow-peek"><Phone>{SCREENS[i]}</Phone></div>
+                  {!sticky && <div className="site-flow-peek"><Phone>{SCREENS[i]}</Phone></div>}
                 </div>
               </li>
             ))}
           </ol>
-          <div className="site-flow-sticky">
+          {sticky && <div className="site-flow-sticky">
             <Phone className="site-flow-phone">
               {SCREENS.map((screen, i) => <div key={i} className={`site-screen${i === active ? ' is-active' : ''}`}>{screen}</div>)}
             </Phone>
-          </div>
+          </div>}
         </div>
       </div>
     </section>
@@ -186,7 +188,7 @@ function Toggle({ on }: { on: boolean }) {
 /** Concrete things the app does, each shown rather than described. */
 export function Benefits() {
   const { t } = useTranslation()
-  const moves = [['bench-press', 'bench'], ['back-squat', 'squat'], ['pull-up', 'pullup']] as const
+  const moves = [['bench-press', 'bench'], ['squat', 'squat'], ['pull-up', 'pullup']] as const
   return (
     <section className="site-section !pt-0">
       <div className="site-wrap">
@@ -205,8 +207,8 @@ export function Benefits() {
             art={<div className="site-tile-moves">
               {moves.map(([slug, key], i) => (
                 <div key={slug} className="site-exercise-art" style={{ '--rep-delay': `${i * -1.1}s` } as CSSProperties}>
-                  <img src={`/exercises/repdb/${REPDB_IMAGES[slug][1]}.webp`} alt="" loading="lazy" />
-                  <img src={`/exercises/repdb/${REPDB_IMAGES[slug][0]}.webp`} alt="" loading="lazy" className="site-exercise-alt" />
+                  <img src={`/exercises/repdb/${slug}-peak.webp`} alt="" loading="lazy" />
+                  <img src={`/exercises/repdb/${slug}-start.webp`} alt="" loading="lazy" className="site-exercise-alt" />
                   <span className="sr-only">{t(`site.benefits.${key}`)}</span>
                 </div>
               ))}

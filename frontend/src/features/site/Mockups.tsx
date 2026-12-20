@@ -3,7 +3,12 @@ import { useTranslation } from 'react-i18next'
 
 import { MACRO_COLORS } from '../../components/macroColors'
 import { Arc, MacroBar, Sparkline } from '../../components/Viz'
-import { ExerciseThumb } from '../training/ExerciseImage'
+import benchThumb96 from '../../assets/site-exercises/bench-press-start-96.webp?no-inline'
+import benchThumb192 from '../../assets/site-exercises/bench-press-start-192.webp?no-inline'
+import rowThumb96 from '../../assets/site-exercises/barbell-row-start-96.webp?no-inline'
+import rowThumb192 from '../../assets/site-exercises/barbell-row-start-192.webp?no-inline'
+import benchStart224 from '../../assets/site-exercises/bench-press-start-224.webp?no-inline'
+import benchPeak224 from '../../assets/site-exercises/bench-press-peak-224.webp?no-inline'
 
 /**
  * Example screens for the site, built from the app's own pieces (so they follow the theme and stay
@@ -21,8 +26,25 @@ export function Phone({ children, className = '' }: { children: ReactNode; class
   )
 }
 
-const bench = { slug: 'bench-press', name: 'Bench press', muscle: 'chest' as const }
-const row = { slug: 'barbell-row', name: 'Barbell row', muscle: 'back' as const }
+// These decorative phone mockups need only two small, precached pictures, not the
+// full training image catalogue and its runtime fallback logic.
+const thumbImages = {
+  bench: [benchThumb96, benchThumb192],
+  row: [rowThumb96, rowThumb192],
+} as const
+
+function MockExerciseThumb({ exercise, size = 'md', round = false }: {
+  exercise: keyof typeof thumbImages; size?: 'sm' | 'md'; round?: boolean
+}) {
+  const [small, large] = thumbImages[exercise]
+  const box = size === 'sm' ? 'size-11 rounded-xl' : 'size-14 rounded-2xl'
+  return (
+    <span className={`${round ? 'size-11 rounded-full' : box} flex shrink-0 items-center justify-center overflow-hidden exercise-art ring-1 ring-line/70`} aria-hidden>
+      <img src={small} srcSet={`${small} 96w, ${large} 192w`} sizes={size === 'sm' ? '44px' : '56px'}
+        alt="" decoding="async" loading="lazy" className="size-full object-cover scale-[1.12]" />
+    </span>
+  )
+}
 
 export function TodayScreen() {
   const { t } = useTranslation()
@@ -35,8 +57,8 @@ export function TodayScreen() {
         <p className="font-display mt-0.5 text-lg leading-tight">{t('site.mock.workout')}</p>
         <p className="mt-0.5 text-[10px] text-white/70">{t('site.mock.muscles')}</p>
         <div className="mt-2 flex">
-          <span className="rounded-full ring-2 ring-[#123826]"><ExerciseThumb exercise={bench} size="sm" round /></span>
-          <span className="-ml-2 rounded-full ring-2 ring-[#123826]"><ExerciseThumb exercise={row} size="sm" round /></span>
+          <span className="rounded-full ring-2 ring-[#123826]"><MockExerciseThumb exercise="bench" size="sm" round /></span>
+          <span className="-ml-2 rounded-full ring-2 ring-[#123826]"><MockExerciseThumb exercise="row" size="sm" round /></span>
         </div>
         <span className="hero-panel-action mt-2.5 !min-h-9 w-full text-xs">▶ {t('site.mock.start')}</span>
       </div>
@@ -78,7 +100,7 @@ export function WorkoutScreen() {
       </div>
       <div className="app-card !p-3">
         <div className="flex items-center gap-2">
-          <ExerciseThumb exercise={bench} size="md" />
+          <MockExerciseThumb exercise="bench" size="md" />
           <div className="min-w-0">
             <p className="text-[13px] font-semibold leading-tight">{t('site.mock.bench')}</p>
             <p className="text-[10px] text-muted">{t('site.mock.last')}: 62,5 × 8</p>
@@ -99,7 +121,7 @@ export function WorkoutScreen() {
         <span className="size-1.5 rounded-full bg-[#5fe3a8]" />{t('site.mock.rest')} 1:24
       </div>
       <div className="app-card flex items-center gap-2 !p-3 opacity-80">
-        <ExerciseThumb exercise={row} size="md" />
+        <MockExerciseThumb exercise="row" size="md" />
         <p className="text-[13px] font-semibold">{t('site.mock.row')}</p>
       </div>
     </div>
@@ -324,12 +346,15 @@ export function ProgramCard() {
 }
 
 /** One exercise moving between its two positions, as in the exercise demo. */
-export function ExerciseTile({ start, peak, name }: { start: string; peak: string; name: string }) {
+export function ExerciseTile({ name }: { name: string }) {
+  // The compact stage scales from 420px to the viewport's width minus the 40px
+  // gutters. Keep the original image option for high-density and wider displays.
+  const sizes = '(max-width: 459px) calc(29.76vw - 11.9px), (max-width: 639px) 125px, 175px'
   return (
     <div className="app-card overflow-hidden !p-0">
       <div className="site-exercise-art !rounded-none" style={{ aspectRatio: '1' }}>
-        <img src={`/exercises/repdb/${peak}.webp`} alt="" />
-        <img src={`/exercises/repdb/${start}.webp`} alt="" className="site-exercise-alt" />
+        <img src={benchPeak224} srcSet={`${benchPeak224} 224w, /exercises/repdb/bench-press-peak.webp 384w`} sizes={sizes} alt="" decoding="async" />
+        <img src={benchStart224} srcSet={`${benchStart224} 224w, /exercises/repdb/bench-press-start.webp 384w`} sizes={sizes} alt="" decoding="async" className="site-exercise-alt" />
       </div>
       <p className="px-3 py-2.5 text-[12px] font-semibold">{name}</p>
     </div>
