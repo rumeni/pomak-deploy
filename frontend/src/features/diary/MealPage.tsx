@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 
 import { ActionFeedback } from '../../components/ActionFeedback'
-import { Button, Card, FormError, LoadingScreen, ScreenHeader } from '../../components/ui'
+import { Button, Card, ChipTabs, FormError, LoadingScreen, ScreenHeader } from '../../components/ui'
 import { errorMessage } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import type { Me } from '../../lib/types'
@@ -48,16 +48,9 @@ export function MealPage() {
     <div className="min-h-full pb-10">
       <ScreenHeader title={`${mealLabel(meal, settings, t)} · ${dayLabel(date, today, t)}`} onBack={back} />
       <div className="mx-auto flex max-w-xl flex-col gap-3 p-4">
-        <nav aria-label={t('diary.meal')} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
-          {visibleMeals(settings, day.entries, planned).map((m) => (
-            <button
-              key={m.key} type="button" aria-pressed={m.key === meal} onClick={() => { dismiss(); setParams({ datum: date, obrok: m.key }, { replace: true }) }}
-              className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold ${m.key === meal ? 'bg-brand text-white' : 'bg-card text-ink ring-1 ring-line'}`}
-            >
-              {mealLabel(m.key, settings, t)}
-            </button>
-          ))}
-        </nav>
+        <ChipTabs kind="filters" label={t('diary.meal')} value={meal}
+          items={visibleMeals(settings, day.entries, planned).map((m) => ({ value: m.key, label: mealLabel(m.key, settings, t) }))}
+          onChange={(key) => { dismiss(); setParams({ datum: date, obrok: key }, { replace: true }) }} />
         {offline && <p className="rounded-xl bg-accent/15 px-4 py-2 text-sm">{t('diary.offline')}</p>}
         {notice && <ActionFeedback message={notice.message} kind={notice.kind} detail={notice.kind === 'queued' ? t('feedback.queuedDetail') : undefined} floating onDismiss={dismiss} />}
         <Meal key={`${date}:${meal}`} me={me} date={date} meal={meal} label={mealLabel(meal, settings, t)} day={day} onNotice={publish} />

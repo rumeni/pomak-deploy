@@ -706,6 +706,8 @@ export const en = {
     newGoalTitle: 'New goal',
     goalConflictNotice: 'This goal was already saved. Your changes from the latest attempt were not applied. Check the existing goal value.',
     noGoals: 'You have no active goal.',
+    noGoalsText: 'Set a target weight or measurement and follow here how far there is to go.',
+    setGoal: 'Set a goal',
     pastGoals: 'Earlier goals ({{count}})',
     goalKindLegend: 'What do you track?',
     goalKind_weight: 'Weight',
@@ -1749,6 +1751,7 @@ export const en = {
     clients: {
       title: 'Clients',
       search: 'Search clients',
+      searchShort: 'Search',
       invite: 'Add client',
       statusFilter: 'Client status',
       filters: { active: 'Active', paused: 'Paused', invited: 'Invited', archived: 'Archived' },
@@ -2018,6 +2021,7 @@ export const en = {
       requests_one: '{{count}} session request awaits your answer',
       requests_other: '{{count}} session requests await your answer',
       free: 'No sessions booked.',
+      freeShort: 'No sessions',
       allDay: 'all day',
       until: 'until {{time}}',
       from: 'from {{time}}',
@@ -3207,6 +3211,8 @@ export const en = {
       openApp: 'Open the app',
       menu: 'Menu',
       home: 'Pomak home',
+      themeDark: 'Switch to dark theme',
+      themeLight: 'Switch to light theme',
     },
     meta: {
       home: 'Pomak: training, nutrition and progress in one place',

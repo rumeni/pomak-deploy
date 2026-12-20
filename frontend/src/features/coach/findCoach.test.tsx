@@ -170,6 +170,13 @@ async function mount(entry = '/treneri/coach-1') {
 }
 
 const button = (text: string) => [...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === text)
+const sortSelect = () => host.querySelector('select[aria-label="coachSpace.discovery.sortLabel"]') as HTMLSelectElement
+const chooseOrder = async (value: string) => {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(sortSelect(), value)
+    sortSelect().dispatchEvent(new Event('change', { bubbles: true }))
+  })
+}
 const byLabel = (label: string) => host.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)
 const directoryCalls = () => server.gets.filter((g) => g.url === '/coach/directory/').map((g) => g.params ?? {})
 const lastQuery = () => directoryCalls().at(-1)!
@@ -240,16 +247,16 @@ describe('the coach list: simple filters and orders', () => {
     expect(host.textContent).toContain('coachSpace.reviews.none')
     expect(lastQuery()).toMatchObject({ sort: 'recommended' })
     expect(lastQuery()).not.toHaveProperty('radius_km')
-    await act(async () => { button('coachSpace.discovery.sort_rating')!.click() })
+    await chooseOrder('rating')
     await settle()
     expect(lastQuery()).toMatchObject({ sort: 'rating' })
-    expect(button('coachSpace.discovery.sort_rating')!.getAttribute('aria-pressed')).toBe('true')
+    expect(sortSelect().value).toBe('rating')
   })
 
   it('"Nearest" asks for the location once and then sorts by distance from the user', async () => {
     vi.mocked(currentPoint).mockResolvedValue({ lat: 45.25541, lon: 19.84528, accuracy: 12 })
     await mount('/treneri')
-    await act(async () => { button('coachSpace.discovery.sort_distance')!.click() })
+    await chooseOrder('distance')
     await settle()
     expect(currentPoint).toHaveBeenCalledOnce()
     expect(lastQuery()).toMatchObject({ sort: 'distance', lat: 45.255, lon: 19.845 })
@@ -259,7 +266,7 @@ describe('the coach list: simple filters and orders', () => {
   it('without a location "Nearest" says what it needs and keeps the list usable', async () => {
     vi.mocked(currentPoint).mockRejectedValue(new Error('denied'))
     await mount('/treneri')
-    await act(async () => { button('coachSpace.discovery.sort_distance')!.click() })
+    await chooseOrder('distance')
     await settle()
     expect(host.textContent).toContain('coachSpace.discovery.location_denied')
     expect(host.textContent).toContain('coachSpace.discovery.distanceNeedsLocation')

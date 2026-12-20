@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { SharedLine } from './Connected'
 
-import { Button, Card, FormError, selectClass } from '../../components/ui'
+import { Button, Card, ChipTabs, FormError, selectClass } from '../../components/ui'
 import { errorMessage } from '../../lib/api'
 import { formatDecimal, getFormatLocale } from '../../lib/format'
 import { useRoutines } from '../training/api'
@@ -119,20 +119,9 @@ export function ClientDetail({ clientId }: { clientId: string }) {
       </div>
       {client.isError && <p role="status" className="text-sm text-muted">{t('coachSpace.offlineShowingSaved')}</p>}
 
-      <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="tablist" aria-label={t('coachSpace.client.sections')}>
-        {TABS.map((value) => (
-          <button
-            key={value}
-            type="button"
-            role="tab"
-            aria-selected={tab === value}
-            onClick={() => setParams(value === 'overview' ? {} : { tab: value }, { replace: true })}
-            className={`min-h-10 shrink-0 rounded-full border px-4 text-sm font-semibold ${tab === value ? 'border-brand bg-brand text-white' : 'border-line bg-card'}`}
-          >
-            {t(`coachSpace.client.tabs.${value}`)}
-          </button>
-        ))}
-      </div>
+      <ChipTabs label={t('coachSpace.client.sections')} value={tab}
+        items={TABS.map((value) => ({ value, label: t(`coachSpace.client.tabs.${value}`) }))}
+        onChange={(value) => setParams(value === 'overview' ? {} : { tab: value }, { replace: true })} />
 
       {tab === 'overview' && <><OverviewTab data={data} /><PackagesPanel clientId={clientId} /><ServiceAgreements key={connection.id} connectionId={connection.id} coach /></>}
       {tab === 'plan' && <><PlanPanel clientId={clientId} /><InstructionsPanel clientId={clientId} /><PlanTab clientId={clientId} data={data} /></>}

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 
 import coachPhoto from '../../assets/photos/coach.webp'
-import { Button, Card, FormError, PageHeader } from '../../components/ui'
+import { Button, Card, ChipTabs, FormError, PageHeader } from '../../components/ui'
 import { errorMessage } from '../../lib/api'
 import { getFormatLocale } from '../../lib/format'
 import { Avatar } from './Avatar'
@@ -251,23 +251,16 @@ function Collaboration({ connection, coach, notes, assignments, archived, unread
         </Button>
       </section>
 
-      <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="tablist" aria-label={t('coach.sections')}>
-        {COLLAB_TABS.map((value) => (
-          <button
-            key={value}
-            type="button"
-            role="tab"
-            aria-selected={tab === value}
-            onClick={() => open(value)}
-            className={`flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-semibold ${tab === value ? 'border-brand bg-brand text-white' : 'border-line bg-card'}`}
-          >
+      <ChipTabs label={t('coach.sections')} value={tab} onChange={open}
+        items={COLLAB_TABS.map((value) => ({
+          value,
+          label: <>
             {t(`coach.tabs.${value}`)}
             {value === 'messages' && unread > 0 && (
               <span className="min-w-5 rounded-full bg-accent px-1.5 text-center text-xs font-bold text-white">{unread}</span>
             )}
-          </button>
-        ))}
-      </div>
+          </>,
+        }))} />
 
       {tab === 'overview' && (
         <>

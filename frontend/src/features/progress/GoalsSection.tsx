@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 
-import { Button, Card, FormError } from '../../components/ui'
+import { Button, Card, EmptyState, FormError } from '../../components/ui'
 import { errorMessage } from '../../lib/api'
 import { formatDecimal, formatShortDate } from '../../lib/format'
 import { useCloseGoal, useGoals, type Goal } from './api'
@@ -22,13 +22,19 @@ export function GoalsSection() {
     <section className="flex flex-col gap-2">
       <div className="flex items-center justify-between">
         <h2 className="font-semibold">{t('progress.goals')}</h2>
-        <Link to="/napredak/ciljevi/novi" className="-my-2 flex min-h-11 items-center px-1 text-sm font-semibold text-brand-dark">
-          {t('progress.newGoal')}
-        </Link>
+        {/* With no goal the empty card below carries the one button; the header link would repeat it. */}
+        {active.length > 0 && (
+          <Link to="/napredak/ciljevi/novi" className="-my-2 flex min-h-11 items-center px-1 text-sm font-semibold text-brand-dark">
+            {t('progress.newGoal')}
+          </Link>
+        )}
       </div>
       {isLoading && <p className="text-muted">{t('common.loading')}</p>}
       {isError && <p className="text-danger">{t('progress.loadFailed')}</p>}
-      {body && !active.length && <p className="text-sm text-muted">{t('progress.noGoals')}</p>}
+      {body && !active.length && (
+        <EmptyState title={t('progress.noGoals')} text={t('progress.noGoalsText')}
+          action={<Link to="/napredak/ciljevi/novi" className="app-button app-button-primary inline-flex min-h-11 items-center justify-center bg-brand px-5 font-semibold text-white active:bg-brand-dark">{t('progress.setGoal')}</Link>} />
+      )}
       {active.map((goal) => (
         <ActiveGoal key={goal.id} goal={goal} onClose={(status) => close.mutate({ id: goal.id, status })} pending={close.isPending} />
       ))}

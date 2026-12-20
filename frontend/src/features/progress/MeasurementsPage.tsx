@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 
-import { Button, Card, Field, FormError, ScreenHeader } from '../../components/ui'
+import { Button, Card, ChipTabs, Field, FormError, ScreenHeader } from '../../components/ui'
 import { LineChart } from '../../components/LineChart'
 import { errorMessage } from '../../lib/api'
 import { formatDecimal, formatShortDate, parseDecimal, toISODate } from '../../lib/format'
@@ -38,22 +38,9 @@ export function MeasurementsPage() {
     <div className="min-h-full pb-10">
       <ScreenHeader title={t('progress.measurements')} onBack={() => navigate(-1)} />
       <div className="mx-auto flex max-w-xl flex-col gap-4 p-4">
-        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="tablist">
-          {tabs.map((k) => (
-            <button
-              key={k}
-              type="button"
-              role="tab"
-              aria-selected={k === kind}
-              onClick={() => setParams({ vrsta: k }, { replace: true })}
-              className={`min-h-10 shrink-0 rounded-full px-4 text-sm font-medium ring-1 ${
-                k === kind ? 'bg-brand text-white ring-brand' : 'bg-card ring-line active:bg-brand-soft'
-              }`}
-            >
-              {t(`progress.kind_${k}`)}
-            </button>
-          ))}
-        </div>
+        <ChipTabs label={t('progress.measurements')} value={kind}
+          items={tabs.map((k) => ({ value: k, label: t(`progress.kind_${k}`) }))}
+          onChange={(k) => setParams({ vrsta: k }, { replace: true })} />
 
         {retired ? <p className="text-sm text-muted">{t('progress.retiredKind')}</p> : <AddMeasurement key={kind} kind={kind} unit={unit} />}
 

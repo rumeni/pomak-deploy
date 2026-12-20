@@ -163,22 +163,26 @@ export function FindCoachPage() {
             ))}
           </div>
         </div>
-        <div role="group" aria-label={t('coachSpace.discovery.sortLabel')} className="flex gap-1.5 overflow-x-auto pb-0.5">
+        {/* Four equal controls in two rows: nothing scrolls sideways or gets cut at the screen edge. */}
+        <div className="grid grid-cols-2 gap-2">
           <button type="button" onClick={() => setSheetOpen(true)} aria-haspopup="dialog"
-            className={`flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold ring-1 ${advancedOn || sort !== baseSort ? 'bg-ink text-white ring-ink' : 'bg-card text-ink ring-line'}`}>
-            <svg aria-hidden viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
-            {t('coachSpace.filters.button')}
+            className={`flex min-h-10 min-w-0 items-center justify-center gap-1.5 rounded-2xl px-3 text-sm font-semibold ring-1 ${advancedOn ? 'bg-ink text-white ring-ink' : 'bg-card text-ink ring-line'}`}>
+            <svg aria-hidden viewBox="0 0 24 24" className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
+            <span className="truncate">{t('coachSpace.filters.button')}</span>
             {advancedOn > 0 && <span className="grid min-w-5 place-items-center rounded-full bg-accent px-1 text-xs text-black">{advancedOn}</span>}
           </button>
-          <CompareLink />
-          {SORTS.map((s) => (
-            <button key={s} type="button" aria-pressed={sort === s} onClick={() => chooseSort(s)}
-              className={`min-h-10 shrink-0 rounded-full px-3.5 text-sm font-semibold ring-1 ${sort === s ? 'bg-accent text-black ring-accent' : 'bg-card text-ink ring-line'}`}>
-              {t(`coachSpace.discovery.sort_${s}`)}
-            </button>
-          ))}
-        </div>
-        <div className="grid grid-cols-2 gap-2">
+          <select aria-label={t('coachSpace.discovery.sortLabel')} value={sort}
+            onChange={(e) => {
+              const next = e.target.value
+              if (next === 'price_asc' || next === 'price_desc') setAdvanced((a) => ({ ...a, priceSort: next }))
+              else chooseSort(next as DirectorySort)
+            }}
+            className={`${selectClass} !min-h-10 !text-sm`}>
+            {SORTS.map((s) => <option key={s} value={s}>{t(`coachSpace.discovery.sort_${s}`)}</option>)}
+            {/* Price order compares one unit and currency, so it is offered once the filters name a unit. */}
+            {advanced.price_unit && <option value="price_asc">{t('coachSpace.filters.priceSortAsc')}</option>}
+            {advanced.price_unit && <option value="price_desc">{t('coachSpace.filters.priceSortDesc')}</option>}
+          </select>
           <select aria-label={t('coachSpace.directory.mode')} value={filters.mode} onChange={(e) => set({ mode: e.target.value as DirectoryFilters['mode'] })} className={`${selectClass} !min-h-10 !text-sm`}>
             <option value="">{t('coachSpace.directory.anyMode')}</option>
             <option value="in_person">{t('coachSpace.workMode.in_person')}</option>
@@ -189,7 +193,8 @@ export function FindCoachPage() {
             {(directory.data?.specialties ?? []).map((s) => <option key={s} value={s}>{t(`coachSpace.specialty.${s}`)}</option>)}
           </select>
         </div>
-        {filters.sort === 'distance' && !reference && !locating && <p className="px-1 text-xs text-muted">{t('coachSpace.discovery.distanceNeedsLocation')}</p>}
+        <CompareLink />
+        {filters.sort === 'distance' && !reference && !locating &&<p className="px-1 text-xs text-muted">{t('coachSpace.discovery.distanceNeedsLocation')}</p>}
         {locationError && <p role="alert" className="px-1 text-xs text-danger">{t(`coachSpace.discovery.location_${locationError}`)}</p>}
         {mapUnavailable && view === 'map' && <p role="status" className="px-1 text-xs text-muted">{t('coachSpace.discovery.mapUnavailable')}</p>}
         {sort !== baseSort && advanced.price_unit && (

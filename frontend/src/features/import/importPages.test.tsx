@@ -34,6 +34,7 @@ vi.mock('../../lib/auth', () => ({ useAuth: () => ({ me: { id: 'u1', profile: { 
 const picture = vi.hoisted(() => ({ read: vi.fn() }))
 vi.mock('./readPicture', () => ({ isPicture: async (f: File) => f.type.startsWith('image/'), readPicture: picture.read }))
 
+import { withWideWeekTable } from '../diary/wideWeekTable.testUtil'
 import i18n from '../../i18n'
 import { ImportNutritionPage } from './ImportNutrition'
 import { ImportTrainingPage } from './ImportTraining'
@@ -80,6 +81,8 @@ const open = async (url: string) => {
 const paste = async (text: string) => { await type('textarea', text); await tap('Prepoznaj') }
 
 beforeAll(async () => { await i18n.changeLanguage('sr') })
+withWideWeekTable()
+
 beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   localStorage.clear()

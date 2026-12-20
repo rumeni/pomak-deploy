@@ -173,6 +173,52 @@ export function Segmented<T extends string>({
   )
 }
 
+/**
+ * Tabs or filters as chips. They wrap onto a second line on a narrow phone instead of scrolling
+ * sideways, so no chip is ever cut off at the edge of the screen.
+ */
+export function ChipTabs<T extends string>({
+  label,
+  items,
+  value,
+  onChange,
+  kind = 'tabs',
+  inCard = false,
+  className = '',
+}: {
+  label: string
+  items: { value: T; label: ReactNode }[]
+  value: T
+  onChange: (value: T) => void
+  /** Tabs switch what is shown below; filters (aria-pressed) narrow a list. */
+  kind?: 'tabs' | 'filters'
+  /** Inside a card the idle chips take the page colour so they still stand out. */
+  inCard?: boolean
+  className?: string
+}) {
+  const tabs = kind === 'tabs'
+  return (
+    <div role={tabs ? 'tablist' : 'group'} aria-label={label} className={`flex flex-wrap gap-2 ${className}`}>
+      {items.map((item) => {
+        const active = item.value === value
+        return (
+          <button
+            key={item.value}
+            type="button"
+            {...(tabs ? { role: 'tab', 'aria-selected': active } : { 'aria-pressed': active })}
+            onClick={() => onChange(item.value)}
+            className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold ring-1 ${
+              active ? 'bg-brand text-white ring-brand' : `${inCard ? 'bg-surface' : 'bg-card'} text-ink ring-line active:bg-brand-soft`
+            }`}
+          >
+            {item.label}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 /** Zaglavlje ekrana preko celog prikaza (bez donje navigacije): nazad, naslov, akcija. */
 function HeaderActions({ action }: { action?: ReactNode }) {
   const account = useContext(HeaderAccount)

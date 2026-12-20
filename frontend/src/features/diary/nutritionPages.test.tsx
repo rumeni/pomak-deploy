@@ -46,6 +46,7 @@ vi.mock('./store', () => ({
   saveDrafts: drafts, rememberFood: vi.fn(), loadDayEntries: vi.fn(), setDayStatus: vi.fn(), discardRejectedDayOps: vi.fn(), useRecentFoods: () => [],
 }))
 
+import { withWideWeekTable } from './wideWeekTable.testUtil'
 import i18n from '../../i18n'
 import { CoachPlanNotice } from './CoachPlanNotice'
 import { DiaryPage } from './DiaryPage'
@@ -107,6 +108,8 @@ const open = async (url: string) => {
 }
 
 beforeAll(async () => { await i18n.changeLanguage('sr') })
+withWideWeekTable()
+
 beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   localStorage.clear()

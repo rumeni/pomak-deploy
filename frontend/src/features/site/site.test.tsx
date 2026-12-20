@@ -123,6 +123,23 @@ describe('public site', () => {
     expect(open).toContain('/trener')
   })
 
+  it('switches the site between light and dark in one tap and remembers the choice', async () => {
+    localStorage.removeItem('pomak.theme')
+    const theme = await import('../../lib/theme')
+    theme.initializeTheme()
+    const { SiteLayout } = await import('./SiteLayout')
+    await show(<SiteLayout><p>page</p></SiteLayout>)
+    const toggle = () => host.querySelector<HTMLButtonElement>('button[aria-label^="site.nav.theme"]')!
+    expect(toggle().getAttribute('aria-label')).toBe('site.nav.themeDark')
+    await act(async () => toggle().click())
+    expect(document.documentElement.dataset.pomakMode).toBe('dark')
+    expect(localStorage.getItem('pomak.theme')).toBe('dark')
+    expect(toggle().getAttribute('aria-label')).toBe('site.nav.themeLight')
+    await act(async () => toggle().click())
+    expect(document.documentElement.dataset.pomakMode).toBe('light')
+    expect(localStorage.getItem('pomak.theme')).toBe('light')
+  })
+
   it('treats the Android app and the home-screen web app as installed', async () => {
     const { isInstalledApp } = await import('./siteConfig')
     expect(isInstalledApp()).toBe(false)

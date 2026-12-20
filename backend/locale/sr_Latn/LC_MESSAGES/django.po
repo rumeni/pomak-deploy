@@ -872,7 +872,7 @@ msgid "Shared the weekly review."
 msgstr "Poslao/la je nedeljni osvrt."
 
 msgid "You have sent many pictures today. Try again tomorrow."
-msgstr "Danas si poslao/la mnogo slika. Pokušaj ponovo sutra."
+msgstr "Danas je poslato mnogo slika. Pokušaj ponovo sutra."
 
 msgid "Your coach added a new exercise instruction."
 msgstr "Trener je dodao novo uputstvo za vežbu."
@@ -1051,7 +1051,7 @@ msgid "You have too many progress photos. Delete some first."
 msgstr "Imaš previše slika napretka. Prvo obriši neke."
 
 msgid "You have added many pictures today. Try again tomorrow."
-msgstr "Danas si dodao mnogo slika. Pokušaj ponovo sutra."
+msgstr "Danas je dodato mnogo slika. Pokušaj ponovo sutra."
 
 msgid "From the front"
 msgstr "Spreda"
@@ -1075,7 +1075,7 @@ msgid "This coach is not taking new clients right now."
 msgstr "Ovaj trener trenutno ne prima nove klijente."
 
 msgid "You have sent many requests today. Try again tomorrow."
-msgstr "Danas si poslao mnogo zahteva. Pokušaj ponovo sutra."
+msgstr "Danas je poslato mnogo zahteva. Pokušaj ponovo sutra."
 
 msgid "New request"
 msgstr "Novi zahtev"
@@ -1109,7 +1109,7 @@ msgid "Invalid map area."
 msgstr "Neispravna oblast mape."
 
 msgid "You can rate only a coach you have worked with."
-msgstr "Možeš da oceniš samo trenera sa kojim radiš ili si radio."
+msgstr "Možeš da oceniš samo trenera sa kojim radiš ili je saradnja postojala."
 
 #, python-format
 msgid "You can rate the coach after %(days)d days of working together."

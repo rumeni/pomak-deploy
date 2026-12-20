@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useBackTo } from '../../lib/backNavigation'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 
-import { Button, Card, EmptyState, PageHeader, ScreenHeader } from '../../components/ui'
+import { Button, Card, ChipTabs, EmptyState, PageHeader, ScreenHeader } from '../../components/ui'
 import { LineChart } from '../../components/LineChart'
 import { addDays, formatDecimal, formatShortDate, toISODate } from '../../lib/format'
 import { useAuth } from '../../lib/auth'
@@ -118,20 +118,14 @@ function WeightCard() {
       me.profile.birth_date, latest.measured_on)
     : null
   const kinds = useMeasurementKinds()
-  const chip = (active: boolean) => `min-h-10 shrink-0 rounded-full px-3.5 text-sm font-semibold ring-1 ${active ? 'bg-accent text-white ring-accent' : 'bg-surface ring-line active:bg-brand-soft'}`
   return (
     <Card>
       <div className="flex items-start justify-between gap-3">
         <h2 className="font-semibold">{t('progress.body')}</h2>
         {!RETIRED_MEASUREMENT_KINDS.includes(kind) && <Button className="-my-1 shrink-0" onClick={() => setAdding(true)}>{t('today.saveWeight')}</Button>}
       </div>
-      <div className="-mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pb-1" role="tablist" aria-label={t('progress.measurements')}>
-        {kinds.map((k) => (
-          <button key={k} type="button" role="tab" aria-selected={k === kind} className={chip(k === kind)} onClick={() => setKind(k)}>
-            {t(`progress.kind_${k}`)}
-          </button>
-        ))}
-      </div>
+      <ChipTabs inCard className="mt-2" label={t('progress.measurements')} value={kind} onChange={setKind}
+        items={kinds.map((k) => ({ value: k, label: t(`progress.kind_${k}`) }))} />
       {isLoading && <p className="py-2 text-muted">{t('common.loading')}</p>}
       {isError && <p className="py-2 text-danger">{t('progress.loadFailed')}</p>}
       {data && !latest && <p className="py-3 text-sm text-muted">{kind === 'weight' ? t('progress.noWeight') : t('progress.noMeasurements')}</p>}
