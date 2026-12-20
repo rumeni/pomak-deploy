@@ -158,7 +158,7 @@ function OwnPlan({ ownerId, coach }: { ownerId: string; coach: CoachPlan | null 
       {opened && (
         <WorkoutOptions
           title={opened.saved.name} kicker={place(opened)} editTo={`/ishrana/obroci/${opened.saved.id}`} editLabel={t('nutritionHub.editMeal')} editNote={t('nutritionHub.editEverywhere')}
-          from={HERE} removeLabel={t('nutritionHub.removeFromDay')} busy={edit.isPending} error={error}
+          from={`${HERE}?dan=${opened.weekday}`} removeLabel={t('nutritionHub.removeFromDay')} busy={edit.isPending} error={error}
           also={{ label: t('nutritionHub.replaceMeal'), onClick: () => { setChoosing({ weekday: opened.weekday, meal: opened.meal }); setOpened(null) } }}
           onClose={() => setOpened(null)}
           onRemove={() => edit.mutate({ weekday: opened.weekday, meal: opened.meal, savedMealId: null }, {

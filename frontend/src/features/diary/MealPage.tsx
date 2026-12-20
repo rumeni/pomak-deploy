@@ -17,6 +17,9 @@ import { useCoachPlan } from './coachPlan'
 import { CoachPlanRow } from './CoachPlanRow'
 import { dayLabel } from './dayLabel'
 import { DayStatusLine } from './DayStatusLine'
+import { MealDeleteDialog, type MealDeletion } from './MealDeleteDialog'
+import { MoreButton } from '../training/MoreButton'
+import { useLongPress } from '../../lib/useLongPress'
 import { useDiaryFeedback } from './feedback'
 import { mealForTime, mealLabel, mealSettings, visibleMeals } from './meals'
 import { copyEntry, savedItemFromEntry, totals, type DisplayDay } from './model'
@@ -53,7 +56,7 @@ export function MealPage() {
           onChange={(key) => { dismiss(); setParams({ datum: date, obrok: key }, { replace: true }) }} />
         {offline && <p className="rounded-xl bg-accent/15 px-4 py-2 text-sm">{t('diary.offline')}</p>}
         {notice && <ActionFeedback message={notice.message} kind={notice.kind} detail={notice.kind === 'queued' ? t('feedback.queuedDetail') : undefined} floating onDismiss={dismiss} />}
-        <Meal key={`${date}:${meal}`} me={me} date={date} meal={meal} label={mealLabel(meal, settings, t)} day={day} onNotice={publish} />
+        <Meal key={`${me.id}:${date}:${meal}`} me={me} date={date} meal={meal} label={mealLabel(meal, settings, t)} day={day} onNotice={publish} />
       </div>
     </div>
   )
@@ -76,7 +79,10 @@ function Meal({ me, date, meal, label, day, onNotice }: {
   const [copyPending, setCopyPending] = useState(false)
   // A lost POST response must not cause a second saved-meal ID on retry.
   const pendingSavedMealId = useRef<string | null>(null)
-  const entries = day.entries.filter((e) => e.meal === meal)
+  const entries = day.entries.filter((e) => e.date === date && e.meal === meal)
+  const [deleteSelection, setDeleteSelection] = useState<MealDeletion | null>(null)
+  const openDelete = () => setDeleteSelection({ meal, label, entries })
+  const hold = useLongPress(openDelete)
   const tot = totals(entries)
   const all = totals(day.entries)
 
@@ -135,7 +141,10 @@ function Meal({ me, date, meal, label, day, onNotice }: {
   return (
     <>
       <Card className="!p-4">
-        <p className="dashboard-metric tabular-nums">{tot.kcal} <span className="text-base font-medium text-muted">{t('nutrition.kcal')}</span></p>
+        <div className="flex items-center justify-between gap-2">
+          <p {...(entries.length ? hold : {})} className="dashboard-metric min-w-0 flex-1 tabular-nums">{tot.kcal} <span className="text-base font-medium text-muted">{t('nutrition.kcal')}</span></p>
+          {!!entries.length && <MoreButton name={label} onClick={openDelete} />}
+        </div>
         <p className="text-sm text-muted"><MacroLine protein={tot.protein.value} carbs={tot.carbs.value} fat={tot.fat.value} /></p>
         <p className="mt-2 border-t border-line pt-2 text-sm text-muted tabular-nums">
           {t('diary.dayTotals')}: <span className="font-semibold text-ink">{formatDecimal(all.kcal)}</span>{day.target && ` / ${formatDecimal(day.target.kcal)}`} {t('nutrition.kcal')}
@@ -161,6 +170,7 @@ function Meal({ me, date, meal, label, day, onNotice }: {
       </div>
       {date === toISODate(new Date()) && day.target && <TargetSuggestions date={date} meal={meal} totals={all} target={day.target} />}
       <DayStatusLine date={date} day={day} ownerId={me.id} onNotice={onNotice} />
+      {deleteSelection && <MealDeleteDialog ownerId={me.id} date={date} selection={deleteSelection} onClose={() => setDeleteSelection(null)} onNotice={onNotice} />}
     </>
   )
 }

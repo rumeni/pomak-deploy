@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { db, type DiaryOpRow } from '../../lib/db'
-import { manualEntry } from './model'
+import { applyOps, manualEntry, totals } from './model'
 
 // The store imports the HTTP client for read hooks; these tests exercise only
 // local IndexedDB writes, so avoid initializing the DOM-dependent i18n module.
@@ -30,6 +30,7 @@ const entry = (kcal: number) => manualEntry(
 
 beforeEach(async () => {
   await db.diaryOps.clear()
+  await db.diaryDays.clear()
   vi.spyOn(Date, 'now').mockReturnValue(FIXED_TIME)
 })
 
@@ -130,4 +131,27 @@ describe('atomic offline diary ordering across independent tabs', () => {
     const ops = await db.diaryOps.where('ownerId').equals('u1').sortBy('seq')
     expect(ops.map((op) => op.seq)).toEqual([oldSeq, oldSeq + 1])
   })
+})
+
+it('atomically queues confirmed entries of only the selected meal, including offline additions', async () => {
+  const { first } = await separateTabs()
+  const draft = (id: string, meal: 'breakfast' | 'lunch', date = DAY) => manualEntry(
+    id, date, meal, id, { kcal: '100', protein_g: '10', carbs_g: '15', fat_g: '1', fiber_g: null }, new Date(),
+  )
+  const cached = { date: DAY, status: 'complete' as const, entries: [draft('a', 'lunch').preview, draft('other-meal', 'breakfast').preview, draft('moved', 'lunch').preview] }
+  await first.cacheDay('u1', cached)
+  await first.saveDrafts('u1', [draft('offline', 'lunch'), draft('later', 'lunch'), draft('other-day', 'lunch', '2026-11-17')])
+  await first.saveEntry('u1', 'moved', draft('moved', 'breakfast'))
+  await first.saveDrafts('u2', [draft('foreign', 'lunch')])
+  const count = await first.deleteMealEntries('u1', DAY, 'lunch', ['a', 'offline', 'moved', 'other-meal', 'other-day', 'foreign'])
+  expect(count).toBe(2)
+  const ops = await db.diaryOps.where('ownerId').equals('u1').sortBy('seq')
+  expect(ops.filter((o) => o.type === 'delete').map(o => ({ entryId: o.entryId, date: o.date, meal: o.meal }))).toEqual([
+    { entryId: 'a', date: DAY, meal: 'lunch' }, { entryId: 'offline', date: DAY, meal: 'lunch' },
+  ])
+  const day = applyOps(DAY, cached, ops.filter(o => o.date === DAY))
+  expect(day.entries.map(e => e.id)).toEqual(['other-meal', 'moved', 'later'])
+  expect(day.status).toBe('complete')
+  expect(totals(day.entries)).toMatchObject({ kcal: 300, protein: { value: 30 } })
+  expect(await first.deleteMealEntries('u1', DAY, 'lunch', ['a', 'offline'])).toBe(0)
 })

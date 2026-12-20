@@ -23,7 +23,7 @@ export function GoalsSection() {
       <div className="flex items-center justify-between">
         <h2 className="font-semibold">{t('progress.goals')}</h2>
         {/* With no goal the empty card below carries the one button; the header link would repeat it. */}
-        {active.length > 0 && (
+        {(!body || active.length > 0) && (
           <Link to="/napredak/ciljevi/novi" className="-my-2 flex min-h-11 items-center px-1 text-sm font-semibold text-brand-dark">
             {t('progress.newGoal')}
           </Link>
