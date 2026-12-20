@@ -159,11 +159,14 @@ try {
   await desktop.locator('.site-sync').scrollIntoViewIfNeeded()
   for (const reducedMotion of ['reduce', 'no-preference']) {
     await desktop.emulateMedia({ reducedMotion })
-    const samples = await desktop.evaluate(({ reducedMotion }) => {
+    const samples = await desktop.evaluate(async ({ reducedMotion }) => {
+      // Let the media-query change settle before selecting the targeted CSS animations.
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
       const sync = document.querySelector('.site-sync')
       const groups = [...sync.querySelectorAll('.site-sync-signal, .site-sync-state')]
       const labels = groups.flatMap(group => [...group.children])
-      const animations = labels.flatMap(label => label.getAnimations())
+      const animations = [...new Set(labels.flatMap(label => label.getAnimations().filter(animation =>
+        animation instanceof CSSAnimation && animation.animationName.startsWith('site-sync-') && animation.effect?.target === label)))]
       animations.forEach(animation => animation.pause())
       const times = reducedMotion === 'reduce' ? [0] : [...Array.from({ length: 90 }, (_, i) => i * 100),
         3599, 3600, 3601, 4319, 4320, 4321, 7599, 7600, 7601]
