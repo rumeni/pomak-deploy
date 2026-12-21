@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
 
 import { Button, Card, FormError, ScreenHeader, selectClass } from '../../components/ui'
-import { CompareLink } from './ComparePage'
 import { errorMessage } from '../../lib/api'
 import { useDebounced } from '../../lib/useDebounced'
 import { CoachRow } from './FindCoach'
@@ -31,13 +30,10 @@ export function FavoritesPage() {
           <span className="sr-only">{t('coachSpace.favorites.search')}</span>
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('coachSpace.favorites.search')} className="min-w-0 flex-1 bg-transparent py-2 text-base outline-none" />
         </label>
-        <div className="flex items-center gap-2">
-          <select aria-label={t('coachSpace.discovery.sortLabel')} value={sort} onChange={(e) => setSort(e.target.value as FavoriteSort)}
-            className={`${selectClass} !min-h-10 min-w-0 flex-1 !text-sm`}>
-            {SORTS.map((s) => <option key={s} value={s}>{t(`coachSpace.favorites.sort_${s}`)}</option>)}
-          </select>
-          <CompareLink />
-        </div>
+        <select aria-label={t('coachSpace.discovery.sortLabel')} value={sort} onChange={(e) => setSort(e.target.value as FavoriteSort)}
+          className={`${selectClass} !min-h-10 !text-sm`}>
+          {SORTS.map((s) => <option key={s} value={s}>{t(`coachSpace.favorites.sort_${s}`)}</option>)}
+        </select>
       </div>
       <div className="mx-auto flex w-full max-w-xl flex-col gap-2 px-3">
         {favorites.isLoading && (

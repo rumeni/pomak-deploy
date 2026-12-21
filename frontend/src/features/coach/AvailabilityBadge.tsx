@@ -48,7 +48,7 @@ export function AvailabilityEditor({ value, onSave, saving, error }: {
           {AVAILABILITY.map((status) => (
             <button key={status} type="button" aria-pressed={value.status === status} disabled={saving}
               onClick={() => value.status !== status && onSave({ availability: status })}
-              className={`flex min-h-11 items-center gap-2 rounded-xl border px-3 text-left text-sm font-semibold disabled:opacity-60 ${value.status === status ? 'border-accent bg-brand-soft text-ink' : 'border-line bg-card text-muted'}`}>
+              className={`flex min-h-11 items-center gap-2 whitespace-nowrap rounded-xl border px-3 text-left text-sm font-semibold disabled:opacity-60 ${value.status === status ? 'border-accent bg-brand-soft text-ink' : 'border-line bg-card text-muted'}`}>
               <span aria-hidden className={`size-2 shrink-0 rounded-full ${DOT[status]}`} />
               {t(`coachSpace.availability.short_${status}`)}
             </button>

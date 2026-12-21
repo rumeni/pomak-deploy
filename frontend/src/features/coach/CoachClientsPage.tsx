@@ -41,9 +41,10 @@ export function CoachClientsPage() {
 
   const list = (
     <div className="flex flex-col gap-3">
-      <div className="flex gap-2">
-        {/* Next to the invite button the field is narrow on a phone: a magnifier and a one-word hint fit. */}
-        <label className="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-2xl border border-line bg-card px-3 focus-within:border-brand">
+      <div className="flex flex-wrap gap-2">
+        {/* Next to the invite button the field is narrow on a phone: a magnifier and a one-word hint fit.
+            On the narrowest phones the button goes under the field instead of squeezing it. */}
+        <label className="flex min-h-12 min-w-0 grow basis-36 items-center gap-2 rounded-2xl border border-line bg-card px-3 focus-within:border-brand">
           <svg aria-hidden className="size-5 shrink-0 text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></svg>
           <input
             type="search"
@@ -54,7 +55,7 @@ export function CoachClientsPage() {
             className="min-w-0 flex-1 bg-transparent py-2 text-base outline-none"
           />
         </label>
-        <Button onClick={() => setInviting({ id: null })} disabled={!data}>
+        <Button className="grow whitespace-nowrap" onClick={() => setInviting({ id: null })} disabled={!data}>
           <span className="inline-flex items-center gap-1.5"><span aria-hidden className="text-xl leading-none">+</span>{t('coachSpace.clients.invite')}</span>
         </Button>
       </div>

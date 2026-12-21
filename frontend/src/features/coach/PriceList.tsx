@@ -39,7 +39,7 @@ export function PriceTag({ pricing, compact = false }: { pricing?: PricingSummar
         <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-white">{t('coachSpace.pricing.introOfferBadge')}</span>
       )}
       {pricing?.free_consultation && (
-        <span className="rounded-full bg-accent/15 px-2 py-0.5 text-xs font-semibold text-ink">{t('coachSpace.pricing.freeConsultation')}</span>
+        <span className="whitespace-nowrap rounded-full bg-accent/15 px-2 py-0.5 text-xs font-semibold text-ink">{t('coachSpace.pricing.freeConsultation')}</span>
       )}
     </span>
   )

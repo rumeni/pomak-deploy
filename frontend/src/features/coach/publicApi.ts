@@ -36,15 +36,3 @@ export function usePublicCoach(id: string | undefined, src?: string | null) {
     refetchInterval: 30_000,
   })
 }
-
-export interface CompareRow { coach: DirectoryCoach; services: CoachService[] }
-
-export function useCompare(ids: string[], near?: { lat: number; lon: number } | null) {
-  return useQuery({
-    queryKey: ['coach-compare', ids, near ?? null],
-    queryFn: async () => (await api.get<{ coaches: CompareRow[]; missing: number }>('/coach/compare/', {
-      params: { ids: ids.join(','), ...(near ? { lat: near.lat, lon: near.lon } : {}) },
-    })).data,
-    enabled: ids.length >= 2,
-  })
-}

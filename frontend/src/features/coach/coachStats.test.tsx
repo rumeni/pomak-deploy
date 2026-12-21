@@ -65,7 +65,8 @@ describe('profile statistics', () => {
     expect(server.calls).toEqual(['GET /coach/stats/ {"days":7}'])
     const text = host.textContent ?? ''
     expect(text).toContain('coachSpace.profileStats.kind_view10+6')
-    expect(text).toContain('coachSpace.profileStats.kind_compare1−2')
+    // Comparing coaches is gone from the app, so old counts of it are not shown.
+    expect(text).not.toContain('kind_compare')
     expect(text).toContain('coachSpace.profileStats.kind_favorite2coachSpace')  // unchanged: no label
     expect(host.querySelectorAll('ol li')).toHaveLength(7)
     expect(text).toContain('coachSpace.profileStats.source_map')

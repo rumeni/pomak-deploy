@@ -81,7 +81,7 @@ export function ProfilePage() {
           </p>
           <p className="text-muted">
             {t('profile.sourceExercises')}{' '}
-            <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer" className="underline">
+            <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer" className="whitespace-nowrap underline">
               CC BY-SA 4.0
             </a>
           </p>

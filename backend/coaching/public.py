@@ -160,7 +160,10 @@ class PublicCoachShareView(PublicView):
 
 class CompareView(APIView):
     """GET ?ids=a,b,c (2 or 3, optional lat/lon): listed coaches side by side, in the given order,
-    with their visible services. Coaches no longer listed are left out (`missing` says how many)."""
+    with their visible services. Coaches no longer listed are left out (`missing` says how many).
+
+    The app no longer offers comparison; this stays for installed APKs and cached web builds from
+    before that, and is removed once those are no longer supported."""
 
     def get(self, request):
         raw = [part for part in request.query_params.get('ids', '').split(',') if part]

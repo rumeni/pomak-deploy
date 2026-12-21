@@ -438,7 +438,7 @@ export function PublicVenuePicker({ value, onChange }: { value: Point | null; on
       <p className="text-xs text-muted">{t('coachSpace.directory.venuePrivacy')}</p>
       {value && <p className="text-sm text-brand-dark">{t('coachSpace.directory.pinSet')}</p>}
       <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="secondary" disabled={busy} onClick={() => { updateMoving(false); setOpen(!open) }}>{t(open ? 'coachSpace.directory.closeMap' : 'coachSpace.directory.chooseVenue')}</Button>
+        <Button type="button" variant="secondary" className="!px-3" disabled={busy} onClick={() => { updateMoving(false); setOpen(!open) }}>{t(open ? 'coachSpace.directory.closeMap' : 'coachSpace.directory.chooseVenue')}</Button>
         {value && <Button type="button" variant="ghost" disabled={busy} onClick={() => { onChange(null); setOpen(false) }}>{t('coachSpace.directory.removePin')}</Button>}
       </div>
       {open && <>

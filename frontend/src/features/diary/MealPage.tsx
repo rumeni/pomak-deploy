@@ -164,9 +164,10 @@ function Meal({ me, date, meal, label, day, onNotice }: {
       </section>
       <Link to={`/ishrana/dodaj?datum=${date}&obrok=${meal}`} className="app-button app-button-primary flex min-h-12 items-center justify-center bg-brand font-semibold text-white">{t('nutritionHub.addFood')}</Link>
       <FormError message={saveError ?? (createSaved.error ? errorMessage(createSaved.error) : null)} />
-      <div className="grid grid-cols-2 gap-2">
-        <Button variant="secondary" className="!px-2" disabled={copyPending} onClick={() => void copyYesterday()}>{t('diary.copyYesterday')}</Button>
-        <Button variant="secondary" className="!px-2" disabled={createSaved.isPending || !entries.length} onClick={saveAsMeal}>{t('nutritionHub.saveToMine')}</Button>
+      {/* Side by side when both fit; otherwise each on its own row, never a label in two lines. */}
+      <div className="flex flex-wrap gap-2">
+        <Button variant="secondary" className="grow basis-40 whitespace-nowrap !px-3" disabled={copyPending} onClick={() => void copyYesterday()}>{t('diary.copyYesterday')}</Button>
+        <Button variant="secondary" className="grow basis-40 whitespace-nowrap !px-3" disabled={createSaved.isPending || !entries.length} onClick={saveAsMeal}>{t('nutritionHub.saveToMine')}</Button>
       </div>
       {date === toISODate(new Date()) && day.target && <TargetSuggestions date={date} meal={meal} totals={all} target={day.target} />}
       <DayStatusLine date={date} day={day} ownerId={me.id} onNotice={onNotice} />

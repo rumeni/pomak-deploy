@@ -115,9 +115,11 @@ function JoinCard({ typing, onScan, onType, onCode }: {
         <h2 id="join-title" className="text-lg font-bold">{t('coachSpace.join.title')}</h2>
         <p className="text-sm text-muted">{t('coachSpace.join.text')}</p>
       </div>
-      <div className="grid grid-cols-2 gap-2">
-        <Button onClick={onScan}><span className="inline-flex items-center gap-2"><QrIcon />{t('coachSpace.join.scan')}</span></Button>
-        <Button variant="secondary" onClick={onType} aria-expanded={typing}>{t('coachSpace.join.enterCode')}</Button>
+      {/* Side by side when both fit on one line; on a narrow phone each takes a full row
+          instead of breaking "Skeniraj QR" into two lines. */}
+      <div className="flex flex-wrap gap-2">
+        <Button className="flex-1 whitespace-nowrap" onClick={onScan}><span className="inline-flex items-center gap-2"><QrIcon />{t('coachSpace.join.scan')}</span></Button>
+        <Button variant="secondary" className="flex-1 whitespace-nowrap" onClick={onType} aria-expanded={typing}>{t('coachSpace.join.enterCode')}</Button>
       </div>
       {typing && (
         <form className="flex flex-col gap-2" onSubmit={submit} noValidate>
