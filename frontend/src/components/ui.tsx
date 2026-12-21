@@ -1,7 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { forwardRef, useContext, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
 
-import { photoStyle } from '../lib/photoStyle'
 import { HeaderAccount } from './headerAccount'
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
@@ -66,10 +65,10 @@ export function Card({ title, children, className = '' }: { title?: string; chil
 /** Zaglavlje glavnog ekrana (taba): naslov i, desno, izbor jezika ili druga akcija. */
 export function PageHeader({ title, subtitle, action, photo, compact }: { title: string; subtitle?: string; action?: ReactNode; photo?: string; compact?: boolean }) {
   return (
-    <header
-      className={`page-header flex items-start justify-between gap-3 ${photo ? 'page-header--photo' : ''}`}
-      style={photo ? photoStyle(photo) : undefined}
-    >
+    <header className={`page-header flex items-start justify-between gap-3 ${photo ? 'page-header--photo' : ''}`}>
+      {/* A real image, not a filtered CSS background: Android Chrome sometimes left that layer
+          unpainted after returning to the tab, so the header showed as an empty dark box. */}
+      {photo && <img src={photo} alt="" aria-hidden className="page-header-photo" decoding="async" draggable={false} />}
       <div className="min-w-0">
         <h1 className={`${compact ? 'page-header-compact' : 'text-3xl'} font-extrabold tracking-tight`}>{title}</h1>
         {subtitle && <p className="page-header-subtitle">{subtitle}</p>}

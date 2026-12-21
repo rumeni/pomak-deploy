@@ -166,10 +166,9 @@ a, button { -webkit-tap-highlight-color: transparent; }
   color: #fff;
   box-shadow: var(--shadow-card);
 }
-.page-header--photo::before, .page-header--photo::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; }
-.page-header--photo::before { background: var(--photo) center / cover no-repeat; filter: saturate(.85) contrast(1.04); }
-.page-header--photo::after { background: linear-gradient(180deg, rgba(var(--photo-shade), .05) 0%, rgba(var(--photo-shade), .28) 45%, rgba(var(--photo-shade), .86) 100%); }
-.page-header--photo > div:first-child { align-self: flex-end; }
+.page-header-photo { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; pointer-events: none; }
+.page-header--photo::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: linear-gradient(180deg, rgba(var(--photo-shade), .14) 0%, rgba(var(--photo-shade), .34) 45%, rgba(var(--photo-shade), .86) 100%); }
+.page-header--photo > div:first-of-type { align-self: flex-end; }
 .page-header--photo .page-header-subtitle { color: #cfe3d8; }
 
 .hero-photo, .hero-photo::after { position: absolute; inset: 0; z-index: -2; }
