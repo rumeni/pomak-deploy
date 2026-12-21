@@ -1792,7 +1792,7 @@ export const en = {
       lastWorkoutTitle: 'Last workout',
       noAccess: 'You no longer have access to this client\'s data.',
       noAccessHint: 'The collaboration has ended. The conversation and your notes stay in the archive (Clients → Archived).',
-      noSharedRoutines: 'Create a workout with at least one exercise in Programs.',
+      noSharedRoutines: 'Create a workout with at least one exercise in the Library, under Workouts.',
       noAssignments: 'No workout assigned yet.',
     },
     notes: {
@@ -2995,6 +2995,7 @@ export const en = {
     personalBest: 'PR',
     readiness: 'Readiness',
     readinessNote: 'Your own rating before training, not a medical measurement. The app never changes loads because of it.',
+    readinessNoteCoach: "The client's own rating before training, not a medical measurement. The app never changes loads because of it.",
     readinessEmpty: 'No "How are you today?" check-ins in this period yet. It is filled in at the start of a workout.',
     readinessScore: 'Readiness over time',
     average: 'average {{value}}',

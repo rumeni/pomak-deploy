@@ -86,7 +86,7 @@ export function StatsPage() {
 }
 
 /** Totals, weeks, muscles, top lifts and readiness of one period (also shown to a coach). */
-export function StatsSections({ data }: { data: TrainingStats }) {
+export function StatsSections({ data, viewer = 'self' }: { data: TrainingStats; viewer?: 'self' | 'coach' }) {
   const { t } = useTranslation()
   return (
     <>
@@ -100,7 +100,7 @@ export function StatsSections({ data }: { data: TrainingStats }) {
           <TopLifts data={data} />
         </>
       )}
-      <ReadinessSection data={data} />
+      <ReadinessSection data={data} viewer={viewer} />
     </>
   )
 }
@@ -258,7 +258,7 @@ const METRICS: { field: 'sleep_hours' | ScaleField; format: (v: number) => strin
   ...SCALE_FIELDS.map(({ field }) => ({ field, format: (v: number) => formatDecimal(Math.round(v * 10) / 10) })),
 ]
 
-function ReadinessSection({ data }: { data: TrainingStats }) {
+function ReadinessSection({ data, viewer }: { data: TrainingStats; viewer: 'self' | 'coach' }) {
   const { t } = useTranslation()
   const entries = data.readiness
   const scores = readinessSeries(entries, 'score')
@@ -269,7 +269,8 @@ function ReadinessSection({ data }: { data: TrainingStats }) {
     <section className="flex flex-col gap-3" aria-labelledby="stats-readiness">
       <div>
         <h2 id="stats-readiness" className="font-display text-2xl">{t('stats.readiness')}</h2>
-        <p className="text-sm text-muted">{t('stats.readinessNote')}</p>
+        {/* Addressed to whoever reads it: the athlete about their own rating, a coach about the client's. */}
+        <p className="text-sm text-muted">{t(viewer === 'coach' ? 'stats.readinessNoteCoach' : 'stats.readinessNote')}</p>
       </div>
       {!entries.length ? (
         <Card><p className="text-muted">{t('stats.readinessEmpty')}</p></Card>

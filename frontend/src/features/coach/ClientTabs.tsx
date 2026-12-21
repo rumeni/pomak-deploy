@@ -37,7 +37,7 @@ export function ClientStats({ clientId }: { clientId: string }) {
       {stats.data && guard.state !== 'revoked' && (
         <StatsLinksContext.Provider value={links}>
           {/* Access changed since: no readiness until the statistics are read again. */}
-          <StatsSections data={guard.state === 'stale' ? { ...stats.data, readiness: [] } : stats.data} />
+          <StatsSections data={guard.state === 'stale' ? { ...stats.data, readiness: [] } : stats.data} viewer="coach" />
         </StatsLinksContext.Provider>
       )}
     </section>

@@ -11,7 +11,7 @@ describe('planned sets in a compact form', () => {
       { set_type: 'working', reps_min: 8, reps_max: 10, weight_kg: '62.50', rpe: '8.0' },
       { set_type: 'working', reps_min: 8, reps_max: 10, weight_kg: '62.50', rpe: '8.0' },
       { set_type: 'working', reps_min: 6, reps_max: 6, weight_kg: '70.00' },
-    ], t)).toBe('warmups:1 + 2 × 8-10 @ 62,5 kg RPE 8, 1 × 6 @ 70 kg')
+    ], t)).toBe('warmups:1 + 2 × 8–10 @ 62,5 kg RPE 8, 1 × 6 @ 70 kg')
   })
 
   it('copes with a plan the app sent without details', () => {
