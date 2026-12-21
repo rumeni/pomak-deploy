@@ -94,6 +94,21 @@ class TokenRevocationTests(APITestCase):
         self.assertEqual(logout.status_code, 204, logout.data)
         self.assertEqual(self.client.post('/api/auth/refresh/', {'refresh': rotate.data['refresh']}, format='json').status_code, 401)
 
+    def test_many_app_starts_behind_one_ip_are_not_throttled_like_sign_in(self):
+        """Carrier NAT and gym Wi-Fi put many users on one IP; every app start renews its session."""
+        from django.test import override_settings
+        from rest_framework_simplejwt.tokens import RefreshToken
+        # The test runner turns caches (and so DRF rate counting) off; count for real here.
+        local = override_settings(CACHES={'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+                                                      'LOCATION': 'refresh-throttle-test'}})
+        local.enable()
+        self.addCleanup(local.disable)
+        users = [User.objects.create_user(f'nat{i}@primer.rs', 'jaka-lozinka-123') for i in range(15)]
+        for user in users:
+            res = self.client.post('/api/auth/refresh/', {'refresh': str(RefreshToken.for_user(user))},
+                                   format='json', REMOTE_ADDR='203.0.113.9')
+            self.assertEqual(res.status_code, 200, res.data)
+
     def test_logout_wont_revoke_other_user_token(self):
         other = User.objects.create_user('other@primer.rs', 'jaka-lozinka-123')
         from rest_framework_simplejwt.tokens import RefreshToken

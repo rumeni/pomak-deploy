@@ -214,9 +214,13 @@ class GoogleLinkView(APIView):
 
 
 class RefreshView(TokenRefreshView):
+    """Every app start renews its session here. A refresh token is a signed secret that cannot be
+    guessed, so it does not share the sign-in brute-force quotas (10/min, 200/day per IP): many
+    people behind one mobile-carrier or gym IP open the app all day."""
+
     serializer_class = SessionVersionTokenRefreshSerializer
-    throttle_scope = 'auth'
-    throttle_classes = [DatabaseAuthThrottle, AnonRateThrottle, ScopedRateThrottle]
+    throttle_scope = 'refresh'
+    throttle_classes = [ScopedRateThrottle]
 
     def post(self, request, *args, **kwargs):
         require_object_body(request)

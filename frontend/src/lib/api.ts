@@ -186,6 +186,7 @@ api.interceptors.response.use(
 export function errorMessage(error: unknown): string {
   if (axios.isAxiosError(error)) {
     if (!error.response) return i18n.t('errors.noConnection')
+    if (error.response.status === 429) return i18n.t('errors.tooManyRequests')
     const data = error.response.data as Record<string, unknown> | undefined
     if (data && typeof data === 'object') {
       if (data.code === 'google_not_linked') return i18n.t('auth.googleExistingText')

@@ -104,3 +104,11 @@ export function tailoredRoutine(draft: TailorDraft): TailoredRoutine {
     }),
   }
 }
+
+/** A program of several weeks is changed week by week in its own editor; the one-week editor would
+ * fold it into a single repeating week. The latest planned version is the one a change builds on. */
+export function changeTarget(clientId: string, version: PlanVersion | undefined): string {
+  return version && (version.program_weeks?.length ?? 1) > 1
+    ? `/trener/klijenti/${clientId}/program/${version.id}`
+    : `/trener/klijenti/${clientId}/plan`
+}

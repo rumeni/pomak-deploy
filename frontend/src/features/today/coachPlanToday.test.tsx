@@ -136,3 +136,13 @@ it('does not fall back to arbitrary routines after a sequential program is compl
   expect(host.textContent).toContain('Dodeljeni program je završen.')
   expect(host.textContent).not.toContain('Upper')
 })
+
+it("tells the client about a coach's program that starts on a later day", async () => {
+  server.plan = { id: 'p', current_version_id: null, today: null,
+    versions: [{ id: 'next', state: 'upcoming', name: 'Snaga 4 nedelje', valid_from: '2026-12-28', program_weeks: [[], []], days: [] }] }
+  await open()
+  expect(host.textContent).toContain('novi program od trenera „Snaga 4 nedelje“')
+  expect(host.querySelector('a[href="/trening/od-trenera/next"]')).not.toBeNull()
+  // Until then the client's own workouts still lead the day.
+  expect(host.textContent).toContain('Upper')
+})

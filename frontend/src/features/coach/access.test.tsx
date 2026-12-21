@@ -106,6 +106,8 @@ describe('coach access follows the highest server version seen from any source',
     expect(isAccessRevoked(httpError(500))).toBe(false)
     expect(isNetworkFailure(httpError())).toBe(true)
     expect(isNetworkFailure(httpError(404))).toBe(false)
+    expect(isNetworkFailure(httpError(429))).toBe(true)
+    expect(isNetworkFailure(httpError(503))).toBe(true)
   })
 
   it('a newer client screen hides an older readiness task at once, and after navigating away', () => {
