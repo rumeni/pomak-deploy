@@ -67,6 +67,10 @@ describe('the favorite heart', () => {
   it('one tap marks the coach in every list and on his profile at once', async () => {
     const client = seeded()
     await renderWith(client, <FavoriteButton coachId="ana" name="Ana" favorite={false} />)
+    // The name read out starts with the word shown on the button.
+    expect(host.querySelector('button')!.textContent).toBe('coachSpace.favorites.saveShort')
+    expect(host.querySelector('button')!.getAttribute('aria-label')).toBe('coachSpace.favorites.saveAria(Ana)')
+    expect(host.querySelector('button')!.getAttribute('aria-pressed')).toBe('false')
     await act(async () => { host.querySelector('button')!.click() })
     await settle()
     expect(server.calls).toEqual(['PUT /coach/favorites/ana/'])
@@ -79,6 +83,8 @@ describe('the favorite heart', () => {
     const client = seeded()
     server.fail = true
     await renderWith(client, <FavoriteButton coachId="ana" name="Ana" favorite />)
+    expect(host.querySelector('button')!.textContent).toBe('coachSpace.favorites.saved')
+    expect(host.querySelector('button')!.getAttribute('aria-label')).toBe('coachSpace.favorites.savedAria(Ana)')
     expect(host.querySelector('button')!.getAttribute('aria-pressed')).toBe('true')
     await act(async () => { host.querySelector('button')!.click() })
     await settle()

@@ -2,13 +2,14 @@ import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 
-import { Button, Card, ChipTabs, Field, FormError, ScreenHeader } from '../../components/ui'
+import { Button, Card, Field, FormError, ScreenHeader } from '../../components/ui'
 import { LineChart } from '../../components/LineChart'
 import { errorMessage } from '../../lib/api'
 import { formatDecimal, formatShortDate, parseDecimal, toISODate } from '../../lib/format'
 import { uuid } from '../../lib/uuid'
 import { MEASUREMENT_KINDS, RETIRED_MEASUREMENT_KINDS, useAddMeasurement, useDeleteMeasurement, useMeasurementKinds, useMeasurements, type MeasurementKind } from './api'
 import { measurementPoints } from './format'
+import { MeasurementKindSelect } from './MeasurementKindSelect'
 import { ProgressPhotos } from './ProgressPhotos'
 
 /** Telesna težina i obimi: unos, grafikon i lista. Vrsta je u adresi (?vrsta=waist). */
@@ -38,9 +39,7 @@ export function MeasurementsPage() {
     <div className="min-h-full pb-10">
       <ScreenHeader title={t('progress.measurements')} onBack={() => navigate(-1)} />
       <div className="mx-auto flex max-w-xl flex-col gap-4 p-4">
-        <ChipTabs label={t('progress.measurements')} value={kind}
-          items={tabs.map((k) => ({ value: k, label: t(`progress.kind_${k}`) }))}
-          onChange={(k) => setParams({ vrsta: k }, { replace: true })} />
+        <MeasurementKindSelect kinds={tabs} value={kind} onChange={(k) => setParams({ vrsta: k }, { replace: true })} className="!min-h-12 !w-full !text-base" />
 
         {retired ? <p className="text-sm text-muted">{t('progress.retiredKind')}</p> : <AddMeasurement key={kind} kind={kind} unit={unit} />}
 
