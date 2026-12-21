@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { OutboxRow } from '../../lib/db'
-import { nextRoutine, sessionsWithPending } from './next'
+import { nextRoutine, sessionsWithPending, topMuscles } from './next'
 
 const routines = [{ id: 'a' }, { id: 'b' }, { id: 'c' }]
 const s = (routine_id: string | null, started_at: string) => ({ routine_id, started_at })
@@ -61,5 +61,21 @@ describe('home card with offline sessions', () => {
       ],
     )
     expect(recent.map((s) => s.id)).toEqual(['sent'])
+  })
+})
+
+describe('topMuscles', () => {
+  const ex = (...muscles: string[]) => muscles.map((muscle) => ({ exercise: { muscle } }))
+
+  it('names the muscles with the most exercises, not the first three', () => {
+    // A full-body day that opens with chest, shoulders and triceps but also trains back and legs.
+    expect(topMuscles(ex('chest', 'chest', 'shoulders', 'triceps', 'back', 'back', 'biceps', 'legs', 'legs')))
+      .toEqual(['chest', 'back', 'legs'])
+  })
+
+  it('keeps workout order between equal counts and lists each muscle once', () => {
+    expect(topMuscles(ex('legs', 'glutes', 'core'))).toEqual(['legs', 'glutes', 'core'])
+    expect(topMuscles(ex('back', 'back'))).toEqual(['back'])
+    expect(topMuscles([])).toEqual([])
   })
 })

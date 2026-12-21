@@ -108,7 +108,7 @@ export function ReadinessStep({
             </div>
           </fieldset>
 
-          {SCALE_FIELDS.map(({ field }, i) => {
+          {SCALE_FIELDS.map(({ field }) => {
             const value = values[field]
             const levels = LEVEL_SET[field]
             return (
@@ -116,7 +116,8 @@ export function ReadinessStep({
                 <legend className="mb-1 flex w-full items-baseline justify-between gap-2 text-sm font-medium">
                   <span>{t(`readiness.${field}`)}</span>
                   <span className="text-xs font-normal text-muted">
-                    {value !== null ? t(`readiness.${levels}.${value}`) : i === 0 ? `1 ${t('readiness.scaleLow')} · 5 ${t('readiness.scaleHigh')}` : ''}
+                    {/* On every scale: for stress or soreness 5 means more of it, which is not "better". */}
+                    {value !== null ? t(`readiness.${levels}.${value}`) : `1 ${t('readiness.scaleLow')} · 5 ${t('readiness.scaleHigh')}`}
                   </span>
                 </legend>
                 <div className="grid grid-cols-5 gap-1">

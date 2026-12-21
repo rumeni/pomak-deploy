@@ -36,3 +36,14 @@ export function nextRoutine<R extends { id: string }>(routines: R[], sessions: {
   const i = routines.findIndex((r) => r.id === last.routine_id)
   return routines[(i + 1) % routines.length]
 }
+
+/**
+ * The muscles a workout trains most, for its one-line summary: by number of exercises, ties in
+ * workout order. A full-body day then reads "Chest, Back, Legs", not its first three exercises.
+ */
+export function topMuscles(exercises: { exercise: { muscle: string } }[], count = 3): string[] {
+  const tally = new Map<string, number>()
+  for (const { exercise } of exercises) tally.set(exercise.muscle, (tally.get(exercise.muscle) ?? 0) + 1)
+  // Map keeps first-seen order and sort is stable, so equal counts stay in workout order.
+  return [...tally].sort((a, b) => b[1] - a[1]).slice(0, count).map(([muscle]) => muscle)
+}

@@ -26,7 +26,7 @@ import { usePendingSessions } from '../workout/outbox'
 import { useStartWorkout } from '../workout/useStartWorkout'
 import { setProgress } from '../workout/model'
 import { useActiveWorkoutRow } from '../workout/store'
-import { nextRoutine, sessionsWithPending } from './next'
+import { nextRoutine, sessionsWithPending, topMuscles } from './next'
 import { useMyPlan, type PlanRoutine } from '../coach/plansApi'
 import { weekdayOf } from '../coach/plans'
 import { assignedRoutine } from '../coach/assignedRoutine'
@@ -170,6 +170,15 @@ function DayBoard({ ownerId, training, tracksNutrition, hero }: { ownerId: strin
                 </div>
               </div>
             </div>
+            {/* Onboarding asked for the body data a target needs, but the target itself (goal,
+                activity, health questions) is set on its own page: point there until it exists. */}
+            {!target && (
+              <Link to="/ishrana/cilj" className="mt-3 flex min-h-11 items-center justify-between gap-3 rounded-2xl bg-brand-soft px-3.5 py-2 text-sm active:bg-line">
+                <span className="min-w-0"><span className="block font-semibold text-brand-dark">{t('diary.setTarget')}</span>
+                  <span className="block text-muted">{t('today.setTargetHint')}</span></span>
+                <span aria-hidden className="shrink-0 text-lg font-semibold text-brand-dark">›</span>
+              </Link>
+            )}
           </section>
         )}
         {/* Side by side from 360 px; on the narrowest phones each tile gets the full width. */}
@@ -293,6 +302,7 @@ function TrainingCard({ training }: { training: TodayTraining }) {
   const active = useActiveWorkoutRow()
   const [previewing, setPreviewing] = useState(false)
   const progress = active ? setProgress(active.workout) : null
+  const trainedToday = doneToday.length > 0 && !planned
   return (
     <>
     <section className="hero-panel" aria-labelledby="today-training-title">
@@ -330,11 +340,11 @@ function TrainingCard({ training }: { training: TodayTraining }) {
       {active ? null : next ? (
         <>
           {restDay && doneToday.length === 0 && <p className="mb-2 text-sm text-white/75">{t(coachPlan ? 'today.planRestDay' : fromProgram ? 'today.programRestDay' : 'today.scheduleRestDay')}</p>}
-          <p className="text-sm font-medium text-[#a9c4b6]">{planned ? (sequence ? t('today.nextWorkout') + ` · ${t('myProgram.week', { week: planToday?.week })}` : fromProgram ? t('today.programWorkout', { week: fromProgram.week }) : t(coachPlan ? 'today.plannedWorkout' : 'today.scheduledWorkout') + (byWeek ? ` · ${t('myProgram.week', { week: planToday?.week })}` : '')) : t('today.nextWorkout')}</p>
+          <p className="text-sm font-medium text-[#a9c4b6]">{trainedToday ? t('today.nextTime') : planned ? (sequence ? t('today.nextWorkout') + ` · ${t('myProgram.week', { week: planToday?.week })}` : fromProgram ? t('today.programWorkout', { week: fromProgram.week }) : t(coachPlan ? 'today.plannedWorkout' : 'today.scheduledWorkout') + (byWeek ? ` · ${t('myProgram.week', { week: planToday?.week })}` : '')) : t('today.nextWorkout')}</p>
           <p className="font-display mt-1 text-[32px] leading-tight">{next.name}</p>
           {next.exercises.length > 0 && (
             <p className="mt-1 truncate text-sm text-white/75">
-              {[...new Set(next.exercises.map((e) => e.exercise.muscle))].slice(0, 3).map((m) => t(`muscle.${m}`)).join(', ')}
+              {topMuscles(next.exercises).map((m) => t(`muscle.${m}`)).join(', ')}
             </p>
           )}
           {next.exercises.length > 0 && (
@@ -350,9 +360,11 @@ function TrainingCard({ training }: { training: TodayTraining }) {
               <span aria-hidden className="text-white/60">›</span>
             </button>
           )}
-          <button type="button" className="hero-panel-action mt-3 w-full" onClick={() => void onStart(next)} disabled={starting}>
-            <svg viewBox="0 0 24 24" className="size-4" fill="currentColor" aria-hidden><path d="M7 4.5v15l12-7.5z" /></svg>
-            {t('today.start', { name: next.name })}
+          {/* Already trained today with nothing else planned: the next workout is for next time,
+              so it stays available without being the day's main action. */}
+          <button type="button" className={trainedToday ? 'hero-panel-link mt-2 w-full justify-center' : 'hero-panel-action mt-3 w-full'} onClick={() => void onStart(next)} disabled={starting}>
+            {!trainedToday && <svg viewBox="0 0 24 24" className="size-4" fill="currentColor" aria-hidden><path d="M7 4.5v15l12-7.5z" /></svg>}
+            {t(trainedToday ? 'today.startAgain' : 'today.start', { name: next.name })}
           </button>
           <div className="mt-1 flex justify-between">
             <button type="button" className="hero-panel-link" onClick={() => void onStart(null)} disabled={starting}>
