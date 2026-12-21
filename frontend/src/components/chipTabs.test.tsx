@@ -3,6 +3,7 @@ import { act, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 
+import { chipColumns } from '../lib/chipColumns'
 import { ChipTabs } from './ui'
 
 let root: Root
@@ -44,4 +45,19 @@ it('as filters it is a group of pressed buttons', async () => {
   expect(host.querySelector('[role="tab"]')).toBeNull()
   const buttons = [...host.querySelectorAll('button')]
   expect(buttons.map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false'])
+})
+
+it('fills every row evenly: one row when all fit, else no lone chip on the last line', () => {
+  // 6 measurement kinds, labels about 70 px wide
+  expect(chipColumns(6, 70, 640)).toBe(6)
+  expect(chipColumns(6, 70, 320)).toBe(3)  // 3 + 3
+  expect(chipColumns(6, 70, 230)).toBe(3)
+  expect(chipColumns(6, 70, 200)).toBe(2)  // 2 + 2 + 2
+  // 4 meals that do not fit in one row: 2 + 2, never 3 + 1
+  expect(chipColumns(4, 80, 300)).toBe(2)
+  expect(chipColumns(4, 80, 360)).toBe(4)
+  // 5 sections: 3 + 2
+  expect(chipColumns(5, 90, 330)).toBe(3)
+  // not measured yet (tests, first paint): all in one row
+  expect(chipColumns(3, 0, 0)).toBe(3)
 })

@@ -206,7 +206,7 @@ function ProgramCard({ program, routines }: { program: Program; routines: Routin
 
       {add.isError && <p role="alert" className="text-sm text-danger">{errorMessage(add.error)}</p>}
       {inRoutines && <UseAsProgram program={program} routines={routines} />}
-      <Button variant={program.recommended && !inRoutines ? 'primary' : 'secondary'} onClick={() => void onAdd()} disabled={add.isPending || waiting}>
+      <Button variant={program.recommended && !inRoutines ? 'primary' : 'secondary'} className="!px-3" onClick={() => void onAdd()} disabled={add.isPending || waiting}>
         {add.isPending ? t('common.saving') : add.isError ? t('programs.retry') : t('programs.add', { count: program.routines.length })}
       </Button>
     </article>

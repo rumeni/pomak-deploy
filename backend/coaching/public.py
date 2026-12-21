@@ -1,4 +1,4 @@
-"""A listed coach's public profile, readable without an account, and coach comparison.
+"""A listed coach's public profile, readable without an account.
 
 The public profile shows what the directory card shows (name, picture, bio, experience,
 specialties, self-reported qualifications, work mode, city and the public venue pin, rating and
@@ -10,22 +10,19 @@ Opening a profile link never starts a collaboration: asking a coach still needs 
 explicit request (POST /api/coach/requests/).
 """
 
-import uuid
-
 from django.conf import settings
 from django.http import HttpResponse
 from django.utils import timezone
 from django.utils.html import escape
 from django.utils.translation import gettext as _
-from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.exceptions import NotFound
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.throttles import DatabaseAuthThrottle
 
-from .directory import directory_card, listed_coaches, with_favorite, with_ratings
-from .location import distance_expression, nearby_params
+from .directory import directory_card, listed_coaches, with_ratings
 from . import stats
 from .models import CoachPhoto, CoachReview, CoachStat
 from .services import public_services, service_summary, visible_services_prefetch
@@ -33,7 +30,6 @@ from .transformations import coach_results
 from .views import image_response, with_photo_versions
 
 PUBLIC_REVIEWS = 10
-MAX_COMPARED = 3
 NO_STORE = {'Cache-Control': 'no-store'}
 # Per address and minute: plenty for people (and link previews), little for scraping.
 PUBLIC_PER_MINUTE = 60
@@ -157,25 +153,3 @@ class PublicCoachShareView(PublicView):
         return HttpResponse(share_page(title, description, f'{web}/t/{coach_id}', image, target),
                             content_type='text/html; charset=utf-8')
 
-
-class CompareView(APIView):
-    """GET ?ids=a,b,c (2 or 3, optional lat/lon): listed coaches side by side, in the given order,
-    with their visible services. Coaches no longer listed are left out (`missing` says how many)."""
-
-    def get(self, request):
-        raw = [part for part in request.query_params.get('ids', '').split(',') if part]
-        try:
-            ids = list(dict.fromkeys(uuid.UUID(part) for part in raw))
-        except ValueError:
-            raise ValidationError({'ids': _('Invalid ID.')}) from None
-        if not 2 <= len(ids) <= MAX_COMPARED:
-            raise ValidationError({'ids': _('Compare two or three coaches.')})
-        coaches = with_photo_versions(with_favorite(with_ratings(listed_coaches().select_related('profile', 'coach_profile')), request.user))
-        coaches = coaches.filter(pk__in=ids).exclude(pk=request.user.pk).prefetch_related(visible_services_prefetch())
-        if nearby := nearby_params(request.query_params):
-            coaches = coaches.annotate(distance_km=distance_expression(nearby[0], nearby[1]))
-        found = {c.pk: c for c in coaches}
-        stats.record(list(found), CoachStat.Kind.COMPARE, request=request)
-        rows = [{'coach': directory_card(found[i]), 'services': [service_summary(s) for s in public_services(found[i])]}
-                for i in ids if i in found]
-        return Response({'coaches': rows, 'missing': len(ids) - len(rows)})

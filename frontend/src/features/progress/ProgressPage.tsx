@@ -186,7 +186,7 @@ function RecordsCard() {
         {records.map((lift) => (
           <li key={lift.exercise_id}>
             <Link to={`/napredak/vezba/${lift.exercise_id}`} className="flex min-h-12 items-center justify-between gap-3 py-2 active:bg-brand-soft">
-              <span className="min-w-0 truncate font-medium">{lift.exercise}</span>
+              <span className="line-clamp-2 min-w-0 font-medium leading-snug">{lift.exercise}</span>
               <span className="shrink-0 text-right tabular-nums">
                 <span className="font-semibold">{formatDecimal(Number(lift.weight_kg))} kg{lift.per_side ? ` ${t('stats.perSide')}` : ''} × {lift.reps}</span>
                 <span className="block text-xs text-muted">{formatShortDate(lift.date)}</span>
@@ -225,7 +225,7 @@ function MoreLinks() {
           <Link to={link.to} className="flex min-h-14 items-center gap-3 px-4 py-2 active:bg-brand-soft">
             <span className="min-w-0 flex-1">
               <span className="block font-semibold">{link.title}</span>
-              <span className="block truncate text-sm text-muted">{link.hint}</span>
+              <span className="block text-sm text-muted">{link.hint}</span>
             </span>
             <span aria-hidden className="text-xl text-accent">›</span>
           </Link>
@@ -257,7 +257,7 @@ export function ExercisesPage() {
                   <Link to={`/napredak/vezba/${exercise.id}`} className="flex min-h-16 items-center justify-between gap-3 px-4 py-2 active:bg-brand-soft">
                     <ExerciseThumb exercise={exercise} size="sm" />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium">{exercise.name}</span>
+                      <span className="line-clamp-2 font-medium leading-snug">{exercise.name}</span>
                       <span className="block text-sm text-muted">
                         {t('progress.sessionsCount', { count: sessions })} · {last === today ? t('diary.today') : formatShortDate(last)}
                       </span>

@@ -17,7 +17,6 @@ import { BookSessionPage } from '../features/schedule/BookSessionPage'
 import { CoachCalendarPage } from '../features/schedule/CoachCalendarPage'
 import { ScheduleSettingsPage } from '../features/schedule/ScheduleSettingsPage'
 import { CoachOnly, CoachRoot, InviteLinkPage, ShortCoachLink } from '../features/coach/CoachRoutes'
-import { ComparePage } from '../features/coach/ComparePage'
 import { CoachPublicPage, FindCoachPage } from '../features/coach/FindCoach'
 import { appHome } from '../features/coach/workspace'
 import { ChangePasswordPage } from '../features/auth/ChangePasswordPage'
@@ -90,7 +89,6 @@ export function SignedInRoutes({ me }: { me: Me }) {
         <Route path="/povezi/:code" element={<InviteLinkPage />} />
         <Route path="/treneri" element={<FindCoachPage />} />
         <Route path="/treneri/omiljeni" element={<FavoritesPage />} />
-        <Route path="/treneri/uporedi" element={<ComparePage />} />
         <Route path="/trener/programi/sablon/:id" element={<CoachOnly><TemplateEditorPage /></CoachOnly>} />
         <Route path="/trener/programi/sablon/:id/progresija" element={<CoachOnly><TemplateWeekPage screen="progression" /></CoachOnly>} />
         <Route path="/trener/programi/sablon/:id/nedelja/:week" element={<CoachOnly><TemplateWeekPage screen="week" /></CoachOnly>} />

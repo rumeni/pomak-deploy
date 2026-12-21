@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
-import { forwardRef, useContext, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
+import { forwardRef, useContext, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
 
+import { chipColumns } from '../lib/chipColumns'
 import { HeaderAccount } from './headerAccount'
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
@@ -176,6 +177,9 @@ export function Segmented<T extends string>({
  * Tabs or filters as chips. They wrap onto a second line on a narrow phone instead of scrolling
  * sideways, so no chip is ever cut off at the edge of the screen.
  */
+const CHIP_GAP = 8
+const CHIP_PADDING = 24
+
 export function ChipTabs<T extends string>({
   label,
   items,
@@ -196,8 +200,29 @@ export function ChipTabs<T extends string>({
   className?: string
 }) {
   const tabs = kind === 'tabs'
+  const box = useRef<HTMLDivElement>(null)
+  const [columns, setColumns] = useState(items.length)
+  // Equal columns that fill every row: never a sideways scroll, never a label broken in two,
+  // never a lone chip on the last line.
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!el) return
+    const measure = () => {
+      const labels = [...el.querySelectorAll<HTMLElement>('[data-chip-label]')]
+      const widest = Math.max(0, ...labels.map((l) => l.getBoundingClientRect().width)) + CHIP_PADDING
+      setColumns(chipColumns(labels.length, Math.ceil(widest), el.clientWidth))
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    // The box (screen width) and each label (a count that grows) can both change the columns.
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    el.querySelectorAll('[data-chip-label]').forEach((l) => observer.observe(l))
+    return () => observer.disconnect()
+  }, [items.length])
+  const basis = `calc((100% - ${(columns - 1) * CHIP_GAP}px) / ${columns} - 0.5px)`
   return (
-    <div role={tabs ? 'tablist' : 'group'} aria-label={label} className={`flex flex-wrap gap-2 ${className}`}>
+    <div ref={box} role={tabs ? 'tablist' : 'group'} aria-label={label} className={`flex flex-wrap gap-2 ${className}`}>
       {items.map((item) => {
         const active = item.value === value
         return (
@@ -206,11 +231,12 @@ export function ChipTabs<T extends string>({
             type="button"
             {...(tabs ? { role: 'tab', 'aria-selected': active } : { 'aria-pressed': active })}
             onClick={() => onChange(item.value)}
-            className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold ring-1 ${
+            style={{ flexBasis: basis }}
+            className={`flex min-h-10 min-w-0 grow items-center justify-center rounded-full px-3 text-sm font-semibold ring-1 ${
               active ? 'bg-brand text-white ring-brand' : `${inCard ? 'bg-surface' : 'bg-card'} text-ink ring-line active:bg-brand-soft`
             }`}
           >
-            {item.label}
+            <span data-chip-label className="inline-flex items-center gap-1.5 whitespace-nowrap">{item.label}</span>
           </button>
         )
       })}

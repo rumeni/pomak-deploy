@@ -8,9 +8,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DirectoryCoach } from './directoryApi'
 
 const ANA = '11111111-1111-4111-8111-111111111111'
-const BOJAN = '22222222-2222-4222-8222-222222222222'
-const CECA = '33333333-3333-4333-8333-333333333333'
-const DUSAN = '44444444-4444-4444-8444-444444444444'
 
 const server = vi.hoisted(() => ({ calls: [] as string[], respond: null as null | ((url: string) => unknown) }))
 const user = vi.hoisted(() => ({ me: { id: 'athlete-1' } as { id: string } | null }))
@@ -34,9 +31,7 @@ vi.mock('react-i18next', () => ({
 }))
 
 const { publicProfileUrl, shareLink, savePendingCoach, takePendingCoach, isCoachId } = await import('./publicProfile')
-const { readCompared, toggleCompared, MAX_COMPARED } = await import('./compareModel')
 const { PublicCoachPage } = await import('./PublicCoachPage')
-const { ComparePage, CompareToggle } = await import('./ComparePage')
 const { ShareProfileSheet } = await import('./ShareProfile')
 const { usePendingCoachRedirect } = await import('./pendingCoach')
 const { savePendingInvite, peekPendingInvite } = await import('./workspace')
@@ -115,45 +110,6 @@ describe('public profile links', () => {
     expect(takePendingCoach(25 * 60 * 60 * 1000)).toBeNull()  // too old
     expect(isCoachId(ANA)).toBe(true)
     expect(isCoachId('../admin')).toBe(false)
-  })
-})
-
-describe('the comparison list', () => {
-  it('holds at most three coaches, separately for each account', () => {
-    expect(toggleCompared('a', ANA)).toBe(true)
-    expect(toggleCompared('a', BOJAN)).toBe(true)
-    expect(toggleCompared('a', CECA)).toBe(true)
-    expect(toggleCompared('a', DUSAN)).toBe(false)
-    expect(readCompared('a')).toEqual([ANA, BOJAN, CECA])
-    expect(readCompared('b')).toEqual([])
-    expect(toggleCompared('a', BOJAN)).toBe(true)  // removing always works
-    expect(readCompared('a')).toEqual([ANA, CECA])
-    expect(MAX_COMPARED).toBe(3)
-  })
-
-  it('ignores damaged storage', () => {
-    localStorage.setItem('pomak.compare.a', '{"oops":1}')
-    expect(readCompared('a')).toEqual([])
-    localStorage.setItem('pomak.compare.a', 'not json')
-    expect(readCompared('a')).toEqual([])
-    localStorage.setItem('pomak.compare.a', JSON.stringify(['bad', ANA, ANA.toUpperCase(), BOJAN]))
-    expect(readCompared('a')).toEqual([ANA, BOJAN])
-    expect(toggleCompared('a', '../admin')).toBe(false)
-  })
-
-  it('the profile button adds and removes, and stops at three', async () => {
-    toggleCompared('athlete-1', BOJAN)
-    toggleCompared('athlete-1', CECA)
-    toggleCompared('athlete-1', DUSAN)
-    await render(<CompareToggle coachId={ANA} />)
-    const button = host.querySelector('button')!
-    expect(button.disabled).toBe(true)
-    expect(host.textContent).toContain('coachSpace.compare.full(3)')
-    await act(async () => { toggleCompared('athlete-1', DUSAN) })
-    expect(host.querySelector('button')!.disabled).toBe(false)
-    await act(async () => { host.querySelector('button')!.click() })
-    expect(readCompared('athlete-1')).toEqual([BOJAN, CECA, ANA])
-    expect(host.querySelector('button')!.getAttribute('aria-pressed')).toBe('true')
   })
 })
 
@@ -241,71 +197,6 @@ describe('sharing', () => {
     await settle()
     expect(writeText).toHaveBeenCalledWith(url)
     expect(host.textContent).toContain('coachSpace.share.copied')
-  })
-})
-
-describe('the comparison screen', () => {
-  it('shows coaches side by side and "not provided" for what they did not enter', async () => {
-    toggleCompared('athlete-1', ANA)
-    toggleCompared('athlete-1', BOJAN)
-    server.respond = () => ({
-      coaches: [
-        { coach: coach(ANA, { name: 'Ana', years_experience: null, work_mode: '' }), services: [] },
-        { coach: coach(BOJAN, { name: 'Bojan', city: 'Beograd' }), services: [] },
-      ],
-      missing: 0,
-    })
-    await render(<ComparePage />, '/treneri/uporedi')
-    expect(server.calls[0]).toContain(`"ids":"${ANA},${BOJAN}"`)
-    expect(host.textContent).toContain('Ana')
-    expect(host.textContent).toContain('Bojan')
-    expect(host.textContent).toContain('Beograd')
-    expect(host.textContent).toContain('coachSpace.compare.notListed')
-    // No invented score or ranking anywhere.
-    expect(host.textContent).not.toMatch(/score|best|najbolj/i)
-  })
-
-  it('lines up prices only within the same kind, unit and currency', async () => {
-    toggleCompared('athlete-1', ANA)
-    toggleCompared('athlete-1', BOJAN)
-    const price = (category: string, amount: string, billing: string, currency: string, from = false) =>
-      ({ category, amount, billing_period: billing, currency, sessions_count: null, from })
-    server.respond = () => ({
-      coaches: [
-        { coach: coach(ANA, { name: 'Ana', pricing: { starting: null, on_request: false, free_consultation: false, services: 1,
-          prices: [price('individual', '2500.00', 'per_session', 'RSD')] } as never }), services: [] },
-        { coach: coach(BOJAN, { name: 'Bojan', pricing: { starting: null, on_request: false, free_consultation: false, services: 2,
-          prices: [price('online_coaching', '40.00', 'monthly', 'EUR'), price('individual', '1500.00', 'per_session', 'RSD', true)] } as never }), services: [] },
-      ],
-      missing: 0,
-    })
-    await render(<ComparePage />, '/treneri/uporedi')
-    const sections = [...host.querySelectorAll('section')].map((el) => el.getAttribute('aria-label'))
-    const individual = sections.indexOf('coachSpace.pricing.category_individual · coachSpace.pricing.billing_per_session, RSD')
-    const online = sections.indexOf('coachSpace.pricing.category_online_coaching · coachSpace.pricing.billing_monthly, EUR')
-    expect(individual).toBeGreaterThanOrEqual(0)
-    expect(online).toBeGreaterThan(individual)  // fixed order: kind, then unit, then currency
-    const cells = (i: number) => [...host.querySelectorAll('section')[i].querySelectorAll('div > div')].map((d) => d.textContent)
-    expect(cells(individual)[0]).toContain('2.500')
-    expect(cells(individual)[1]).toContain('coachSpace.pricing.from')
-    expect(cells(online)[0]).toBe('coachSpace.compare.notListed')  // Ana has no monthly EUR price: never converted
-  })
-
-  it('drops coaches who left the directory', async () => {
-    toggleCompared('athlete-1', ANA)
-    toggleCompared('athlete-1', BOJAN)
-    toggleCompared('athlete-1', CECA)
-    server.respond = () => ({ coaches: [{ coach: coach(ANA), services: [] }, { coach: coach(BOJAN), services: [] }], missing: 1 })
-    await render(<ComparePage />, '/treneri/uporedi')
-    expect(host.textContent).toContain('coachSpace.compare.missing(1)')
-    expect(readCompared('athlete-1')).toEqual([ANA, BOJAN])
-  })
-
-  it('with fewer than two coaches explains what to do and asks nothing', async () => {
-    toggleCompared('athlete-1', ANA)
-    await render(<ComparePage />, '/treneri/uporedi')
-    expect(server.calls).toEqual([])
-    expect(host.textContent).toContain('coachSpace.compare.emptyTitle')
   })
 })
 

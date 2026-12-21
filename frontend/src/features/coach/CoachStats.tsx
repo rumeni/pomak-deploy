@@ -7,9 +7,9 @@ import { errorMessage } from '../../lib/api'
 import { fromISODate, getFormatLocale } from '../../lib/format'
 import { changeLabel, useCoachStats, type StatKind, type StatPeriod } from './statsApi'
 
-const SHOWN: StatKind[] = ['view', 'favorite', 'compare', 'request', 'accepted']
+const SHOWN: StatKind[] = ['view', 'favorite', 'request', 'accepted']
 
-/** The coach's profile: how many people saw, saved, compared and asked, and from where. */
+/** The coach's profile: how many people saw, saved and asked, and from where. */
 export function CoachStatsCard() {
   const { t } = useTranslation()
   const [days, setDays] = useState<StatPeriod>(7)
@@ -31,7 +31,7 @@ export function CoachStatsCard() {
         <div role="tablist" aria-label={t('coachSpace.profileStats.period')} className="grid grid-cols-2 gap-1.5">
           {([7, 30] as StatPeriod[]).map((value) => (
             <button key={value} type="button" role="tab" aria-selected={days === value} onClick={() => setDays(value)}
-              className={`min-h-10 rounded-full border text-sm font-semibold ${days === value ? 'border-brand bg-brand text-white' : 'border-line bg-card'}`}>
+              className={`min-h-10 whitespace-nowrap rounded-full border px-3 text-sm font-semibold ${days === value ? 'border-brand bg-brand text-white' : 'border-line bg-card'}`}>
               {t('coachSpace.profileStats.lastDays', { count: value })}
             </button>
           ))}

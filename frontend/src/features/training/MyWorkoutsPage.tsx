@@ -95,8 +95,10 @@ function RoutineCard({ routine, starting, onStart, onHold }: { routine: Routine;
   const sets = routine.exercises.reduce((sum, e) => sum + e.sets.filter((s) => s.set_type === 'working').length, 0)
 
   return (
-    <article className="app-card flex items-center gap-1 !p-3">
-      <Link to={`/trening/rutine/${routine.id}`} state={{ from: HERE }} draggable={false} {...hold} className="min-w-0 flex-1 rounded-xl p-2 active:bg-brand-soft">
+    // The name keeps at least 11rem; on a narrow phone the buttons move under it instead of
+    // squeezing the name into a column of single words.
+    <article className="app-card flex flex-wrap items-center gap-1 !p-3">
+      <Link to={`/trening/rutine/${routine.id}`} state={{ from: HERE }} draggable={false} {...hold} className="min-w-0 grow basis-44 rounded-xl p-2 active:bg-brand-soft">
         <h2 className="text-lg font-bold tracking-tight">{routine.name}</h2>
         <p className="text-sm text-muted">
           {routine.from_coach && <span className="font-semibold text-brand-dark">{t('routine.fromCoach')} · </span>}
@@ -104,10 +106,12 @@ function RoutineCard({ routine, starting, onStart, onHold }: { routine: Routine;
         </p>
         <p className="mt-1 line-clamp-2 text-sm">{names.join(', ')}</p>
       </Link>
-      <MoreButton name={routine.name} onClick={onHold} />
-      <Button className="shrink-0 px-4" onClick={onStart} disabled={starting}>
-        {t('workout.start')}
-      </Button>
+      <div className="ml-auto flex shrink-0 items-center gap-1">
+        <MoreButton name={routine.name} onClick={onHold} />
+        <Button className="shrink-0 whitespace-nowrap px-4" onClick={onStart} disabled={starting}>
+          {t('workout.start')}
+        </Button>
+      </div>
     </article>
   )
 }

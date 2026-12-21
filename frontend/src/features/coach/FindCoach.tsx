@@ -5,15 +5,12 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Button, Card, FormError, LoadingScreen, ScreenHeader, selectClass } from '../../components/ui'
 import { BottomSheet } from '../../components/BottomSheet'
 import { errorMessage } from '../../lib/api'
-import { getCurrentUserId } from '../../lib/currentUser'
 import { getFormatLocale } from '../../lib/format'
 import { useDebounced } from '../../lib/useDebounced'
 import type { Sharing } from './api'
 import { Avatar } from './Avatar'
 import { CoachCardView } from './CoachCardView'
-import { CompareLink, CompareToggle } from './ComparePage'
 import { CoachMatchSheet } from './CoachMatchSheet'
-import { writeCompared } from './compareModel'
 import { matchApplies, matchFilters, type MatchAnswers } from './matchModel'
 import { ShareProfileButton } from './ShareProfile'
 import { CoachDiscoveryMap, type DiscoveryPin, type MapFocus, type MapView } from './CoachDiscoveryMap'
@@ -136,12 +133,6 @@ export function FindCoachPage() {
     setMatchOpen(false)
     if (next.filters.sort === 'distance' && !gps) void locate(false)
   }
-  const compareTop = () => {
-    const userId = getCurrentUserId()
-    if (!userId || directory.isPlaceholderData || directory.isFetching) return
-    writeCompared(userId, rows.slice(0, 3).map((c) => c.id))
-    navigate('/treneri/uporedi')
-  }
 
   return (
     <div className="flex min-h-full flex-col pb-6">
@@ -199,7 +190,6 @@ export function FindCoachPage() {
             {(directory.data?.specialties ?? []).map((s) => <option key={s} value={s}>{t(`coachSpace.specialty.${s}`)}</option>)}
           </select>
         </div>
-        <CompareLink />
         {filters.sort === 'distance' && !reference && !locating &&<p className="px-1 text-xs text-muted">{t('coachSpace.discovery.distanceNeedsLocation')}</p>}
         {locationError && <p role="alert" className="px-1 text-xs text-danger">{t(`coachSpace.discovery.location_${locationError}`)}</p>}
         {mapUnavailable && view === 'map' && <p role="status" className="px-1 text-xs text-muted">{t('coachSpace.discovery.mapUnavailable')}</p>}
@@ -247,13 +237,9 @@ export function FindCoachPage() {
             <Card>
               <p className="font-semibold">{t('coachSpace.match.resultTitle')}</p>
               <p className="mt-1 text-sm text-muted">{t('coachSpace.match.resultText')}</p>
-              <div className="mt-3 flex flex-col gap-2">
-                {/* Only the new, matched list: an older one may still be shown while it loads. */}
-                {rows.length >= 2 && !directory.isPlaceholderData && !directory.isFetching && <Button onClick={compareTop}>{t('coachSpace.match.compareTop', { count: Math.min(3, rows.length) })}</Button>}
-                <div className="flex gap-2">
-                  <Button variant="secondary" size="sm" className="flex-1" onClick={() => setMatchOpen(true)}>{t('coachSpace.match.change')}</Button>
-                  <Button variant="ghost" size="sm" className="flex-1" onClick={clearAll}>{t('coachSpace.match.reset')}</Button>
-                </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button variant="secondary" size="sm" className="flex-1 whitespace-nowrap" onClick={() => setMatchOpen(true)}>{t('coachSpace.match.change')}</Button>
+                <Button variant="ghost" size="sm" className="flex-1 whitespace-nowrap" onClick={clearAll}>{t('coachSpace.match.reset')}</Button>
               </div>
             </Card>
           )}
@@ -333,10 +319,12 @@ export function CoachRow({ coach, fromUser = false, source = 'list' }: { coach: 
   const distance = distanceText(coach, fromUser, t)
   return (
     <li className="relative">
-      <Link to={`/treneri/${coach.id}?src=${source}`} className="app-card flex gap-3 !p-4 !pr-12 active:bg-brand-soft">
+      {/* The whole card opens the profile; only the name leaves room for the heart in the corner,
+          so the details and labels below get the full width and stay on one line. */}
+      <Link to={`/treneri/${coach.id}?src=${source}`} className="app-card flex gap-3 !p-4 active:bg-brand-soft">
         <Avatar name={coach.name || '?'} size="lg" photo={coachPhotoPath(coach)} />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-lg font-bold">{coach.name}</span>
+          <span className="block truncate pr-9 text-lg font-bold">{coach.name}</span>
           <RatingLine coach={coach} />
           <PriceTag pricing={shownPricing(coach)} />
           <span className="block text-sm text-muted">
@@ -345,21 +333,19 @@ export function CoachRow({ coach, fromUser = false, source = 'list' }: { coach: 
               coach.work_mode ? t(`coachSpace.workMode.${coach.work_mode}`) : null,
             ].filter(Boolean).join(' · ')}
           </span>
-          {place && <span className="block truncate text-sm">{place}</span>}
+          {place && <span className="block text-sm">{place}</span>}
           {distance && <span className="block text-sm font-semibold text-brand-dark">{distance}</span>}
           {coach.specialties.length > 0 && (
             <span className="mt-2 flex flex-wrap gap-1.5">
               {coach.specialties.slice(0, 3).map((s) => (
-                <span key={s} className="rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-semibold text-brand-dark">{t(`coachSpace.specialty.${s}`)}</span>
+                <span key={s} className="whitespace-nowrap rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-semibold text-brand-dark">{t(`coachSpace.specialty.${s}`)}</span>
               ))}
             </span>
           )}
           <AvailabilityBadge coach={coach} className="mt-2" />
         </span>
-        <span className="self-center text-muted" aria-hidden>›</span>
       </Link>
       <FavoriteButton coachId={coach.id} name={coach.name} favorite={!!coach.favorite} className="absolute right-1.5 top-1.5" />
-      <div className="px-2 pt-1"><CompareToggle coachId={coach.id} compact /></div>
     </li>
   )
 }
@@ -461,7 +447,6 @@ function CoachPublicProfile({ id }: { id: string | undefined }) {
             </div>
           </div>
           <AvailabilityBadge coach={coach} withNote className="mt-3" />
-          <div className="mt-3"><CompareToggle coachId={coach.id} /></div>
         </Card>
         <div role="group" aria-label={t('coachSpace.profileTabs.label')} className="grid grid-cols-3 gap-1 rounded-2xl border border-line bg-card p-1">
           {PROFILE_TABS.map(value => (

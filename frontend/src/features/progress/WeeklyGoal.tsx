@@ -219,12 +219,15 @@ export function WeeklyStreakSection({ ownerId }: { ownerId: string | undefined }
             <Button variant="secondary" className="mt-2 w-full" onClick={() => void refetch()}>{t('common.retry')}</Button></Card>
         ) : (
           <Card>
+            {/* The goal sits under the title, so on a narrow phone nothing is squeezed into three lines. */}
             <div className="flex items-center justify-between gap-3">
-              <h2 id="weekly-goal-title" className="shrink-0 font-semibold">{t('streak.title')}</h2>
+              <div className="min-w-0">
+                <h2 id="weekly-goal-title" className="font-semibold">{t('streak.title')}</h2>
+                {data.goal && <p className="text-sm text-muted">{t('streak.perWeek', { count: data.goal.target })}</p>}
+              </div>
               {data.goal && (
-                <button type="button" onClick={() => setChanging(true)} className="-my-2 flex min-h-11 min-w-0 items-center gap-2 text-right text-sm font-semibold text-brand-dark">
-                  <span className="min-w-0 text-muted">{t('streak.perWeek', { count: data.goal.target })}</span>
-                  <span className="shrink-0 rounded-full bg-brand-soft px-3 py-1.5">{t('streak.changeShort')}</span>
+                <button type="button" onClick={() => setChanging(true)} className="grid min-h-11 shrink-0 place-items-center">
+                  <span className="whitespace-nowrap rounded-full bg-brand-soft px-3 py-1.5 text-sm font-semibold text-brand-dark">{t('streak.changeShort')}</span>
                 </button>
               )}
             </div>

@@ -1273,9 +1273,6 @@ msgstr "%(name)s, trener na POMAK-u"
 msgid "Coach profile on POMAK."
 msgstr "Profil trenera na POMAK-u."
 
-msgid "Compare two or three coaches."
-msgstr "Uporedi dva ili tri trenera."
-
 msgid "Enter what changes."
 msgstr "Upiši šta se menja."
 

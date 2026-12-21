@@ -102,7 +102,6 @@ SR = {
     'This profile is not public.': 'Ovaj profil nije javan.',
     '%(name)s, coach on POMAK': '%(name)s, trener na POMAK-u',
     'Coach profile on POMAK.': 'Profil trenera na POMAK-u.',
-    'Compare two or three coaches.': 'Uporedi dva ili tri trenera.',
     'Individual training': 'Individualni trening',
     'Group training': 'Grupni trening',
     'Training package': 'Paket treninga',
