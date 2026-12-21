@@ -1202,7 +1202,8 @@ export const sr = {
     favorites: {
       title: 'Sačuvani treneri',
       short: 'Sačuvani',
-      save: 'Sačuvaj trenera: {{name}}',
+      saveAria: 'Sačuvaj: {{name}}',
+      savedAria: 'Sačuvano: {{name}}',
       saveShort: 'Sačuvaj',
       saved: 'Sačuvano',
       search: 'Pretraži sačuvane',

@@ -20,7 +20,9 @@ export function FavoriteButton({ coachId, name, favorite, className = '' }: { co
       aria-pressed={favorite}
       disabled={pending}
       aria-busy={pending}
-      aria-label={t('coachSpace.favorites.save', { name })}
+      // The name read out starts with the word on the button (Sačuvaj / Sačuvano), so voice control
+      // finds it by what it shows; aria-pressed still tells the state.
+      aria-label={t(favorite ? 'coachSpace.favorites.savedAria' : 'coachSpace.favorites.saveAria', { name })}
       onClick={(e) => { e.preventDefault(); e.stopPropagation(); toggle.mutate({ coachId, favorite: !favorite }) }}
       className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm font-semibold ring-1 active:scale-95 ${
         favorite ? 'bg-surface text-ink ring-line' : 'bg-card text-ink ring-line'} ${className}`}

@@ -77,6 +77,17 @@ afterEach(() => {
 })
 
 describe('Connect with a coach', () => {
+  it('without a pending request, finding a coach comes first and the QR card after it', async () => {
+    await open()
+    const text = host.textContent ?? ''
+    const find = text.indexOf('coachSpace.directory.findTitle')
+    const join = text.indexOf('coachSpace.join.cardTitle')
+    const why = text.indexOf('coachSpace.directory.whyTitle')
+    expect(find).toBeGreaterThanOrEqual(0)
+    expect(join).toBeGreaterThan(find)
+    expect(why).toBeGreaterThan(join)
+  })
+
   it('scanning opens the confirmation of that invitation', async () => {
     await open()
     expect(host.textContent).toContain('coachSpace.join.cardTitle')

@@ -1170,7 +1170,8 @@ export const en = {
     favorites: {
       title: 'Saved coaches',
       short: 'Saved',
-      save: 'Save coach: {{name}}',
+      saveAria: 'Save: {{name}}',
+      savedAria: 'Saved: {{name}}',
       saveShort: 'Save',
       saved: 'Saved',
       search: 'Search saved coaches',
