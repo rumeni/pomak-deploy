@@ -218,7 +218,7 @@ export function Benefits() {
             title={t('site.benefits.scan')} text={t('site.benefits.scanText')}
             art={<div className="site-label">
                 <p className="text-[11px] font-semibold">{t('site.benefits.label')}</p>
-              {[['kcal', '245'], ['P', '12 g'], ['UH', '31 g'], ['M', '8 g']].map(([k, v]) => (
+              {[['kcal', '245'], [t('nutrition.proteinShort'), '12 g'], [t('nutrition.carbsShort'), '31 g'], [t('nutrition.fatShort'), '8 g']].map(([k, v]) => (
                 <p key={k} className="flex justify-between border-t border-line pt-1 text-[11px] tabular-nums"><span className="text-muted">{k}</span><span className="font-semibold">{v}</span></p>
               ))}
             </div>}

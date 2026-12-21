@@ -3,12 +3,16 @@ import { useTranslation } from 'react-i18next'
 
 import { MACRO_COLORS } from '../../components/macroColors'
 import { Arc, MacroBar, Sparkline } from '../../components/Viz'
+import { getFormatLocale } from '../../lib/format'
 import benchThumb96 from '../../assets/site-exercises/bench-press-start-96.webp?no-inline'
 import benchThumb192 from '../../assets/site-exercises/bench-press-start-192.webp?no-inline'
 import rowThumb96 from '../../assets/site-exercises/barbell-row-start-96.webp?no-inline'
 import rowThumb192 from '../../assets/site-exercises/barbell-row-start-192.webp?no-inline'
 import benchStart224 from '../../assets/site-exercises/bench-press-start-224.webp?no-inline'
 import benchPeak224 from '../../assets/site-exercises/bench-press-peak-224.webp?no-inline'
+
+/** Mock numbers in the page's language: "78,4" / "3.240" in Serbian, "78.4" / "3,240" in English. */
+const num = (value: number) => new Intl.NumberFormat(getFormatLocale(), { maximumFractionDigits: 1 }).format(value)
 
 /**
  * Example screens for the site, built from the app's own pieces (so they follow the theme and stay
@@ -67,9 +71,9 @@ export function TodayScreen() {
           <span className="font-display text-base leading-none">1640</span>
         </Arc>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5 text-[10px]">
-          <MacroBar row label="P" value={118} target={160} color={MACRO_COLORS.protein} />
-          <MacroBar row label="UH" value={170} target={250} color={MACRO_COLORS.carbs} />
-          <MacroBar row label="M" value={48} target={70} color={MACRO_COLORS.fat} />
+          <MacroBar row label={t('nutrition.proteinShort')} value={118} target={160} color={MACRO_COLORS.protein} />
+          <MacroBar row label={t('nutrition.carbsShort')} value={170} target={250} color={MACRO_COLORS.carbs} />
+          <MacroBar row label={t('nutrition.fatShort')} value={48} target={70} color={MACRO_COLORS.fat} />
         </div>
       </div>
       <div className="app-card !p-3">
@@ -94,7 +98,7 @@ export function WorkoutScreen() {
   return (
     <div className="flex flex-col gap-2.5 p-3 pt-8">
       <div className="app-card grid grid-cols-3 gap-1 !p-2.5 text-center">
-        {[['38:12', 'min'], ['3 240', 'kg'], ['9/14', t('site.mock.set')]].map(([v, l]) => (
+        {[['38:12', 'min'], [num(3240), 'kg'], ['9/14', t('site.mock.set')]].map(([v, l]) => (
           <span key={l}><span className="block text-sm font-semibold tabular-nums">{v}</span><span className="text-[9px] text-muted">{l}</span></span>
         ))}
       </div>
@@ -103,7 +107,7 @@ export function WorkoutScreen() {
           <MockExerciseThumb exercise="bench" size="md" />
           <div className="min-w-0">
             <p className="text-[13px] font-semibold leading-tight">{t('site.mock.bench')}</p>
-            <p className="text-[10px] text-muted">{t('site.mock.last')}: 62,5 × 8</p>
+            <p className="text-[10px] text-muted">{t('site.mock.last')}: {num(62.5)} × 8</p>
           </div>
         </div>
         <div className="mt-2.5 flex flex-col gap-1.5">
@@ -138,9 +142,9 @@ export function NutritionScreen() {
           <span className="mt-0.5 text-[9px] text-muted">{t('site.mock.kcal')}</span>
         </Arc>
         <div className="mt-2 grid w-full grid-cols-3 gap-2 text-[10px]">
-          <MacroBar label="P" value={118} target={160} color={MACRO_COLORS.protein} />
-          <MacroBar label="UH" value={170} target={250} color={MACRO_COLORS.carbs} />
-          <MacroBar label="M" value={48} target={70} color={MACRO_COLORS.fat} />
+          <MacroBar label={t('nutrition.proteinShort')} value={118} target={160} color={MACRO_COLORS.protein} />
+          <MacroBar label={t('nutrition.carbsShort')} value={170} target={250} color={MACRO_COLORS.carbs} />
+          <MacroBar label={t('nutrition.fatShort')} value={48} target={70} color={MACRO_COLORS.fat} />
         </div>
       </div>
       {[[t('site.mock.breakfast'), t('site.mock.oats'), 420], [t('site.mock.lunch'), t('site.mock.chicken'), 680], [t('site.mock.snack'), t('site.mock.snackFood'), 240]].map(([meal, food, kcal]) => (
@@ -162,8 +166,8 @@ export function ProgressScreen() {
     <div className="flex flex-col gap-2.5 p-3 pt-8">
       <div className="app-card !p-3">
         <span className="text-[11px] text-muted">{t('site.mock.weight')}</span>
-        <p className="font-display mt-0.5 text-3xl leading-none">78,4 <span className="text-sm font-normal text-muted">kg</span></p>
-        <p className="mt-1 text-[10px] font-semibold text-accent">−1,6 kg {t('site.mock.month')}</p>
+        <p className="font-display mt-0.5 text-3xl leading-none">{num(78.4)} <span className="text-sm font-normal text-muted">kg</span></p>
+        <p className="mt-1 text-[10px] font-semibold text-accent">−{num(1.6)} kg {t('site.mock.month')}</p>
         <Sparkline values={[80, 79.8, 79.9, 79.5, 79.2, 79.3, 78.9, 78.7, 78.4]} width={220} height={60} className="mt-2" />
       </div>
       <div className="app-card !p-3">
@@ -252,7 +256,7 @@ export function ChatScreen() {
           <p className="text-[10px] text-[#a9c4b6]">{t('site.mock.chatDone')}</p>
           <p className="text-[13px] font-semibold">{t('site.mock.chatWorkout')}</p>
           <div className="mt-2 grid grid-cols-3 gap-1 text-center text-[10px]">
-            {[['52', 'min'], ['4 180', 'kg'], ['14', t('site.mock.set')]].map(([v, l]) => (
+            {[['52', 'min'], [num(4180), 'kg'], ['14', t('site.mock.set')]].map(([v, l]) => (
               <span key={l} className="rounded-lg bg-white/10 py-1"><span className="block font-semibold tabular-nums">{v}</span>{l}</span>
             ))}
           </div>
@@ -381,9 +385,9 @@ export function MacroCard() {
         <span className="mt-0.5 text-[9px] text-muted">{t('site.mock.kcal')}</span>
       </Arc>
       <div className="flex min-w-0 flex-1 flex-col gap-2 text-[11px]">
-        <MacroBar row label="P" value={118} target={160} color={MACRO_COLORS.protein} />
-        <MacroBar row label="UH" value={170} target={250} color={MACRO_COLORS.carbs} />
-        <MacroBar row label="M" value={48} target={70} color={MACRO_COLORS.fat} />
+        <MacroBar row label={t('nutrition.proteinShort')} value={118} target={160} color={MACRO_COLORS.protein} />
+        <MacroBar row label={t('nutrition.carbsShort')} value={170} target={250} color={MACRO_COLORS.carbs} />
+        <MacroBar row label={t('nutrition.fatShort')} value={48} target={70} color={MACRO_COLORS.fat} />
       </div>
     </div>
   )
@@ -398,7 +402,7 @@ export function WeightCard() {
         <span className="text-xs text-muted">{t('site.mock.weight')}</span>
         <span className="text-[11px] font-semibold text-accent">{t('site.hero.chipWeight')}</span>
       </div>
-      <p className="font-display mt-1 text-3xl leading-none">78,4 <span className="text-sm font-normal text-muted">kg</span></p>
+      <p className="font-display mt-1 text-3xl leading-none">{num(78.4)} <span className="text-sm font-normal text-muted">kg</span></p>
       <Sparkline values={[80, 79.8, 79.9, 79.5, 79.2, 79.3, 78.9, 78.7, 78.4]} width={260} height={56} className="mt-3 w-full" />
     </div>
   )

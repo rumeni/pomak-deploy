@@ -3454,7 +3454,7 @@ export const en = {
       bench: 'Bench press',
       row: 'Barbell row',
       rest: 'Rest',
-      set: 'Set',
+      set: 'Sets',
       last: 'Last time',
       breakfast: 'Breakfast',
       lunch: 'Lunch',
