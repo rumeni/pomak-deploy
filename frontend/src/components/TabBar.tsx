@@ -106,7 +106,8 @@ export function TabBar() {
               </svg>
               <span>{t(tab.label)}</span>
               {tab.to === inboxTab && unread > 0 && (
-                <span className="app-nav-badge" aria-label={t('coach.unread', { count: unread })}>{unread > 99 ? '99+' : unread}</span>
+                // aria-label on a plain span is not read out (the tab was "Trener1"): the count is spoken as text.
+                <><span className="app-nav-badge" aria-hidden>{unread > 99 ? '99+' : unread}</span><span className="sr-only">, {t('coach.unread', { count: unread })}</span></>
               )}
             </NavLink>
           </li>

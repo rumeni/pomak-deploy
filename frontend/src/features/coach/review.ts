@@ -14,7 +14,8 @@ export function describePlannedSets(sets: Partial<PlanSet>[], t: T): string {
   const warmups = sets.filter((s) => s.set_type === 'warmup').length
   const groups: { count: number; label: string }[] = []
   for (const s of sets.filter((x) => x.set_type !== 'warmup')) {
-    const reps = s.reps_min == null ? '' : s.reps_max != null && s.reps_max !== s.reps_min ? `${s.reps_min}-${s.reps_max}` : String(s.reps_min)
+    // An en dash for the range, as the athlete's own plan line shows it (4 × 6–10).
+    const reps = s.reps_min == null ? '' : s.reps_max != null && s.reps_max !== s.reps_min ? `${s.reps_min}–${s.reps_max}` : String(s.reps_min)
     const parts = [
       reps,
       s.weight_kg != null ? `@ ${formatDecimal(Number(s.weight_kg))} kg` : '',

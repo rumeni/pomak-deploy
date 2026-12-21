@@ -1798,7 +1798,7 @@ export const sr = {
     daysAgo_few: 'pre {{count}} dana',
     daysAgo_other: 'pre {{count}} dana',
     task: {
-      workoutReview: 'Završio/la trening „{{workout}}“',
+      workoutReview: 'Završen trening „{{workout}}“',
       inactive_one: 'Nema treninga {{count}} dan',
       inactive_few: 'Nema treninga {{count}} dana',
       inactive_other: 'Nema treninga {{count}} dana',
@@ -1806,7 +1806,7 @@ export const sr = {
       noWorkoutYet: 'Još nema treninga',
       lowReadiness: 'Spremnost {{score}}% pred trening „{{workout}}“',
       personalRecord: 'Novi lični rekord: {{lifts}}',
-      weeklyCheckin: 'Popunio/la nedeljni osvrt',
+      weeklyCheckin: 'Nedeljni osvrt je popunjen',
     },
     status: { active: 'Aktivan', paused: 'Na pauzi', ended: 'Arhiviran' },
     clients: {
@@ -1822,7 +1822,7 @@ export const sr = {
       nonePaused: 'Nema klijenata na pauzi.',
       invitedStatus: 'Pozvan · čeka da prihvati',
       pausedStatus: 'Na pauzi · bez upozorenja o neaktivnosti',
-      trainedToday: 'Trenirao/la danas',
+      trainedToday: 'Trening danas',
       lastWorkout_one: 'Poslednji trening pre {{count}} dan',
       lastWorkout_few: 'Poslednji trening pre {{count}} dana',
       lastWorkout_other: 'Poslednji trening pre {{count}} dana',
@@ -1848,7 +1848,7 @@ export const sr = {
       lastWorkoutTitle: 'Poslednji trening',
       noAccess: 'Više nemaš pristup podacima ovog klijenta.',
       noAccessHint: 'Saradnja je završena. Razgovor i tvoje beleške ostaju u arhivi (Klijenti → Arhivirani).',
-      noSharedRoutines: 'Napravi trening sa bar jednom vežbom u delu Programi.',
+      noSharedRoutines: 'Napravi trening sa bar jednom vežbom u Biblioteci, pod Treninzi.',
       noAssignments: 'Još nije dodeljen nijedan trening.',
     },
     notes: {
@@ -3089,6 +3089,7 @@ export const sr = {
     personalBest: 'Rekord',
     readiness: 'Spremnost',
     readinessNote: 'Tvoja subjektivna procena pre treninga, ne medicinsko merenje. Aplikacija na osnovu nje ne menja težine.',
+    readinessNoteCoach: 'Klijentova subjektivna procena pre treninga, ne medicinsko merenje. Aplikacija na osnovu nje ne menja težine.',
     readinessEmpty: 'Još nema popunjenih „Kako si danas?” u ovom periodu. Popunjava se na početku treninga.',
     readinessScore: 'Spremnost kroz vreme',
     average: 'prosek {{value}}',

@@ -97,7 +97,7 @@ function DayBoard({ ownerId, training, tracksNutrition, hero }: { ownerId: strin
       key: 'training',
       mark: trained || rest ? 'done' : 'open',
       title: t('today.training'),
-      detail: trained ? training.doneToday.map((s) => s.name).join(', ') : rest ? t('today.restDay') : training.next?.name ?? t('today.emptyWorkout'),
+      detail: trained ? namesOnce(training.doneToday.map((s) => s.name)) : rest ? t('today.restDay') : training.next?.name ?? t('today.emptyWorkout'),
     })
   }
   if (tracksNutrition && day) {
@@ -294,6 +294,13 @@ function useTodayTraining() {
   return { routines, isLoading, doneToday, restDay, coachPlan, fromProgram, planned, planToday, byWeek, next, starting, onStart, sequence, sequenceComplete, sequencePending, personalSequence, personalPending, planUnknown, planError: plan.isError, retryPlan: plan.refetch }
 }
 
+/** "Celo telo ×2" instead of the same name twice when one workout was done again the same day. */
+function namesOnce(names: string[]): string {
+  const counts = new Map<string, number>()
+  for (const name of names) counts.set(name, (counts.get(name) ?? 0) + 1)
+  return [...counts].map(([name, n]) => (n > 1 ? `${name} ×${n}` : name)).join(', ')
+}
+
 type TodayTraining = ReturnType<typeof useTodayTraining>
 
 function TrainingCard({ training }: { training: TodayTraining }) {
@@ -312,7 +319,7 @@ function TrainingCard({ training }: { training: TodayTraining }) {
         <p className="mb-2 inline-flex rounded-full bg-white/12 px-3 py-1 text-sm font-medium text-white">
           ✓{' '}
           {t('today.doneToday', {
-            name: doneToday.map((s) => s.name).join(', '),
+            name: namesOnce(doneToday.map((s) => s.name)),
           })}
         </p>
       )}

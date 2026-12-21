@@ -17,7 +17,7 @@ describe('coach nutrition view does not understate unknown macro totals', () => 
   it('renders all three known macro sums and missing counts only where needed', () => {
     const html = renderToStaticMarkup(<CoachNutritionDays days={[
       {
-        date: '2026-11-16', kcal: '600.0', protein_g: '25.00', carbs_g: null,
+        date: '2026-11-16', kcal: '600.0', protein_g: '25.42', carbs_g: null,
         fat_g: '8.00', protein_unknown: 1, carbs_unknown: 2, fat_unknown: 0,
       },
       {
@@ -25,16 +25,17 @@ describe('coach nutrition view does not understate unknown macro totals', () => 
         fat_g: '10.00', protein_unknown: 0, carbs_unknown: 0, fat_unknown: 0,
       },
     ]} />)
-    expect(html).toContain('2026-11-16')
+    expect(html).toContain('16. novembar') // a readable day, not 2026-11-16
+    expect(html).not.toContain('2026-11-16')
     expect(html).toContain('600 kcal')
-    expect(html).toContain('25 g')
+    expect(html).toContain('25 g') // 25.42 g in whole grams, as the client sees it
     expect(html).toContain('8 g')
     expect(html).toContain('nutrition.carbs')
     expect(html).toContain('–')
     expect(html).toContain('1 without data')
     expect(html).toContain('2 without data')
     expect(html.match(/Only known values are summed/g)).toHaveLength(1)
-    expect(html).toContain('2026-11-15')
+    expect(html).toContain('15. novembar')
     expect(html).toContain('400 kcal')
   })
 })

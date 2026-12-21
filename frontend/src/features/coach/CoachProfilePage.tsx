@@ -138,10 +138,20 @@ export function CoachProfilePage({ onboarding = false }: { onboarding?: boolean 
 
 const STEPS = 3
 
+/**
+ * Where the starting questions resume: each step is saved on "Next", so a reload (or coming back
+ * later) opens the first step whose required answers are still missing.
+ */
+function firstOpenStep(p: CoachProfile): number {
+  if (p.years_experience == null || !p.specialties.length) return 0
+  if (!p.work_mode || (p.work_mode !== 'online' && !p.city.trim())) return 1
+  return 2
+}
+
 function Wizard({ profile, onDone }: { profile: CoachProfile; onDone: () => void }) {
   const { t } = useTranslation()
   const save = useSaveCoachProfile()
-  const [step, setStep] = useState(0)
+  const [step, setStep] = useState(() => firstOpenStep(profile))
   const [draft, setDraft] = useState(() => toDraft(profile))
   const [error, setError] = useState<string | null>(null)
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }))
@@ -180,7 +190,17 @@ function Wizard({ profile, onDone }: { profile: CoachProfile; onDone: () => void
         setSavingName(false)
       }
     }
-    if (step < STEPS - 1) return setStep(step + 1)
+    if (step < STEPS - 1) {
+      // Saved without completing: the answers survive a reload, and the coach space still waits
+      // for the last step before it opens.
+      try {
+        await save.mutateAsync(toInput(draft))
+      } catch (cause) {
+        setError(errorMessage(cause))
+        return
+      }
+      return setStep(step + 1)
+    }
     save.mutate({ ...toInput(draft), complete: true }, { onSuccess: onDone })
   }
 
