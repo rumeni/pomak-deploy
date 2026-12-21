@@ -44,14 +44,36 @@ function useScrollPerScreen() {
   useLayoutEffect(() => {
     // Set before scrolling, so the scroll this causes is saved for the new entry, not the old one.
     entry.current = key
-    if (screen.current === pathname) return
+    if (screen.current === pathname) {
+      // Same screen, new entry (a date or filter in the address): it keeps the current offset and
+      // need not scroll, so record it now; otherwise Back to this entry would find no position.
+      scrollPositions.set(key, window.scrollY)
+      return
+    }
     screen.current = pathname
     if (hash) return
     const saved = navigation === 'POP' ? scrollPositions.get(key) : undefined
     // Instant: the page sets smooth scrolling, which would visibly glide every screen change.
     window.scrollTo({ top: saved ?? 0, behavior: 'instant' })
-    // Content that loads after the first paint can make the page tall enough only a moment later.
-    if (saved) requestAnimationFrame(() => window.scrollTo({ top: saved, behavior: 'instant' }))
+    if (!saved) return
+    // The screen's data often arrives after the first paint, and only then is the page tall enough:
+    // keep trying for a moment, and stop as soon as the place is reached or the person scrolls.
+    const until = performance.now() + 1500
+    let frame = 0
+    const stop = () => cancelAnimationFrame(frame)
+    const retry = () => {
+      if (Math.abs(window.scrollY - saved) <= 1 || performance.now() > until) return
+      window.scrollTo({ top: saved, behavior: 'instant' })
+      frame = requestAnimationFrame(retry)
+    }
+    frame = requestAnimationFrame(retry)
+    window.addEventListener('wheel', stop, { once: true, passive: true })
+    window.addEventListener('touchstart', stop, { once: true, passive: true })
+    return () => {
+      stop()
+      window.removeEventListener('wheel', stop)
+      window.removeEventListener('touchstart', stop)
+    }
   }, [pathname, hash, navigation, key])
 }
 
