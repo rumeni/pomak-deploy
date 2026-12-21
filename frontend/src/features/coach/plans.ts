@@ -112,3 +112,9 @@ export function changeTarget(clientId: string, version: PlanVersion | undefined)
     ? `/trener/klijenti/${clientId}/program/${version.id}`
     : `/trener/klijenti/${clientId}/plan`
 }
+
+/** The version a change builds on: the last one planned to start later, else the one in effect. */
+export function latestPlanned<V extends Pick<PlanVersion, 'state' | 'valid_from'>>(versions: V[]): V | undefined {
+  const upcoming = versions.filter((v) => v.state === 'upcoming').sort((a, b) => a.valid_from.localeCompare(b.valid_from))
+  return upcoming.at(-1) ?? versions.find((v) => v.state === 'current')
+}

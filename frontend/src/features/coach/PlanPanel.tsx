@@ -5,7 +5,7 @@ import { Button, Card, FormError } from '../../components/ui'
 import { useClientGuard } from './guard'
 import { useCancelUpcomingPlan, useClientPlan } from './plansApi'
 import { errorMessage } from '../../lib/api'
-import { changeTarget, planDate } from './plans'
+import { changeTarget, latestPlanned, planDate } from './plans'
 import { PlanWeek } from './PlanWeek'
 
 /** The coach's view of a client's plan: current and upcoming versions, recent history. */
@@ -54,7 +54,7 @@ export function PlanPanel({ clientId }: { clientId: string }) {
       ))}
       {cancel.isError && <FormError message={errorMessage(cancel.error)} />}
       <div className="mt-2 flex flex-wrap gap-2">
-        <Link to={changeTarget(clientId, upcoming.at(-1) ?? current)} className="app-button app-button-primary inline-flex min-h-10 items-center bg-brand px-4 text-sm text-white">
+        <Link to={changeTarget(clientId, latestPlanned(versions))} className="app-button app-button-primary inline-flex min-h-10 items-center bg-brand px-4 text-sm text-white">
           {data ? t('coachSpace.plan.change') : t('coachSpace.plan.create')}
         </Link>
         <Link to={`/trener/programi/dodela?klijent=${clientId}`} className="app-button inline-flex min-h-10 items-center bg-brand-soft px-4 text-sm text-brand-dark">
