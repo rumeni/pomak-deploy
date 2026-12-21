@@ -19,6 +19,35 @@ import { STREAK } from '../progress/streakApi'
 type Tracking = 'training' | 'nutrition' | 'both'
 type Step = 'tracking' | 'body' | 'training'
 
+const STEP_KEY = 'pomak.onboarding-step:'
+
+/** The step this account reached on this device, the first one when none. */
+function savedStep(ownerId: string | undefined): Step {
+  try {
+    const value = ownerId ? localStorage.getItem(STEP_KEY + ownerId) : null
+    return value === 'body' || value === 'training' ? value : 'tracking'
+  } catch {
+    return 'tracking'
+  }
+}
+
+function rememberStep(ownerId: string | undefined, step: Step | null) {
+  if (!ownerId) return
+  try {
+    if (step && step !== 'tracking') localStorage.setItem(STEP_KEY + ownerId, step)
+    else localStorage.removeItem(STEP_KEY + ownerId)
+  } catch {
+    // Without storage a reload starts over; what was entered is still saved on the account.
+  }
+}
+
+/** The tracking choice already saved on the account (the first step stores it). */
+function trackingOf(profile: Pick<Profile, 'tracks_training' | 'tracks_nutrition'> | undefined): Tracking {
+  if (profile?.tracks_training && !profile.tracks_nutrition) return 'training'
+  if (profile?.tracks_nutrition && !profile.tracks_training) return 'nutrition'
+  return 'both'
+}
+
 /**
  * Početno podešavanje posle registracije. Svaki korak se čuva odmah, pa zatvaranje
  * aplikacije usred podešavanja ne briše već unete podatke.
@@ -27,8 +56,17 @@ export function OnboardingPage() {
   const { t } = useTranslation()
   const { me } = useAuth()
   const queryClient = useQueryClient()
-  const [step, setStep] = useState<Step>('tracking')
-  const [tracking, setTracking] = useState<Tracking>('both')
+  // A reload (or coming back later) resumes at the step reached: every step is already saved.
+  // (Nutrition only has no training step: resume at the body step then.)
+  const [step, setStepState] = useState<Step>(() => {
+    const saved = savedStep(me?.id)
+    return saved === 'training' && trackingOf(me?.profile) === 'nutrition' ? 'body' : saved
+  })
+  const setStep = (value: Step) => {
+    setStepState(value)
+    rememberStep(me?.id, value)
+  }
+  const [tracking, setTracking] = useState<Tracking>(() => trackingOf(me?.profile))
 
   const saveProfile = async (profile: Partial<Profile>) => {
     if (!me) throw new Error('Authentication changed')
@@ -47,6 +85,7 @@ export function OnboardingPage() {
       return { data, scope }
     },
     onSuccess: ({ data, scope }) => {
+      rememberStep(data.id, null)
       applyOwnProfileResponse(queryClient, scope, data, { onboarding_completed_at: data.profile.onboarding_completed_at })
     },
   })

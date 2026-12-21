@@ -1,10 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
 
 import { NutritionScreen, Phone, ProgressScreen, WorkoutScreen } from './Mockups'
-import { Icon } from './SitePieces'
-import { ANDROID_APK_URL } from './siteConfig'
+import { HeroActions, Icon } from './SitePieces'
 import { icons } from './siteIcons'
 
 const ADVANCE_MS = 6000
@@ -54,12 +52,7 @@ export function Showcase() {
           ))}
         </div>
         <p className="site-hero-lead site-intro-fade" style={{ animationDelay: '420ms' }} aria-live="polite">{items[active].text}</p>
-        <div className="mt-9 flex flex-wrap gap-3 site-intro-fade" style={{ animationDelay: '520ms' }}>
-          <Link to="/registracija" className="site-btn site-btn--action site-btn--lg">{t('site.hero.start')}</Link>
-          {ANDROID_APK_URL
-            ? <Link to="/preuzmi" className="site-btn site-btn--glass site-btn--lg">{t('site.hero.android')}</Link>
-            : <Link to="/prijava" className="site-btn site-btn--glass site-btn--lg">{t('site.hero.login')}</Link>}
-        </div>
+        <HeroActions className="site-intro-fade" style={{ animationDelay: '520ms' }} />
         <p className="mt-6 text-sm text-white/55 site-intro-fade" style={{ animationDelay: '600ms' }}>{t('site.hero.note')}</p>
       </div>
       <div className="site-hero-art site-intro-phone" id="pomak-showcase" role="tabpanel" aria-labelledby={`pomak-tab-${active}`}>

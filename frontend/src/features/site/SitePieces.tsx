@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 
-import { qrModules, qrPath } from '../coach/workspace'
+import { useAuth } from '../../lib/auth'
+import { appHome, qrModules, qrPath } from '../coach/workspace'
 import { ANDROID_APK_URL } from './siteConfig'
 import { icons } from './siteIcons'
 
@@ -22,6 +23,27 @@ export function PhotoHero({ photo, narrowPhoto, children, className = '' }: { ph
         <path className="site-hero-edge-fill" d="M0 62 C 260 34, 560 104, 860 76 S 1310 30, 1440 50 V100 H0 Z" />
       </svg>
     </section>
+  )
+}
+
+/**
+ * The hero's main buttons: create an account and log in (or download), or, for someone already
+ * signed in, the way back into the app.
+ */
+export function HeroActions({ className = '', style }: { className?: string; style?: CSSProperties }) {
+  const { t } = useTranslation()
+  const { me } = useAuth()
+  return (
+    <div className={`mt-9 flex flex-wrap gap-3 ${className}`} style={style}>
+      {me ? <Link to={appHome(me)} className="site-btn site-btn--action site-btn--lg">{t('site.nav.openApp')}</Link> : (
+        <>
+          <Link to="/registracija" className="site-btn site-btn--action site-btn--lg">{t('site.hero.start')}</Link>
+          {ANDROID_APK_URL
+            ? <Link to="/preuzmi" className="site-btn site-btn--glass site-btn--lg">{t('site.hero.android')}</Link>
+            : <Link to="/prijava" className="site-btn site-btn--glass site-btn--lg">{t('site.hero.login')}</Link>}
+        </>
+      )}
+    </div>
   )
 }
 

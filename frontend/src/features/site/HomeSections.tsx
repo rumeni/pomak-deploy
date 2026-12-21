@@ -6,6 +6,8 @@ import coachPhoto from '../../assets/photos/coach.webp'
 import trainingPhoto from '../../assets/photos/training.webp'
 import { ChatScreen, Phone, ProgressScreen, TodayScreen, WorkoutScreen } from './Mockups'
 import { Icon, QrCard } from './SitePieces'
+import { useAuth } from '../../lib/auth'
+import { appHome } from '../coach/workspace'
 import { ANDROID_APK_URL, useMediaQuery } from './siteConfig'
 import { icons } from './siteIcons'
 
@@ -298,6 +300,7 @@ export function DownloadStrip() {
 /** The last call on the home page: both ways in, with the app itself beside them. */
 export function FinalCta({ photo }: { photo: string }) {
   const { t } = useTranslation()
+  const { me } = useAuth()
   return (
     <section className="site-final">
       <img className="site-band-photo" src={photo} alt="" loading="lazy" decoding="async" />
@@ -307,8 +310,12 @@ export function FinalCta({ photo }: { photo: string }) {
           <h2 className="site-display">{t('site.closing.title')}</h2>
           <p className="site-hero-lead">{t('site.closing.text')}</p>
           <div className="mt-9 flex flex-wrap gap-3">
-            <Link to="/registracija" className="site-btn site-btn--action site-btn--lg">{t('site.hero.start')}</Link>
-            <Link to="/registracija?nalog=trener" className="site-btn site-btn--glass site-btn--lg">{t('site.final.coach')}</Link>
+            {me ? <Link to={appHome(me)} className="site-btn site-btn--action site-btn--lg">{t('site.nav.openApp')}</Link> : (
+              <>
+                <Link to="/registracija" className="site-btn site-btn--action site-btn--lg">{t('site.hero.start')}</Link>
+                <Link to="/registracija?nalog=trener" className="site-btn site-btn--glass site-btn--lg">{t('site.final.coach')}</Link>
+              </>
+            )}
           </div>
         </div>
         <div className="site-final-art" aria-hidden>

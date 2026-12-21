@@ -127,3 +127,38 @@ describe('marking sets as done', () => {
     expect(html).toContain('workout.confirmHintTitle')
   })
 })
+
+describe('exercise overview at the top', () => {
+  const exercise = (id: string) => ({
+    id, name: `Ex ${id}`, aliases: '', equipment: 'barbell', measurement: 'weight_reps',
+    load_mode: 'total', muscle: 'chest', instructions: '', is_custom: false,
+  } as const)
+  const set = (done: boolean) => ({
+    key: Math.random().toString(36), set_type: 'working', weight: '60', reps: '8', duration: '', distance: '',
+    rpe: null, target: null, done, completedAt: done ? '2026-11-17T10:05:00Z' : null,
+  })
+
+  function renderWith(count: number, doneFirst = 0) {
+    store.value = {
+      loaded: true, conflict: false, update: vi.fn(), flush: vi.fn(),
+      row: { slot: 'u1', ownerId: 'u1', workout: { ...workout, checkInDone: true, exercises: Array.from({ length: count }, (_, i) => ({
+        key: `e${i + 1}`, exercise: exercise(`x${i + 1}`), notes: '', rest_seconds: 90, sets: [set(i < doneFirst)],
+      })) } },
+    }
+    const html = renderToStaticMarkup(<MemoryRouter><ActiveWorkoutPage /></MemoryRouter>)
+    return html.slice(html.indexOf('aria-label="workout.exerciseNav"'), html.indexOf('</nav>'))
+  }
+
+  it('lists every exercise in a short workout', () => {
+    const nav = renderWith(4)
+    expect(nav.match(/Ex x\d/g)).toEqual(['Ex x1', 'Ex x2', 'Ex x3', 'Ex x4'])
+    expect(nav).not.toContain('workout.moreExercises')
+  })
+
+  it('shows the next unfinished exercises and a tile for the rest in a long one', () => {
+    const nav = renderWith(9, 2)
+    expect(nav.match(/Ex x\d/g)).toEqual(['Ex x3', 'Ex x4', 'Ex x5'])
+    expect(nav).toContain('workout.moreExercises')
+    expect(nav).toContain('aria-expanded="false"')
+  })
+})

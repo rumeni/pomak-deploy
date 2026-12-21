@@ -44,8 +44,9 @@ export function DateOfBirthField({ value, onChange }: { value: string; onChange:
   return (
     <fieldset>
       <legend className="mb-1.5 text-sm font-medium">{t('dateOfBirth.label')}</legend>
-      <div className="grid grid-cols-[1fr_2fr_1.4fr] gap-2">
-        <select aria-label={t('dateOfBirth.day')} className={selectClass} value={day || ''} onChange={(e) => update(year, month, Number(e.target.value))}>
+      {/* Three selects side by side on a 320 px phone: less side padding, so "Dan"/"Day" fits. */}
+      <div className="grid grid-cols-[1.2fr_2fr_1.4fr] gap-2">
+        <select aria-label={t('dateOfBirth.day')} className={`${selectClass} !px-2.5`} value={day || ''} onChange={(e) => update(year, month, Number(e.target.value))}>
           <option value="">{t('dateOfBirth.day')}</option>
           {Array.from({ length: maxDay }, (_, i) => i + 1).map((d) => (
             <option key={d} value={d}>
@@ -54,7 +55,7 @@ export function DateOfBirthField({ value, onChange }: { value: string; onChange:
             </option>
           ))}
         </select>
-        <select aria-label={t('dateOfBirth.month')} className={selectClass} value={month || ''} onChange={(e) => update(year, Number(e.target.value), day)}>
+        <select aria-label={t('dateOfBirth.month')} className={`${selectClass} !px-2.5`} value={month || ''} onChange={(e) => update(year, Number(e.target.value), day)}>
           <option value="">{t('dateOfBirth.month')}</option>
           {monthNames().map((name, i) => (
             <option key={name} value={i + 1}>
@@ -62,7 +63,7 @@ export function DateOfBirthField({ value, onChange }: { value: string; onChange:
             </option>
           ))}
         </select>
-        <select aria-label={t('dateOfBirth.year')} className={selectClass} value={year || ''} onChange={(e) => update(Number(e.target.value), month, day)}>
+        <select aria-label={t('dateOfBirth.year')} className={`${selectClass} !px-2.5`} value={year || ''} onChange={(e) => update(Number(e.target.value), month, day)}>
           <option value="">{t('dateOfBirth.year')}</option>
           {years.map((y) => (
             <option key={y} value={y}>

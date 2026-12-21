@@ -1,5 +1,4 @@
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
 
 import authPhoto from '../../assets/photos/auth.webp'
 import authNarrowPhoto from '../../assets/photos/auth-narrow.webp'
@@ -8,8 +7,7 @@ import { Badge, ExerciseTile, NoteCard, Phone, TodayScreen, WeightCard } from '.
 import { Layer, Stage } from './SiteStage'
 import { SiteLayout } from './SiteLayout'
 import { Benefits, DownloadStrip, FinalCta, PathDoors, WeekFlow } from './HomeSections'
-import { Icon, PhotoHero } from './SitePieces'
-import { ANDROID_APK_URL } from './siteConfig'
+import { HeroActions, Icon, PhotoHero } from './SitePieces'
 import { icons } from './siteIcons'
 import { usePageMeta } from './usePageMeta'
 
@@ -27,12 +25,7 @@ export function LandingPage() {
               {tagline.map((line, i) => <span key={line} className="block site-intro-line" style={{ animationDelay: `${100 + i * 90}ms` }}>{line}</span>)}
             </h1>
             <p className="site-hero-lead site-intro-fade" style={{ animationDelay: '420ms' }}>{t('site.hero.lead')}</p>
-            <div className="mt-9 flex flex-wrap gap-3 site-intro-fade" style={{ animationDelay: '520ms' }}>
-              <Link to="/registracija" className="site-btn site-btn--action site-btn--lg">{t('site.hero.start')}</Link>
-              {ANDROID_APK_URL
-                ? <Link to="/preuzmi" className="site-btn site-btn--glass site-btn--lg">{t('site.hero.android')}</Link>
-                : <Link to="/prijava" className="site-btn site-btn--glass site-btn--lg">{t('site.hero.login')}</Link>}
-            </div>
+            <HeroActions className="site-intro-fade" style={{ animationDelay: '520ms' }} />
             <p className="mt-6 text-sm text-white/55 site-intro-fade" style={{ animationDelay: '600ms' }}>{t('site.hero.note')}</p>
           </div>
           {/* Both compositions are in the page and CSS shows the one for the screen, so the

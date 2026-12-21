@@ -68,6 +68,9 @@ const MAX_SESSION_SETS = 20
 
 type Update = (change: (w: ActiveWorkout) => ActiveWorkout) => void
 
+/** Exercise tiles shown above the cards before "+N more" in a long workout. */
+const NAV_PREVIEW = 3
+
 export function ActiveWorkoutPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -79,6 +82,7 @@ export function ActiveWorkoutPage() {
   // finish form (its local feeling/notes belong to the original workout).
   const [finishId, setFinishId] = useState<string | null>(null)
   const [editingCheckIn, setEditingCheckIn] = useState(false)
+  const [navOpen, setNavOpen] = useState(false)
   // Bumped when the "ask before each workout" choice changes (it lives in localStorage).
   const [, checkInChoiceChanged] = useState(0)
   // Unconfirmed sets with results: asked before the finish screen (back to the workout, or finish without them).
@@ -225,6 +229,11 @@ export function ActiveWorkoutPage() {
   const elapsed = Math.max(0, Math.floor((now.getTime() - new Date(workout.startedAt).getTime()) / 1000))
   const progress = setProgress(workout)
 
+  // With more than NAV_PREVIEW + 1 exercises: the next unfinished ones, then a tile for the rest.
+  const unfinished = workout.exercises.filter((item) => item.sets.length === 0 || item.sets.some((set) => !set.done))
+  const navCollapsed = !navOpen && workout.exercises.length > NAV_PREVIEW + 1
+  const navItems = navCollapsed ? (unfinished.length ? unfinished : workout.exercises).slice(0, NAV_PREVIEW) : workout.exercises
+  const hiddenNav = navCollapsed ? workout.exercises.length - navItems.length : 0
   return (
     <div className="min-h-full pb-48">
       {conflictAlert}
@@ -258,9 +267,10 @@ export function ActiveWorkoutPage() {
           </div>
         </div>
         {workout.exercises.length > 1 && (
-          // Two columns that grow downward: every exercise is visible at once, none cut at the edge.
+          // Two columns that grow downward, none cut at the edge. A long workout first shows the next
+          // few exercises and a tile for the rest, so the first set is not pushed off the screen.
           <nav aria-label={t('workout.exerciseNav')} className="grid grid-cols-2 gap-2">
-            {workout.exercises.map((item) => {
+            {navItems.map((item) => {
               const done = item.sets.filter((s) => s.done).length
               const complete = item.sets.length > 0 && done === item.sets.length
               return (
@@ -275,6 +285,18 @@ export function ActiveWorkoutPage() {
                 </button>
               )
             })}
+            {hiddenNav > 0 && (
+              <button type="button" onClick={() => setNavOpen(true)} aria-expanded={false}
+                className="flex min-h-14 items-center justify-center rounded-[22px] border border-dashed border-line bg-card px-3 text-sm font-semibold text-brand-dark active:scale-[.98]">
+                {t('workout.moreExercises', { count: hiddenNav })}
+              </button>
+            )}
+            {navOpen && workout.exercises.length > NAV_PREVIEW + 1 && (
+              <button type="button" onClick={() => setNavOpen(false)} aria-expanded
+                className="flex min-h-14 items-center justify-center rounded-[22px] px-3 text-sm font-semibold text-brand-dark active:scale-[.98]">
+                {t('workout.fewerExercises')}
+              </button>
+            )}
           </nav>
         )}
       </div>
@@ -579,6 +601,7 @@ function WorkoutExerciseCard({
             <SetRow
               key={set.key}
               label={labels[index]}
+              exerciseName={exercise.name}
               set={set}
               fields={fields}
               hint={hint}
@@ -661,6 +684,7 @@ function MenuItem({ label, detail, onClick, disabled, danger }: { label: string;
 
 function SetRow({
   label,
+  exerciseName,
   set,
   fields,
   hint,
@@ -673,6 +697,8 @@ function SetRow({
   onRemove,
 }: {
   label: string
+  /** Every card has a set 1: screen readers hear which exercise a control belongs to. */
+  exerciseName: string
   set: ActiveSet
   fields: Field[]
   hint: Record<Field['field'], string>
@@ -697,7 +723,7 @@ function SetRow({
           e.preventDefault()
           onRemove()
         }}
-        aria-label={isWarmup ? t('routine.warmupAria') : t('routine.setAria', { n: label })}
+        aria-label={`${isWarmup ? t('routine.warmupAria') : t('routine.setAria', { n: label })}, ${exerciseName}`}
         className={`min-h-11 rounded-xl text-sm font-bold tabular-nums ${isWarmup ? 'bg-[#b58a14]/15 text-ink' : set.done ? 'bg-accent/15 text-brand-dark' : 'bg-surface'}`}
       >
         {label}
@@ -709,7 +735,7 @@ function SetRow({
           onChange={(e) => onChange({ [f.field]: e.target.value })}
           placeholder={hint[f.field]}
           inputMode={f.inputMode}
-          aria-label={f.label}
+          aria-label={t('workout.setFieldAria', { field: f.label, n: label, exercise: exerciseName })}
           title={hintFromRpe && f.field === 'weight' ? t('rpe.fromRpe') : undefined}
           disabled={set.done}
           className="min-h-11 w-full min-w-0 rounded-xl border border-line bg-surface px-1 text-center text-base font-medium tabular-nums outline-none placeholder:text-muted/60 focus:border-brand focus:bg-card focus:ring-2 focus:ring-brand/20 disabled:border-transparent disabled:bg-accent/10 disabled:font-semibold disabled:text-ink"
@@ -720,7 +746,7 @@ function SetRow({
         <button
           type="button"
           onClick={onOpenRpe}
-          aria-label={t('rpe.setAria', { n: label })}
+          aria-label={`${t('rpe.setAria', { n: label })}, ${exerciseName}`}
           className={`min-h-11 rounded-xl text-sm tabular-nums ${
             typeof set.rpe === 'number'
               ? 'bg-accent/15 font-bold text-ink ring-1 ring-accent/40'
@@ -734,7 +760,7 @@ function SetRow({
         type="button"
         onClick={onToggleDone}
         aria-pressed={set.done}
-        aria-label={set.done ? t('workout.unconfirmAria', { n: label }) : t('workout.confirmAria', { n: label })}
+        aria-label={`${set.done ? t('workout.unconfirmAria', { n: label }) : t('workout.confirmAria', { n: label })}, ${exerciseName}`}
         className="flex min-h-11 items-center justify-center rounded-lg"
       >
         {/* Not confirmed: an empty box. Confirmed: a filled box with a check. */}
