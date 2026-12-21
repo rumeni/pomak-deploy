@@ -1450,6 +1450,7 @@ export const en = {
       title: 'Find a coach',
       intro: 'Coaches who take clients through the app. Open a profile and send a request; the coach accepts or declines.',
       search: 'Search by name',
+      searchShort: 'Coach name',
       anyCity: 'Any city',
       mode: 'How they work',
       anyMode: 'Any format',

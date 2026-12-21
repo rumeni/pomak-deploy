@@ -1493,6 +1493,7 @@ export const sr = {
       title: 'Pronađi trenera',
       intro: 'Treneri koji primaju klijente preko aplikacije. Pogledaj profil i pošalji zahtev, trener ga prihvata ili odbija.',
       search: 'Pretraži po imenu',
+      searchShort: 'Ime trenera',
       anyCity: 'Svi gradovi',
       mode: 'Način rada',
       anyMode: 'Svi načini rada',
@@ -1942,7 +1943,7 @@ export const sr = {
     },
     join: {
       title: 'Poveži se sa trenerom',
-      text: 'Treniraš sa trenerom uživo? Skeniraj QR kod sa njegovog telefona ili unesi kod koji ti je poslao.',
+      text: 'Treniraš sa trenerom uživo? Skeniraj QR kod sa telefona trenera ili unesi pozivni kod od trenera.',
       scan: 'Skeniraj QR',
       enterCode: 'Unesi kod',
       codeLabel: 'Pozivni kod',

@@ -154,7 +154,7 @@ export function FindCoachPage() {
           <label className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-xl bg-card px-3 ring-1 ring-line">
             <svg aria-hidden className="size-5 shrink-0 text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
             <span className="sr-only">{t('coachSpace.directory.search')}</span>
-            <input type="search" value={filters.q} onChange={(e) => set({ q: e.target.value })} placeholder={t('coachSpace.directory.search')} className="min-w-0 flex-1 bg-transparent py-2 text-base outline-none" />
+            <input type="search" value={filters.q} onChange={(e) => set({ q: e.target.value })} placeholder={t('coachSpace.directory.searchShort')} className="min-w-0 flex-1 bg-transparent py-2 text-base outline-none" />
           </label>
           <div role="group" aria-label={t('coachSpace.discovery.viewLabel')} className="flex shrink-0 rounded-xl bg-card p-1 ring-1 ring-line">
             {(['list', 'map'] as const).map((v) => (
@@ -163,12 +163,14 @@ export function FindCoachPage() {
             ))}
           </div>
         </div>
-        {/* Four equal controls in two rows: nothing scrolls sideways or gets cut at the screen edge. */}
-        <div className="grid grid-cols-2 gap-2">
+        {/* Nothing scrolls sideways and no label is cut: Filters keeps its own width and the order
+            takes the rest of the row; the two lists sit side by side only when both labels fit,
+            otherwise each takes a full row. */}
+        <div className="flex gap-2">
           <button type="button" onClick={() => setSheetOpen(true)} aria-haspopup="dialog"
-            className={`flex min-h-10 min-w-0 items-center justify-center gap-1.5 rounded-2xl px-3 text-sm font-semibold ring-1 ${advancedOn ? 'bg-ink text-white ring-ink' : 'bg-card text-ink ring-line'}`}>
+            className={`flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-semibold ring-1 ${advancedOn ? 'bg-ink text-white ring-ink' : 'bg-card text-ink ring-line'}`}>
             <svg aria-hidden viewBox="0 0 24 24" className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
-            <span className="truncate">{t('coachSpace.filters.button')}</span>
+            <span>{t('coachSpace.filters.button')}</span>
             {advancedOn > 0 && <span className="grid min-w-5 place-items-center rounded-full bg-accent px-1 text-xs text-black">{advancedOn}</span>}
           </button>
           {/* The order the person asked for: "Nearest" stays chosen while the location is on its way,
@@ -179,18 +181,20 @@ export function FindCoachPage() {
               if (next === 'price_asc' || next === 'price_desc') setAdvanced((a) => ({ ...a, priceSort: next }))
               else chooseSort(next as DirectorySort)
             }}
-            className={`${selectClass} !min-h-10 !text-sm`}>
+            className={`${selectClass} !min-h-10 min-w-0 flex-1 !text-sm`}>
             {SORTS.map((s) => <option key={s} value={s}>{t(`coachSpace.discovery.sort_${s}`)}</option>)}
             {/* Price order compares one unit and currency, so it is offered once the filters name a unit. */}
             {advanced.price_unit && <option value="price_asc">{t('coachSpace.filters.priceSortAsc')}</option>}
             {advanced.price_unit && <option value="price_desc">{t('coachSpace.filters.priceSortDesc')}</option>}
           </select>
-          <select aria-label={t('coachSpace.directory.mode')} value={filters.mode} onChange={(e) => set({ mode: e.target.value as DirectoryFilters['mode'] })} className={`${selectClass} !min-h-10 !text-sm`}>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <select aria-label={t('coachSpace.directory.mode')} value={filters.mode} onChange={(e) => set({ mode: e.target.value as DirectoryFilters['mode'] })} className={`${selectClass} !min-h-10 !w-auto max-w-full flex-auto !text-sm`}>
             <option value="">{t('coachSpace.directory.anyMode')}</option>
             <option value="in_person">{t('coachSpace.workMode.in_person')}</option>
             <option value="online">{t('coachSpace.workMode.online')}</option>
           </select>
-          <select aria-label={t('coachSpace.profile.specialties')} value={filters.specialty} onChange={(e) => set({ specialty: e.target.value as DirectoryFilters['specialty'] })} className={`${selectClass} !min-h-10 !text-sm`}>
+          <select aria-label={t('coachSpace.profile.specialties')} value={filters.specialty} onChange={(e) => set({ specialty: e.target.value as DirectoryFilters['specialty'] })} className={`${selectClass} !min-h-10 !w-auto max-w-full flex-auto !text-sm`}>
             <option value="">{t('coachSpace.directory.anySpecialty')}</option>
             {(directory.data?.specialties ?? []).map((s) => <option key={s} value={s}>{t(`coachSpace.specialty.${s}`)}</option>)}
           </select>
