@@ -28,7 +28,7 @@ import { setProgress } from '../workout/model'
 import { useActiveWorkoutRow } from '../workout/store'
 import { nextRoutine, sessionsWithPending, topMuscles } from './next'
 import { useMyPlan, type PlanRoutine } from '../coach/plansApi'
-import { weekdayOf } from '../coach/plans'
+import { planDate, weekdayOf } from '../coach/plans'
 import { assignedRoutine } from '../coach/assignedRoutine'
 import { scheduledToday, useSchedule } from '../training/schedule'
 import { programToday, routineInWeek } from '../training/myProgram'
@@ -254,6 +254,8 @@ function useTodayTraining() {
     ? fromProgram && (fromProgram.routine?.id ?? null)
     : scheduledToday(own.data, weekdayOf(new Date()))
   const currentVersion = plan.data?.versions.find((v) => v.state === 'current')
+  // A program the coach has already assigned from a later day: the client should know it is coming.
+  const upcoming = plan.data?.versions.find((v) => v.state === 'upcoming') ?? null
   const sequence = !!currentVersion?.sequential
   const sequenceComplete = !!currentVersion?.sequence_complete
   const slot = planToday?.assigned_slot
@@ -291,7 +293,7 @@ function useTodayTraining() {
       setStarting(false)
     }
   }
-  return { routines, isLoading, doneToday, restDay, coachPlan, fromProgram, planned, planToday, byWeek, next, starting, onStart, sequence, sequenceComplete, sequencePending, personalSequence, personalPending, planUnknown, planError: plan.isError, retryPlan: plan.refetch }
+  return { routines, isLoading, doneToday, restDay, coachPlan, fromProgram, planned, planToday, byWeek, next, starting, onStart, sequence, sequenceComplete, sequencePending, personalSequence, personalPending, planUnknown, planError: plan.isError, retryPlan: plan.refetch, upcoming }
 }
 
 /** "Celo telo ×2" instead of the same name twice when one workout was done again the same day. */
@@ -305,7 +307,7 @@ type TodayTraining = ReturnType<typeof useTodayTraining>
 
 function TrainingCard({ training }: { training: TodayTraining }) {
   const { t } = useTranslation()
-  const { routines, isLoading, doneToday, restDay, coachPlan, fromProgram, planned, planToday, byWeek, next, starting, onStart, sequence, sequenceComplete, sequencePending, personalSequence, personalPending, planUnknown, planError, retryPlan } = training
+  const { routines, isLoading, doneToday, restDay, coachPlan, fromProgram, planned, planToday, byWeek, next, starting, onStart, sequence, sequenceComplete, sequencePending, personalSequence, personalPending, planUnknown, planError, retryPlan, upcoming } = training
   const active = useActiveWorkoutRow()
   const [previewing, setPreviewing] = useState(false)
   const progress = active ? setProgress(active.workout) : null
@@ -406,6 +408,11 @@ function TrainingCard({ training }: { training: TodayTraining }) {
             </div>
           </>
         )
+      )}
+      {upcoming && !planUnknown && (
+        <Link to={`/trening/od-trenera/${upcoming.id}`} className="mt-3 block rounded-2xl bg-white/12 px-3 py-2 text-sm text-white">
+          {upcoming.name ? t('today.upcomingPlan', { date: planDate(upcoming.valid_from), name: upcoming.name }) : t('today.upcomingPlanUnnamed', { date: planDate(upcoming.valid_from) })} ›
+        </Link>
       )}
     </section>
     {/* Outside the panel, so its dark colours and stacking do not reach the dialog. */}

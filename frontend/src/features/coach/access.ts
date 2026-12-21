@@ -40,9 +40,12 @@ export function isCollaborationChanged(error: unknown): boolean {
     && (error.response.data as { code?: string } | undefined)?.code === 'collaboration_changed'
 }
 
-/** A transient failure (offline, timeout): the last loaded view may stay, marked as such. */
+/** A transient failure (offline, timeout, too many requests, server error): the last loaded view
+ * may stay, marked as such. It never means the collaboration or the item is gone. */
 export function isNetworkFailure(error: unknown): boolean {
-  return axios.isAxiosError(error) && !error.response
+  if (!axios.isAxiosError(error)) return false
+  const status = error.response?.status
+  return status === undefined || status === 429 || status >= 500
 }
 
 /** Consents of a collaboration at one access version. */

@@ -27,7 +27,7 @@ export function WeekReport({ review, forCoach = false }: { review: WeekReview; f
       <Tile
         value={w.target ? `${w.count}/${w.target}` : String(w.count)}
         label={t('week.workouts')}
-        detail={review.plan ? t('week.planned', { count: review.plan.planned }) : undefined}
+        detail={review.plan?.planned ? t('week.planned', { count: review.plan.planned }) : undefined}
       />
       <Tile
         value={`${formatDecimal(Number(review.training.volume_kg))} kg`}

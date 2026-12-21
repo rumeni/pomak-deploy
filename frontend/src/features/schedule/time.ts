@@ -160,3 +160,13 @@ export function rangesOverlap(a: { start: string; end: string }, b: { start: str
 export function validDayTime(key: string, hhmm: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(key) && /^\d{2}:\d{2}$/.test(hhmm)
 }
+
+/** A first suggested start for a new booking on `key`: 09:00, or on a day already under way the
+ * next full hour (the next day once the evening is gone), so the form never opens in the past. */
+export function suggestedStart(key: string, now = Date.now(), tz = SCHEDULE_TZ): { day: string; time: string } {
+  const p = parts(now, tz)
+  const today = `${p.year}-${pad(p.month)}-${pad(p.day)}`
+  if (key !== today || p.hour < 9) return { day: key, time: '09:00' }
+  if (p.hour >= 22) return { day: addDays(today, 1), time: '09:00' }
+  return { day: key, time: `${pad(p.hour + 1)}:00` }
+}

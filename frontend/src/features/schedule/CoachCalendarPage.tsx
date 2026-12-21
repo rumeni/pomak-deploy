@@ -8,10 +8,10 @@ import { uuid } from '../../lib/uuid'
 import { useCoachDashboard } from '../coach/api'
 import { CoachHeader } from '../coach/SpaceSwitch'
 import { NoClientsYet } from '../coach/NoClientsYet'
-import { useBookingAction, useCalendar, useCreateBooking, useSessionTypes, type Booking, type NewBooking, type ScheduleException } from './api'
+import { useBookingAction, useCalendar, useCreateBooking, useSaveSessionType, useSessionTypes, type Booking, type NewBooking, type ScheduleException } from './api'
 import { BookingStatusChip } from './BookingStatusChip'
 import { ZoneNote } from './ZoneNote'
-import { addDays, dayKey, dayLabel, mondayOf, onDay, spanOnDay, validDayTime, weekDays, zonedMoment } from './time'
+import { addDays, dayKey, dayLabel, mondayOf, onDay, spanOnDay, suggestedStart, validDayTime, weekDays, zonedMoment } from './time'
 
 /** The coach's week: sessions, requests to answer, closed and extra time (schedule zone). */
 export function CoachCalendarPage() {
@@ -156,11 +156,13 @@ function CoachBookingForm({ defaultDay, onDone }: { defaultDay: string; onDone: 
   const dashboard = useCoachDashboard()
   const types = useSessionTypes()
   const create = useCreateBooking()
+  const addType = useSaveSessionType()
   const clients = dashboard.data?.role === 'coach' ? dashboard.data.clients : []
   const [connectionId, setConnectionId] = useState('')
   const [typeId, setTypeId] = useState('')
-  const [day, setDay] = useState(defaultDay)
-  const [time, setTime] = useState('09:00')
+  const [start] = useState(() => suggestedStart(defaultDay))
+  const [day, setDay] = useState(start.day)
+  const [time, setTime] = useState(start.time)
   const [note, setNote] = useState('')
   const [error, setError] = useState<string | null>(null)
   // Kept across a retry of the same booking: a lost answer never books twice.
@@ -196,14 +198,24 @@ function CoachBookingForm({ defaultDay, onDone }: { defaultDay: string; onDone: 
             {clients.map((c) => <option key={c.id} value={c.id}>{c.client.name}</option>)}
           </select>
         </label>
-        <label className="flex flex-col gap-1.5 text-sm font-medium">
-          {t('schedule.type')}
-          <select className={selectClass} value={chosenType} onChange={(e) => setTypeId(e.target.value)}>
-            {(types.data ?? []).map((x) => <option key={x.id} value={x.id}>{x.name} · {t('schedule.minutes', { count: x.duration_minutes })}</option>)}
-          </select>
-        </label>
-        {types.data && types.data.length === 0 && (
-          <p className="text-sm text-muted">{t('schedule.calendar.noTypes')} <Link to="/trener/kalendar/podesavanja" className="underline">{t('schedule.calendar.settings')}</Link></p>
+        {types.data && types.data.length === 0 ? (
+          // A first booking should not wait on the settings screen: one usual type, a tap away.
+          <div className="flex flex-col gap-2 rounded-xl bg-brand-soft p-3 text-sm">
+            <p>{t('schedule.calendar.noTypesYet')}</p>
+            <Button type="button" variant="secondary" disabled={addType.isPending}
+              onClick={() => addType.mutate({ name: t('schedule.calendar.defaultTypeName'), duration_minutes: 60, mode: 'in_person' })}>
+              {t('schedule.calendar.addDefaultType')}
+            </Button>
+            {addType.isError && <FormError message={errorMessage(addType.error)} />}
+            <Link to="/trener/kalendar/podesavanja" className="text-brand-dark underline">{t('schedule.calendar.ownTypes')}</Link>
+          </div>
+        ) : (
+          <label className="flex flex-col gap-1.5 text-sm font-medium">
+            {t('schedule.type')}
+            <select className={selectClass} value={chosenType} onChange={(e) => setTypeId(e.target.value)}>
+              {(types.data ?? []).map((x) => <option key={x.id} value={x.id}>{x.name} · {t('schedule.minutes', { count: x.duration_minutes })}</option>)}
+            </select>
+          </label>
         )}
         <div className="grid grid-cols-2 gap-3">
           <Field label={t('schedule.calendar.day')} name="booking-day" type="date" value={day} onChange={(e) => setDay(e.target.value)} />

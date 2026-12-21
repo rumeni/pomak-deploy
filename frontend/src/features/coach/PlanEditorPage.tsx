@@ -9,9 +9,9 @@ import { uuid } from '../../lib/uuid'
 import { DraftError } from '../training/draft'
 import { useRoutines, type Routine } from '../training/api'
 import { coachRoutineAvailability } from './routineEligibility'
-import { isCollaborationChanged } from './access'
+import { isCollaborationChanged, isNetworkFailure } from './access'
 import { useClientGuard } from './guard'
-import { planDate, tailorDraft, tailoredRoutine, type TailorDraft } from './plans'
+import { latestPlanned, planDate, tailorDraft, tailoredRoutine, type TailorDraft } from './plans'
 import { useClientPlan, useSavePlanVersion, WEEKDAYS, type ClientPlan, type PlanDayInput, type PlanRoutine, type Weekday } from './plansApi'
 
 /** What a day of the new version holds. */
@@ -40,6 +40,7 @@ export function PlanEditorPage() {
   const plan = useClientPlan(id ?? '')
   const guard = useClientGuard(id ?? '', plan)
   if (plan.isLoading) return <LoadingScreen />
+  if (plan.isError && isNetworkFailure(plan.error) && guard.state !== 'revoked') return <p className="p-6 text-center text-danger">{t('errors.loadFailed')}</p>
   if (plan.isError || !id || !plan.data || guard.state === 'revoked') return <p className="p-6 text-center text-danger">{t('coach.clientNotFound')}</p>
   // Keyed by the collaboration: a reconnect opens a fresh editor, never a stale one.
   return <Editor key={plan.data.access.connection_id} clientId={id} connectionId={plan.data.access.connection_id} plan={plan.data.plan} />
@@ -50,9 +51,9 @@ function Editor({ clientId, connectionId, plan }: { clientId: string; connection
   const navigate = useNavigate()
   const routines = useRoutines()
   const save = useSavePlanVersion(clientId)
-  // The change starts from the plan in effect today; with a later version planned, the coach picks the base.
+  // The change starts from the latest planned version (the one "Izmeni plan" chose); the coach can pick another base.
   const bases = plan?.versions.filter((v) => v.state !== 'past') ?? []
-  const [baseId, setBaseId] = useState(() => bases.find((v) => v.state === 'current')?.id ?? bases[0]?.id ?? '')
+  const [baseId, setBaseId] = useState(() => latestPlanned(bases)?.id ?? '')
   const latest = bases.find((v) => v.id === baseId) ?? null
   const planRoutines = [...new Map(bases.flatMap((v) => v.days).flatMap((d) => (d.routine?.id ? [[d.routine.id, d.routine] as const] : []))).values()]
   const usable = (routines.data ?? []).filter((r) => coachRoutineAvailability(r) === 'ready')
@@ -62,7 +63,11 @@ function Editor({ clientId, connectionId, plan }: { clientId: string; connection
     return [w, day?.routine?.id ? { kind: 'keep', routine: day.routine } : { kind: 'rest' }]
   })) as Record<Weekday, DayChoice>
   const [days, setDays] = useState<Record<Weekday, DayChoice>>(() => daysOf(latest))
-  const [validFrom, setValidFrom] = useState(() => toISODate(new Date()))
+  // A change to a plan that starts later starts with it, not today (before it would even begin).
+  const [validFrom, setValidFrom] = useState(() => {
+    const today = toISODate(new Date())
+    return latest?.state === 'upcoming' && latest.valid_from > today ? latest.valid_from : today
+  })
   const [weeks, setWeeks] = useState(latest?.weeks ? String(latest.weeks) : '')
   const [name, setName] = useState(latest?.name ?? '')
   const [reason, setReason] = useState('')

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { addDays, dayKey, groupByDay, mondayOf, onDay, rangesOverlap, slotLabels, spanOnDay, timeLabel, validDayTime, weekDays, weekdayOf, zonedMoment } from './time'
+import { addDays, dayKey, groupByDay, mondayOf, onDay, rangesOverlap, slotLabels, spanOnDay, suggestedStart, timeLabel, validDayTime, weekDays, weekdayOf, zonedMoment } from './time'
 
 describe('schedule dates (Europe/Belgrade, whatever the device zone)', () => {
   it('weeks start on Monday, as on the server', () => {
@@ -61,5 +61,20 @@ describe('slot labels', () => {
     const labels = slotLabels([first, second, zonedMoment('2027-10-31', '04:00')])
     expect(labels[0].label).not.toBe(labels[1].label)
     expect(labels[2].label).toBe('04:00')
+  })
+})
+
+describe('a new booking never opens in the past', () => {
+  // 21 Dec 2026 in Belgrade is UTC+1.
+  const at = (hhmm: string) => Date.parse(`2026-12-21T${hhmm}:00+01:00`)
+
+  it('suggests 09:00 on another day or early in the morning', () => {
+    expect(suggestedStart('2026-12-23', at('11:10'))).toEqual({ day: '2026-12-23', time: '09:00' })
+    expect(suggestedStart('2026-12-21', at('07:30'))).toEqual({ day: '2026-12-21', time: '09:00' })
+  })
+
+  it('suggests the next full hour later today, and tomorrow once the evening is gone', () => {
+    expect(suggestedStart('2026-12-21', at('11:10'))).toEqual({ day: '2026-12-21', time: '12:00' })
+    expect(suggestedStart('2026-12-21', at('22:30'))).toEqual({ day: '2026-12-22', time: '09:00' })
   })
 })

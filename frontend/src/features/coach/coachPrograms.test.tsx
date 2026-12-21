@@ -151,7 +151,7 @@ it('the program can end after its last week', async () => {
   server.templates = [{ id: 'p1', name: 'Snaga', notes: '', weeks: null, days: [], program_weeks: [{ days: [], changes: [] }, { days: [], changes: [] }], updated_at: 'r0' }]
   await open('/trener/programi/sablon/p1')
   expect(find('Dodeli klijentima')).toBeUndefined() // nothing to train yet
-  await tap('Program se završava')
+  await tap('Završava se')
   expect(server.templates[0].weeks).toBe(2)
 })
 
@@ -160,7 +160,7 @@ it('a second edit made before the first is saved does not undo it', async () => 
   await open('/trener/programi/sablon/p1')
   const notes = host.querySelector('textarea')!
   await act(async () => {
-    find('Program se završava')!.click()
+    find('Završava se')!.click()
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(notes, 'Beleška')
     notes.dispatchEvent(new Event('input', { bubbles: true }))
   })
@@ -194,7 +194,7 @@ it('says "Saved" only when what is on screen is saved, and leads to the first wo
   await open('/trener/programi/sablon/p1')
   const status = () => host.querySelector('[role="status"]')!.textContent
   expect(status()).toBe('Izmene se čuvaju same')
-  await tap('Program se završava')
+  await tap('Završava se')
   expect(status()).toBe('Sačuvano')
   const name = host.querySelector<HTMLInputElement>('[name="template-name"]')!
   await act(async () => {

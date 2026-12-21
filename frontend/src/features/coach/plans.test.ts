@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { DraftError } from '../training/draft'
-import { changeNotice, nextMonday, tailorDraft, tailoredRoutine, weekdayOf } from './plans'
+import { changeNotice, changeTarget, latestPlanned, nextMonday, tailorDraft, tailoredRoutine, weekdayOf } from './plans'
 import type { ClientPlan, PlanRoutine, PlanVersion } from './plansApi'
 
 const routine: PlanRoutine = {
@@ -66,5 +66,31 @@ describe('plans', () => {
     expect(bad({ weight: 'abc' })).toThrow(DraftError)
     expect(bad({ rpe: '11' })).toThrow(DraftError)
     expect(() => tailoredRoutine({ ...draft, name: ' ' })).toThrow(DraftError)
+  })
+})
+
+describe('changing a client plan', () => {
+  const version = (id: string, weeks: number) => ({ id, program_weeks: Array.from({ length: weeks }, (_, i) => ({ week: i + 1 })) }) as unknown as PlanVersion
+
+  it('opens the week-by-week editor for a program of several weeks, even before it starts', () => {
+    expect(changeTarget('c1', version('v2', 2))).toBe('/trener/klijenti/c1/program/v2')
+  })
+
+  it('keeps the one-week editor for a single repeating week or no plan', () => {
+    expect(changeTarget('c1', version('v1', 1))).toBe('/trener/klijenti/c1/plan')
+    expect(changeTarget('c1', undefined)).toBe('/trener/klijenti/c1/plan')
+  })
+})
+
+describe('which plan a change builds on', () => {
+  const v = (id: string, state: PlanVersion['state'], valid_from: string) => ({ id, state, valid_from })
+
+  it('the last version planned to start later, so the link and the editor agree', () => {
+    expect(latestPlanned([v('now', 'current', '2026-12-01'), v('b', 'upcoming', '2027-01-04'), v('a', 'upcoming', '2026-12-28')])?.id).toBe('b')
+  })
+
+  it('the version in effect when nothing is planned later', () => {
+    expect(latestPlanned([v('old', 'past', '2026-11-01'), v('now', 'current', '2026-12-01')])?.id).toBe('now')
+    expect(latestPlanned([])).toBeUndefined()
   })
 })
