@@ -79,7 +79,7 @@ afterEach(() => {
 describe('Connect with a coach', () => {
   it('scanning opens the confirmation of that invitation', async () => {
     await open()
-    expect(host.textContent).toContain('coachSpace.join.title')
+    expect(host.textContent).toContain('coachSpace.join.cardTitle')
     expect(scanner()).toBeNull()
     await act(async () => button('coachSpace.join.scan').click())
     expect(scanner()).not.toBeNull()

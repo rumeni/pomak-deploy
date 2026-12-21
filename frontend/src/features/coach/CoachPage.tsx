@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 
@@ -75,8 +75,8 @@ function ConnectFlow() {
   const open = (code: string) => navigate(`/povezi/${code}`)
   return (
     <>
-      <JoinCard typing={typing} onScan={() => setScanning(true)} onType={() => setTyping(true)} onCode={open} />
-      <FindCoachCard />
+      {/* Finding a coach first (what most people here want); connecting to one already met comes after. */}
+      <FindCoachCard join={<JoinCard typing={typing} onScan={() => setScanning(true)} onType={() => setTyping(true)} onCode={open} />} />
       {scanning && (
         <QrScanner
           onCode={(code) => { setScanning(false); open(code) }}
@@ -112,7 +112,7 @@ function JoinCard({ typing, onScan, onType, onCode }: {
   return (
     <section className="app-card flex flex-col gap-3 !p-4" aria-labelledby="join-title">
       <div>
-        <h2 id="join-title" className="text-lg font-bold">{t('coachSpace.join.title')}</h2>
+        <h2 id="join-title" className="text-lg font-bold">{t('coachSpace.join.cardTitle')}</h2>
         <p className="text-sm text-muted">{t('coachSpace.join.text')}</p>
       </div>
       {/* Side by side when both fit on one line; on a narrow phone each takes a full row
@@ -159,7 +159,7 @@ function QrIcon() {
 const BENEFITS = ['plan', 'feedback', 'sessions', 'privacy'] as const
 
 /** No coach yet: a request waiting (or its answer), discovery, and what a coach adds. */
-function FindCoachCard() {
+function FindCoachCard({ join }: { join: ReactNode }) {
   const { t } = useTranslation()
   const requests = useMyRequests()
   const latest = requests.data?.[0] ?? null
@@ -183,6 +183,8 @@ function FindCoachCard() {
           <CoachPreviewList />
         </Card>
       )}
+
+      {join}
 
       <Card title={t('coachSpace.directory.whyTitle')}>
         <ul className="flex flex-col gap-3">

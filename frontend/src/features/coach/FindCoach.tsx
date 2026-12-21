@@ -23,7 +23,7 @@ import {
 import { AvailabilityBadge } from './AvailabilityBadge'
 import { availabilityOf } from './availabilityModel'
 import { DirectoryFilterSheet } from './DirectoryFilterSheet'
-import { FavoriteButton } from './FavoriteButton'
+import { FavoriteButton, SavedCoachesLink } from './FavoriteButton'
 import { activeCount, advancedQuery, NO_ADVANCED, type AdvancedFilters } from './filterModel'
 import { PriceList, PriceTag } from './PriceList'
 import { ResultsSection } from './CoachResults'
@@ -137,9 +137,7 @@ export function FindCoachPage() {
   return (
     <div className="flex min-h-full flex-col pb-6">
       <ScreenHeader title={t('coachSpace.directory.title')} onBack={() => navigate('/trener')}
-        action={<Link to="/treneri/omiljeni" aria-label={t('coachSpace.favorites.title')} className="grid size-11 place-items-center rounded-full text-rose-500 active:bg-line">
-          <svg aria-hidden viewBox="0 0 24 24" className="size-6" fill="currentColor"><path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2Z" /></svg>
-        </Link>} />
+        action={<SavedCoachesLink to="/treneri/omiljeni" />} />
       <div className="mx-auto flex w-full max-w-xl flex-col gap-2 px-3 py-2">
         <div className="flex items-center gap-2">
           <label className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-xl bg-card px-3 ring-1 ring-line">
@@ -297,12 +295,14 @@ function SelectedCoach({ coach, fromUser, onClose }: { coach: DirectoryCoach; fr
           <PriceTag pricing={shownPricing(coach)} compact />
           <p className="text-xs text-muted">{[distance, coach.years_experience != null ? t('coachSpace.card.years', { count: coach.years_experience }) : null, coach.gym_name].filter(Boolean).join(' · ')}</p>
         </div>
-        <FavoriteButton coachId={coach.id} name={coach.name} favorite={!!coach.favorite} />
         <button type="button" aria-label={t('coachSpace.discovery.close')} onClick={onClose} className="grid size-11 shrink-0 place-items-center rounded-full bg-surface text-xl">×</button>
       </div>
       {coach.specialties.length > 0 && <div className="mt-2 flex flex-wrap gap-1">{coach.specialties.slice(0, 3).map((s) => <span key={s} className="rounded-full bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand-dark">{t(`coachSpace.specialty.${s}`)}</span>)}</div>}
       <AvailabilityBadge coach={coach} className="mt-2" />
-      <Link to={`/treneri/${coach.id}?src=map`} className="app-button mt-2 flex min-h-11 items-center justify-center rounded-xl bg-accent px-3 text-sm font-bold text-black">{t('coachSpace.discovery.viewProfile')} ›</Link>
+      <div className="mt-2 flex gap-2">
+        <FavoriteButton coachId={coach.id} name={coach.name} favorite={!!coach.favorite} className="min-h-11" />
+        <Link to={`/treneri/${coach.id}?src=map`} className="app-button flex min-h-11 flex-1 items-center justify-center rounded-xl bg-accent px-3 text-sm font-bold text-black">{t('coachSpace.discovery.viewProfile')} ›</Link>
+      </div>
     </section>
   )
 }
@@ -318,13 +318,13 @@ export function CoachRow({ coach, fromUser = false, source = 'list' }: { coach: 
   const place = [coach.gym_name, coach.city].filter(Boolean).join(', ')
   const distance = distanceText(coach, fromUser, t)
   return (
-    <li className="relative">
-      {/* The whole card opens the profile; only the name leaves room for the heart in the corner,
-          so the details and labels below get the full width and stay on one line. */}
-      <Link to={`/treneri/${coach.id}?src=${source}`} className="app-card flex gap-3 !p-4 active:bg-brand-soft">
+    // The upper part opens the profile; the footer holds whether the coach takes clients and the
+    // Save button, so the button has its own place and its word instead of a bare heart.
+    <li className="app-card overflow-hidden !p-0">
+      <Link to={`/treneri/${coach.id}?src=${source}`} className="flex gap-3 p-4 pb-3 active:bg-brand-soft">
         <Avatar name={coach.name || '?'} size="lg" photo={coachPhotoPath(coach)} />
         <span className="min-w-0 flex-1">
-          <span className="block truncate pr-9 text-lg font-bold">{coach.name}</span>
+          <span className="block truncate text-lg font-bold">{coach.name}</span>
           <RatingLine coach={coach} />
           <PriceTag pricing={shownPricing(coach)} />
           <span className="block text-sm text-muted">
@@ -342,10 +342,12 @@ export function CoachRow({ coach, fromUser = false, source = 'list' }: { coach: 
               ))}
             </span>
           )}
-          <AvailabilityBadge coach={coach} className="mt-2" />
         </span>
       </Link>
-      <FavoriteButton coachId={coach.id} name={coach.name} favorite={!!coach.favorite} className="absolute right-1.5 top-1.5" />
+      <div className="flex items-center justify-between gap-2 border-t border-line px-4 py-2">
+        <AvailabilityBadge coach={coach} className="min-w-0" />
+        <FavoriteButton coachId={coach.id} name={coach.name} favorite={!!coach.favorite} />
+      </div>
     </li>
   )
 }
@@ -430,7 +432,6 @@ function CoachPublicProfile({ id }: { id: string | undefined }) {
       <ScreenHeader title={coach.name} onBack={back} action={
         <span className="flex items-center">
           <ShareProfileButton coachId={coach.id} name={coach.name} />
-          <FavoriteButton coachId={coach.id} name={coach.name} favorite={!!coach.favorite} />
         </span>
       } />
       <div className="mx-auto flex max-w-xl flex-col gap-3 p-4">
@@ -446,7 +447,10 @@ function CoachPublicProfile({ id }: { id: string | undefined }) {
               <button type="button" className="mt-1 rounded-lg text-left focus-visible:outline focus-visible:outline-brand" onClick={() => setTab('reviews')} aria-label={t('coachSpace.profileTabs.openReviews')}><RatingLine coach={coach} /></button>
             </div>
           </div>
-          <AvailabilityBadge coach={coach} withNote className="mt-3" />
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <AvailabilityBadge coach={coach} withNote className="min-w-0" />
+            <FavoriteButton coachId={coach.id} name={coach.name} favorite={!!coach.favorite} />
+          </div>
         </Card>
         <div role="group" aria-label={t('coachSpace.profileTabs.label')} className="grid grid-cols-3 gap-1 rounded-2xl border border-line bg-card p-1">
           {PROFILE_TABS.map(value => (

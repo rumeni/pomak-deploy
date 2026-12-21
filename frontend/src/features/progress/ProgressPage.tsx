@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { useBackTo } from '../../lib/backNavigation'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 
-import { Button, Card, ChipTabs, EmptyState, PageHeader, ScreenHeader } from '../../components/ui'
+import { HubLink } from '../../components/HubLink'
+import { Button, Card, EmptyState, PageHeader, ScreenHeader } from '../../components/ui'
 import { LineChart } from '../../components/LineChart'
 import { addDays, formatDecimal, formatShortDate, toISODate } from '../../lib/format'
 import { useAuth } from '../../lib/auth'
@@ -15,6 +16,7 @@ import { changeSince, measurementPoints } from './format'
 import { adultBmi } from './bmi'
 import { BmiPanel } from './BmiPanel'
 import { GoalsSection } from './GoalsSection'
+import { MeasurementKindSelect } from './MeasurementKindSelect'
 import { useStreak } from './streakApi'
 import { withPending } from './streakModel'
 import { WeekDays, WeeklyStreakSection } from './WeeklyGoal'
@@ -49,8 +51,9 @@ export function ProgressPage() {
         <div><ThisWeek /></div>
         <div><WeeklyStreakSection ownerId={me?.id} /></div>
         <div className="progress-wide"><WeightCard /></div>
-        <div><RecordsCard /></div>
-        <div><MoreLinks /></div>
+        {/* Full width on a wide screen: alone in half a row it left the other half empty. */}
+        <div className="progress-wide"><RecordsCard /></div>
+        <div className="progress-wide"><MoreLinks /></div>
         <div className="progress-wide"><ActiveGoals shown={goalConflictNotice} /></div>
       </div>
     </>
@@ -120,12 +123,13 @@ function WeightCard() {
   const kinds = useMeasurementKinds()
   return (
     <Card>
-      <div className="flex items-start justify-between gap-3">
-        <h2 className="font-semibold">{t('progress.body')}</h2>
-        {!RETIRED_MEASUREMENT_KINDS.includes(kind) && <Button className="-my-1 shrink-0" onClick={() => setAdding(true)}>{t('today.saveWeight')}</Button>}
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="mr-auto font-semibold">{t('progress.body')}</h2>
+        <div className="flex items-center gap-2">
+          <MeasurementKindSelect kinds={kinds} value={kind} onChange={setKind} className="!bg-surface" />
+          {!RETIRED_MEASUREMENT_KINDS.includes(kind) && <Button className="shrink-0" size="sm" onClick={() => setAdding(true)}>{t('today.saveWeight')}</Button>}
+        </div>
       </div>
-      <ChipTabs inCard className="mt-2" label={t('progress.measurements')} value={kind} onChange={setKind}
-        items={kinds.map((k) => ({ value: k, label: t(`progress.kind_${k}`) }))} />
       {isLoading && <p className="py-2 text-muted">{t('common.loading')}</p>}
       {isError && <p className="py-2 text-danger">{t('progress.loadFailed')}</p>}
       {data && !latest && <p className="py-3 text-sm text-muted">{kind === 'weight' ? t('progress.noWeight') : t('progress.noMeasurements')}</p>}
@@ -206,32 +210,32 @@ function ActiveGoals({ shown }: { shown: boolean }) {
   return running || shown ? <GoalsSection /> : null
 }
 
+const LINK_ICONS = {
+  week: 'M7 3v4M17 3v4M4 9h16M5 5h14v15H5zM9 14.5l2 2 4-4',
+  stats: 'M4 20h16M7 16v-4M12 16V8M17 16V5',
+  exercises: 'M4 9v6M8 7v10M16 7v10M20 9v6M8 12h8',
+  goals: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01',
+  measurements: 'M3 16 16 3l5 5L8 21zM7 12l2 2M10 9l2 2M13 6l2 2',
+}
+
 function MoreLinks() {
   const { t } = useTranslation()
   const { data: exercises } = usePerformedExercises()
   const { data: goals } = useGoals()
   const running = goals?.some((g) => g.kind !== 'workouts_per_week' && g.status === 'active')
   const links = [
-    { to: '/napredak/nedelja', title: t('week.open'), hint: t('progress.linkWeekHint') },
-    { to: '/napredak/statistika', title: t('stats.open'), hint: t('progress.linkStatsHint') },
-    { to: '/napredak/vezbe', title: exercises?.length ? t('progress.exercisesCount', { count: exercises.length }) : t('progress.exercises'), hint: t('progress.linkExercisesHint') },
-    ...(running ? [] : [{ to: '/napredak/ciljevi', title: t('progress.goals'), hint: t('progress.linkGoalsHint') }]),
-    { to: '/napredak/merenja', title: t('progress.allMeasurements'), hint: t('progress.linkMeasurementsHint') },
+    { to: '/napredak/nedelja', icon: LINK_ICONS.week, title: t('week.open'), hint: t('progress.linkWeekHint') },
+    { to: '/napredak/statistika', icon: LINK_ICONS.stats, title: t('stats.open'), hint: t('progress.linkStatsHint') },
+    { to: '/napredak/vezbe', icon: LINK_ICONS.exercises, title: exercises?.length ? t('progress.exercisesCount', { count: exercises.length }) : t('progress.exercises'), hint: t('progress.linkExercisesHint') },
+    ...(running ? [] : [{ to: '/napredak/ciljevi', icon: LINK_ICONS.goals, title: t('progress.goals'), hint: t('progress.linkGoalsHint') }]),
+    { to: '/napredak/merenja', icon: LINK_ICONS.measurements, title: t('progress.allMeasurements'), hint: t('progress.linkMeasurementsHint') },
   ]
+  // The same cards as the Training and Nutrition screens; two per row on a wide screen, and an
+  // odd last one takes the whole row.
   return (
-    <ul className="flex flex-col overflow-hidden rounded-3xl bg-card ring-1 ring-line/60">
-      {links.map((link) => (
-        <li key={link.to} className="border-b border-line last:border-0">
-          <Link to={link.to} className="flex min-h-14 items-center gap-3 px-4 py-2 active:bg-brand-soft">
-            <span className="min-w-0 flex-1">
-              <span className="block font-semibold">{link.title}</span>
-              <span className="block text-sm text-muted">{link.hint}</span>
-            </span>
-            <span aria-hidden className="text-xl text-accent">›</span>
-          </Link>
-        </li>
-      ))}
-    </ul>
+    <div className="grid gap-3 min-[980px]:grid-cols-2 min-[980px]:[&>*:last-child:nth-child(odd)]:col-span-2">
+      {links.map((link) => <HubLink key={link.to} to={link.to} icon={link.icon} title={link.title} text={link.hint} />)}
+    </div>
   )
 }
 
