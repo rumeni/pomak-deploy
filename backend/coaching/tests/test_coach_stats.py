@@ -66,6 +66,11 @@ class CountingTests(StatsTestCase):
         self.client.put(f'/api/coach/favorites/{self.ana.pk}/')
         self.assertEqual(self.counted(self.ana, 'favorite'), 1)
 
+    def test_a_comparison_counts_each_coach_once_a_day(self):
+        self.client.get('/api/coach/compare/', {'ids': f'{self.ana.pk},{self.bojan.pk}'})
+        self.client.get('/api/coach/compare/', {'ids': f'{self.ana.pk},{self.bojan.pk},{self.full.pk}'})
+        self.assertEqual((self.counted(self.ana, 'compare'), self.counted(self.bojan, 'compare'), self.counted(self.full, 'compare')), (1, 1, 1))
+
     def test_requests_and_accepted_requests(self):
         response = self.ask(self.ana)
         self.assertEqual(response.status_code, 201, response.data)

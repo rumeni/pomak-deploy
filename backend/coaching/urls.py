@@ -16,6 +16,7 @@ urlpatterns = [
     path('connect/', invitations.ConnectView.as_view(), name='coach-connect'),
     path('directory/', directory.DirectoryView.as_view(), name='coach-directory'),
     path('favorites/', favorites.FavoritesView.as_view(), name='coach-favorites'),
+    path('compare/', public.CompareView.as_view(), name='coach-compare'),
     path('stats/', stats.CoachStatsView.as_view(), name='coach-stats'),
     path('transformation/', transformations.ClientTransformationView.as_view(), name='client-transformation'),
     path('transformations/', transformations.CoachTransformationsView.as_view(), name='coach-transformations'),
