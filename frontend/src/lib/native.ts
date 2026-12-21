@@ -5,6 +5,7 @@ import { StatusBar, Style } from '@capacitor/status-bar'
 import { listenForAppLinks } from '../features/coach/appLinks'
 import { handleBackButton } from './backNavigation'
 import { listenForNativePushTaps, startPushRecovery } from './push'
+import { watchForUpdates } from './swUpdates'
 import { subscribeTheme } from './theme'
 
 /** Podešavanja koja važe samo u Android aplikaciji; u pregledaču registruje service worker. */
@@ -16,7 +17,7 @@ export async function setupNative(): Promise<void> {
     // U APK-u su fajlovi već na telefonu; service worker bi tamo samo usporio start
     // i mogao da posluži stari kod posle ažuriranja aplikacije.
     const { registerSW } = await import('virtual:pwa-register')
-    registerSW({ immediate: true })
+    registerSW({ immediate: true, onRegisteredSW: (_url, registration) => { if (registration) watchForUpdates(registration) } })
     return
   }
 

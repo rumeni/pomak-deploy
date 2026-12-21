@@ -19,7 +19,7 @@ const html = () => renderToStaticMarkup(<QueryClientProvider client={new QueryCl
 beforeAll(async () => { await i18n.changeLanguage('sr') })
 
 it('leads to the program, own workouts, suggestions and the history, in this order', () => {
-  const links = [...html().matchAll(/href="([^"]+)"/g)].map((m) => m[1])
+  const links = [...html().matchAll(/<a[^>]* href="([^"]+)"/g)].map((m) => m[1])
   // Ready programs and single workouts share one entry (two tabs inside).
   expect(links).toEqual(['/trening/program', '/trening/moji', '/trening/predlozi/programi', '/trening/unos', '/trening/istorija'])
   expect(html()).toContain('Svi odrađeni treninzi.')
