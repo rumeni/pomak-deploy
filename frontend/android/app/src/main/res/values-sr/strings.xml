@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="push_messages">Poruke</string>
+    <string name="push_sessions">Termini i podsetnici</string>
+    <string name="push_plans">Planovi treninga i ishrane</string>
+    <string name="push_coach">Saradnja sa trenerom</string>
+</resources>

@@ -4,10 +4,12 @@ import { Outlet, useLocation, useNavigate, useNavigationType } from 'react-route
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { TabBar } from '../components/TabBar'
 import { HeaderAccount } from '../components/headerAccount'
+import { NotificationSetup } from '../features/auth/NotificationSetup'
 import { AccountMenu } from '../features/auth/AccountMenu'
 import { swipeDestination, tabRoutes } from '../components/tabNavigation'
 import { isCoachSpacePath, rememberSpace } from '../features/coach/workspace'
 import { useAuth } from '../lib/auth'
+import { isAndroid } from '../lib/androidNotificationPermission'
 
 /** Avoid stealing gestures from form fields, buttons, links or horizontally scrollable content. */
 function isInteractiveTouch(target: EventTarget | null, root: HTMLElement): boolean {
@@ -118,6 +120,7 @@ export function AppLayout() {
         </HeaderAccount.Provider>
       </main>
       <TabBar />
+      {isAndroid() && me && <NotificationSetup key={me.id} ownerId={me.id} eligible={tabs.some((tab) => tab.to === pathname)} />}
     </div>
   )
 }

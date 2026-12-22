@@ -11,6 +11,7 @@ import { useFocusTrap } from '../lib/focusTrap'
 export function BottomSheet({
   label,
   kicker,
+  leading,
   title,
   onClose,
   initialFocus,
@@ -20,6 +21,8 @@ export function BottomSheet({
   label: string
   /** Small line above the title (e.g. the exercise and set). */
   kicker?: string
+  /** Optional visual identifier above the heading. */
+  leading?: ReactNode
   title: string
   onClose: () => void
   /** Element to focus first; the first control otherwise. */
@@ -56,8 +59,9 @@ export function BottomSheet({
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
+            {leading && <div className="mb-3">{leading}</div>}
             {kicker && <p className="truncate text-xs font-semibold text-muted">{kicker}</p>}
-            <h2 className="text-lg font-semibold">{title}</h2>
+            <h2 className={leading ? "text-xl font-semibold" : "text-lg font-semibold"}>{title}</h2>
           </div>
           <button type="button" onClick={onClose} aria-label={t('common.close')} className="-mr-2 -mt-1 flex size-11 shrink-0 items-center justify-center rounded-full text-muted active:bg-line">
             ✕

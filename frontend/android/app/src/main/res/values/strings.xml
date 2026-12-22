@@ -4,4 +4,8 @@
     <string name="title_activity_main">POMAK</string>
     <string name="package_name">rs.pomak.app</string>
     <string name="custom_url_scheme">rs.pomak.app</string>
+    <string name="push_messages">Messages</string>
+    <string name="push_sessions">Sessions and reminders</string>
+    <string name="push_plans">Training and nutrition plans</string>
+    <string name="push_coach">Coaching activity</string>
 </resources>

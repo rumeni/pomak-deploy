@@ -7,9 +7,11 @@ import { ProgramsSetting } from '../training/ProgramsSetting'
 import { Button, Card, FormError, ScreenHeader } from '../../components/ui'
 import { api, errorMessage } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
+import { AndroidNotificationPermissionSetting } from './NotificationSetup'
 import { ClientWorkoutsSetting, PushSetting } from './PushSetting'
 import { toISODate } from '../../lib/format'
 import { saveFile } from '../../lib/saveFile'
+import { WorkoutNotificationSetting } from '../workout/WorkoutNotificationSetting'
 import { ExactAlarmSetting, WebRestFeedbackSetting } from '../workout/ExactAlarmSetting'
 import { TrackingSetting } from './TrackingSetting'
 import { googleEnabled } from './googleClient'
@@ -58,9 +60,12 @@ export function ProfilePage() {
         <NavRow to="/profil/obroci">{t('profile.mealsLink')}</NavRow>
         <NavRow to="/ishrana/cilj">{t('profile.targetLink')}</NavRow>
         <ProgramsSetting />
+        <h2 className="mt-2 text-sm font-semibold text-muted">{t('push.sectionTitle')}</h2>
+        <AndroidNotificationPermissionSetting />
+        <PushSetting />
+        <WorkoutNotificationSetting />
         <ExactAlarmSetting />
         <WebRestFeedbackSetting />
-        <PushSetting />
         {me?.profile.is_coach && <ClientWorkoutsSetting />}
 
         <h2 className="mt-2 text-sm font-semibold text-muted">{t('profile.yourData')}</h2>

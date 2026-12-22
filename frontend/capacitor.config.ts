@@ -15,6 +15,8 @@ const config: CapacitorConfig = {
     cleartext: dev,
   },
   plugins: {
+    // Show incoming push notifications while the app is in the foreground too.
+    PushNotifications: { presentationOptions: ['alert'] },
     // Only Google sign-in: the other providers' SDKs (and Facebook's advertising ID permission) stay out of the APK.
     SocialLogin: {
       providers: { google: true, facebook: false, apple: false, twitter: false },

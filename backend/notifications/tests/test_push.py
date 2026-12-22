@@ -163,6 +163,22 @@ class WebPushTests(PushTestCase):
 
 
 class FcmTests(PushTestCase):
+    def test_fcm_channels_match_notification_categories(self):
+        for tag, channel in (
+            ('chat-1', 'pomak-messages'),
+            ('booking-1', 'pomak-sessions'),
+            ('reminder-1', 'pomak-sessions'),
+            ('plan-1', 'pomak-plans'),
+            ('nutrition-1', 'pomak-plans'),
+            ('target-1', 'pomak-plans'),
+            ('instruction-1', 'pomak-plans'),
+            ('workout-1', 'pomak-coach'),
+            ('invite-1', 'pomak-coach'),
+            ('unknown', 'pomak-coach'),
+        ):
+            with self.subTest(tag=tag):
+                self.assertEqual(push.fcm_channel(tag), channel)
+
     def test_android_devices_get_an_fcm_message(self):
         key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         account = {
@@ -198,6 +214,7 @@ class FcmTests(PushTestCase):
         body = json.loads(sent[1].data)
         self.assertEqual(body['message']['token'], 'fcm-token-1')
         self.assertEqual(body['message']['data']['url'], '/trener')
+        self.assertEqual(body['message']['android']['notification']['channel_id'], 'pomak-messages')
         self.assertNotIn('Tajni', json.dumps(body))
         self.assertEqual(sent[1].headers['Authorization'], 'Bearer abc')
 
