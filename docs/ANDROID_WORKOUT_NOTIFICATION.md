@@ -54,3 +54,33 @@ For future Play distribution, declare the foreground service's special-use purpo
    page at expiry, expect a notification that opens the workout. Do not treat this as a
    guaranteed background alarm; verify the Android APK separately.
 3. Skip, extend and shorten a rest; stale or restored deadlines must not sound repeatedly.
+
+## Notification setup and categories
+
+On Android, signed-in users who have not enabled or explicitly declined notifications
+see the one-time "Stay in the loop" setup on a main tab. It requests the shared
+Android runtime permission and registers FCM for the initiating account only on
+Firebase-enabled builds. A debug build without Firebase offers the local workout
+notification only. The profile contains an Android permissions/settings entry,
+the existing push opt-in and the workout and exact alarm settings. System-level
+lock-screen, floating notification and Live Update settings remain under the
+user's control.
+
+Android push channels (server tag mapping in `backend/notifications/push.py`):
+- `pomak-messages`: messages (high importance).
+- `pomak-sessions`: session changes and reminders.
+- `pomak-plans`: training and nutrition updates.
+- `pomak-coach`: other coaching activity.
+
+During a rest the expanded notification has −15 s, +15 s and Skip actions. A
+shortening to zero completes the rest with its normal end cue; Skip remains
+silent. Tapping the notification body opens the active workout. Edits are
+persisted until acknowledged by IndexedDB, and stale action intents cannot
+apply again after a reversal.
+
+Device checks for a release candidate: grant/deny the system permission, decline
+the setup and reopen the profile, switch lock-screen/floating notifications off
+and back on, receive a message while foreground and locked, tap it to open the
+conversation, exercise −15/+15/Skip with the phone locked, and verify the
+in-app countdown on unlock. FCM and Google login require the Firebase-enabled,
+trusted production build; the PR debug APK is for local workout testing.

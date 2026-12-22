@@ -15,4 +15,14 @@ public class WorkoutRestEditsTest {
         assertFalse(WorkoutRestEdits.matches("a", base + 1, "a", base, last));
         assertFalse(WorkoutRestEdits.matches("a", last + WorkoutRestEdits.STEP_MS, "a", base, last));
     }
+    @Test public void reversedEditsStillMatchPreviouslyVisitedDeadlines() {
+        long original = 100_000;
+        long low = original - WorkoutRestEdits.STEP_MS;
+        long high = original + WorkoutRestEdits.STEP_MS;
+        // The latest end may be anywhere in this range (including the original or a skipped rest).
+        assertTrue(WorkoutRestEdits.matches("a", original, "a", low, high));
+        assertTrue(WorkoutRestEdits.matches("a", low, "a", low, high));
+        assertTrue(WorkoutRestEdits.matches("a", high, "a", low, high));
+        assertFalse(WorkoutRestEdits.matches("a", low - WorkoutRestEdits.STEP_MS, "a", low, high));
+    }
 }

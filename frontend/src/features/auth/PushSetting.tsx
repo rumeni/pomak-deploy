@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 
 import { Button, Card, FormError } from '../../components/ui'
 import { api, errorMessage } from '../../lib/api'
+import { androidNotificationPermissionKey, isAndroid, openAndroidNotificationSettings, setNotificationSetupDeclined } from '../../lib/androidNotificationPermission'
 import { useAuth } from '../../lib/auth'
 import { useCoachProfile, useSaveCoachProfile } from '../coach/api'
 import { disablePush, enablePush, PushAborted, pushStatus, pushSupported, type PushConfig, type PushStatus } from '../../lib/push'
@@ -37,11 +38,13 @@ export function PushSetting() {
     try {
       const next = state === 'on' ? await disablePush() : await enablePush(config.data!)
       qc.setQueryData(statusKey, next)
+      if (me && isAndroid()) setNotificationSetupDeclined(me.id, next !== 'on')
     } catch (e) {
       if (!(e instanceof PushAborted)) setError(errorMessage(e))
       void status.refetch()
     } finally {
       setBusy(false)
+      void qc.invalidateQueries({ queryKey: androidNotificationPermissionKey })
     }
   }
 
@@ -51,6 +54,9 @@ export function PushSetting() {
       <p className="text-sm text-muted">{t('push.text')}</p>
       {state === 'denied' && <p className="text-sm text-danger">{t('push.denied')}</p>}
       <FormError message={error} />
+      {state === 'denied' && isAndroid() && (
+        <Button variant="secondary" onClick={() => void openAndroidNotificationSettings().catch((e) => setError(errorMessage(e)))}>{t('push.systemSettings')}</Button>
+      )}
       {state && state !== 'denied' && (
         <Button variant={state === 'on' ? 'secondary' : 'primary'} disabled={busy} onClick={() => void toggle()}>
           {busy ? t('common.saving') : state === 'on' ? t('push.turnOff') : t('push.turnOn')}

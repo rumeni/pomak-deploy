@@ -8,8 +8,8 @@ final class WorkoutRestEdits {
     static final long STEP_MS = 15_000;
     private static final String PREFS = "workout_rest_edits";
 
-    // The intermediate deadlines are exactly base + N * STEP_MS. Keeping the range
-    // allows multiple taps even while the WebView is suspended or acknowledging an older tap.
+    // Each edit moves by one step in either direction. Keep the entire visited range
+    // until the WebView acknowledges the latest edit, including reversals.
     static boolean matches(String id, long end, String savedId, long base, long last) {
         return id != null && id.equals(savedId) && base > 0 && end >= base && end <= last
             && (end - base) % STEP_MS == 0;
@@ -34,10 +34,15 @@ final class WorkoutRestEdits {
 
     static boolean record(Context context, String id, long oldEnd, long newEnd) {
         SharedPreferences p = prefs(context);
-        long base = matches(id, oldEnd, p.getString("id", null), p.getLong("base", 0), p.getLong("last", 0))
-            ? p.getLong("base", oldEnd) : oldEnd;
-        return p.edit().putString("id", id).putLong("base", base)
-            .putLong("last", newEnd == 0 ? oldEnd : newEnd).putLong("effective", newEnd).commit();
+        long low = p.getLong("base", 0);
+        long high = p.getLong("last", 0);
+        if (!matches(id, oldEnd, p.getString("id", null), low, high)) low = high = oldEnd;
+        if (newEnd > 0) {
+            low = Math.min(low, newEnd);
+            high = Math.max(high, newEnd);
+        }
+        return p.edit().putString("id", id).putLong("base", low)
+            .putLong("last", high).putLong("effective", newEnd).commit();
     }
 
     static void clear(Context context) {

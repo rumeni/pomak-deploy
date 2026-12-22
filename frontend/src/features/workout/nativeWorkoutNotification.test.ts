@@ -31,7 +31,7 @@ function notice(restEnd = 0): WorkoutNotice {
     inProgress: 'Trening u toku', duration: 'trajanje', rest: 'Pauza',
     doneTitle: 'Gotovo', doneBody: 'Sledeća serija', restChannel: 'Pauza',
     exercise: 'Bench press', setDetail: 'Serija 2/3 · 60 kg × 10', progressLabel: 'Serije 1/3', doneSets: 1, totalSets: 3,
-    nextLabel: 'Sledeća serija', plusRest: '+15 s', skipRest: 'Preskoči', openLabel: 'Nastavi trening' }
+    nextLabel: 'Sledeća serija', minusRest: '−15 s', plusRest: '+15 s', skipRest: 'Preskoči', openLabel: 'Nastavi trening' }
 }
 
 beforeEach(async () => {

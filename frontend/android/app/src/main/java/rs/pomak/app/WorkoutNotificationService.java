@@ -28,6 +28,7 @@ import java.util.function.Consumer;
 /** A user-visible workout, not a background fitness sensor or data-sync service. */
 public class WorkoutNotificationService extends Service {
     private static final String ADD_REST = "rs.pomak.app.ADD_REST";
+    private static final String SUBTRACT_REST = "rs.pomak.app.SUBTRACT_REST";
     private static final String SKIP_REST = "rs.pomak.app.SKIP_REST";
     static final int ONGOING_ID = 7101;
     private static final int REST_DONE_ID = 7102;
@@ -47,6 +48,7 @@ public class WorkoutNotificationService extends Service {
     private Intent details;
     private long startedElapsed;
     private long requestedRestEnd;
+    private long restActionVersion = SystemClock.elapsedRealtimeNanos();
     private String currentId;
     private NotificationManager notifications;
     private boolean foreground;
@@ -89,7 +91,9 @@ public class WorkoutNotificationService extends Service {
         }
         currentId = id;
         details = intent;
-        requestedRestEnd = WorkoutRestEdits.reconcile(this, id, intent.getLongExtra("restEnd", 0));
+        long restEnd = WorkoutRestEdits.reconcile(this, id, intent.getLongExtra("restEnd", 0));
+        if (!same || requestedRestEnd != restEnd) restActionVersion++;
+        requestedRestEnd = restEnd;
         boolean completed = clock.update(requestedRestEnd, wall, elapsed, same);
         createChannels();
         if (!foreground) {
@@ -161,7 +165,8 @@ public class WorkoutNotificationService extends Service {
     private PendingIntent restAction(String action) {
         Uri data = new Uri.Builder().scheme("pomak-internal").authority("rest")
             .appendQueryParameter("workout", currentId)
-            .appendQueryParameter("end", Long.toString(requestedRestEnd)).build();
+            .appendQueryParameter("end", Long.toString(requestedRestEnd))
+            .appendQueryParameter("version", Long.toString(restActionVersion)).build();
         Intent intent = new Intent(this, WorkoutRestActionReceiver.class).setAction(action).setData(data);
         return PendingIntent.getBroadcast(this, 0, intent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
@@ -173,7 +178,8 @@ public class WorkoutNotificationService extends Service {
     private void applyRestAction(Intent intent) {
         Uri data = intent.getData();
         if (data == null || !currentId.equals(data.getQueryParameter("workout")) ||
-                !Long.toString(requestedRestEnd).equals(data.getQueryParameter("end"))) return;
+                !Long.toString(requestedRestEnd).equals(data.getQueryParameter("end")) ||
+                !Long.toString(restActionVersion).equals(data.getQueryParameter("version"))) return;
         long now = SystemClock.elapsedRealtime();
         if (clock.deadline() <= now) {
             checkDeadline();
@@ -181,17 +187,22 @@ public class WorkoutNotificationService extends Service {
         }
         boolean skip = SKIP_REST.equals(intent.getAction());
         boolean add = ADD_REST.equals(intent.getAction());
-        if (!skip && !add) return;
+        boolean subtract = SUBTRACT_REST.equals(intent.getAction());
+        if (!skip && !add && !subtract) return;
         if (add && clock.deadline() - now + WorkoutRestEdits.STEP_MS > MAX_WAKE_MS) return;
-        long end = skip ? 0 : requestedRestEnd + WorkoutRestEdits.STEP_MS;
+        long delta = subtract ? -WorkoutRestEdits.STEP_MS : WorkoutRestEdits.STEP_MS;
+        boolean completed = subtract && clock.deadline() - now <= WorkoutRestEdits.STEP_MS;
+        long end = skip || completed ? 0 : requestedRestEnd + delta;
         if (!WorkoutRestEdits.record(this, currentId, requestedRestEnd, end)) return;
         requestedRestEnd = end;
-        clock.editRest(end, WorkoutRestEdits.STEP_MS);
+        restActionVersion++;
+        clock.editRest(end, delta);
         notifications.cancel(REST_DONE_ID);
         countdown.reset();
         try {
             scheduleDeadline();
             notifications.notify(ONGOING_ID, ongoingNotification());
+            if (completed) notifyRestDone();
         } catch (RuntimeException error) {
             // The durable edit can be imported on resume even if the OS revoked a permission.
             stopSelf();
@@ -239,10 +250,12 @@ public class WorkoutNotificationService extends Service {
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE);
         if (clock.deadline() > 0) {
+            builder.addAction(0, label("minusRest"), restAction(SUBTRACT_REST));
             builder.addAction(0, label("plusRest"), restAction(ADD_REST));
             builder.addAction(0, label("skipRest"), restAction(SKIP_REST));
+        } else {
+            builder.addAction(0, label("openLabel"), openWorkout());
         }
-        builder.addAction(0, label("openLabel"), openWorkout());
         return builder;
     }
 

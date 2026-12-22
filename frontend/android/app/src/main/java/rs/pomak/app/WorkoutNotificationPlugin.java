@@ -58,7 +58,7 @@ public class WorkoutNotificationPlugin extends Plugin {
             .putExtra("id", id).putExtra("startedAt", startedAt.longValue())
             .putExtra("restEnd", restEnd == null ? 0L : restEnd.longValue());
         for (String key : new String[]{"name", "inProgress", "duration", "rest", "doneTitle", "doneBody", "restChannel",
-                "exercise", "setDetail", "progressLabel", "nextLabel", "plusRest", "skipRest", "openLabel"}) {
+                "exercise", "setDetail", "progressLabel", "nextLabel", "minusRest", "plusRest", "skipRest", "openLabel"}) {
             intent.putExtra(key, call.getString(key, ""));
         }
         intent.putExtra("doneSets", call.getInt("doneSets", 0))
@@ -137,6 +137,25 @@ public class WorkoutNotificationPlugin extends Plugin {
                 call.resolve();
             } catch (RuntimeException error) {
                 call.reject("Cannot open workout notification settings", error);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void appNotificationStatus(PluginCall call) {
+        JSObject result = new JSObject();
+        result.put("enabled", NotificationManagerCompat.from(getContext()).areNotificationsEnabled());
+        call.resolve(result);
+    }
+
+    @PluginMethod
+    public void openNotificationSettings(PluginCall call) {
+        new Handler(Looper.getMainLooper()).post(() -> {
+            try {
+                getActivity().startActivity(WorkoutNotificationChannel.appSettings(getContext()));
+                call.resolve();
+            } catch (RuntimeException error) {
+                call.reject("Cannot open notification settings", error);
             }
         });
     }

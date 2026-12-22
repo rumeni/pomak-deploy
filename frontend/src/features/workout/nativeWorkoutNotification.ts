@@ -1,10 +1,10 @@
 import { App } from '@capacitor/app'
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core'
-import { LocalNotifications } from '@capacitor/local-notifications'
 import { liveQuery } from 'dexie'
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { checkAndroidNotificationPermission, requestAndroidNotificationPermission } from '../../lib/androidNotificationPermission'
 import { getCurrentUserId } from '../../lib/currentUser'
 import { db, type ActiveWorkoutRow } from '../../lib/db'
 import { applyNativeRestEdit } from './nativeRestEdit'
@@ -119,10 +119,10 @@ export async function reconcileNativeWorkoutNotice(notice: WorkoutNotice | null,
   }
 
   try {
-    let { display } = await LocalNotifications.checkPermissions()
+    let display = await checkAndroidNotificationPermission()
     if ((display === 'prompt' || display === 'prompt-with-rationale') && permissionAskedFor !== notice.id) {
       permissionAskedFor = notice.id
-      display = (await LocalNotifications.requestPermissions()).display
+      display = await requestAndroidNotificationPermission()
     }
     if (!isCurrent()) { latestKey = ''; return }
     if (display !== 'granted') {

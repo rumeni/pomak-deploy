@@ -22,6 +22,7 @@ import {
 } from './pushPending'
 import { uuid } from './uuid'
 import { tokens } from './tokens'
+import { checkAndroidNotificationPermission, isAndroid, requestAndroidNotificationPermission } from './androidNotificationPermission'
 
 const STORAGE = 'pomak.push.device'
 const nativeEnabled = import.meta.env.VITE_FCM_ENABLED === '1'
@@ -112,7 +113,8 @@ export async function pushStatus(config: PushConfig, ownerId: string): Promise<P
   if (native()) {
     if (!config.fcm) return 'unavailable'
     const { PushNotifications } = await import('@capacitor/push-notifications')
-    if ((await PushNotifications.checkPermissions()).receive === 'denied') return 'denied'
+    const receive = isAndroid() ? await checkAndroidNotificationPermission() : (await PushNotifications.checkPermissions()).receive
+    if (receive !== 'granted') return receive === 'denied' ? 'denied' : 'off'
     return mine ? 'on' : 'off'
   }
   if (!config.web_public_key) return 'unavailable'
@@ -121,22 +123,30 @@ export async function pushStatus(config: PushConfig, ownerId: string): Promise<P
   return subscription && mine?.token === subscription.endpoint ? 'on' : 'off'
 }
 
-async function nativeToken(check: () => void): Promise<string | null> {
+async function nativeToken(check: () => void, requestPermission = true): Promise<string | null> {
   const { PushNotifications } = await import('@capacitor/push-notifications')
-  let permission = await PushNotifications.checkPermissions()
-  if (permission.receive !== 'granted') permission = await PushNotifications.requestPermissions()
+  let receive = isAndroid() ? await checkAndroidNotificationPermission() : (await PushNotifications.checkPermissions()).receive
+  if (receive !== 'granted' && requestPermission) receive = isAndroid()
+    ? await requestAndroidNotificationPermission() : (await PushNotifications.requestPermissions()).receive
   check()
-  if (permission.receive !== 'granted') return null
+  if (receive !== 'granted') return null
   const handles: { remove: () => Promise<void> }[] = []
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let resolveToken!: (token: string) => void
+  let rejectToken!: (error: unknown) => void
+  const answer = new Promise<string>((resolve, reject) => { resolveToken = resolve; rejectToken = reject })
+  // A retained event can arrive while listeners are installed.
+  void answer.catch(() => undefined)
   try {
-    return await new Promise<string>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('push registration timed out')), 15000)
-      void PushNotifications.addListener('registration', (token) => { clearTimeout(timer); resolve(token.value) }).then((h) => handles.push(h))
-      void PushNotifications.addListener('registrationError', (e) => { clearTimeout(timer); reject(new Error(e.error)) }).then((h) => handles.push(h))
-      void PushNotifications.register()
-    })
+    handles.push(await PushNotifications.addListener('registration', (token) => resolveToken(token.value)))
+    handles.push(await PushNotifications.addListener('registrationError', (e) => rejectToken(new Error(e.error))))
+    check()
+    timer = setTimeout(() => rejectToken(new Error('push registration timed out')), 15000)
+    void PushNotifications.register().catch(rejectToken)
+    return await answer
   } finally {
-    await Promise.all(handles.map((h) => h.remove()))
+    clearTimeout(timer)
+    await Promise.allSettled(handles.map((h) => h.remove()))
   }
 }
 
@@ -291,8 +301,8 @@ export function syncPush(config: PushConfig): Promise<void> {
     if (native()) {
       if (!config.fcm) return
       const { PushNotifications } = await import('@capacitor/push-notifications')
-      if ((await PushNotifications.checkPermissions()).receive !== 'granted') return
-      const token = await nativeToken(check)
+      if ((isAndroid() ? await checkAndroidNotificationPermission() : (await PushNotifications.checkPermissions()).receive) !== 'granted') return
+      const token = await nativeToken(check, false)
       // A new token, or a registration from before attempts: registered again with an attempt.
       if (token && (token !== mine.token || !mine.attempt)) await register(scope, { kind: 'fcm', token }, token, check)
       return

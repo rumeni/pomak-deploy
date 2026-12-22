@@ -61,4 +61,16 @@ public class WorkoutClockTest {
         assertFalse(clock.expire(24500));
         assertFalse(clock.update(0, 30000, 24500, true));
     }
+    @Test public void nativeShorteningAndReversalUseMonotonicTime() {
+        WorkoutClock clock = new WorkoutClock();
+        clock.update(60_000, 10_000, 5_000, false);
+        clock.editRest(45_000, -15_000);
+        assertEquals(40_000, clock.deadline());
+        clock.editRest(60_000, 15_000);
+        assertEquals(55_000, clock.deadline());
+        clock.editRest(45_000, -15_000);
+        assertFalse(clock.expire(39_999));
+        assertTrue(clock.expire(40_000));
+        assertFalse(clock.expire(40_001));
+    }
 }

@@ -7,5 +7,6 @@ public class MainActivity extends BridgeActivity {
     @Override public void onCreate(Bundle savedInstanceState) {
         registerPlugin(WorkoutNotificationPlugin.class);
         super.onCreate(savedInstanceState);
+        PushNotificationChannels.ensure(this);
     }
 }

@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core'
 import { Haptics } from '@capacitor/haptics'
 import { LocalNotifications } from '@capacitor/local-notifications'
+import { checkAndroidNotificationPermission, isAndroid, requestAndroidNotificationPermission } from '../../lib/androidNotificationPermission'
 
 const REST_NOTIFICATION_ID = 7001
 const LEGACY_CHANNEL_ID = 'rest-timer'
@@ -39,8 +40,8 @@ function enqueue(op: () => Promise<void>): Promise<void> {
 export function scheduleRestEnd(endsAt: Date, title: string, body: string, channelName: string): Promise<void> {
   if (!Capacitor.isNativePlatform()) return Promise.resolve()
   return enqueue(async () => {
-    let { display } = await LocalNotifications.checkPermissions()
-    if (display === 'prompt' || display === 'prompt-with-rationale') display = (await LocalNotifications.requestPermissions()).display
+    let display = isAndroid() ? await checkAndroidNotificationPermission() : (await LocalNotifications.checkPermissions()).display
+    if (display === 'prompt' || display === 'prompt-with-rationale') display = isAndroid() ? await requestAndroidNotificationPermission() : (await LocalNotifications.requestPermissions()).display
     if (display !== 'granted') return
 
     // The native bridge prepares the dedicated sound channel before attempting

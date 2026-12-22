@@ -243,6 +243,17 @@ def fcm_access_token(account, deadline: float) -> str:
         _fcm_lock.release()
 
 
+def fcm_channel(tag: str) -> str:
+    """Android channel IDs are stable across releases; older apps use FCM's fallback."""
+    if tag.startswith('chat-'):
+        return 'pomak-messages'
+    if tag.startswith(('booking-', 'reminder-')):
+        return 'pomak-sessions'
+    if tag.startswith(('plan-', 'nutrition-', 'target-', 'instruction-')):
+        return 'pomak-plans'
+    return 'pomak-coach'
+
+
 def send_fcm(device, payload: dict, deadline: float) -> str:
     account = fcm_account()
     if account is None:
@@ -251,7 +262,7 @@ def send_fcm(device, payload: dict, deadline: float) -> str:
         'token': device.token,
         'notification': {'title': payload['title'], 'body': payload['body']},
         'data': {'url': payload['url']},
-        'android': {'priority': 'high', 'ttl': '3600s', 'notification': {'tag': payload.get('tag', 'pomak')}},
+        'android': {'priority': 'high', 'ttl': '3600s', 'notification': {'tag': payload.get('tag', 'pomak'), 'channel_id': fcm_channel(payload.get('tag', 'pomak'))}},
     }}
     access = fcm_access_token(account, deadline)
     request = urllib.request.Request(

@@ -59,6 +59,7 @@ export function workoutNoticeSnapshot(workout: ActiveWorkout, t: TFunction) {
     doneSets: done,
     totalSets: total,
     nextLabel: t('workout.noticeNext'),
+    minusRest: t('workout.minus15'),
     plusRest: t('workout.plus15'),
     skipRest: t('workout.skipRest'),
     openLabel: t('workout.noticeOpen'),
