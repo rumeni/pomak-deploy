@@ -77,6 +77,25 @@ class MyProgramTests(APITestCase):
             log(new, 4)
             self.assertEqual((next_slot()['week'], next_slot()['weekday']), (2, 1))
 
+    def test_workouts_of_a_week_count_in_any_order(self):
+        with mock.patch('django.utils.timezone.localdate', return_value=date.fromisoformat(MONDAY) + timedelta(days=28)):
+            program = self.put(self.payload()).data['program']
+            days = program['weeks'][0]['days']
+            self.assertEqual(program['done_weekdays'], [])
+
+            def log(routine_id, n):
+                stamp = timezone.make_aware(datetime.combine(date.fromisoformat(MONDAY) + timedelta(days=n), time(12)))
+                WorkoutSession.objects.create(owner=self.user, routine_id=routine_id, name='Done',
+                                              started_at=stamp, finished_at=stamp + timedelta(hours=1))
+                return self.client.get(URL).data['program']
+
+            after = log(days[1]['routine_id'], 0)
+            self.assertEqual((after['next_slot']['week'], after['next_slot']['weekday']), (1, days[0]['weekday']))
+            self.assertEqual(after['done_weekdays'], [days[1]['weekday']])
+            after = log(days[0]['routine_id'], 1)
+            self.assertEqual(after['next_slot']['week'], 2)
+            self.assertEqual(after['done_weekdays'], [])
+
     def test_future_legacy_monday_does_not_prevent_training_on_friday(self):
         friday = date(2026, 12, 18)
         stamp = timezone.make_aware(datetime.combine(friday, time(12)))

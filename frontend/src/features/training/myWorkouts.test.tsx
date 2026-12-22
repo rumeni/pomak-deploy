@@ -19,7 +19,9 @@ vi.mock('../../lib/api', () => ({
   },
   errorMessage: () => 'Nema interneta.',
 }))
-vi.mock('../../lib/auth', () => ({ useAuth: () => ({ me: { id: 'u1' } }) }))
+vi.mock('../../lib/auth', () => ({ useAuth: () => ({ me: { id: 'u1', profile: { is_coach: false } } }) }))
+vi.mock('../coach/plansApi', () => ({ useMyPlan: () => ({ data: null, isLoading: false }) }))
+vi.mock('./myProgramApi', () => ({ useMyProgram: () => ({ data: null, isLoading: false }) }))
 vi.mock('../workout/useStartWorkout', () => ({ useStartWorkout: () => vi.fn() }))
 
 import i18n from '../../i18n'

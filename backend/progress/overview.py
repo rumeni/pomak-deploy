@@ -89,7 +89,8 @@ def week_overview(user, monday: datetime.date) -> dict:
         )
     }
     statuses = dict(NutritionDay.objects.filter(owner=user, date__range=(monday, sunday)).values_list('date', 'status'))
-    complete = [d for d in days if statuses.get(d) == NutritionDay.Status.COMPLETE]
+    # A day marked complete without a single entry says nothing about what was eaten: it is not 0 kcal.
+    complete = [d for d in days if statuses.get(d) == NutritionDay.Status.COMPLETE and d in totals]
 
     targets = [NutritionTarget.for_date(user, d) for d in complete]
     nutrition = {
@@ -103,10 +104,10 @@ def week_overview(user, monday: datetime.date) -> dict:
             for d in days
         ],
         'complete_days': len(complete),
-        'avg_kcal': _avg([totals[d]['sum_kcal'] if d in totals else Decimal(0) for d in complete], '1'),
+        'avg_kcal': _avg([totals[d]['sum_kcal'] for d in complete], '1'),
         # Prosek poznatih vrednosti + broj stavki bez podatka (nepoznato nije 0).
-        **{f'avg_{m}': _avg([totals[d][f'sum_{m}'] if d in totals else Decimal(0) for d in complete], '0.1') for m in MACROS},
-        **{f'{m}_unknown': sum(totals[d][f'{m}_unknown'] for d in complete if d in totals) for m in MACROS},
+        **{f'avg_{m}': _avg([totals[d][f'sum_{m}'] for d in complete], '0.1') for m in MACROS},
+        **{f'{m}_unknown': sum(totals[d][f'{m}_unknown'] for d in complete) for m in MACROS},
         'avg_target_kcal': _avg([Decimal(t.kcal) for t in targets if t], '1'),
     }
 

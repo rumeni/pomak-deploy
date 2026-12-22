@@ -18,7 +18,7 @@ from training.views import create_imported_routines, requested_target
 from .models import ClientPlan, ClientPlanDay, ClientPlanVersion, CoachConnection, PlanRequest, ProgramTemplate, ProgramTemplateDay
 from .plans import (
     ClientExerciseConfigurationMismatch, assignable_routine, attribute, check_valid_from, copy_routine, kept_workout, payload_hash, plan_routine_ids,
-    _day_summary, plan_summary, sequence_slots, prescription_in_week, prescription_of, prior_request, record_request, save_version, tailored_routine, with_contents,
+    _day_summary, plan_summary, sequence_order, prescription_in_week, prescription_of, prior_request, record_request, save_version, tailored_routine, with_contents,
 )
 from .errors import CollaborationChanged, collaboration_not_found
 from .assigned_edits import AssignedWorkoutEditSerializer, edit_assigned_workout, next_occurrence
@@ -544,11 +544,11 @@ class MyPlanView(APIView):
         if marker is None or body.get('assigned_slot') != marker:
             raise AlreadySavedConflict()
         version = plan.versions.get(pk=marker['version_id'])
-        slots = sequence_slots(version)
+        slots, order = sequence_order(version, timezone.localdate())
         week = today['week']
         if not any(d.week > week for d in slots):
             raise ValidationError({'detail': _('There is no next training week.')})
-        done = sum(d.week == week for d in slots[:marker['index']])
+        done = len(order.week()) - len(order.open())
         version.skipped_weeks[str(week)] = {'at': timezone.now().isoformat(), 'done': done}
         version.save(update_fields=['skipped_weeks', 'updated_at'])
         return Response(plan_summary(plan, sequential=True))

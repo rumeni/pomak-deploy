@@ -99,7 +99,7 @@ export function DiaryPage() {
           text={meals.data?.length ? t('nutritionHub.mealsCount', { count: meals.data.length }) : t('nutritionHub.mealsText')} />
         <HubLink to="/ishrana/kupovina" icon={ICONS.groceries} title={t('diary.groceryTitle')}
           text={groceries ? t('nutritionHub.groceriesCount', { count: groceries }) : t('nutritionHub.groceriesText')} />
-        {!coach?.connected && <HubLink to="/ishrana/unos" icon={IMPORT_ICON} title={t('importPlan.nutrition.title')} text={t('importPlan.files')} />}
+        {!coach?.allowed && <HubLink to="/ishrana/unos" icon={IMPORT_ICON} title={t('importPlan.nutrition.title')} text={t('importPlan.files')} />}
       </div>
     </>
   )

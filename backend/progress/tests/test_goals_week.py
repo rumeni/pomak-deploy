@@ -185,6 +185,14 @@ class WeekTests(Base):
         self.assertEqual(w['workouts']['count'], 2)
         self.assertEqual((w['weight']['latest'], w['weight']['change']), ('82.40', '-0.60'))
 
+    def test_a_day_marked_complete_without_entries_is_not_zero_calories(self):
+        monday = datetime.date(2026, 9, 28)
+        NutritionDay.objects.create(owner=self.user, date=monday, status='complete')
+        NutritionDay.objects.create(owner=self.user, date=monday + datetime.timedelta(days=1), status='complete')
+        MealEntry.objects.create(owner=self.user, date=monday, meal='lunch', name='Rucak', kcal='2000')
+        n = self.client.get(f'/api/progress/week/?start={monday}').data['nutrition']
+        self.assertEqual((n['complete_days'], n['avg_kcal']), (1, '2000'))
+
     def test_empty_week(self):
         w = self.client.get('/api/progress/week/', {'start': self.MONDAY.isoformat()}).data
         self.assertEqual((w['nutrition']['complete_days'], w['nutrition']['avg_kcal'], w['weight']), (0, None, None))

@@ -87,6 +87,8 @@ export interface SlotsData {
   session_type_id: string | null
   auto_confirm: boolean
   cancel_hours: number
+  /** Days on which the client's package has no sessions left (missing on older servers). */
+  package_used_up_on?: string[]
   slots: string[]
 }
 

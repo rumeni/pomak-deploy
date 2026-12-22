@@ -7,9 +7,8 @@ import { tokens } from '../../lib/tokens'
 import type { WeeklyItem } from '../coach/weeklyNutrition'
 
 export interface CoachPlan {
-  /** He has a coach: his own plan cannot be changed until the collaboration ends. */
   connected: boolean
-  /** The client lets the coach send one. */
+  /** The client lets the coach guide his nutrition: until he stops that, he cannot change his own plan. */
   allowed: boolean
   coach_name: string | null
   plan: { revision: string | null; updated_at: string | null; new: boolean; items: WeeklyItem[] } | null

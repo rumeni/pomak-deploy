@@ -14,7 +14,7 @@ from training.serializers import RoutineSetSerializer
 from notifications.push import notify
 from .models import ClientPlanDay, ClientPlanVersion, PlanRequest
 from .plans import (RequestConflict, attribute, client_exercise, payload_hash, prior_request,
-                    record_request, routine_from, sequence_progress, sequence_slot, sequential_program, version_end)
+                    record_request, routine_from, sequence_order, sequence_slot, sequential_program, version_end)
 
 
 class AssignedWorkoutEditSerializer(serializers.Serializer):
@@ -48,15 +48,16 @@ def next_occurrence(version, day, *, today=None, sequential=False, progress=None
     if sequential and sequential_program(version):
         if version.plan.versions.filter(valid_from__gt=version.valid_from, valid_from__lte=today).exists():
             return None
-        slots, cursor = progress if progress is not None else sequence_progress(version, today)
+        slots, order = progress if progress is not None else sequence_order(version, today)
         position = next((i for i, candidate in enumerate(slots) if candidate.pk == day.pk), None)
         if position is None:
             return None
-        if position < cursor:
+        if position < order.position or position in order.ahead:
             if not repeat or day.week != version.program_weeks:
                 return None
             last_count = sum(d.week == version.program_weeks for d in slots)
-            position += ((cursor - position + last_count - 1) // last_count) * last_count
+            while position < order.position or position in order.ahead:
+                position += last_count
         candidate, logical_week = sequence_slot(version, slots, position)
         if candidate is None or candidate.pk != day.pk:
             return None
@@ -169,14 +170,14 @@ def edit_assigned_workout(request, connection, version_id, week, weekday, data):
     selected = next((d for d in days if d.week == week and d.weekday == weekday), None)
     today = timezone.localdate()
     sequential = request.query_params.get('sequential') == '1' and sequential_program(version)
-    progress = sequence_progress(version, today) if sequential else None
+    progress = sequence_order(version, today) if sequential else None
     occurrence = next_occurrence(version, selected, today=today, sequential=sequential, progress=progress) if selected is not None else None
     if occurrence is None:
         raise ValidationError({'detail': _('Only a scheduled workout from today onward can be changed.')})
     if data.get('occurrence_date', occurrence) != occurrence:
         raise RequestConflict(_('The workout date changed. Reload it before editing.'))
     days, selected = materialize_repetitions(version, days, selected, occurrence, data['scope'], sequential=sequential)
-    progress = sequence_progress(version, today) if sequential else None
+    progress = sequence_order(version, today) if sequential else None
     week = selected.week
     index = data['exercise_index']
     source = selected.prescription['exercises']

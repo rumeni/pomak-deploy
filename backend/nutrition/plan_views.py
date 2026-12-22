@@ -1,8 +1,9 @@
 """The personal weekly meal plan: a saved meal for a meal of a weekday, the same every week.
 
-Nothing here writes to the diary, and a coach has no access to it. While the person has a coach, the
-coach's plan is shown instead (coaching.weekly_nutrition) and this one cannot be changed; it is back as
-it was when the collaboration ends.
+Nothing here writes to the diary, and a coach has no access to it. While the person lets a coach guide
+his nutrition, the coach's plan is shown instead (coaching.weekly_nutrition) and this one cannot be
+changed; it is back as it was when that permission or the collaboration ends. A coach without the
+permission (only for training) changes nothing here.
 """
 import datetime
 
@@ -38,7 +39,7 @@ def check_meal(meal):
 def check_not_guided(user):
     from coaching.models import CoachConnection
 
-    if CoachConnection.objects.filter(client=user, ended_at__isnull=True).exists():
+    if CoachConnection.objects.filter(client=user, ended_at__isnull=True, coach_sets_nutrition=True).exists():
         raise PermissionDenied(_('Your coach decides your meal plan. Ask your coach if you want it changed.'))
 
 

@@ -452,10 +452,36 @@ class PackageTests(BookingTestCase):
         self.book(self.ana, at(3, 9))
         self.assertEqual((self.package()['used'], self.package()['remaining']), (2, 0))
         third = self.book(self.ana, at(4, 9)).data
-        self.assertIsNone(third['package'])  # nothing left: booked without a package
+        # Nothing left: the coach decides about it instead of it being confirmed at once.
+        self.assertEqual((third['package'], third['status']), (None, 'requested'))
         self.as_user(self.coach)
         self.client.post(f"/api/schedule/bookings/{first['id']}/cancel/", {}, format='json')
         self.assertEqual(self.package()['remaining'], 1)  # given back
+
+    def test_a_used_up_package_leaves_the_confirmation_to_the_coach(self):
+        self.assertEqual(self.book(self.ben, at(5, 9)).data['status'], 'confirmed')  # no packages: as before
+        self.add_package(total=1)
+        self.assertEqual(self.book(self.ana, at(2, 9)).data['status'], 'confirmed')
+        day = (timezone.localdate() + timedelta(days=3)).isoformat()
+        self.as_user(self.ana)
+        slots = self.client.get(f'/api/schedule/slots/?from={day}&to={day}').data
+        self.assertEqual([d.isoformat() for d in slots['package_used_up_on']], [day])
+        extra = self.book(self.ana, at(3, 9)).data
+        self.assertEqual(extra['status'], 'requested')
+        self.as_user(self.coach)
+        self.assertEqual(self.client.post(f"/api/schedule/bookings/{extra['id']}/confirm/", {}, format='json').data['status'], 'confirmed')
+        # Closed: this client does not train by packages any more.
+        self.client.patch(f"{self.packages_url()}{self.package()['id']}/", {'connection_id': str(self.ana_link.pk), 'close': True}, format='json')
+        self.assertEqual(self.book(self.ana, at(4, 9)).data['status'], 'confirmed')
+
+    def test_a_new_package_covers_the_sessions_already_booked(self):
+        booked = [self.book(self.ana, at(days, 9)).data['id'] for days in (4, 2, 3)]
+        other = self.book(self.ben, at(5, 9)).data['id']
+        self.add_package(total=2)
+        self.assertEqual((self.package()['used'], self.package()['remaining']), (2, 0))
+        covered = {str(pk) for pk in Booking.objects.exclude(package=None).values_list('pk', flat=True)}
+        self.assertEqual(covered, {booked[1], booked[2]})  # the soonest first
+        self.assertNotIn(other, covered)
 
     def test_creating_is_retry_safe(self):
         package_id = str(uuid4())

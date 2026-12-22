@@ -304,6 +304,9 @@ class SlotsView(APIView):
             'session_types': [session_type_summary(t) for t in types],
             'session_type_id': str(chosen.id) if chosen else None,
             'auto_confirm': rules.auto_confirm, 'cancel_hours': rules.cancel_hours,
+            # Days on which the client's package has nothing left: the coach confirms those sessions.
+            'package_used_up_on': services.package_used_up_on(
+                connection.pk, [first + timedelta(days=n) for n in range((last - first).days + 1)]),
             'slots': free_slots(coach, chosen.duration_minutes, first, last, now=now, client=request.user) if chosen else [],
         })
 
@@ -446,6 +449,7 @@ class ClientPackagesView(APIView):
         try:
             with transaction.atomic():
                 SessionPackage.objects.create(id=package_id, coach=request.user, client_id=client_id, connection=connection, **data)
+                services.cover_booked_sessions(connection)
         except IntegrityError:
             # The same ID taken at this very moment (by another collaboration): a clear refusal.
             raise ValidationError({'id': 'This package ID is already in use for another request.'}) from None

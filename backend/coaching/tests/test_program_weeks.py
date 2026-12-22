@@ -380,8 +380,15 @@ class ProgramWeeksTests(PlanTestCase):
         self.assertIsNotNone(next_occurrence(version, days[0], today=late, sequential=True))
         self.assertEqual(first['current_version_id'], str(version.id))
         self.assertEqual((first['today']['week'], first['today']['routine']['id']), (1, str(days[0].routine_id)))
-        log(days[1], 1, 1)  # out of order: cannot skip the first slot
-        self.assertEqual(plan()['today']['assigned_slot']['index'], 0)
+        log(days[3], 3, 0)  # a later week cannot be done before this one
+        early = log(days[1], 1, 1)  # out of order in this week: done, and the first one is still next
+        summary = plan()
+        self.assertEqual(summary['today']['assigned_slot']['index'], 0)
+        self.assertEqual(summary['versions'][0]['week_slots'],
+                         [{'weekday': 0, 'index': 0, 'done': False}, {'weekday': 2, 'index': 1, 'done': True}])
+        self.assertIsNotNone(next_occurrence(version, days[0], today=late, sequential=True))
+        self.assertIsNone(next_occurrence(version, days[1], today=late, sequential=True))
+        early.delete()
         log(days[0], 0, 2, marker=False)  # a legacy finished workout still counts
         self.assertEqual(plan()['today']['assigned_slot']['index'], 1)
         self.assertIsNone(next_occurrence(version, days[0], today=late, sequential=True))
@@ -397,6 +404,23 @@ class ProgramWeeksTests(PlanTestCase):
         self.assertTrue(plan()['versions'][0]['sequence_complete'])
         third.delete()
         self.assertEqual(plan()['today']['assigned_slot']['index'], 2)
+
+    def test_a_week_done_in_another_order_is_done_once_it_is_whole(self):
+        from datetime import datetime, time
+
+        start = self.monday()
+        saved = self.program([self.week([(0, self.upper), (2, self.lower)]), self.week([(0, self.upper), (2, self.lower)])], weeks=2)
+        self.assign(saved['id'], [self.ana], start)
+        version = ClientPlanVersion.objects.get()
+        upper, lower = version.days.filter(week=1)
+        self.as_user(self.ana)
+        for n, day in enumerate((lower, lower, upper)):  # the second "lower" is an extra workout
+            stamp = timezone.make_aware(datetime.combine(start + timedelta(days=n), time(12)))
+            WorkoutSession.objects.create(owner=self.ana, routine=day.routine, name=day.routine.name, started_at=stamp,
+                                          finished_at=stamp + timedelta(minutes=50))
+        with mock.patch('django.utils.timezone.localdate', return_value=start + timedelta(days=25)):
+            today = self.client.get('/api/coach/plan/?sequential=1').data['today']
+        self.assertEqual((today['week'], today['assigned_slot']['index']), (2, 2))
 
     def test_client_can_explicitly_skip_to_next_training_week_without_fake_history(self):
         start = self.monday()

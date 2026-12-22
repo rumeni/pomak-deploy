@@ -96,7 +96,9 @@ class GoogleLoginView(APIView):
     The user is found through the Google account's stable ID (`sub`), never through the email: a
     password account with the same address may have been registered by someone else, so it is
     not taken over. It answers 409 and its owner can link Google after signing in with the
-    password. A new address gets a new account, its email confirmed and with no password.
+    password. A new address gets a new account, its email confirmed and with no password, unless
+    `existing_only` is sent (the log-in screen): then it answers 409 too, because the kind of account
+    (athlete or coach) cannot be changed later and is chosen on the sign-up screen.
     201 for a new account, 200 otherwise.
     """
 
@@ -129,6 +131,11 @@ class GoogleLoginView(APIView):
                     # Already proved by the verified Google token; only used to prefill login.
                     'email': email,
                     'detail': _('An account with this email already exists. Sign in with your password, then connect Google in your profile.'),
+                }, status=status.HTTP_409_CONFLICT)
+            elif choices.validated_data['existing_only']:
+                return Response({
+                    'code': 'google_no_account',
+                    'detail': _('There is no account for this Google account yet. Choose the kind of account first.'),
                 }, status=status.HTTP_409_CONFLICT)
             else:
                 try:

@@ -35,6 +35,8 @@ export function BookSessionPage() {
   const [done, setDone] = useState<Booking | null>(null)
   const back = () => navigate('/trener')
   const noCoach = noCoachNow
+  // Prepaid sessions all used: the coach confirms the next one himself.
+  const packageUsedUp = (at: string) => !!data?.package_used_up_on?.includes(dayKey(at))
 
   if (done) {
     return (
@@ -115,7 +117,7 @@ export function BookSessionPage() {
               // Keyed by the collaboration too: a reconnect starts a fresh form, never a stale one.
               <ConfirmBooking key={`${data.connection_id}:${chosenType.id}:${slot}`} connectionId={data.connection_id}
                 slot={slot} typeId={chosenType.id} typeName={chosenType.name}
-                autoConfirm={data.auto_confirm} cancelHours={data.cancel_hours}
+                autoConfirm={data.auto_confirm && !packageUsedUp(slot)} packageUsedUp={packageUsedUp(slot)} cancelHours={data.cancel_hours}
                 onBooked={setDone} onTaken={() => { setSlot(null); void slots.refetch() }} />
             )}
           </>
@@ -125,12 +127,13 @@ export function BookSessionPage() {
   )
 }
 
-function ConfirmBooking({ connectionId, slot, typeId, typeName, autoConfirm, cancelHours, onBooked, onTaken }: {
+function ConfirmBooking({ connectionId, slot, typeId, typeName, autoConfirm, packageUsedUp, cancelHours, onBooked, onTaken }: {
   connectionId: string
   slot: string
   typeId: string
   typeName: string
   autoConfirm: boolean
+  packageUsedUp: boolean
   cancelHours: number
   onBooked: (booking: Booking) => void
   onTaken: () => void
@@ -160,6 +163,7 @@ function ConfirmBooking({ connectionId, slot, typeId, typeName, autoConfirm, can
       <p className="mb-3 text-sm text-muted">{typeName}</p>
       <Field label={`${t('schedule.note')} (${t('common.optional')})`} name="booking-note" maxLength={300} value={note}
         placeholder={t('schedule.book.notePlaceholder')} onChange={(e) => setNote(e.target.value)} />
+      {packageUsedUp && <p role="status" className="mt-2 rounded-xl bg-accent/15 px-3 py-2 text-sm">{t('schedule.book.packageUsedUp')}</p>}
       <p className="mt-2 text-xs text-muted">
         {autoConfirm ? t('schedule.book.instant') : t('schedule.book.needsConfirmation')} {t('schedule.book.cancelRule', { count: cancelHours })}
       </p>

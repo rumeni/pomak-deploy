@@ -46,6 +46,14 @@ class GoogleSignInTests(APITestCase):
         self.assertEqual(me.status_code, 200)
         self.assertFalse(me.data['has_password'])
 
+    def test_the_log_in_screen_never_picks_the_kind_of_account(self):
+        res = self.sign_in(token(), existing_only=True)
+        self.assertEqual((res.status_code, res.data['code']), (409, 'google_no_account'))
+        self.assertNotIn('access', res.data)
+        self.assertFalse(User.objects.exists())
+        self.assertEqual(self.sign_in(token(), account_type='coach').status_code, 201)
+        self.assertEqual(self.sign_in(token(), existing_only=True).status_code, 200)
+
     def test_the_google_account_signs_in_through_its_id_not_its_email(self):
         first = self.sign_in(token(sub='google-ana'))
         self.assertEqual(first.status_code, 201, first.data)

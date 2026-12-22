@@ -192,8 +192,8 @@ export function ImportNutritionPage() {
     },
     onSuccess: () => navigate('/ishrana/plan', { replace: true }),
   })
-  // With a coach the plan is the coach's.
-  if (coach.data?.connected) return <Navigate to="/ishrana/plan" replace />
+  // While a coach guides nutrition the plan is the coach's.
+  if (coach.data?.allowed) return <Navigate to="/ishrana/plan" replace />
   return (
     <ImportNutrition
       ownPage initial={initial} onBack={back} doneLabel={t('importPlan.nutrition.save')} saving={save.isPending} error={save.isError ? errorMessage(save.error) : null}

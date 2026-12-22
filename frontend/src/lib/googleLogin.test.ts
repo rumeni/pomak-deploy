@@ -27,9 +27,9 @@ describe('sign in with Google', () => {
     expect(set).toHaveBeenCalledWith('access', 'refresh')
   })
 
-  it('leaves the account type to the server when signing in', async () => {
+  it('only signs in to an existing account when no kind of account was chosen', async () => {
     await performGoogleLogin('google-id-token')
-    expect(post).toHaveBeenCalledWith('/auth/google/', { credential: 'google-id-token', language: 'en' })
+    expect(post).toHaveBeenCalledWith('/auth/google/', { credential: 'google-id-token', existing_only: true, language: 'en' })
   })
 
   it('keeps a pending logout and publishes no session when Google sign-in fails', async () => {

@@ -7,7 +7,11 @@ import { Button, EmptyState, ScreenHeader } from '../../components/ui'
 import { errorMessage } from '../../lib/api'
 import { useBackTo } from '../../lib/backNavigation'
 import { useLongPress } from '../../lib/useLongPress'
+import { useAuth } from '../../lib/auth'
+import { useMyPlan } from '../coach/plansApi'
 import { useStartWorkout } from '../workout/useStartWorkout'
+import { useMyProgram } from './myProgramApi'
+import { asProgrammed } from './programStart'
 import { useDeleteRoutine, useRestoreRoutine, useRoutines, type Routine } from './api'
 import { MoreButton } from './MoreButton'
 import { RoutineFeedback } from './RoutineFeedback'
@@ -28,10 +32,17 @@ export function MyWorkoutsPage() {
   const restore = useRestoreRoutine()
   const forget = useCallback(() => setDeleted(null), [])
 
+  // A workout of the program in force starts with this week's numbers, as from Today.
+  const { me } = useAuth()
+  const plan = useMyPlan(!!me && !me.profile.is_coach, true)
+  const program = useMyProgram()
   const onStart = async (routine: Routine) => {
+    // Without the coach's plan (no internet) only the first week's numbers are known: say so.
+    if (routine.from_coach && plan.data === undefined && !window.confirm(t('trainingHub.numbersUnknown'))) return
     setStarting(routine.id)
     try {
-      await start(routine)
+      const { routine: planned, planFirst } = asProgrammed(routine, plan.data, program.data)
+      await start(planned, { planFirst })
     } finally {
       setStarting(null)
     }
@@ -64,7 +75,7 @@ export function MyWorkoutsPage() {
           />
         )}
         {routines?.map((routine) => (
-          <RoutineCard key={routine.id} routine={routine} starting={starting === routine.id} onStart={() => void onStart(routine)} onHold={() => { remove.reset(); setOptions(routine) }} />
+          <RoutineCard key={routine.id} routine={routine} starting={starting === routine.id || plan.isLoading || program.isLoading} onStart={() => void onStart(routine)} onHold={() => { remove.reset(); setOptions(routine) }} />
         ))}
         {!!routines?.length && <p className="hidden text-center text-sm text-muted [@media(pointer:coarse)]:block">{t('workoutOptions.holdHint')}</p>}
       </div>

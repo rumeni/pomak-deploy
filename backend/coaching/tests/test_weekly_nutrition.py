@@ -183,7 +183,7 @@ class CoachPlanTests(WeeklyNutritionTestCase):
         for bad in ({**manual, 'name': ''}, {**manual, 'kcal': None}, {'weekday': 1, 'meal': 'dinner', 'food_id': str(self.food.pk)}):
             self.assertEqual(self.client.put(url, {**body, 'items': [bad]}, format='json').status_code, 400)
 
-    def test_a_client_cannot_change_his_plan_while_he_has_a_coach(self):
+    def test_a_client_cannot_change_his_plan_while_his_coach_guides_nutrition(self):
         self.client.force_authenticate(self.athlete)
         saved = self.client.post('/api/nutrition/saved-meals/', {
             'name': 'Obrok 1', 'items': [{'food_id': str(self.food.pk), 'grams': '60', 'portion_name': ''}]}, format='json').data
@@ -191,10 +191,10 @@ class CoachPlanTests(WeeklyNutritionTestCase):
         for url in (self.OWN, '/api/nutrition/meal-plan/slots/2026-12-14/breakfast/'):
             self.assertEqual(self.client.put(url, body, format='json').status_code, 403)
             self.assertEqual(self.client.delete(url).status_code, 403)
-        # Also when the coach was not allowed to send one.
+        # A coach who is only for training decides nothing here.
         self.connection.coach_sets_nutrition = False
         self.connection.save()
-        self.assertEqual(self.client.put(self.OWN, body, format='json').status_code, 403)
+        self.assertEqual(self.client.put(self.OWN, body, format='json').status_code, 200)
         self.assertEqual({k: self.mine_now()[k] for k in ('connected', 'allowed', 'plan')}, {'connected': True, 'allowed': False, 'plan': None})
         self.connection.ended_at = timezone.now()
         self.connection.save()

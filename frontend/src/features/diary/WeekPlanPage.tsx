@@ -26,7 +26,7 @@ interface Done { text: string; undo: Place & { savedMealId: string } }
 /**
  * The week as one table: a column for each day, a row for each meal (three at least) and the day's
  * total, worked out by itself, at the bottom. It repeats every week and writes nothing in the diary.
- * With a coach it is the coach's plan, only to look at.
+ * With a coach who guides nutrition it is the coach's plan, only to look at.
  */
 export function WeekPlanPage() {
   const { t } = useTranslation()
@@ -64,9 +64,11 @@ function CoachTable({ coachName, plan }: { coachName: string | null; plan: NonNu
   )
 }
 
-/** One's own plan; with a coach who has not sent one yet it cannot be changed either. */
-function OwnPlan({ ownerId, coach }: { ownerId: string; coach: CoachPlan | null }) {
+/** One's own plan; while a coach guides nutrition but has not sent one yet, it cannot be changed either.
+ * A coach without that permission changes nothing here. */
+function OwnPlan({ ownerId, coach: connected }: { ownerId: string; coach: CoachPlan | null }) {
   const { t } = useTranslation()
+  const coach = connected?.allowed ? connected : null
   const placeName = usePlaceName()
   const navigate = useNavigate()
   const location = useLocation()
@@ -128,9 +130,11 @@ function OwnPlan({ ownerId, coach }: { ownerId: string; coach: CoachPlan | null 
       {coach && (
         <div className="mx-4 rounded-2xl bg-brand-soft px-4 py-3 text-sm">
           <p className="font-semibold">{t('nutritionHub.coachDecides', { name: coach.coach_name })}</p>
-          {coach.allowed ? <p>{t('nutritionHub.coachNotSent')}</p>
-            : <p>{t('nutritionHub.coachNotAllowed')} <Link to="/trener?odeljak=sharing" className="font-semibold text-brand-dark underline">{t('nutritionHub.allowCoach')}</Link></p>}
+          <p>{t('nutritionHub.coachNotSent')}</p>
         </div>
+      )}
+      {connected && !coach && (
+        <p className="mx-4 text-sm text-muted">{t('nutritionHub.coachNotAllowed', { name: connected.coach_name })} <Link to="/trener?odeljak=sharing" className="font-semibold text-brand-dark underline">{t('nutritionHub.allowCoach')}</Link></p>
       )}
       <WeekTable today={weekdayOfDate(toISODate(new Date()))} rows={rows} totals={(weekday) => dayTotals(plan.data, meals.data, weekday)}
         day={shownDay} onDayChange={showDay}

@@ -1,8 +1,8 @@
 """The nutrition plan a coach sends to a client: one week that repeats, shown in the client's own
 "Nedeljni plan ishrane" instead of his, read-only. A new plan replaces the old one.
 
-While he has a coach, a client cannot change the plan (see nutrition.plan_views). Sending one needs his
-consent to guide his nutrition, as before. Addresses with a date are for apps from when plans were
+Sending one needs the client's consent to guide his nutrition; while he gives it, he cannot change the
+plan himself (see nutrition.plan_views). Addresses with a date are for apps from when plans were
 made week by week; every week is now the same plan.
 """
 import datetime

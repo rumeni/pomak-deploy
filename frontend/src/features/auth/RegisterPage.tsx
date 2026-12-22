@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMemo, useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { z } from 'zod'
 
 import { Button, ChoiceCards, Field, FormError } from '../../components/ui'
@@ -13,11 +13,12 @@ import { AuthLayout } from './AuthLayout'
 import { PasswordField } from './PasswordField'
 import { GoogleSection } from './GoogleButton'
 import type { GoogleProof } from './googleClient'
-import { googleExistingAccount } from './googleExistingAccount'
+import { fromGoogleLogin, googleExistingAccount } from './googleExistingAccount'
 
 export function RegisterPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const { state } = useLocation()
   const { register: registerUser, loginWithGoogle } = useAuth()
   const [withGoogle, setWithGoogle] = useState(false)
   const [searchParams] = useSearchParams()
@@ -72,6 +73,12 @@ export function RegisterPage() {
   return (
     <AuthLayout title={t('auth.registerTitle')} compact>
       <PendingInviteBanner />
+      {fromGoogleLogin(state) && (
+        <div role="status" className="mb-4 rounded-xl bg-brand-soft p-4 text-sm text-ink">
+          <p className="font-semibold">{t('auth.googleNoAccountTitle')}</p>
+          <p className="mt-1">{t('auth.googleNoAccountText')}</p>
+        </div>
+      )}
       <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
         <Controller
           name="accountType"

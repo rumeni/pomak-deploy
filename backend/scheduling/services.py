@@ -89,7 +89,8 @@ def create_booking(*, user, by, connection_id, session_type_id, starts_at, note=
         if by == Booking.By.CLIENT:
             if not is_free_slot(connection.coach, session_type.duration_minutes, starts_at, now=now, client=connection.client):
                 raise SlotTaken()
-            status_ = Booking.Status.CONFIRMED if booking_settings(connection.coach).auto_confirm else Booking.Status.REQUESTED
+            at_once = booking_settings(connection.coach).auto_confirm and not package_used_up_on(connection.pk, [local_day(starts_at)])
+            status_ = Booking.Status.CONFIRMED if at_once else Booking.Status.REQUESTED
         else:
             if starts_at > now + MAX_COACH_AHEAD:
                 raise ValidationError({'starts_at': _('Choose a time within the next six months.')})
@@ -253,18 +254,46 @@ def package_used(package) -> int:
     return _used_counts([package]).get(package.pk, 0) + package.adjustment
 
 
+def local_day(instant):
+    return instant.astimezone(LOCAL).date()
+
+
+def open_packages(connection_id):
+    """[(package, sessions left)] of the packages in use, the first to expire first."""
+    packages = list(SessionPackage.objects.filter(connection_id=connection_id, closed_at__isnull=True)
+                    .order_by('expires_on', 'valid_from', 'created_at'))
+    used = _used_counts(packages)
+    return [(p, p.total - used.get(p.pk, 0) - p.adjustment) for p in packages]
+
+
+def _covering(packages, day):
+    return next((p for p, left in packages if left > 0 and p.valid_from <= day and (p.expires_on is None or day <= p.expires_on)), None)
+
+
 def package_for(booking):
-    """The package a confirmed session uses: the oldest open one valid on its day with sessions
-    left (call with the collaboration locked, so two sessions never take the last one)."""
-    day = booking.starts_at.astimezone(LOCAL).date()
-    candidates = list(SessionPackage.objects.filter(
-        connection_id=booking.connection_id, closed_at__isnull=True, valid_from__lte=day,
-    ).filter(Q(expires_on__isnull=True) | Q(expires_on__gte=day)).order_by('expires_on', 'valid_from', 'created_at'))
-    used = _used_counts(candidates)
-    for package in candidates:
-        if package.total - used.get(package.pk, 0) - package.adjustment > 0:
-            return package
-    return None
+    """The package a confirmed session uses: the open one valid on its day with sessions left, the
+    first to expire (call with the collaboration locked, so two sessions never take the last one)."""
+    return _covering(open_packages(booking.connection_id), local_day(booking.starts_at))
+
+
+def package_used_up_on(connection_id, days) -> list:
+    """The days on which a client who trains by packages (one is still open) has none left: the coach
+    confirms sessions on them himself. Closing the package ends this rule."""
+    packages = open_packages(connection_id)
+    return [day for day in days if packages and _covering(packages, day) is None]
+
+
+def cover_booked_sessions(connection, now=None):
+    """A new package also covers the sessions already booked and still to come, in order, while it has
+    any left (call with the collaboration locked). Sessions already held are not touched."""
+    waiting = Booking.objects.select_for_update().filter(
+        connection=connection, status=Booking.Status.CONFIRMED, package__isnull=True, starts_at__gt=now or timezone.now(),
+    ).order_by('starts_at')
+    for booking in waiting:
+        package = package_for(booking)
+        if package is not None:
+            booking.package = package
+            booking.save(update_fields=['package', 'updated_at'])
 
 
 def package_summary(package, today=None):

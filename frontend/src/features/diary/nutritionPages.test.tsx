@@ -380,12 +380,21 @@ it('the message about it can be closed', async () => {
   expect(host.textContent).not.toContain('Trener je dodao')
 })
 
-it("with a coach who has not sent a plan one's own cannot be changed", async () => {
+it('with a coach who is only for training the plan stays one\'s own', async () => {
   server.plan = [{ weekday: 0, meal: 'breakfast', saved_meal_id: 'a' }]
   server.coach = { ...coachPlan(), plan: null, allowed: false }
   await open('/ishrana/plan')
-  expect(host.textContent).toContain('Plan ishrane određuje tvoj trener Ana.')
+  expect(host.textContent).not.toContain('Plan ishrane određuje tvoj trener')
   expect(find('Dozvoli treneru')).toBeTruthy()
+  expect(host.querySelectorAll('table button').length).toBeGreaterThan(0)
+  expect(find('+ Proširi plan')).toBeTruthy()
+})
+
+it("with a coach who guides nutrition but has not sent a plan one's own cannot be changed", async () => {
+  server.plan = [{ weekday: 0, meal: 'breakfast', saved_meal_id: 'a' }]
+  server.coach = { ...coachPlan(), plan: null, allowed: true }
+  await open('/ishrana/plan')
+  expect(host.textContent).toContain('Plan ishrane određuje tvoj trener Ana.')
   expect(host.textContent).toContain('Ovsena kaša')
   expect([host.querySelectorAll('table button').length, find('+ Proširi plan')]).toEqual([0, undefined])
 })
