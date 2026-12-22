@@ -14,7 +14,8 @@ export async function performGoogleLogin(credential: string, accountType?: 'clie
   }
   const { data } = await api.post('/auth/google/', {
     credential,
-    ...(accountType ? { account_type: accountType } : {}),
+    // The log-in screen does not ask for the kind of account, so it never makes one.
+    ...(accountType ? { account_type: accountType } : { existing_only: true }),
     // The web's sign-in carries the nonce it asked Google for; the server checks they match.
     ...(nonce ? { nonce } : {}),
     language: toServerLanguage(i18n.language as Language),

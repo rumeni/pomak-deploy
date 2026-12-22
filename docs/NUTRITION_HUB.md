@@ -21,9 +21,10 @@ zavisi nedeljni prosek. Baza namirnica i recepti otvaraju se iz „Dodaj“.
   lista za kupovinu. Na ekranu „Danas“ stoji „Trener je dodao plan ishrane!“ dok ga ne otvori ili ne zatvori poruku; stiže i
   push obaveštenje.
 - Postoji samo jedan plan: slanje novog briše stari (i stare planove po datumu ili „za svaki dan“). Prazan plan ga uklanja.
-- Dok je klijent povezan sa trenerom, ne može da menja ni svoj plan (server vraća 403), i pre nego što trener pošalje prvi.
-  Njegov plan ostaje sačuvan i ponovo je dostupan kad se saradnja završi.
-- Za slanje je potrebna dozvola klijenta (`coach_sets_nutrition`). Trenerove sopstvene namirnice i recepti šalju se sa svojim
+- Za slanje je potrebna dozvola klijenta (`coach_sets_nutrition`). Dok ona važi, klijent ne može da menja ni svoj plan (server
+  vraća 403), i pre nego što trener pošalje prvi. Njegov plan ostaje sačuvan i ponovo je dostupan kad ukine dozvolu ili se
+  saradnja završi. Trener bez te dozvole (samo za trening) ne utiče na klijentov plan ishrane.
+- Dan označen kao kompletan bez ijednog unosa ne ulazi u nedeljni prosek. Trenerove sopstvene namirnice i recepti šalju se sa svojim
   vrednostima, jer ih klijent nema u bazi.
 
 ## Pravila

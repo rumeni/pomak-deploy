@@ -102,6 +102,8 @@ class GoogleLoginSerializer(serializers.Serializer):
     """The choices a first Google sign-in carries; checked like registration's, 400 when malformed."""
 
     account_type = serializers.ChoiceField(choices=['client', 'coach'], default='client')
+    # Sent by the log-in screen, which does not ask for the kind of account.
+    existing_only = serializers.BooleanField(default=False)
     language = serializers.ChoiceField(choices=settings.LANGUAGES, default='sr-latn')
 
 

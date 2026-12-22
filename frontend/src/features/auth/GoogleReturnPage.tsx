@@ -6,7 +6,7 @@ import { errorMessage } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import { AuthLayout } from './AuthLayout'
 import { takeWebReturn } from './googleClient'
-import { googleExistingAccount } from './googleExistingAccount'
+import { googleExistingAccount, googleNoAccount, SIGN_UP_WITH_GOOGLE } from './googleExistingAccount'
 
 /** Where Google's account chooser comes back to on the web: finishes the sign-in or returns the confirmation. */
 export function GoogleReturnPage() {
@@ -40,6 +40,10 @@ export function GoogleReturnPage() {
         const existing = googleExistingAccount(cause)
         if (existing) {
           navigate('/prijava', { replace: true, state: { googleExistingAccount: existing } })
+          return
+        }
+        if (googleNoAccount(cause)) {
+          navigate('/registracija', { replace: true, state: SIGN_UP_WITH_GOOGLE })
           return
         }
         setFailure(errorMessage(cause))

@@ -94,6 +94,10 @@ DATABASES = {
         database_url,
         conn_max_age=0 if is_vercel else config('DB_CONN_MAX_AGE', default=600, cast=int),
         conn_health_checks=not is_vercel,
+        # Neon's pooled DATABASE_URL (PgBouncer, transaction mode) may hand every statement a different
+        # server connection, so a server-side cursor opened by .iterator() is gone on the next fetch
+        # ("cursor ... does not exist", HTTP 500). Never use them, locally and in CI included.
+        disable_server_side_cursors=True,
     )
 }
 

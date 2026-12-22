@@ -428,5 +428,6 @@ SR = {
     'Name the workout and the exercise whose appearance this is.': 'Navedi trening i vežbu čije je ovo ponavljanje.',
     'This workout is not in the program.': 'Ovaj trening nije u programu.',
     'This program has notes or changes for single workouts. Update the app to change it.': 'Ovaj program ima napomene ili promene za pojedine treninge. Ažuriraj aplikaciju da bi ga izmenio.',
+    'There is no account for this Google account yet. Choose the kind of account first.': 'Za ovaj Google nalog još nema POMAK naloga. Prvo izaberi vrstu naloga.',
     'Too many workouts in one program.': 'Previše treninga u jednom programu.',
 }

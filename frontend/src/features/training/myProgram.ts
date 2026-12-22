@@ -64,6 +64,8 @@ export interface MyProgram {
   revision?: string | null
   /** Server-derived next completion slot; missing on older servers. */
   next_slot?: (NonNullable<Routine['personal_slot']> & { routine_id: string }) | null
+  /** The days already done of the training week `next_slot` is in: its workouts count in any order. */
+  done_weekdays?: number[]
   skipped_weeks?: Record<string, number>
 }
 
@@ -78,12 +80,31 @@ export function programStatus(program: MyProgram): { state: 'running' | 'repeati
   return slot ? { state: slot.cycle ? 'repeating' : 'running', week: slot.week } : { state: 'running', week: 1 }
 }
 
+/** Whether a day of the training week going on now is done (older servers only tell what is next). */
+const isDone = (program: MyProgram, weekday: number) => (program.done_weekdays ? program.done_weekdays.includes(weekday) : weekday < (program.next_slot?.weekday ?? 0))
+
+/** The place of a day of the training week going on now that is still to be done, or null. */
+export function openSlot(program: MyProgram, week: number, weekday: number): Routine['personal_slot'] | null {
+  const next = program.next_slot
+  if (!next || next.week !== week || isDone(program, weekday)) return null
+  return { program_id: next.program_id, starts_on: next.starts_on, week, weekday, cycle: next.cycle }
+}
+
+/** Where a workout is in the training week going on now: its first day still to be done, or (all done) just the week. */
+export function nextOccurrence(program: MyProgram, routineId: string): { week: number; slot: Routine['personal_slot'] | null } | null {
+  const week = program.next_slot?.week
+  const days = week ? program.weeks[week - 1]?.days.filter((d) => d.routine_id === routineId) ?? [] : []
+  if (!week || !days.length) return null
+  const open = days.find((d) => !isDone(program, d.weekday))
+  return { week, slot: open ? openSlot(program, week, open.weekday) : null }
+}
+
 /** Completed occurrences in this training week; unused slots never count. */
 export function weekCompletion(program: MyProgram, week: number): { done: number; total: number } {
   const days = program.weeks[week - 1].days
   const slot = program.next_slot
   const done = program.skipped_weeks?.[week] ?? (!slot ? 0 : week < slot.week ? days.length : week === slot.week
-    ? days.filter((d) => d.weekday < slot.weekday).length : 0)
+    ? days.filter((d) => isDone(program, d.weekday)).length : 0)
   return { done, total: days.length }
 }
 

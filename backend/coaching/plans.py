@@ -29,7 +29,7 @@ from rest_framework import status
 from rest_framework.exceptions import APIException, ValidationError
 
 from training.models import Exercise, Routine, RoutineExercise, RoutineSet, WorkoutSession
-from training.progression import applies, changed_sets, changes_in_week
+from training.progression import WeekOrder, applies, changed_sets, changes_in_week
 from training.serializers import RoutineSerializer
 
 from notifications.push import notify
@@ -385,45 +385,55 @@ def sequence_slot(version, slots, index):
     return last[offset], week
 
 
-def sequence_progress(version, today):
-    """Replay only finished sessions, once each, in order. New sessions identify their exact slot;
-    legacy sessions can advance only when they match the next assigned routine. No calendar skip."""
+def sequence_order(version, today):
+    """(slots, WeekOrder): replay only finished sessions, once each. The workouts of one training week
+    count in any order. New sessions identify their exact slot; sessions without one count for the
+    first open workout of the week with that routine. No calendar skip."""
     slots = sequence_slots(version)
+    order = WeekOrder([d.week for d in slots])
     if not slots or today < version.valid_from:
-        return slots, 0
+        return slots, order
     routine_ids = set().union(*(slot_routine_ids(d) for d in slots))
     sessions = WorkoutSession.objects.filter(
         owner_id=version.plan.connection.client_id, routine_id__in=routine_ids,
         started_at__date__gte=version.valid_from - timedelta(days=1),
         started_at__date__lte=today + timedelta(days=1),
     ).order_by('started_at', 'id').values_list('routine_id', 'started_at', 'utc_offset_minutes', 'plan_snapshot')
-    index = 0
     cutoff = None
     if version.skipped_weeks:
         skipped = max(map(int, version.skipped_weeks))
         target = next((i for i, slot in enumerate(slots) if slot.week > skipped), None)
         if target is not None:
-            index = target
+            order.position = target
             cutoff = parse_datetime(version.skipped_weeks[str(skipped)]['at'])
     for routine_id, started_at, offset, snapshot in sessions.iterator():
         day = (started_at + timedelta(minutes=offset)).date() if offset is not None else timezone.localtime(started_at).date()
         if not version.valid_from <= day <= today or (cutoff and started_at < cutoff):
             continue
-        expected, _logical_week = sequence_slot(version, slots, index)
-        if expected is None:
+        if sequence_slot(version, slots, order.position)[0] is None:
             break
         marker = snapshot.get('assigned_slot') if isinstance(snapshot, dict) else None
-        if marker is not None:
-            if (not isinstance(marker, dict) or marker.get('version_id') != str(version.id)
-                    or type(marker.get('index')) is not int or marker['index'] != index):
-                continue
-            # A coach may have replaced an exercise since this session started.
-            # Accept the old routine only with the matching exact occurrence.
-            if str(routine_id) in slot_routine_ids(expected):
-                index += 1
-        elif routine_id == expected.routine_id:
-            index += 1
-    return slots, index
+        if marker is not None and (not isinstance(marker, dict) or marker.get('version_id') != str(version.id)
+                                   or type(marker.get('index')) is not int):
+            continue
+        for position in order.open():
+            expected, _logical_week = sequence_slot(version, slots, position)
+            if marker is not None:
+                # A coach may have replaced an exercise since this session started.
+                # Accept the old routine only with the matching exact occurrence.
+                counts = marker['index'] == position and str(routine_id) in slot_routine_ids(expected)
+            else:
+                counts = routine_id == expected.routine_id
+            if counts:
+                order.complete(position)
+                break
+    return slots, order
+
+
+def sequence_progress(version, today):
+    """(slots, position of the next workout). See `sequence_order`."""
+    slots, order = sequence_order(version, today)
+    return slots, order.position
 
 
 def plan_summary(plan, today=None, *, sequential=False):
@@ -436,7 +446,8 @@ def plan_summary(plan, today=None, *, sequential=False):
     if sequence:
         # A missed calendar week cannot expire an unfinished assigned program.
         current = latest
-        slots, index = sequence_progress(current, today)
+        slots, order = sequence_order(current, today)
+        index = order.position
         next_day, _logical_week = sequence_slot(current, slots, index)
     else:
         index, next_day = 0, None
@@ -473,6 +484,11 @@ def plan_summary(plan, today=None, *, sequential=False):
             'week': shown_week(version),
             **({'sequential': True, 'next_weekday': next_day.weekday if next_day else None,
                 'sequence_index': index, 'sequence_complete': next_day is None,
+                # The training week next_day is in, workout by workout: they can be done in any order.
+                'week_slots': [
+                    {'weekday': sequence_slot(version, slots, p)[0].weekday, 'index': p, 'done': p not in order.open()}
+                    for p in order.week()
+                ] if next_day else [],
                 'can_skip_week': bool(next_day and any(d.week > next_day.week for d in slots)),
                 'skipped_weeks': {k: v['done'] for k, v in version.skipped_weeks.items()}} if version is current and sequence else {}),
             'days': [{'weekday': d.weekday, 'routine': _day_summary(d)} for d in days if d.week == shown_week(version)],

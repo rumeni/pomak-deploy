@@ -85,6 +85,8 @@ export interface PlanVersion {
   next_weekday?: Weekday | null
   sequence_index?: number
   sequence_complete?: boolean
+  /** The training week going on now, workout by workout; they can be done in any order. */
+  week_slots?: { weekday: Weekday; index: number; done: boolean }[]
   can_skip_week?: boolean
   skipped_weeks?: Record<string, number>
   /** All its weeks, names only. */

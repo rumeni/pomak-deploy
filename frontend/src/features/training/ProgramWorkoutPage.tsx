@@ -8,7 +8,7 @@ import { useBackTo } from '../../lib/backNavigation'
 import type { Weekday } from '../coach/plansApi'
 import { useStartWorkout } from '../workout/useStartWorkout'
 import { AddWorkoutSheet } from './AddWorkoutSheet'
-import { routineInWeek, setDay } from './myProgram'
+import { openSlot, routineInWeek, setDay } from './myProgram'
 import { RoutineFeedback } from './RoutineFeedback'
 import { useProgramEditor, type ProgramEditor } from './useProgramEditor'
 import { WeekNumbersSheet } from './WeekNumbersSheet'
@@ -46,8 +46,8 @@ export function DayWorkout({ editor }: { editor: ProgramEditor }) {
     ...routineInWeek(routine, program.weeks, week),
     ...(editor.dated && slot ? { personal_slot: {
       program_id: slot.program_id, starts_on: slot.starts_on, week, weekday,
-      // A manually selected other week/day is a valid workout, not the next occurrence.
-      cycle: slot.week === week && slot.weekday === weekday && slot.routine_id === routine.id ? slot.cycle : -1,
+      // Any day still to be done of this training week counts; another week is a valid extra workout.
+      cycle: openSlot(program, week, weekday)?.cycle ?? -1,
     } } : {}),
   }
   const day = `${t('myProgram.week', { week })} · ${t('myProgram.workout')} ${weekday + 1}`

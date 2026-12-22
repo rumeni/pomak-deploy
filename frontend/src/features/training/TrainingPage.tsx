@@ -29,7 +29,7 @@ export function TrainingPage() {
   const { t } = useTranslation()
   const { me } = useAuth()
   const { data: routines } = useRoutines()
-  const { data: program } = useMyProgram()
+  const { data: program, isFetching: programLoading } = useMyProgram()
   const coachPlan = useMyPlan(!!me && !me.profile.is_coach, true)
   const assigned = coachPlan.data?.versions.find((v) => v.state === 'current') ?? coachPlan.data?.versions.find((v) => v.state === 'upcoming')
   const suggestionsHidden = useProgramsHidden(me?.id)
@@ -39,7 +39,8 @@ export function TrainingPage() {
 
   const status = program ? programStatus(program) : null
   const planned = programToday(program, routines)
-  let programText = t('trainingHub.programText')
+  // Not loaded (an error, no internet) is not "no program": never invite a user to make one they already have.
+  let programText = program !== undefined ? t('trainingHub.programText') : t(programLoading ? 'common.loading' : 'errors.loadFailed')
   if (program && status) {
     programText = t('trainingHub.programWeek', { week: status.week, count: program.weeks.length })
     if (planned) programText += ` · ${planned.routine ? t('today.nextWorkout') + ': ' + planned.routine.name : t('trainingHub.todayRest')}`

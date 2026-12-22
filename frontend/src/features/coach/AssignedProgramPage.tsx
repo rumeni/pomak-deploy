@@ -87,9 +87,13 @@ function ProgramView({ base, parent = '/trening', versions, selected, versionId,
               {athlete && !current && <p className="text-sm text-muted">{t('trainingHub.assignedPreview')}</p>}
               {(selected.sequential ? details.days.map((d) => d.weekday) : WEEKDAYS).map((weekday, index) => {
                 const day = details.days.find((d) => d.weekday === weekday)
+                // Any workout left in this training week can be done next; older servers name only one.
+                const slot = current ? selected.week_slots?.find((s) => s.weekday === weekday) : undefined
+                const open = selected.week_slots ? !!slot && !slot.done : !selected.sequence_complete && selected.next_weekday === weekday
+                const place = slot?.index ?? selected.sequence_index
                 return <Card key={weekday}>
-                  <p className="text-xs font-semibold text-muted">{selected.sequential ? `${t('myProgram.workout')} ${index + 1}` : t(`mySchedule.dayAria.${weekday}`)}</p>
-                  {day?.routine ? <><WorkoutPreview routine={day.routine} canStart={athlete && current && (!selected.sequential || (!selected.sequence_complete && selected.next_weekday === weekday))} assignedSlot={selected.sequential && selected.sequence_index != null ? { version_id: selected.id, index: selected.sequence_index } : undefined} />
+                  <p className="text-xs font-semibold text-muted">{selected.sequential ? `${t('myProgram.workout')} ${index + 1}${slot?.done ? ` · ✓ ${t('today.mark_done')}` : ''}` : t(`mySchedule.dayAria.${weekday}`)}</p>
+                  {day?.routine ? <><WorkoutPreview routine={day.routine} canStart={athlete && current && (!selected.sequential || open)} assignedSlot={selected.sequential && place != null ? { version_id: selected.id, index: place } : undefined} />
                     {editContext && day.editable && details.revision && day.routine.exercises.length > 0 && <AssignedWorkoutEditor key={`${selected.id}:${week}:${weekday}`} {...editContext}
                       version={selected.id} week={week} weekday={weekday} revision={details.revision} occurrenceDate={day.occurrence_date ?? undefined} sequential={selected.sequential || (selected.program_weeks?.length ?? 1) > 1} routine={day.routine} />}</>
                     : <p className="mt-1 text-sm text-muted">{day ? t('coachSpace.plan.routineGone') : t('coachSpace.templates.rest')}</p>}

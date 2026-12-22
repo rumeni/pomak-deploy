@@ -23,6 +23,7 @@ from . import programs, progress, stats
 from .models import (
     Exercise, ProgramChange, ProgramDay, ProgramNote, Routine, RoutineExercise, ScheduleDay, SessionExercise, TrainingProgram, WorkoutSession,
 )
+from .progression import WeekOrder
 from .serializers import (
     ExerciseSerializer, RoutineSerializer, ScheduleSerializer, SetLogSerializer, TrainingProgramSerializer,
     WorkoutSessionEditSerializer, WorkoutSessionSerializer, has_notes_everywhere,
@@ -465,7 +466,10 @@ def create_imported_routines(request, payloads):
 
 
 def personal_program_next(program, weeks):
-    """Replay the whole program, not just the latest page of workout history."""
+    """The next workout of the program, and the weekdays of its training week already done.
+
+    Replays the whole program, not just the latest page of workout history. The workouts of one
+    training week count in any order, each once."""
     today = timezone.localdate()
     # Existing future Monday dates were scheduling artifacts. Keep the stored
     # identity for old snapshots; start counting from creation if earlier.
@@ -473,7 +477,7 @@ def personal_program_next(program, weeks):
     slots = [(week, day['weekday'], day['routine_id'])
              for week, definition in enumerate(weeks, 1) for day in definition['days']]
     if not slots:
-        return None
+        return None, []
     last = [slot for slot in slots if slot[0] == slots[-1][0]]
 
     def at(index):
@@ -486,13 +490,13 @@ def personal_program_next(program, weeks):
         return {'program_id': str(program.pk), 'starts_on': program.starts_on.isoformat(),
                 'week': slot[0], 'weekday': slot[1], 'cycle': cycle}
 
-    index = 0
+    order = WeekOrder([slot[0] for slot in slots])
     cutoff = None
     if program.skipped_weeks:
         skipped = max(map(int, program.skipped_weeks))
         target = next((i for i, slot in enumerate(slots) if slot[0] > skipped), None)
         if target is not None:
-            index = target
+            order.position = target
             cutoff = parse_datetime(program.skipped_weeks[str(skipped)]['at'])
     added_at = {int(week): parse_datetime(stamp) for week, stamp in program.week_added_at.items()}
     sessions = WorkoutSession.objects.filter(
@@ -504,18 +508,22 @@ def personal_program_next(program, weeks):
         day = (started + timedelta(minutes=offset)).date() if offset is not None else timezone.localtime(started).date()
         if not history_start <= day <= today or (cutoff and started < cutoff):
             continue
-        slot, cycle = at(index)
-        if str(routine_id) != slot[2] or (added_at.get(slot[0]) and started < added_at[slot[0]]):
-            continue
+        saved = None
         if isinstance(snapshot, dict):
             if snapshot.get('assigned_slot') is not None:
                 continue
             saved = snapshot.get('personal_slot')
-            if saved is not None and saved != marker(slot, cycle):
+        for position in order.open():
+            slot, cycle = at(position)
+            if str(routine_id) != slot[2] or (added_at.get(slot[0]) and started < added_at[slot[0]]):
                 continue
-        index += 1
-    slot, cycle = at(index)
-    return {**marker(slot, cycle), 'routine_id': slot[2]}
+            if saved is None or saved == marker(slot, cycle):
+                order.complete(position)
+                break
+    slot, cycle = at(order.position)
+    remaining = {at(position)[0][1] for position in order.open()}
+    done = [at(position)[0][1] for position in order.week() if at(position)[0][1] not in remaining]
+    return {**marker(slot, cycle), 'routine_id': slot[2]}, done
 
 
 class MyProgramView(APIView):
@@ -548,8 +556,10 @@ class MyProgramView(APIView):
         if program is None:
             return {'program': None}
         content = cls.content(program)
+        next_slot, done = personal_program_next(program, content['weeks'])
         return {'program': {**content, 'revision': program.updated_at,
-                            'next_slot': personal_program_next(program, content['weeks']),
+                            # `done_weekdays`: what is already done of the training week next_slot is in.
+                            'next_slot': next_slot, 'done_weekdays': done,
                             'skipped_weeks': {k: v['done'] for k, v in program.skipped_weeks.items()}}}
 
     @staticmethod
@@ -585,14 +595,13 @@ class MyProgramView(APIView):
         if program is None:
             raise NotFound()
         weeks = self.content(program)['weeks']
-        slot = personal_program_next(program, weeks)
+        slot, done = personal_program_next(program, weeks)
         if not slot or body.get('next_slot') != slot:
             raise AlreadySavedConflict()
         week = slot['week']
         if not any(w['days'] for w in weeks[week:]):
             raise ValidationError({'detail': _('There is no next training week.')})
-        done = sum(d['weekday'] < slot['weekday'] for d in weeks[week - 1]['days'])
-        program.skipped_weeks[str(week)] = {'at': timezone.now().isoformat(), 'done': done}
+        program.skipped_weeks[str(week)] = {'at': timezone.now().isoformat(), 'done': len(done)}
         program.save(update_fields=['skipped_weeks', 'updated_at'])
         return Response(self.body(program))
 

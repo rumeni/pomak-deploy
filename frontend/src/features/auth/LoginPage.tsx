@@ -3,7 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { z } from 'zod'
 
 import { Button, Field, FormError } from '../../components/ui'
@@ -15,12 +15,13 @@ import { PasswordField } from './PasswordField'
 import { LoginChallenge } from './LoginChallenge'
 import { GoogleSection } from './GoogleButton'
 import type { GoogleProof } from './googleClient'
-import { googleExistingAccount, googleExistingAccountState } from './googleExistingAccount'
+import { googleExistingAccount, googleExistingAccountState, googleNoAccount, SIGN_UP_WITH_GOOGLE } from './googleExistingAccount'
 
 export function LoginPage() {
   const { t } = useTranslation()
   const { login, loginWithGoogle } = useAuth()
   const { state } = useLocation()
+  const navigate = useNavigate()
   const [existing, setExisting] = useState(() => googleExistingAccountState(state))
   const [withGoogle, setWithGoogle] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -70,7 +71,8 @@ export function LoginPage() {
       if (conflict) {
         setExisting(conflict)
         if (conflict.email) setValue('email', conflict.email, { shouldValidate: false })
-      } else setError(errorMessage(e))
+      } else if (googleNoAccount(e)) navigate('/registracija', { state: SIGN_UP_WITH_GOOGLE })
+      else setError(errorMessage(e))
     } finally {
       setWithGoogle(false)
     }

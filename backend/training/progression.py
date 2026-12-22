@@ -99,3 +99,37 @@ def changed_sets(sets, exercise_id, week_changes, routine_id=None, occurrence=No
                 del result[index]
                 drop -= 1
     return result
+
+
+class WeekOrder:
+    """Which workouts of a program are done, when each counts once and a training week may be done in
+    any order. Positions are absolute: the program's slots, then its last week over and over.
+
+    `position` is the first one not done yet. `ahead` holds the later ones of the same training week
+    that are done already; the program moves on to the next week only when the whole week is done.
+    """
+
+    def __init__(self, weeks, position=0):
+        # The week number of every slot, in the program's order.
+        self.weeks, self.position, self.ahead = weeks, position, set()
+
+    def week(self) -> range:
+        """All positions of the current training week."""
+        size = len(self.weeks)
+        if self.position < size:
+            number = self.weeks[self.position]
+            first = self.weeks.index(number)
+            return range(first, first + self.weeks.count(number))
+        last = self.weeks.count(self.weeks[-1])
+        first = size + (self.position - size) // last * last
+        return range(first, first + last)
+
+    def open(self) -> list[int]:
+        """What is left of the current training week, the next workout first."""
+        return [p for p in range(self.position, self.week().stop) if p not in self.ahead]
+
+    def complete(self, position) -> None:
+        self.ahead.add(position)
+        while self.position in self.ahead:
+            self.ahead.remove(self.position)
+            self.position += 1

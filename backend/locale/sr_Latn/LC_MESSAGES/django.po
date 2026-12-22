@@ -1478,3 +1478,6 @@ msgstr "Google nalog je već povezan sa ovim nalogom."
 
 msgid "This Google account is connected to another account."
 msgstr "Ovaj Google nalog je povezan sa drugim nalogom."
+
+msgid "There is no account for this Google account yet. Choose the kind of account first."
+msgstr "Za ovaj Google nalog još nema POMAK naloga. Prvo izaberi vrstu naloga."

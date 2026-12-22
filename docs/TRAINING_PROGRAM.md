@@ -24,6 +24,11 @@ započinje sa kartice Danas.
 - **Posle poslednje nedelje ona se ponavlja** dok se ne doda nova. Program od jedne nedelje je zato isto što i raniji „Moj
   raspored“. Nedelja dodata dok se poslednja ponavlja počinje narednog ponedeljka.
 
+- **Treninzi jedne nedelje mogu da se rade bilo kojim redom**, svaki se računa jednom. Naredna nedelja počinje kad su svi
+  urađeni (ili se nedelja preskoči). Isto važi za program koji dodeli trener.
+- Trening započet iz **Moji treninzi**, ako je deo programa koji važi, dobija brojeve tekuće nedelje i svoje mesto u njoj, isto
+  kao sa kartice Danas (`frontend/src/features/training/programStart.ts`).
+
 ## Podaci
 
 - `TrainingProgram` (jedan po korisniku), `ProgramDay` (nedelja, dan, trening), `ProgramChange` (nedelja, vežba, koliko, dokle važi).

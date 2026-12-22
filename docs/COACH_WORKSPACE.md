@@ -640,6 +640,10 @@ klijenta iz T1.
   - Prednost ima paket koji prvi ističe, pa onda stariji.
   - Dodela ide pod zaključanom saradnjom, pa dva termina nikad ne uzmu isti poslednji trening.
   - Bez takvog paketa termin je bez paketa.
+  - Novi paket pokriva i već zakazane potvrđene buduće termine koji su bez paketa, redom po vremenu, dok ima
+    preostalih. Održani termini se ne diraju.
+  - Dok klijent ima otvoren paket, a nijedan ne pokriva dan termina (potrošen ili istekao), termin koji klijent
+    zakaže čeka potvrdu trenera i kad je uključena automatska potvrda. Zatvaranje paketa ukida to pravilo.
 - **Vraćanje.** Termin otkazan na vreme (ili bez računanja) vraća trening u paket. Ako je trener
   ranije smanjio broj iskorišćenih, korekcija upija vraćeni trening, pa iskorišćeno nikad ne
   pada ispod nule.

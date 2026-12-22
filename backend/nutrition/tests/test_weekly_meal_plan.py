@@ -186,8 +186,11 @@ class ImportedPlanTests(APITestCase):
 
     def test_not_while_a_coach_decides_the_plan(self):
         coach = User.objects.create_user('c@example.com', 'strong-password-123')
-        CoachConnection.objects.create(coach=coach, client=self.user)
+        connection = CoachConnection.objects.create(coach=coach, client=self.user, coach_sets_nutrition=True)
         self.assertEqual(self.post(self.body()).status_code, 403)
+        connection.coach_sets_nutrition = False
+        connection.save()
+        self.assertEqual(self.post(self.body()).status_code, 200)
 
     def test_the_whole_catalogue_can_be_asked_for(self):
         self.assertEqual(len(self.client.get('/api/nutrition/foods/').data), 50)
