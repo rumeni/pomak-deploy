@@ -2782,6 +2782,12 @@ export const en = {
     },
   },
   workout: {
+    noticeProgress: 'Exercises {{exercisesDone}}/{{exercisesTotal}} · Sets {{done}}/{{total}}',
+    noticeSet: 'Set {{current}}/{{total}}',
+    noticeReps: '{{reps}} reps',
+    noticeNext: 'Next set',
+    noticeOpen: 'Open',
+    noticeNoPendingSets: 'No remaining sets',
     durationShort: 'duration',
     volumeShort: 'volume, kg',
     setsShort: 'sets',

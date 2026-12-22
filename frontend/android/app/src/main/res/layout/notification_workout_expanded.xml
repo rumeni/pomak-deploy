@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="vertical" android:paddingBottom="4dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="center_vertical">
+        <TextView android:id="@+id/workout_name" android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:maxLines="2" android:ellipsize="end" android:textStyle="bold"
+            android:textAppearance="@android:style/TextAppearance.Material.Notification.Title" />
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginStart="8dp" android:orientation="vertical" android:gravity="end">
+            <Chronometer android:id="@+id/workout_duration" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:textStyle="bold" android:textSize="22sp"
+                android:textAppearance="@android:style/TextAppearance.Material.Notification.Title" />
+            <TextView android:id="@+id/workout_duration_label" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:textAppearance="@android:style/TextAppearance.Material.Notification" />
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="8dp" android:orientation="horizontal" android:gravity="center_vertical">
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:orientation="vertical">
+            <TextView android:id="@+id/workout_next_label" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:textSize="12sp"
+                android:textAppearance="@android:style/TextAppearance.Material.Notification" />
+            <TextView android:id="@+id/workout_exercise" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:maxLines="2" android:ellipsize="end" android:textStyle="bold" android:textSize="16sp"
+                android:textAppearance="@android:style/TextAppearance.Material.Notification.Title" />
+            <TextView android:id="@+id/workout_set_detail" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:maxLines="2" android:ellipsize="end" android:textAppearance="@android:style/TextAppearance.Material.Notification" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/workout_rest_chip" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:layout_marginStart="8dp"
+            android:orientation="vertical" android:gravity="center" android:padding="8dp"
+            android:background="@drawable/workout_rest_chip">
+            <TextView android:id="@+id/workout_rest_label" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textColor="@android:color/white" android:textSize="12sp" />
+            <Chronometer android:id="@+id/workout_rest" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textColor="@android:color/white" android:textSize="22sp" android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
+    <TextView android:id="@+id/workout_progress_label" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="8dp" android:textAppearance="@android:style/TextAppearance.Material.Notification" />
+    <ProgressBar android:id="@+id/workout_progress" style="@android:style/Widget.Material.ProgressBar.Horizontal"
+        android:layout_width="match_parent" android:layout_height="8dp"
+        android:layout_marginTop="4dp" android:progressTint="@color/pomak_notification_green" android:indeterminate="false" />
+</LinearLayout>

@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
-  sync: vi.fn(async (_notice: unknown) => {}),
+  sync: vi.fn(async (_notice: unknown): Promise<{ restEnd: number } | undefined> => undefined),
+  read: vi.fn(async (options: { restEnd: number }) => ({ restEnd: options.restEnd })),
   stop: vi.fn(async () => {}),
   cancel: vi.fn(async () => {}),
   schedule: vi.fn(async (_end: Date, _title: string, _body: string, _channel: string) => {}),
@@ -10,7 +11,7 @@ const mocks = vi.hoisted(() => ({
 }))
 vi.mock('@capacitor/core', () => ({
   Capacitor: { getPlatform: () => 'android' },
-  registerPlugin: () => ({ sync: mocks.sync, stop: mocks.stop }),
+  registerPlugin: () => ({ sync: mocks.sync, stop: mocks.stop, readRestEnd: mocks.read }),
 }))
 vi.mock('@capacitor/local-notifications', () => ({
   LocalNotifications: { checkPermissions: mocks.check, requestPermissions: mocks.request },
@@ -28,7 +29,9 @@ import { nativeWorkoutFeedbackActive, reconcileNativeWorkoutNotice, type Workout
 function notice(restEnd = 0): WorkoutNotice {
   return { id: 'owner:workout', name: 'Snaga', startedAt: Date.now() - 10_000, restEnd,
     inProgress: 'Trening u toku', duration: 'trajanje', rest: 'Pauza',
-    doneTitle: 'Gotovo', doneBody: 'Sledeća serija', restChannel: 'Pauza' }
+    doneTitle: 'Gotovo', doneBody: 'Sledeća serija', restChannel: 'Pauza',
+    exercise: 'Bench press', setDetail: 'Serija 2/3 · 60 kg × 10', progressLabel: 'Serije 1/3', doneSets: 1, totalSets: 3,
+    nextLabel: 'Sledeća serija', plusRest: '+15 s', skipRest: 'Preskoči', openLabel: 'Nastavi trening' }
 }
 
 beforeEach(async () => {
@@ -56,6 +59,38 @@ describe('native active workout notification', () => {
     expect(nativeWorkoutFeedbackActive()).toBe(false)
   })
 
+  it('imports the effective lock-screen deadline and acknowledges only that deadline', async () => {
+    const resting = notice(Date.now() + 30_000)
+    const extended = resting.restEnd + 15_000
+    const onRestChange = vi.fn(async (_end: number) => true)
+    mocks.sync.mockResolvedValueOnce({ restEnd: extended })
+    await reconcileNativeWorkoutNotice(resting, true, () => true, onRestChange)
+    expect(onRestChange).toHaveBeenCalledWith(extended)
+    expect(nativeWorkoutFeedbackActive(new Date(extended).toISOString())).toBe(true)
+    expect(nativeWorkoutFeedbackActive(new Date(resting.restEnd).toISOString())).toBe(false)
+    expect(mocks.schedule).not.toHaveBeenCalled()
+  })
+
+  it('imports a durable edit before falling back for a short deadline on restart', async () => {
+    const resting = notice(Date.now() + 5000)
+    const extended = resting.restEnd + 15_000
+    mocks.read.mockResolvedValueOnce({ restEnd: extended })
+    const onRestChange = vi.fn(async (_end: number) => true)
+    await reconcileNativeWorkoutNotice(resting, true, () => true, onRestChange)
+    expect(onRestChange).toHaveBeenCalledWith(extended)
+    expect(mocks.sync).not.toHaveBeenCalled()
+    expect(mocks.schedule).not.toHaveBeenCalled()
+  })
+
+  it('updates progress and exercise even when the rest deadline is unchanged', async () => {
+    const started = notice()
+    await reconcileNativeWorkoutNotice(started)
+    const updated = { ...started, exercise: 'Row', doneSets: 2 }
+    await reconcileNativeWorkoutNotice(updated)
+    expect(mocks.sync).toHaveBeenLastCalledWith(updated)
+    expect(mocks.sync).toHaveBeenCalledTimes(2)
+  })
+
   it('falls back to the existing alarm and retries the service on resume', async () => {
     const resting = notice(Date.now() + 30_000)
     mocks.sync.mockRejectedValueOnce(new Error('foreground restricted'))
@@ -77,7 +112,7 @@ describe('native active workout notification', () => {
     const started = new Promise<void>((resolve) => { called = resolve })
     mocks.sync.mockImplementationOnce(() => {
       called()
-      return new Promise<void>((resolve) => { acknowledge = resolve })
+      return new Promise<undefined>((resolve) => { acknowledge = () => resolve(undefined) })
     })
     const retry = reconcileNativeWorkoutNotice(resting, true)
     await started

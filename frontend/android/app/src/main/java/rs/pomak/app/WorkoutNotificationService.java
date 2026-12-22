@@ -27,6 +27,8 @@ import java.util.function.Consumer;
 
 /** A user-visible workout, not a background fitness sensor or data-sync service. */
 public class WorkoutNotificationService extends Service {
+    private static final String ADD_REST = "rs.pomak.app.ADD_REST";
+    private static final String SKIP_REST = "rs.pomak.app.SKIP_REST";
     private static final int ONGOING_ID = 7101;
     private static final int REST_DONE_ID = 7102;
     private static final String WORKOUT_CHANNEL = "active-workout";
@@ -44,6 +46,7 @@ public class WorkoutNotificationService extends Service {
     private PowerManager.WakeLock wakeLock;
     private Intent details;
     private long startedElapsed;
+    private long requestedRestEnd;
     private String currentId;
     private NotificationManager notifications;
     private boolean foreground;
@@ -86,7 +89,8 @@ public class WorkoutNotificationService extends Service {
         }
         currentId = id;
         details = intent;
-        boolean completed = clock.update(intent.getLongExtra("restEnd", 0), wall, elapsed, same);
+        requestedRestEnd = WorkoutRestEdits.reconcile(this, id, intent.getLongExtra("restEnd", 0));
+        boolean completed = clock.update(requestedRestEnd, wall, elapsed, same);
         createChannels();
         if (!foreground) {
             ServiceCompat.startForeground(this, ONGOING_ID, ongoingNotification(),
@@ -158,30 +162,93 @@ public class WorkoutNotificationService extends Service {
         return PendingIntent.getActivity(this, 7101, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
-    private Notification ongoingNotification() {
+    private PendingIntent restAction(String action) {
+        Uri data = new Uri.Builder().scheme("pomak-internal").authority("rest")
+            .appendQueryParameter("workout", currentId)
+            .appendQueryParameter("end", Long.toString(requestedRestEnd)).build();
+        Intent intent = new Intent(this, WorkoutRestActionReceiver.class).setAction(action).setData(data);
+        return PendingIntent.getBroadcast(this, 0, intent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    static void onRestAction(Intent intent) {
+        if (running != null && running.foreground) running.applyRestAction(intent);
+    }
+
+    private void applyRestAction(Intent intent) {
+        Uri data = intent.getData();
+        if (data == null || !currentId.equals(data.getQueryParameter("workout")) ||
+                !Long.toString(requestedRestEnd).equals(data.getQueryParameter("end"))) return;
+        long now = SystemClock.elapsedRealtime();
+        if (clock.deadline() <= now) {
+            checkDeadline();
+            return;
+        }
+        boolean skip = SKIP_REST.equals(intent.getAction());
+        boolean add = ADD_REST.equals(intent.getAction());
+        if (!skip && !add) return;
+        if (add && clock.deadline() - now + WorkoutRestEdits.STEP_MS > MAX_WAKE_MS) return;
+        long end = skip ? 0 : requestedRestEnd + WorkoutRestEdits.STEP_MS;
+        if (!WorkoutRestEdits.record(this, currentId, requestedRestEnd, end)) return;
+        requestedRestEnd = end;
+        clock.editRest(end, WorkoutRestEdits.STEP_MS);
+        notifications.cancel(REST_DONE_ID);
+        countdown.reset();
+        try {
+            scheduleDeadline();
+            notifications.notify(ONGOING_ID, ongoingNotification());
+        } catch (RuntimeException error) {
+            // The durable edit can be imported on resume even if the OS revoked a permission.
+            stopSelf();
+        } finally {
+            WorkoutNotificationPlugin.restChanged();
+        }
+    }
+
+    private RemoteViews workoutView(int layout) {
         long deadline = clock.deadline();
-        RemoteViews content = new RemoteViews(getPackageName(), R.layout.notification_workout);
+        boolean resting = deadline > 0;
+        RemoteViews content = new RemoteViews(getPackageName(), layout);
         content.setTextViewText(R.id.workout_name, label("name"));
-        content.setTextViewText(R.id.workout_duration_label, label("duration"));
+        content.setTextViewText(R.id.workout_exercise, label("exercise"));
         content.setChronometer(R.id.workout_duration, startedElapsed, null, true);
         content.setTextViewText(R.id.workout_rest_label, label("rest"));
-        content.setViewVisibility(R.id.workout_rest_chip, deadline > 0 ? View.VISIBLE : View.GONE);
+        content.setViewVisibility(R.id.workout_rest_chip, resting ? View.VISIBLE : View.GONE);
         content.setChronometerCountDown(R.id.workout_rest, true);
-        content.setChronometer(R.id.workout_rest, deadline, null, deadline > 0);
-        return new NotificationCompat.Builder(this, WORKOUT_CHANNEL)
+        content.setChronometer(R.id.workout_rest, deadline, null, resting);
+        if (layout == R.layout.notification_workout_expanded) {
+            content.setTextViewText(R.id.workout_duration_label, label("duration"));
+            content.setTextViewText(R.id.workout_next_label, label("nextLabel"));
+            content.setViewVisibility(R.id.workout_next_label, label("setDetail").isEmpty() ? View.GONE : View.VISIBLE);
+            content.setTextViewText(R.id.workout_set_detail, label("setDetail"));
+            content.setViewVisibility(R.id.workout_set_detail, label("setDetail").isEmpty() ? View.GONE : View.VISIBLE);
+            content.setTextViewText(R.id.workout_progress_label, label("progressLabel"));
+            int total = Math.max(0, details.getIntExtra("totalSets", 0));
+            int done = Math.max(0, Math.min(total, details.getIntExtra("doneSets", 0)));
+            content.setProgressBar(R.id.workout_progress, Math.max(1, total), done, false);
+        }
+        return content;
+    }
+
+    private Notification ongoingNotification() {
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(this, WORKOUT_CHANNEL)
             .setSmallIcon(R.drawable.ic_workout_notification)
             .setColor(ContextCompat.getColor(this, R.color.pomak_notification_green))
-            .setContentTitle(label("inProgress"))
-            .setContentText(label("name"))
+            .setContentTitle(label("name"))
+            .setContentText(label("exercise"))
             .setContentIntent(openWorkout())
-            .setCustomContentView(content)
-            .setCustomBigContentView(content)
+            .setCustomContentView(workoutView(R.layout.notification_workout))
+            .setCustomBigContentView(workoutView(R.layout.notification_workout_expanded))
             .setStyle(new NotificationCompat.DecoratedCustomViewStyle())
             .setOngoing(true).setSilent(true).setOnlyAlertOnce(true)
             .setShowWhen(false).setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .build();
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE);
+        if (clock.deadline() > 0) {
+            builder.addAction(0, label("plusRest"), restAction(ADD_REST));
+            builder.addAction(0, label("skipRest"), restAction(SKIP_REST));
+        }
+        builder.addAction(0, label("openLabel"), openWorkout());
+        return builder.build();
     }
 
     private void notifyRestDone() {

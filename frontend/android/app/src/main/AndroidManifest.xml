@@ -46,6 +46,7 @@
                 android:value="User-started active workout with live duration and rest countdown and completion feedback" />
         </service>
         <receiver android:name=".WorkoutRestReceiver" android:exported="false" />
+        <receiver android:name=".WorkoutRestActionReceiver" android:exported="false" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

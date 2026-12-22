@@ -1,0 +1,39 @@
+# Android live workout notification
+
+The native foreground service observes the same saved IndexedDB workout as the
+web UI. The notification is silent while training, with Android chronometers that
+don't require a JavaScript tick every second. The expanded view displays the next
+open set (superset rounds included), the entered/suggested numbers and confirmed
+exercise/set progress. No set is confirmed or edited by the notification.
+
+During a rest, **+15 s** and **Skip** work without launching the activity. The
+receiver is private; each immutable PendingIntent identifies the workout and
+deadline. Native edits are stored before updating the monotonic timer; the
+Capacitor bridge imports them only if the saved workout and prior rest still
+match. The existing rest-completion cue and fallback remain in place. Opening
+the notification routes to the existing active-workout page.
+
+Workout details remain private under Android's lock-screen visibility settings.
+The compact layout targets the restricted 48dp content area on Android 12+;
+the expanded layout uses system text styles (including dark mode), a Pomak green
+rest chip and progress bar, and system action buttons.
+
+## Device acceptance (debug APK)
+
+- Android 12, 13+ (permission granted and denied), and Android 16; light/dark
+  system theme, compact/expanded notification, large text and long workout names.
+- Start an empty workout, add exercise, confirm a set and inspect both layouts.
+  Verify the exercise/set progress, weight/reps, and timed/cardio sets; verify
+  superset rounds, and all-completed workouts.
+- Lock the device mid-rest; tap +15 s repeatedly, then reopen the app and check
+  the persisted rest end. Repeat with Skip. Confirm the next rest starts normally.
+- Let the rest expire with the screen locked; expect the existing single sound/
+  vibration (according to channel/DND settings), no cue at the old extended end.
+- Confirm stale actions from another workout don't affect the current workout.
+  Finish, discard, replace, and sign out: no lingering workout notification.
+- Enable notification redaction on the lock screen and verify details stay hidden.
+- Repeat while offline and with the precise-alarm permission denied.
+- Confirm desktop/PWA workout behavior is unchanged.
+
+No separate iOS implementation is included. The pure workout snapshot can be
+reused by an ActivityKit/WidgetKit adapter later.

@@ -50,4 +50,15 @@ public class WorkoutClockTest {
         assertFalse(clock.update(10000, 99999, 1000, true));
         assertEquals(9500, clock.deadline());
     }
+    @Test public void nativeExtensionUsesMonotonicDeadlineAndSkipNeverRings() {
+        WorkoutClock clock = new WorkoutClock();
+        clock.update(10000, 1000, 500, false);
+        clock.editRest(25000, 15000);
+        assertEquals(24500, clock.deadline());
+        assertFalse(clock.update(25000, 30000, 1000, true));
+        assertEquals(24500, clock.deadline());
+        clock.editRest(0, 15000);
+        assertFalse(clock.expire(24500));
+        assertFalse(clock.update(0, 30000, 24500, true));
+    }
 }

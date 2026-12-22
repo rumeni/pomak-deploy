@@ -41,7 +41,7 @@ import {
 import { loadPrevious } from './previous'
 import { cancelRestEnd, restEndedFeedback, restNotificationAction, scheduleRestEnd } from './restNotification'
 import { usePersistentWorkout } from './store'
-import { nativeWorkoutFeedbackActive, usesAndroidWorkoutNotification } from './nativeWorkoutNotification'
+import { importNativeRestEdit, nativeWorkoutFeedbackActive, usesAndroidWorkoutNotification } from './nativeWorkoutNotification'
 import { unlockWebRestAudio, webRestEnded } from './webRestFeedback'
 import { ConfirmSetsHint } from './ConfirmSetsHint'
 import { ExerciseSetTimer } from './ExerciseSetTimer'
@@ -786,12 +786,19 @@ function RestTimer({ id, rest, now, update }: { id: string; rest: NonNullable<Ac
 
   useEffect(() => {
     if (!finished) return
-    if (!Capacitor.isNativePlatform()) {
-      void webRestEnded(id, rest.endsAt, t('workout.restDoneTitle'), t('workout.restDoneBody'))
-    } else if (!nativeWorkoutFeedbackActive(rest.endsAt)) {
-      void restEndedFeedback()
+    let alive = true
+    const expire = async () => {
+      if (usesAndroidWorkoutNotification() && await importNativeRestEdit(id, rest.endsAt)) return
+      if (!alive) return
+      if (!Capacitor.isNativePlatform()) {
+        void webRestEnded(id, rest.endsAt, t('workout.restDoneTitle'), t('workout.restDoneBody'))
+      } else if (!nativeWorkoutFeedbackActive(rest.endsAt)) {
+        void restEndedFeedback()
+      }
+      update((w) => w.rest?.endsAt === rest.endsAt ? { ...w, rest: null } : w)
     }
-    update((w) => w.rest?.endsAt === rest.endsAt ? { ...w, rest: null } : w)
+    void expire()
+    return () => { alive = false }
   }, [finished, id, rest.endsAt, t, update])
 
   const shift = (seconds: number) =>

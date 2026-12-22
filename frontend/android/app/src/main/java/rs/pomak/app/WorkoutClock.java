@@ -23,6 +23,12 @@ final class WorkoutClock {
         return completed;
     }
 
+    /** A lock-screen edit preserves the monotonic clock even if wall time has changed. */
+    void editRest(long end, long delta) {
+        requestedEnd = end;
+        deadline = end == 0 ? 0 : deadline + delta;
+    }
+
     boolean expire(long elapsedNow) {
         if (deadline == 0 || elapsedNow < deadline) return false;
         deadline = 0;

@@ -2862,6 +2862,12 @@ export const sr = {
     },
   },
   workout: {
+    noticeProgress: 'Vežbe {{exercisesDone}}/{{exercisesTotal}} · Serije {{done}}/{{total}}',
+    noticeSet: 'Serija {{current}}/{{total}}',
+    noticeReps: '{{reps}} pon.',
+    noticeNext: 'Sledeća serija',
+    noticeOpen: 'Otvori',
+    noticeNoPendingSets: 'Nema preostalih serija',
     durationShort: 'trajanje',
     volumeShort: 'obim, kg',
     setsShort: 'serije',
