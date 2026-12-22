@@ -24,12 +24,31 @@ export type WorkoutNotice = {
   restChannel: string
 } & ReturnType<typeof workoutNoticeSnapshot>
 
+export type WorkoutNotificationStatus = {
+  appEnabled: boolean
+  importance: number
+  hidden: boolean
+  posted: boolean
+  supportsPromotion: boolean
+  promotionAllowed: boolean
+}
+
+export function notificationProblem(status: WorkoutNotificationStatus, duringWorkout: boolean) {
+  if (!status.appEnabled) return 'workout.noticePermissionOff'
+  if (status.importance === 0 || status.hidden) return 'workout.noticeChannelHidden'
+  if (status.importance < 3) return 'workout.noticeChannelSilent'
+  if (duringWorkout && !status.posted) return 'workout.noticeNotPosted'
+  return null
+}
+
 type WorkoutPlugin = {
   sync(options: WorkoutNotice): Promise<{ restEnd: number } | undefined>
   stop(options?: { discard?: boolean }): Promise<void>
   readRestEnd(options: { id: string; restEnd: number }): Promise<{ restEnd: number }>
   addListener(event: 'restChanged', listener: () => void): Promise<PluginListenerHandle>
   openRestSettings(): Promise<void>
+  workoutStatus(options: { name: string }): Promise<WorkoutNotificationStatus>
+  openWorkoutSettings(options: { name: string; promotion: boolean }): Promise<void>
 }
 let plugin: WorkoutPlugin | undefined
 function nativeWorkout(): WorkoutPlugin {
@@ -49,6 +68,14 @@ export function nativeWorkoutFeedbackActive(restEndsAt?: string): boolean {
 
 export async function openRestNotificationSettings(): Promise<void> {
   await nativeWorkout().openRestSettings()
+}
+
+export function getWorkoutNotificationStatus(name: string): Promise<WorkoutNotificationStatus> {
+  return nativeWorkout().workoutStatus({ name })
+}
+
+export function openWorkoutNotificationSettings(name: string, promotion = false): Promise<void> {
+  return nativeWorkout().openWorkoutSettings({ name, promotion })
 }
 
 // Serialize durable snapshots, permission dialogs, cancellation and replacement.

@@ -37,3 +37,30 @@ rest chip and progress bar, and system action buttons.
 
 No separate iOS implementation is included. The pure workout snapshot can be
 reused by an ActivityKit/WidgetKit adapter later.
+
+## Lock-screen visibility
+
+New installs use the normal-importance `active-workout-v2` category with no
+default sound or vibration; repeated updates remain non-alerting. The app only
+migrates an untouched low-importance legacy category and honors explicit user
+settings, including blocked/hidden channels. The rest-completion sound remains
+on its separate channel. Android's device-wide lock-screen, DND, notification
+permissions and OEM policy always take precedence.
+
+On Android 16+, when allowed, the system's promoted Live Update template
+replaces the custom RemoteViews (the latter cannot be promoted). The template
+uses the OS chronometer: rest countdown during a rest, workout duration otherwise,
+with the next set and progress text. Earlier versions or unsupported/unavailable
+promotion use the rich compact/expanded layout.
+
+Profile > Workout on lock screen links to the active notification category and,
+when available, Live Update settings. An active workout shows a settings shortcut
+when Android reports a blocked/minimized/hidden category, denied permission, or
+no posted notification after startup. The app cannot inspect or override the
+device-wide lock-screen card/icon choice; even a successfully posted notification
+may be hidden there. Test both unlocked notification shade and locked screen.
+
+For the device where the original report occurred, inspect the notification
+category, global lock-screen cards/alerts-only settings, and notification access.
+On Android 16 test promoted mode enabled and disabled; verify the countdown,
+actions, progress text, and that finishing removes the notification in both modes.

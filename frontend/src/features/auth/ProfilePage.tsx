@@ -10,6 +10,7 @@ import { useAuth } from '../../lib/auth'
 import { ClientWorkoutsSetting, PushSetting } from './PushSetting'
 import { toISODate } from '../../lib/format'
 import { saveFile } from '../../lib/saveFile'
+import { WorkoutNotificationSetting } from '../workout/WorkoutNotificationSetting'
 import { ExactAlarmSetting, WebRestFeedbackSetting } from '../workout/ExactAlarmSetting'
 import { TrackingSetting } from './TrackingSetting'
 import { googleEnabled } from './googleClient'
@@ -58,6 +59,7 @@ export function ProfilePage() {
         <NavRow to="/profil/obroci">{t('profile.mealsLink')}</NavRow>
         <NavRow to="/ishrana/cilj">{t('profile.targetLink')}</NavRow>
         <ProgramsSetting />
+        <WorkoutNotificationSetting />
         <ExactAlarmSetting />
         <WebRestFeedbackSetting />
         <PushSetting />

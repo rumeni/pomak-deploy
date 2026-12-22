@@ -29,9 +29,9 @@ import java.util.function.Consumer;
 public class WorkoutNotificationService extends Service {
     private static final String ADD_REST = "rs.pomak.app.ADD_REST";
     private static final String SKIP_REST = "rs.pomak.app.SKIP_REST";
-    private static final int ONGOING_ID = 7101;
+    static final int ONGOING_ID = 7101;
     private static final int REST_DONE_ID = 7102;
-    private static final String WORKOUT_CHANNEL = "active-workout";
+    private String workoutChannel = WorkoutNotificationChannel.ID;
     private static final long MAX_WAKE_MS = 30 * 60 * 1000L;
     private static final long START_TIMEOUT_MS = 8000;
     private static final String START_REQUEST = "workoutStartRequest";
@@ -147,11 +147,7 @@ public class WorkoutNotificationService extends Service {
     }
 
     private void createChannels() {
-        if (Build.VERSION.SDK_INT < 26) return;
-        NotificationChannel ongoing = new NotificationChannel(WORKOUT_CHANNEL, label("inProgress"), NotificationManager.IMPORTANCE_LOW);
-        ongoing.setSound(null, null);
-        ongoing.setShowBadge(false);
-        notifications.createNotificationChannel(ongoing);
+        workoutChannel = WorkoutNotificationChannel.ensure(this, label("inProgress"));
         WorkoutRestChannel.ensure(this, label("restChannel"));
     }
 
@@ -229,26 +225,60 @@ public class WorkoutNotificationService extends Service {
         return content;
     }
 
-    private Notification ongoingNotification() {
-        NotificationCompat.Builder builder = new NotificationCompat.Builder(this, WORKOUT_CHANNEL)
+    private NotificationCompat.Builder ongoingBuilder() {
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(this, workoutChannel)
             .setSmallIcon(R.drawable.ic_workout_notification)
             .setColor(ContextCompat.getColor(this, R.color.pomak_notification_green))
             .setContentTitle(label("name"))
             .setContentText(label("exercise"))
             .setContentIntent(openWorkout())
-            .setCustomContentView(workoutView(R.layout.notification_workout))
-            .setCustomBigContentView(workoutView(R.layout.notification_workout_expanded))
-            .setStyle(new NotificationCompat.DecoratedCustomViewStyle())
-            .setOngoing(true).setSilent(true).setOnlyAlertOnce(true)
-            .setShowWhen(false).setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setOngoing(true).setOnlyAlertOnce(true)
+            // Silence via the channel defaults, not setSilent(true), which demotes the notification.
+            .setDefaults(0).setSound(null)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE);
         if (clock.deadline() > 0) {
             builder.addAction(0, label("plusRest"), restAction(ADD_REST));
             builder.addAction(0, label("skipRest"), restAction(SKIP_REST));
         }
         builder.addAction(0, label("openLabel"), openWorkout());
-        return builder.build();
+        return builder;
+    }
+
+    private Notification ongoingNotification() {
+        // Android 16 Live Updates provide a prominent system-owned lock-screen card.
+        // They cannot use RemoteViews. The system chronometer shows rest when resting,
+        // otherwise total workout time; both are derived from the monotonic clock.
+        if (Build.VERSION.SDK_INT >= 36 &&
+                androidx.core.app.NotificationManagerCompat.from(this).canPostPromotedNotifications()) {
+            boolean resting = clock.deadline() > 0;
+            long base = resting ? clock.deadline() : startedElapsed;
+            long when = System.currentTimeMillis() + (base - SystemClock.elapsedRealtime());
+            String detail = label("exercise");
+            if (!label("setDetail").isEmpty()) detail += " · " + label("setDetail");
+            NotificationCompat.Builder promoted = ongoingBuilder()
+                .setContentText(detail)
+                .setSubText(resting ? label("rest") : label("duration"))
+                .setShowWhen(true)
+                .setWhen(when)
+                .setUsesChronometer(true)
+                .setChronometerCountDown(resting)
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(detail + "\n" + label("progressLabel")))
+                .setRequestPromotedOngoing(true);
+            int total = Math.max(0, details.getIntExtra("totalSets", 0));
+            if (total > 0) promoted.setProgress(total, Math.max(0, Math.min(total,
+                details.getIntExtra("doneSets", 0))), false);
+            Notification live = promoted.build();
+            if (live.hasPromotableCharacteristics()) return live;
+        }
+        // Earlier Android releases (or Live Updates disabled by the user/OEM).
+        return ongoingBuilder()
+            .setShowWhen(false)
+            .setCustomContentView(workoutView(R.layout.notification_workout))
+            .setCustomBigContentView(workoutView(R.layout.notification_workout_expanded))
+            .setStyle(new NotificationCompat.DecoratedCustomViewStyle())
+            .build();
     }
 
     private void notifyRestDone() {

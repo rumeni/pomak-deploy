@@ -1,6 +1,12 @@
 package rs.pomak.app;
 
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.content.Intent;
+import android.os.Build;
+import android.provider.Settings;
+import android.service.notification.StatusBarNotification;
 import android.os.Handler;
 import android.os.Looper;
 import androidx.core.app.NotificationManagerCompat;
@@ -72,6 +78,65 @@ public class WorkoutNotificationPlugin extends Plugin {
                 });
             } catch (RuntimeException error) {
                 call.reject("Cannot create workout notification", error);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void workoutStatus(PluginCall call) {
+        new Handler(Looper.getMainLooper()).post(() -> {
+            try {
+                NotificationManager manager = getContext().getSystemService(NotificationManager.class);
+                NotificationManagerCompat compat = NotificationManagerCompat.from(getContext());
+                String id = WorkoutNotificationChannel.ensure(getContext(), call.getString("name", "Pomak"));
+                int importance = NotificationManager.IMPORTANCE_DEFAULT;
+                boolean hidden = false;
+                if (Build.VERSION.SDK_INT >= 26) {
+                    NotificationChannel channel = manager.getNotificationChannel(id);
+                    if (channel != null) {
+                        importance = channel.getImportance();
+                        hidden = channel.getLockscreenVisibility() == Notification.VISIBILITY_SECRET;
+                    }
+                }
+                boolean posted = false;
+                for (StatusBarNotification current : manager.getActiveNotifications()) {
+                    if (current.getId() == WorkoutNotificationService.ONGOING_ID) posted = true;
+                }
+                JSObject result = new JSObject();
+                result.put("appEnabled", compat.areNotificationsEnabled());
+                result.put("importance", importance);
+                result.put("hidden", hidden);
+                result.put("posted", posted);
+                result.put("supportsPromotion", Build.VERSION.SDK_INT >= 36);
+                result.put("promotionAllowed", Build.VERSION.SDK_INT >= 36 && compat.canPostPromotedNotifications());
+                call.resolve(result);
+            } catch (RuntimeException error) {
+                call.reject("Cannot read workout notification settings", error);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void openWorkoutSettings(PluginCall call) {
+        new Handler(Looper.getMainLooper()).post(() -> {
+            try {
+                Intent intent;
+                if (Boolean.TRUE.equals(call.getBoolean("promotion", false)) && Build.VERSION.SDK_INT >= 36) {
+                    intent = new Intent(Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, getContext().getPackageName());
+                } else if (!NotificationManagerCompat.from(getContext()).areNotificationsEnabled()) {
+                    intent = WorkoutNotificationChannel.appSettings(getContext());
+                } else {
+                    intent = WorkoutNotificationChannel.settings(getContext(), call.getString("name", "Pomak"));
+                }
+                try {
+                    getActivity().startActivity(intent);
+                } catch (android.content.ActivityNotFoundException unavailable) {
+                    getActivity().startActivity(WorkoutNotificationChannel.appSettings(getContext()));
+                }
+                call.resolve();
+            } catch (RuntimeException error) {
+                call.reject("Cannot open workout notification settings", error);
             }
         });
     }

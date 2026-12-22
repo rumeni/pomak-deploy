@@ -41,6 +41,7 @@ import {
 import { loadPrevious } from './previous'
 import { cancelRestEnd, restEndedFeedback, restNotificationAction, scheduleRestEnd } from './restNotification'
 import { usePersistentWorkout } from './store'
+import { WorkoutNotificationSetting } from './WorkoutNotificationSetting'
 import { importNativeRestEdit, nativeWorkoutFeedbackActive, usesAndroidWorkoutNotification } from './nativeWorkoutNotification'
 import { unlockWebRestAudio, webRestEnded } from './webRestFeedback'
 import { ConfirmSetsHint } from './ConfirmSetsHint'
@@ -247,6 +248,7 @@ export function ActiveWorkoutPage() {
         }
       />
       <div className="mx-auto flex max-w-xl flex-col gap-3 px-4 pt-3">
+        <WorkoutNotificationSetting duringWorkout />
         <div className="app-card !px-2 !py-3">
           <dl className="grid grid-cols-3 divide-x divide-line text-center">
             <div>
