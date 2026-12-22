@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeAll, expect, it, vi } from 'vitest'
@@ -39,4 +39,10 @@ it('puts an upcoming assigned program before the personal program', () => {
     expect(content).toContain('P99')
     expect(content.indexOf('href="/trening/od-trenera"')).toBeLessThan(content.indexOf('href="/trening/program"'))
   } finally { unsent.plan = null }
+})
+
+it('does not claim there is no program before it is loaded or without internet', () => {
+  expect(html()).not.toContain('Napravi plan treninga za više nedelja.')
+  onlineManager.setOnline(false)
+  try { expect(html()).toContain('Podaci nisu učitani.') } finally { onlineManager.setOnline(true) }
 })
