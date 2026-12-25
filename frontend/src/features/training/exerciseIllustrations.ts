@@ -2,8 +2,8 @@
 // Images live in public/exercises/repdb, resized and recoloured to the POMAK palette (no AI processing).
 // Licence: RepDB Free Tier v1.0, which requires the visible credit "Exercise data by RepDB (repdb.co)".
 // Only exact matches: the same movement with the same equipment and the same one- or two-sided
-// execution (audited 2026-12-17). Variants such as alternating, single-arm, hang, rope or plate-loaded
-// versions are left out on purpose and fall back to the Everkinetic drawing or the plain icon.
+// execution (audited 2026-12-17). Variants without a visually confirmed exact match are left out
+// on purpose and fall back to the Everkinetic drawing or the plain icon.
 // Start and end position when RepDB has both; otherwise one image.
 export const REPDB_IMAGES: Record<string, readonly string[]> = {
   'ab-wheel': ['ab-wheel-rollout-start', 'ab-wheel-rollout-peak'],
@@ -12,6 +12,7 @@ export const REPDB_IMAGES: Record<string, readonly string[]> = {
   'assisted-pull-up': ['assisted-pull-ups-start', 'assisted-pull-ups-peak'],
   'back-extension': ['back-extension-start', 'back-extension-peak'],
   'back-squat': ['squat-start', 'squat-peak'],
+  'band-lateral-walk': ['banded-lateral-walk-start', 'banded-lateral-walk-peak'],
   'band-pull-apart': ['band-pull-apart-start', 'band-pull-apart-peak'],
   'barbell-curl': ['barbell-curl-start', 'barbell-curl-peak'],
   'barbell-front-raise': ['barbell-front-raise-start', 'barbell-front-raise-peak'],
@@ -48,11 +49,13 @@ export const REPDB_IMAGES: Record<string, readonly string[]> = {
   'cycling': ['cycling-main'],
   'dead-bug': ['dead-bug-start', 'dead-bug-peak'],
   'deadlift': ['deadlift-start', 'deadlift-peak'],
-  'decline-bench-press': ['decline-bench-press-start', 'decline-bench-press-peak'],
   'decline-dumbbell-fly': ['decline-db-fly-start', 'decline-db-fly-peak'],
+  'decline-dumbbell-press': ['decline-bench-press-start', 'decline-bench-press-peak'],
   'decline-push-up': ['decline-push-up-start', 'decline-push-up-peak'],
+  'decline-smith-press': ['smith-machine-decline-bench-press-start', 'smith-machine-decline-bench-press-peak'],
   'diamond-push-up': ['diamond-push-ups-start', 'diamond-push-ups-peak'],
   'dips': ['dips-start', 'dips-peak'],
+  'donkey-kick': ['glute-kickback-start', 'glute-kickback-peak'],
   'dumbbell-bench-press': ['db-bench-press-start', 'db-bench-press-peak'],
   'dumbbell-curl': ['bicep-curl-start', 'bicep-curl-peak'],
   'dumbbell-fly': ['db-fly-start', 'db-fly-peak'],
@@ -69,6 +72,7 @@ export const REPDB_IMAGES: Record<string, readonly string[]> = {
   'dumbbell-upright-row': ['dumbbell-upright-row-start', 'dumbbell-upright-row-peak'],
   'elliptical': ['elliptical-trainer-main'],
   'ez-bar-curl': ['ez-bar-curl-start', 'ez-bar-curl-peak'],
+  'ez-overhead-triceps-extension': ['ez-bar-overhead-extension-start', 'ez-bar-overhead-extension-peak'],
   'face-pull': ['face-pull-start', 'face-pull-peak'],
   'fire-hydrant': ['fire-hydrant-start', 'fire-hydrant-peak'],
   'front-raise': ['dumbbell-front-raise-start', 'dumbbell-front-raise-peak'],
@@ -90,6 +94,7 @@ export const REPDB_IMAGES: Record<string, readonly string[]> = {
   'incline-dumbbell-fly': ['incline-dumbbell-fly-start', 'incline-dumbbell-fly-peak'],
   'incline-dumbbell-press': ['incline-db-press-start', 'incline-db-press-peak'],
   'incline-push-up': ['incline-push-ups-start', 'incline-push-ups-peak'],
+  'incline-walk': ['incline-treadmill-walk-main'],
   'inverted-row': ['inverted-row-start', 'inverted-row-peak'],
   'jump-rope': ['jump-rope-main'],
   'jump-squat': ['jump-squat-start', 'jump-squat-peak'],
@@ -104,12 +109,14 @@ export const REPDB_IMAGES: Record<string, readonly string[]> = {
   'leg-extension': ['leg-extension-start', 'leg-extension-peak'],
   'leg-press': ['leg-press-start', 'leg-press-peak'],
   'lying-leg-raise': ['lying-leg-raise-start', 'lying-leg-raise-peak'],
+  'machine-crunch': ['machine-seated-crunch-start', 'machine-seated-crunch-peak'],
   'machine-curl': ['machine-bicep-curl-start', 'machine-bicep-curl-peak'],
   'machine-row': ['chest-supported-machine-row-start', 'chest-supported-machine-row-peak'],
   'machine-shoulder-press': ['machine-shoulder-press-start', 'machine-shoulder-press-peak'],
   'mountain-climber': ['mountain-climbers-start', 'mountain-climbers-peak'],
   'nordic-curl': ['nordic-hamstring-curl-start', 'nordic-hamstring-curl-peak'],
   'outdoor-run': ['running-main'],
+  'overhead-cable-extension': ['cable-overhead-tricep-extension-start', 'cable-overhead-tricep-extension-peak'],
   'overhead-press': ['ohp-start', 'ohp-peak'],
   'overhead-triceps-extension': ['overhead-tricep-extension-start', 'overhead-tricep-extension-peak'],
   'pallof-press': ['cable-pallof-press-start', 'cable-pallof-press-peak'],
@@ -134,10 +141,12 @@ export const REPDB_IMAGES: Record<string, readonly string[]> = {
   'seated-calf-raise': ['seated-calf-raise-start', 'seated-calf-raise-peak'],
   'seated-dumbbell-curl': ['seated-dumbbell-curl-start', 'seated-dumbbell-curl-peak'],
   'seated-leg-curl': ['seated-leg-curl-start', 'seated-leg-curl-peak'],
+  'seated-overhead-triceps-extension': ['seated-dumbbell-tricep-extension-start', 'seated-dumbbell-tricep-extension-peak'],
   'shrug': ['shrug-start', 'shrug-peak'],
   'side-plank': ['side-plank-main'],
   'single-arm-cable-lat-pulldown': ['one-arm-lat-pulldown-start', 'one-arm-lat-pulldown-peak'],
   'single-arm-dumbbell-bench-press': ['single-arm-dumbbell-bench-press-start', 'single-arm-dumbbell-bench-press-peak'],
+  'single-leg-curl': ['single-leg-lying-leg-curl-start', 'single-leg-lying-leg-curl-peak'],
   'single-leg-extension': ['single-leg-extension-start', 'single-leg-extension-peak'],
   'single-leg-glute-bridge': ['single-leg-glute-bridge-start', 'single-leg-glute-bridge-peak'],
   'single-leg-hip-thrust': ['single-leg-hip-thrust-start', 'single-leg-hip-thrust-peak'],
@@ -148,7 +157,9 @@ export const REPDB_IMAGES: Record<string, readonly string[]> = {
   'skull-crusher': ['skull-crusher-start', 'skull-crusher-peak'],
   'smith-bench-press': ['smith-machine-bench-press-start', 'smith-machine-bench-press-peak'],
   'smith-calf-raise': ['smith-machine-calf-raise-start', 'smith-machine-calf-raise-peak'],
+  'smith-row': ['smith-machine-bent-over-row-start', 'smith-machine-bent-over-row-peak'],
   'smith-shoulder-press': ['smith-machine-shoulder-press-start', 'smith-machine-shoulder-press-peak'],
+  'smith-squat': ['smith-machine-squat-start', 'smith-machine-squat-peak'],
   'snatch': ['snatch-start', 'snatch-peak'],
   'split-squat': ['split-squat-start', 'split-squat-peak'],
   'stair-climber': ['stair-climber-main'],
@@ -161,6 +172,7 @@ export const REPDB_IMAGES: Record<string, readonly string[]> = {
   't-bar-row': ['t-bar-row-start', 't-bar-row-peak'],
   'thruster': ['thruster-start', 'thruster-peak'],
   'trap-bar-deadlift': ['hex-bar-deadlift-start', 'hex-bar-deadlift-peak'],
+  'treadmill-run': ['treadmill-running-main'],
   'triceps-dip-machine': ['seated-dip-machine-start', 'seated-dip-machine-peak'],
   'triceps-pushdown': ['tricep-pushdown-start', 'tricep-pushdown-peak'],
   'turkish-get-up': ['kettlebell-turkish-get-ups-start', 'kettlebell-turkish-get-ups-peak'],
@@ -173,4 +185,5 @@ export const REPDB_IMAGES: Record<string, readonly string[]> = {
   'weighted-dips': ['weighted-dips-start', 'weighted-dips-peak'],
   'weighted-pull-up': ['weighted-pull-up-start', 'weighted-pull-up-peak'],
   'wide-stance-leg-press': ['wide-stance-leg-press-start', 'wide-stance-leg-press-peak'],
+  'windshield-wipers': ['supine-windshield-wipers-start', 'supine-windshield-wipers-peak'],
 }
