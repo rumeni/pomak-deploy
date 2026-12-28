@@ -50,7 +50,9 @@ export function forgetClientPhotos(qc: QueryClient, clientId: string): void {
   const prefix = `/coach/clients/${clientId}/photos/`
   qc.removeQueries({ predicate: ({ queryKey: key }) =>
     (key[0] === 'progress-photos' && key[2] === clientId)
-    || (key[0] === 'coach-picture' && typeof key[2] === 'string' && key[2].startsWith(prefix)) })
+    || (key[0] === 'coach-picture' && typeof key[2] === 'string'
+      // Also the ones on cards in conversations: the server decides again which may be seen.
+      && (key[2].startsWith(prefix) || /^\/coach\/messages\/[^/]+\/photo\/$/.test(key[2]))) })
 }
 
 export function useUploadPhoto() {

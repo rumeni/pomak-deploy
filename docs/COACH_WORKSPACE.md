@@ -743,3 +743,52 @@ klijenta iz T1.
   izmena plana ne menja upisano.
 - **API:** `GET/PUT /api/coach/clients/<id>/meal-plan/` (trener, PUT zamenjuje ceo plan, najviše 40
   namirnica) i `GET /api/coach/meal-plan/` (klijent). Plan je deo izvoza podataka.
+
+## Čet trenera i klijenta
+
+Cilj: da niko nema razlog da pređe na WhatsApp. Razgovor je na telefonu ceo ekran (zaglavlje gore, polje tik iznad
+tastature), a od 980 px panel pored liste. Komentari na trening i nedelju koriste iste poruke, u kartici na svom ekranu.
+
+### Poruke
+
+- **Odgovor** (prevlačenje udesno ili ⋯), **reakcije** ❤️ 😂 👍 🔥 💪 (jedna po osobi), **izmena** svoje poruke do 24 h
+  (vidi se „izmenjeno“), **brisanje za obe strane** (mesto ostaje, tekst i prilog se brišu iz baze), **zakačene** poruke
+  (do 20, zajedničke), podela po datumu i oznaka gde počinju nepročitane.
+- **Status:** poslato, dostavljeno (aplikacija druge strane je bila otvorena), pročitano (razgovor je bio otvoren).
+- **Pretraga** ne razlikuje kvačice ni pismo: „cucanj“, „čučanj“ i „чучањ“ nalaze isto. Traži i po nazivu dokumenta i kartice.
+- **Isključena obaveštenja** važe za jednu stranu i jedan razgovor; broj nepročitanih ostaje.
+- **Bez mreže** poruka ostaje u razgovoru uz „Pokušaj ponovo“ i isti ID, pa se ne šalje dvaput.
+
+### Fajlovi
+
+- Glasovna poruka do 5 min (1×, 1,5×, 2×), video do 60 s, PDF, Word i Excel (bez makroa). Najviše 4 MB po fajlu: toliko
+  dozvoljava hosting. Video se zato smanjuje na telefonu pre slanja, i to traje koliko i sam video.
+- Vrsta fajla se utvrđuje iz sadržaja, ne iz naziva. Dokumenti se samo preuzimaju. Vidi ih samo dvoje iz te saradnje.
+- **Čuvaju se u bazi**, kao i slike. Ograničenje je 40 fajlova i 25 MB po osobi na dan; neposlati se brišu posle dana.
+
+### Kartice iz Pomaka
+
+`coaching/cards.py`. Dugme **+** šalje vežbu, trening, program, plan ishrane, obrok, namirnicu, termin, nedeljni izveštaj,
+merenje ili fotografiju napretka. Dodir otvara odgovarajući ekran, svakoj strani njen.
+
+- Trenerov trening, obrok ili lična vežba se u tom trenutku kopira klijentu, kao pri dodeli.
+- Merenje i fotografija: kad ih pošalje klijent, to je njegova poruka i trener vidi baš nju, i bez opšte dozvole. Kad ih
+  pošalje trener, potrebna je dozvola za merenja, a kartica ne nosi vrednost.
+
+### Za trenera
+
+- Spremni odgovori, zakazana poruka, ista poruka za više klijenata (svakom u njegov razgovor), „Označi kao nepročitano“,
+  filteri Nepročitani i Bez odgovora, program klijenta iz zaglavlja.
+- **Zakazane poruke** šalje prva otvorena aplikacija posle zadatog vremena (provera na 30 s), pa klijent koji otvori Pomak
+  uvek zatekne poruku. Bez QStash-a samo push može da zakasni dok neko ne otvori aplikaciju (ili do dnevnog posla).
+
+### Osvežavanje
+
+Otvoren razgovor pita `GET /api/coach/chat/state/` na 4 s dok se nešto dešava, inače na 12 s; poruke se učitavaju samo kad
+se nešto promenilo. Ovi zahtevi imaju svoje ograničenje (`chat_live`) i ne troše dnevno.
+
+### Uvođenje na produkciju
+
+- Migracije `coaching.0026_chat` i `coaching.0027_message_search_text`, pre nove verzije backend-a. Stari backend radi i sa
+  novom bazom, a starije Android verzije umesto novih vrsta poruka vide njihov naziv.
+- Android traži dozvolu za mikrofon (`RECORD_AUDIO`), pa je za glasovne poruke potreban nov APK.

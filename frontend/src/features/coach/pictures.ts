@@ -54,10 +54,10 @@ export function useUploadPicture(address: { connection_id?: string; client_id?: 
 }
 
 /** A picture behind authentication, as an object URL the page can show. */
-export function usePicture(path: string | null) {
+export function usePicture(path: string | null, timeout?: number) {
   return useQuery({
     queryKey: ['coach-picture', getCurrentUserId(), path],
-    queryFn: async () => (await api.get<Blob>(path!, { responseType: 'blob' })).data,
+    queryFn: async () => (await api.get<Blob>(path!, { responseType: 'blob', ...(timeout ? { timeout } : {}) })).data,
     enabled: !!path,
     staleTime: Infinity,
     gcTime: 10 * 60_000,
@@ -79,8 +79,8 @@ function objectUrl(blob: Blob): { url: string; users: number } {
 }
 
 /** The object URL of a fetched picture, released when no longer shown. */
-export function usePictureUrl(path: string | null): { url: string | null; failed: boolean } {
-  const picture = usePicture(path)
+export function usePictureUrl(path: string | null, timeout?: number): { url: string | null; failed: boolean } {
+  const picture = usePicture(path, timeout)
   const blob = picture.data
   useEffect(() => {
     if (!blob) return

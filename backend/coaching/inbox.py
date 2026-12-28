@@ -18,7 +18,7 @@ def _after(side):
 
 def unread_counts(user, connections=None) -> dict:
     """Unread messages per collaboration of this user (only the other side's messages count)."""
-    rows = CoachMessage.objects.exclude(sender=user).filter(
+    rows = CoachMessage.objects.filter(deleted_at__isnull=True).exclude(sender=user).filter(
         (Q(connection__coach=user) & _after('coach')) | (Q(connection__client=user) & _after('client')),
     )
     if connections is not None:
@@ -40,4 +40,27 @@ def mark_read(user, message) -> int:
             setattr(connection, f'{side}_read_at', message.created_at)
             setattr(connection, f'{side}_read_id', message.pk)
             connection.save(update_fields=[f'{side}_read_at', f'{side}_read_id', 'updated_at'])
+        if side == 'coach' and connection.coach_marked_unread:
+            connection.coach_marked_unread = False
+            connection.save(update_fields=['coach_marked_unread'])
     return unread_counts(user, [connection]).get(connection.pk, 0)
+
+
+def mark_delivered(user, connections) -> None:
+    """The user's app has asked for news: the other side's messages in these collaborations have
+    reached it. Only moves forward, like the read cursor, and writes only when there is news."""
+    newest = (
+        CoachMessage.objects.filter(connection__in=connections).exclude(sender=user)
+        .order_by('connection_id', '-created_at', '-id').distinct('connection_id').select_related('connection')
+        .only('created_at', 'connection__coach_id', *(f'connection__{side}_delivered_{part}' for side in ('coach', 'client') for part in ('at', 'id')))
+    )
+    for message in newest:
+        connection = message.connection
+        side = 'coach' if connection.coach_id == user.pk else 'client'
+        at, ident = f'{side}_delivered_at', f'{side}_delivered_id'
+        known = getattr(connection, at)
+        if known is not None and (known, str(getattr(connection, ident))) >= (message.created_at, str(message.pk)):
+            continue
+        CoachConnection.objects.filter(pk=connection.pk).filter(
+            Q(**{f'{at}__isnull': True}) | Q(**{f'{at}__lt': message.created_at}) | Q(**{at: message.created_at, f'{ident}__lt': message.pk}),
+        ).update(**{at: message.created_at, ident: message.pk})

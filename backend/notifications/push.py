@@ -508,10 +508,12 @@ def poll_kick() -> None:
     now = timezone.now()
     stuck = PushMessage.objects.filter(created_at__lt=now - timedelta(seconds=60)).filter(
         Q(claimed_until__isnull=True) | Q(claimed_until__lte=now)).exists()
-    # Future work (reminders) with no planned worker call: a lost or failed wake-up is recovered.
+    # Future work (reminders, scheduled messages) with no planned worker call: a lost or failed
+    # wake-up is recovered.
+    from coaching.scheduled import next_message_due
     from scheduling.services import next_reminder_due
 
-    lost = next_reminder_due() is not None and wakeup_overdue(now)
+    lost = (next_reminder_due() or next_message_due()) is not None and wakeup_overdue(now)
     if not (stuck or lost):
         return
     if queue_configured():

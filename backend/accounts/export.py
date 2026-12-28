@@ -17,7 +17,7 @@ from scheduling.models import Booking, SessionPackage
 from studio.models import ContentChange
 from coaching.models import (
     CoachAssignment, CoachConnection, CoachMessage, CoachNote, CoachProfile, CoachService, CoachStat, ConnectionRequest, Transformation, FavoriteCoach, ExerciseInstruction,
-    CoachReview, MealPlanItem, ServiceAgreement, NutritionTemplate, WeeklyNutritionAssignment,
+    CoachReview, MealPlanItem, QuickReply, ScheduledMessage, ServiceAgreement, NutritionTemplate, WeeklyNutritionAssignment,
 )
 from progress.models import Goal, Measurement, ProgressPhoto, WeeklyCheckIn
 from training.models import Exercise, Routine, ScheduleDay, SessionExercise, TrainingProgram, WorkoutSession
@@ -92,9 +92,17 @@ def collect(user) -> dict:
             ],
             'messages': [
                 {'sender_role': 'coach' if m.sender_id == m.connection.coach_id else 'client',
-                 'text': m.text, 'created_at': m.created_at, 'has_picture': m.image_id is not None}
-                for m in CoachMessage.objects.filter(connection__in=connections).select_related('connection').order_by('created_at')
+                 'text': m.text, 'created_at': m.created_at, 'has_picture': m.image_id is not None,
+                 'edited_at': m.edited_at, 'deleted_at': m.deleted_at, 'pinned': m.pinned_at is not None,
+                 'file': {'kind': m.file.kind, 'name': m.file.name, 'size': m.file.size} if m.file_id else None,
+                 'shared_item': {k: v for k, v in m.card.items() if k not in ('source', 'coach_id', 'client_id', 'by_coach')} if m.card else None,
+                 'reactions': [r.emoji for r in m.reactions.all()]}
+                for m in CoachMessage.objects.filter(connection__in=connections).select_related('connection', 'file')
+                .defer('file__data', 'file__poster').prefetch_related('reactions').order_by('created_at')
             ],
+            # A coach's prepared answers, and his messages still waiting for their time.
+            'quick_replies': list(QuickReply.objects.filter(coach=user).values('title', 'text', 'created_at')),
+            'scheduled_messages': list(ScheduledMessage.objects.filter(connection__coach=user).values('text', 'send_at')),
             # Requests to work with a coach from the directory, sent or received.
             'connection_requests': [
                 {'role': 'coach' if r.coach_id == user.pk else 'client', 'status': r.status, 'message': r.message,

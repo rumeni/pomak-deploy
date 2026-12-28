@@ -11,6 +11,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from core.models import TimeStampedModel
+from core.text import normalize_search
 
 
 def invite_code():
@@ -100,6 +101,20 @@ class CoachConnection(TimeStampedModel):
     coach_read_id = models.UUIDField(null=True, blank=True)
     client_read_at = models.DateTimeField(null=True, blank=True)
     client_read_id = models.UUIDField(null=True, blank=True)
+    # Delivery cursors, one per side: the other side's messages up to here have reached this side's
+    # app (it was open and asked), whether or not the conversation itself was opened.
+    coach_delivered_at = models.DateTimeField(null=True, blank=True)
+    coach_delivered_id = models.UUIDField(null=True, blank=True)
+    client_delivered_at = models.DateTimeField(null=True, blank=True)
+    client_delivered_id = models.UUIDField(null=True, blank=True)
+    # When each side last typed in this conversation; "is typing" is a few seconds after it.
+    coach_typing_at = models.DateTimeField(null=True, blank=True)
+    client_typing_at = models.DateTimeField(null=True, blank=True)
+    # No push for this conversation's messages on that side (the unread badge stays).
+    coach_muted = models.BooleanField(default=False, db_default=False)
+    client_muted = models.BooleanField(default=False, db_default=False)
+    # The coach put a read conversation back as unread, to return to it. Opening it clears this.
+    coach_marked_unread = models.BooleanField(default=False, db_default=False)
 
     class Meta:
         constraints = [
@@ -126,6 +141,33 @@ class MessageImage(TimeStampedModel):
         indexes = [models.Index(fields=['uploader', 'created_at'], name='coach_img_uploader_idx')]
 
 
+class MessageFile(TimeStampedModel):
+    """A voice message, a short video or a document in a conversation. The type is what the content
+    really is (see chat_files), never what the sender's device claimed. Stored in the database like
+    the pictures, served only to the two people of that collaboration."""
+
+    class Kind(models.TextChoices):
+        VOICE = 'voice', _('Voice message')
+        VIDEO = 'video', _('Video')
+        DOCUMENT = 'document', _('Document')
+
+    connection = models.ForeignKey('CoachConnection', on_delete=models.CASCADE, related_name='files')
+    uploader = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='+')
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    name = models.CharField(max_length=120, blank=True)
+    content_type = models.CharField(max_length=100)
+    data = models.BinaryField()
+    size = models.PositiveIntegerField()
+    duration_ms = models.PositiveIntegerField(null=True, blank=True)
+    # Voice: loudness over time, 0-100, for the drawing under the play button.
+    waveform = models.JSONField(default=list, db_default=[], blank=True)
+    # Video: a small still, so a conversation never downloads the whole video to show it.
+    poster = models.BinaryField(null=True, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=['uploader', 'created_at'], name='coach_file_uploader_idx')]
+
+
 class CoachPhoto(models.Model):
     """The coach's profile picture (re-encoded, square-ish, small), shown on his card."""
 
@@ -148,10 +190,74 @@ class CoachMessage(TimeStampedModel):
     week_start = models.DateField(null=True, blank=True)
     # A picture sent with the message (the text may then be empty).
     image = models.OneToOneField(MessageImage, null=True, blank=True, on_delete=models.SET_NULL, related_name='message')
+    file = models.OneToOneField(MessageFile, null=True, blank=True, on_delete=models.SET_NULL, related_name='message')
+    # Something from the app sent as a card (an exercise, a workout, a booking...): see cards.py.
+    card = models.JSONField(null=True, blank=True)
+    reply_to = models.ForeignKey('self', null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    edited_at = models.DateTimeField(null=True, blank=True)
+    # Deleted for both sides: the row stays (its place in the conversation), its content does not.
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    pinned_at = models.DateTimeField(null=True, blank=True)
+    # What search looks through: without accents, Cyrillic as Latin, with file and card names.
+    search_text = models.TextField(blank=True, default='', db_default='', editable=False)
 
     class Meta:
         ordering = ['created_at', 'id']
-        indexes = [models.Index(fields=['connection', '-created_at'], name='coach_msg_recent_idx')]
+        indexes = [
+            models.Index(fields=['connection', '-created_at'], name='coach_msg_recent_idx'),
+            # "Did anything in this conversation change?", asked every few seconds while it is open.
+            models.Index(fields=['connection', '-updated_at'], name='coach_msg_changed_idx'),
+        ]
+
+    def set_search_text(self):
+        card = self.card or {}
+        self.search_text = normalize_search(' '.join(filter(None, (
+            self.text, self.file.name if self.file_id else '', card.get('name'), card.get('name_en'),
+        ))))
+        return self
+
+    def save(self, *args, **kwargs):
+        self.set_search_text()
+        if kwargs.get('update_fields') is not None:
+            kwargs['update_fields'] = {*kwargs['update_fields'], 'search_text', 'updated_at'}
+        super().save(*args, **kwargs)
+
+
+class MessageReaction(TimeStampedModel):
+    """One reaction of one person to a message; choosing another replaces it."""
+
+    EMOJI = ('❤️', '😂', '👍', '🔥', '💪')
+
+    message = models.ForeignKey(CoachMessage, on_delete=models.CASCADE, related_name='reactions')
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='+')
+    emoji = models.CharField(max_length=8)
+
+    class Meta:
+        ordering = ['created_at', 'id']
+        constraints = [models.UniqueConstraint(fields=['message', 'user'], name='coach_one_reaction_per_person')]
+
+
+class QuickReply(TimeStampedModel):
+    """An answer a coach wrote in advance, to put into any conversation."""
+
+    coach = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='quick_replies')
+    title = models.CharField(max_length=60, blank=True)
+    text = models.CharField(max_length=800)
+
+    class Meta:
+        ordering = ['created_at', 'id']
+
+
+class ScheduledMessage(TimeStampedModel):
+    """A coach's message waiting for its time. Sending it creates the message (with this ID, so it
+    can never be sent twice) and removes this row."""
+
+    connection = models.ForeignKey(CoachConnection, on_delete=models.CASCADE, related_name='scheduled_messages')
+    text = models.CharField(max_length=800)
+    send_at = models.DateTimeField(db_index=True)
+
+    class Meta:
+        ordering = ['send_at', 'id']
 
 
 class ExerciseInstruction(TimeStampedModel):
