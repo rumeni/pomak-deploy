@@ -48,6 +48,7 @@ from .cards import KINDS as CARD_KINDS
 from .cards import build as build_card
 from .inbox import mark_delivered, mark_read, unread_counts
 from .media import MESSAGE_SIDE, PHOTO_SIDE, process_image
+from .facts import pauses_with_last
 from .tasks import FACT_KINDS, active_of, lock_active, open_now, shown_tasks, sync_tasks, visible_tasks
 
 
@@ -829,10 +830,11 @@ class CoachClientView(APIView):
             )
         elif serializer.validated_data['status'] == 'active' and connection.paused_at is not None:
             # Inactivity counts again from now, not from before the pause.
+            connection.earlier_pauses = pauses_with_last(connection)
             connection.last_paused_at = connection.paused_at
             connection.paused_at = None
             connection.active_since = now
-            connection.save(update_fields=['paused_at', 'last_paused_at', 'active_since', 'updated_at'])
+            connection.save(update_fields=['paused_at', 'last_paused_at', 'earlier_pauses', 'active_since', 'updated_at'])
             request_handoff()  # its check-in reminders are due again
         return Response(connection_summary(connection))
 

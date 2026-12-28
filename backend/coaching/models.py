@@ -91,6 +91,8 @@ class CoachConnection(TimeStampedModel):
     active_since = models.DateTimeField(default=timezone.now)
     # Where the last pause that is over began: planned days in it were never missed.
     last_paused_at = models.DateTimeField(null=True, blank=True)
+    # The pauses before that one, as [first day, day of return]; null as the first day: not recorded.
+    earlier_pauses = models.JSONField(default=list, blank=True, db_default=[])
     ended_at = models.DateTimeField(null=True, blank=True)
     ended_by = models.CharField(max_length=10, choices=EndedBy.choices, blank=True)
     # Forward cursor of task sync: workouts stored after (tasks_checked_at, tasks_checked_id),

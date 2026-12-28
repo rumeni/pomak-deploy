@@ -252,14 +252,31 @@ def program_state(facts) -> dict:
 def _in_pause(connection, day) -> bool:
     if connection.paused_at is not None and day >= timezone.localdate(connection.paused_at):
         return True
-    return (connection.last_paused_at is not None
-            and timezone.localdate(connection.last_paused_at) <= day < timezone.localdate(connection.active_since))
+    if (connection.last_paused_at is not None
+            and timezone.localdate(connection.last_paused_at) <= day < timezone.localdate(connection.active_since)):
+        return True
+    return any(start is not None and start <= day.isoformat() < end for start, end in connection.earlier_pauses)
+
+
+def _unrecorded_pause(connection) -> bool:
+    """Resumed before the start of a pause was recorded."""
+    return connection.last_paused_at is None and connection.active_since - connection.created_at > timedelta(minutes=1)
 
 
 def _pause_unknown(connection, day) -> bool:
-    """Resumed before the start of a pause was recorded: what was before cannot be judged."""
-    return (connection.last_paused_at is None and day < timezone.localdate(connection.active_since)
-            and connection.active_since - connection.created_at > timedelta(minutes=1))
+    """What was before the return from an unrecorded pause cannot be judged."""
+    return (_unrecorded_pause(connection) and day < timezone.localdate(connection.active_since)
+            or any(start is None and day.isoformat() < end for start, end in connection.earlier_pauses))
+
+
+def pauses_with_last(connection) -> list:
+    """`earlier_pauses` with the last one added, before a new one takes its place."""
+    end = timezone.localdate(connection.active_since).isoformat()
+    if _unrecorded_pause(connection):
+        return [*connection.earlier_pauses, [None, end]]
+    start = connection.last_paused_at and timezone.localdate(connection.last_paused_at).isoformat()
+    # One within a day excluded no day of the plan.
+    return [*connection.earlier_pauses, [start, end]] if start and start < end else connection.earlier_pauses
 
 
 def week_adherence(facts, monday) -> dict:

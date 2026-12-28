@@ -2,6 +2,7 @@
 
 import datetime
 from datetime import date, timedelta
+from unittest import mock
 
 from django.db import connection as db
 from django.test.utils import CaptureQueriesContext
@@ -140,6 +141,32 @@ class AdherenceTests(FactsCase):
         self.train(MON + timedelta(days=4), self.a)
         got = self.week(now=WED + timedelta(days=7))
         self.assertEqual((got['planned'], got['done'], got['missed'], got['percent']), (1, 1, 0, None))
+
+    def test_an_earlier_pause_stays_known_after_another_one(self):
+        def status(value, day):
+            moment = datetime.datetime.combine(day, datetime.time(10), tzinfo=datetime.UTC)
+            with mock.patch('coaching.views.timezone.now', return_value=moment):
+                self.assertEqual(self.client.patch(f'/api/coach/clients/{self.ana.pk}/', {'status': value}, format='json').status_code, 200)
+
+        self.as_user(self.coach)
+        self.plan([(1, d, self.a) for d in range(7)])
+        after = WED + timedelta(weeks=5)
+        status('paused', MON + timedelta(days=1))
+        status('active', MON + timedelta(days=4))  # Tuesday, Wednesday and Thursday
+        first = self.week(now=after)
+        self.assertEqual((first['planned'], first['percent']), (4, 0))
+        for week in (1, 2):
+            status('paused', MON + timedelta(weeks=week))
+            status('active', MON + timedelta(weeks=week, days=2))
+            self.assertEqual(self.week(now=after, weeks=5), first)
+            self.assertEqual(self.week(MON + timedelta(weeks=week), now=after, weeks=5)['planned'], 5)
+        self.link.refresh_from_db()
+        self.assertEqual(self.link.earlier_pauses, [['2026-03-03', '2026-03-06'], ['2026-03-09', '2026-03-11']])
+        # One whose start was never recorded stays unknown after a recorded one.
+        CoachConnection.objects.filter(pk=self.link.pk).update(earlier_pauses=[], last_paused_at=None)
+        status('paused', MON + timedelta(weeks=3))
+        status('active', MON + timedelta(weeks=3, days=1))
+        self.assertIsNone(self.week(now=after, weeks=5)['percent'])
 
     def test_a_program_that_goes_on_by_completion_never_misses(self):
         self.plan([(1, 0, self.a), (1, 3, self.b)], template=True, start=MON - timedelta(weeks=1))
