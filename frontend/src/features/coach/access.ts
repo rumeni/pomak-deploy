@@ -31,7 +31,7 @@ export function isAccessRevoked(error: unknown): boolean {
 /** The server says only this one item is gone (code "workout_not_found"); access is intact. */
 export function isMissingResource(error: unknown): boolean {
   if (!axios.isAxiosError(error) || error.response?.status !== 404) return false
-  return ['workout_not_found', 'assigned_week_not_found'].includes((error.response.data as { code?: string } | undefined)?.code ?? '')
+  return ['workout_not_found', 'assigned_week_not_found', 'exercise_not_found'].includes((error.response.data as { code?: string } | undefined)?.code ?? '')
 }
 
 /** A write meant for a collaboration that is no longer the active one (409 "collaboration_changed"). */
@@ -248,6 +248,7 @@ export function redactWeek(review: WeekReview): WeekReview {
   return {
     ...review,
     weight: null, nutrition: null, readiness: null, check_in: null,
+    previous: review.previous && { ...review.previous, nutrition: null, readiness: null },
     shared: { measurements: false, nutrition: false, readiness: false },
   }
 }
@@ -264,7 +265,7 @@ export function visibleTaskList(tasks: CoachTask[], dashboard: DashboardAccess |
     const { verdict, known } = judge({ id: c.id, client_id: task.client.id, access_version: c.access_version, connected_at: c.connected_at }, dashboard, registry)
     if (verdict === 'revoked') return false
     // A withdrawn check-in has no task at the new version, even if an old list arrives late.
-    if (task.kind === 'weekly_checkin') return verdict !== 'stale'
+    if (task.kind === 'weekly_checkin' || task.kind === 'checkin_missing') return verdict !== 'stale'
     if (task.kind !== 'low_readiness') return true
     if (verdict === 'stale') return false
     if (!known) return true
@@ -278,7 +279,8 @@ export function visibleTaskList(tasks: CoachTask[], dashboard: DashboardAccess |
 export function purgeClient(qc: QueryClient, clientId: string): Promise<unknown> {
   forgetClientPhotos(qc, clientId)
   for (const key of ['coach-client', 'coach-messages', 'coach-client-plan', 'coach-client-workout', 'coach-client-stats',
-    'coach-client-targets', 'coach-client-week', 'coach-client-nutrition-plan', 'coach-client-instructions', 'schedule-packages']) {
+    'coach-client-targets', 'coach-client-week', 'coach-client-nutrition-plan', 'coach-client-instructions', 'schedule-packages',
+    'coach-client-intake', 'coach-client-proposals', 'coach-client-exercises', 'coach-client-exercise']) {
     qc.removeQueries({ queryKey: [key, clientId] })
   }
   return refreshCoachLists(qc)
@@ -289,11 +291,15 @@ export function refreshCoachLists(qc: QueryClient, clientId?: string): Promise<u
   return Promise.all([
     qc.invalidateQueries({ queryKey: ['coach-dashboard'] }),
     qc.invalidateQueries({ queryKey: ['coach-tasks'] }),
+    qc.invalidateQueries({ queryKey: ['coach-board'] }),
     qc.invalidateQueries({ queryKey: ['coach-conversations'] }),
     ...(clientId ? [
       qc.invalidateQueries({ queryKey: ['coach-client', clientId] }),
       // The nutrition plan needs the consent for it: reload it so the page shows the new access.
       qc.invalidateQueries({ queryKey: ['coach-client-nutrition-plan', clientId] }),
+      // What the client took back (his questionnaire, goals about his body) goes with the old access.
+      qc.invalidateQueries({ queryKey: ['coach-client-intake', clientId] }),
+      qc.invalidateQueries({ queryKey: ['coach-client-proposals', clientId] }),
     ] : []),
   ])
 }

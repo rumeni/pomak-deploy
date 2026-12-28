@@ -17,7 +17,7 @@ from training.stats import _sessions, _totals
 from .models import WeeklyCheckIn
 from .overview import week_overview
 
-CHECKIN_FIELDS = ('energy', 'progress', 'nutrition', 'satisfaction', 'hardest', 'notes')
+CHECKIN_FIELDS = ('energy', 'progress', 'nutrition', 'satisfaction', 'hardest', 'notes', 'week_rating', 'sleep', 'recovery', 'change_wish')
 CHECKIN_WEEKS_BACK = 8
 
 
@@ -66,6 +66,43 @@ def checkin_summary(checkin):
     return {**{f: getattr(checkin, f) for f in CHECKIN_FIELDS}, 'updated_at': checkin.updated_at}
 
 
+def _adherence(user, monday, connection):
+    """How the plan of the current collaboration went that week (coaching/facts.py), or None."""
+    from coaching.facts import load_facts, week_adherence
+    from coaching.models import CoachConnection
+
+    if connection is None:
+        connection = CoachConnection.objects.select_related('client__profile').filter(client=user, ended_at__isnull=True).first()
+    back = (timezone.localdate() - monday).days // 7 + 1
+    if connection is None or not 0 <= back <= 60:
+        return None
+    return week_adherence(load_facts([connection], weeks=back)[connection.pk], monday)
+
+
+def _feedback(user, monday, coach_connection):
+    """The coach's look at the week: his own for a coach, the latest given for the athlete."""
+    from coaching.models import WeekFeedback
+
+    rows = WeekFeedback.objects.filter(week_start=monday)
+    rows = rows.filter(connection=coach_connection) if coach_connection else rows.filter(connection__client=user)
+    row = rows.order_by('-reviewed_at').first()
+    return {'reviewed_at': row.reviewed_at, 'next_steps': row.next_steps} if row else None
+
+
+def _before(user, monday, *, nutrition, readiness):
+    """The week before, only the numbers the review compares with (and only what is shared)."""
+    first = monday - datetime.timedelta(weeks=1)
+    overview = week_overview(user, first)
+    sessions = _sessions(user, first, first + datetime.timedelta(days=6))
+    totals = _totals(sessions)
+    return {
+        'workouts': overview['workouts']['count'],
+        'training': {**totals, 'volume_kg': str(Decimal(totals['volume_kg']))},
+        'nutrition': {k: overview['nutrition'][k] for k in ('complete_days', 'avg_kcal', 'avg_protein_g')} if nutrition else None,
+        'readiness': _readiness(sessions) if readiness else None,
+    }
+
+
 def week_review(user, monday, *, measurements=True, nutrition=True, readiness=True, coach_connection=None):
     """For the athlete (no coach_connection): everything, and whether his check-in is shared with
     his current coach. For a coach: only what is shared, and the check-in only if it was written
@@ -86,6 +123,9 @@ def week_review(user, monday, *, measurements=True, nutrition=True, readiness=Tr
         'readiness': _readiness(sessions) if readiness else None,
         'shared': {'measurements': measurements, 'nutrition': nutrition, 'readiness': readiness},
         'check_in': _checkin(user, monday, coach_connection),
+        'adherence': _adherence(user, monday, coach_connection),
+        'previous': _before(user, monday, nutrition=nutrition, readiness=readiness) if monday.year > 1 else None,
+        'feedback': _feedback(user, monday, coach_connection),
     }
 
 

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { api } from '../../lib/api'
 import type { ServerAccess } from '../coach/access'
+import type { Adherence } from '../coach/board'
 
 export interface WeekCheckIn {
   energy: number | null
@@ -10,6 +11,11 @@ export interface WeekCheckIn {
   satisfaction: number | null
   hardest: string
   notes: string
+  // Questions added later (missing from older servers).
+  week_rating?: number | null
+  sleep?: number | null
+  recovery?: number | null
+  change_wish?: string
   updated_at?: string
   /** Own view only: saved for the current coach (otherwise a private note). */
   shared_with_coach?: boolean
@@ -23,10 +29,21 @@ export interface WeekReview {
   training: { sessions: number; working_sets: number; volume_kg: string; avg_rpe: string | null }
   plan: { planned: number } | null
   weight: { latest: string; latest_date: string; previous: string | null; change: string | null } | null
-  nutrition: { complete_days: number; avg_kcal: string | null; avg_protein_g: string | null; avg_target_kcal: string | null } | null
+  nutrition: { complete_days: number; avg_kcal: string | null; avg_protein_g: string | null; avg_target_kcal: string | null; days?: { date: string; status: string | null; entries: number }[] } | null
   readiness: { avg_score: number; checkins: number } | null
   shared: { measurements: boolean; nutrition: boolean; readiness: boolean }
   check_in: WeekCheckIn | null
+  /** How the coach's plan went (null without a coach); from newer servers, like what follows. */
+  adherence?: Adherence | null
+  /** The same numbers of the week before. */
+  previous?: {
+    workouts: number
+    training: WeekReview['training']
+    nutrition: { complete_days: number; avg_kcal: string | null; avg_protein_g: string | null } | null
+    readiness: { avg_score: number; checkins: number } | null
+  } | null
+  /** The coach looked at this week, and what was agreed for the next one. */
+  feedback?: { reviewed_at: string; next_steps: string } | null
   /** Coach view only: the access it was read under. */
   access?: ServerAccess
 }

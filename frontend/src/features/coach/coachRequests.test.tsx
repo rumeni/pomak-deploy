@@ -32,6 +32,7 @@ vi.mock('./api', () => ({
   useCoachTasks: () => ({ data: [], isLoading: false, isError: false }),
   useTaskAction: () => ({ mutate: vi.fn(), isPending: false, error: null }),
 }))
+vi.mock('./TaskSettingsSheet', () => ({ TaskSettingsSheet: () => null }))
 vi.mock('./SpaceSwitch', () => ({ CoachHeader: () => null }))
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string, o?: { count?: number }) => (o?.count != null ? `${key}:${o.count}` : key), i18n: { language: 'sr' } }),

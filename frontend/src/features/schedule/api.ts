@@ -34,6 +34,15 @@ export interface Booking {
   /** The package this session uses, and whether a cancelled session still counts. */
   package: { id: string; name: string } | null
   charged: boolean
+  // What follows comes from newer servers.
+  /** Whether the client came ('' until recorded). */
+  attendance?: 'attended' | 'no_show' | ''
+  /** Not come, and the session was given back to the package. */
+  released?: boolean
+  /** Moved to another time after it was booked. */
+  moved?: boolean
+  can_move?: boolean
+  can_record?: boolean
 }
 
 export interface SessionPackage {
@@ -103,6 +112,8 @@ function refreshBookings(qc: ReturnType<typeof useQueryClient>) {
     qc.invalidateQueries({ queryKey: SLOTS }),
     qc.invalidateQueries({ queryKey: PACKAGES }),
     qc.invalidateQueries({ queryKey: ['coach-dashboard'] }),
+    qc.invalidateQueries({ queryKey: ['coach-board'] }),
+    qc.invalidateQueries({ queryKey: ['coach-business'] }),
   ])
 }
 
@@ -234,6 +245,40 @@ export function useBookingAction() {
     networkMode: 'always',
     mutationFn: async ({ id, action, reason = '', charge = false }: { id: string; action: 'confirm' | 'decline' | 'cancel'; reason?: string; charge?: boolean }) =>
       (await api.post<Booking>(`/schedule/bookings/${id}/${action}/`, { reason, charge })).data,
+    onSettled: () => refreshBookings(qc),
+  })
+}
+
+/** The coach books the same time for several weeks; weeks already taken are named, not forced. */
+export function useCreateSeries() {
+  const qc = useQueryClient()
+  return useMutation({
+    networkMode: 'always',
+    mutationFn: async (body: Omit<NewBooking, 'id'> & { /** One per week, kept across a retry. */ ids: string[] }) =>
+      (await api.post<{ booked: Booking[]; taken: string[] }>('/schedule/bookings/series/', body)).data,
+    onSettled: () => refreshBookings(qc),
+  })
+}
+
+export function useMoveBooking() {
+  const qc = useQueryClient()
+  return useMutation({
+    meta: { success: 'desk.toast.moved' },
+    networkMode: 'always',
+    // `expected_start`: the time the coach saw, so a session moved meanwhile is not moved again.
+    mutationFn: async ({ id, ...body }: { id: string; starts_at: string; expected_start: string }) =>
+      (await api.post<Booking>(`/schedule/bookings/${id}/move/`, body)).data,
+    onSettled: () => refreshBookings(qc),
+  })
+}
+
+export function useAttendance() {
+  const qc = useQueryClient()
+  return useMutation({
+    meta: { success: 'desk.toast.attendance' },
+    networkMode: 'always',
+    mutationFn: async ({ id, ...body }: { id: string; attendance: 'attended' | 'no_show' | ''; release?: boolean }) =>
+      (await api.post<Booking>(`/schedule/bookings/${id}/attendance/`, body)).data,
     onSettled: () => refreshBookings(qc),
   })
 }

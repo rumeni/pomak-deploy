@@ -58,6 +58,7 @@ export function useMarkReviewed(clientId: string, workoutId: string) {
     onSuccess: () => Promise.all([
       qc.invalidateQueries({ queryKey: ['coach-client-workout', clientId, workoutId] }),
       qc.invalidateQueries({ queryKey: ['coach-tasks'] }),
+      qc.invalidateQueries({ queryKey: ['coach-board'] }),
       qc.invalidateQueries({ queryKey: ['coach-dashboard'] }),
     ]),
   })

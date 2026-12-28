@@ -146,7 +146,7 @@ class TaskTests(WorkspaceTestCase):
         self.assertEqual(snoozed.data['state'], 'snoozed')
         self.assertEqual(self.client.patch(f'/api/coach/tasks/{task_id}/', {'action': 'snooze'}, format='json').status_code, 400)
         self.assertEqual(self.client.get('/api/coach/dashboard/').data['clients'][0]['open_tasks'], 0)
-        self.assertEqual(CoachTask.objects.count(), 1)
+        self.assertEqual(CoachTask.objects.filter(kind='workout_review').count(), 1)
 
     def test_workouts_from_before_the_collaboration_are_not_tasks_but_late_offline_ones_are(self):
         self.workout(hours_ago=30)

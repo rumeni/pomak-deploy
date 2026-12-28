@@ -12,6 +12,9 @@ import { TemplateWeekPage } from '../features/coach/TemplateWeekPages'
 import { WorkoutReviewPage } from '../features/coach/WorkoutReviewPage'
 import { ClientNutritionPlanPage } from '../features/coach/ClientNutritionPlanPage'
 import { ClientWeekPage } from '../features/coach/ClientWeekPage'
+import { BusinessPage } from '../features/coach/BusinessPage'
+import { ClientExercisePage } from '../features/coach/ClientExercises'
+import { IntakePage } from '../features/coach/IntakePage'
 import { WeekPage } from '../features/progress/WeekPage'
 import { BookSessionPage } from '../features/schedule/BookSessionPage'
 import { CoachCalendarPage } from '../features/schedule/CoachCalendarPage'
@@ -97,6 +100,9 @@ export function SignedInRoutes({ me }: { me: Me }) {
         <Route path="/trener/klijenti/:id/plan" element={<CoachOnly><PlanEditorPage /></CoachOnly>} />
         <Route path="/trener/klijenti/:id/trening/:workoutId" element={<CoachOnly><WorkoutReviewPage /></CoachOnly>} />
         <Route path="/trener/klijenti/:id/ishrana" element={<CoachOnly><ClientNutritionPlanPage /></CoachOnly>} />
+        <Route path="/trener/klijenti/:id/vezba/:exerciseId" element={<CoachOnly><ClientExercisePage /></CoachOnly>} />
+        <Route path="/trener/poslovanje" element={<CoachOnly><BusinessPage /></CoachOnly>} />
+        <Route path="/trener/upitnik" element={me.profile.is_coach ? <Navigate to="/trener" replace /> : <IntakePage />} />
         <Route path="/trener/klijenti/:id/nedelja" element={<CoachOnly><ClientWeekPage /></CoachOnly>} />
         <Route path="/napredak/nedelja" element={<WeekPage />} />
         <Route path="/trener/kalendar/podesavanja" element={<CoachOnly><ScheduleSettingsPage /></CoachOnly>} />

@@ -89,6 +89,10 @@ class CoachConnection(TimeStampedModel):
     paused_at = models.DateTimeField(null=True, blank=True)
     # When the client became active (connected or resumed); inactivity counts from here at the earliest.
     active_since = models.DateTimeField(default=timezone.now)
+    # Where the last pause that is over began: planned days in it were never missed.
+    last_paused_at = models.DateTimeField(null=True, blank=True)
+    # The pauses before that one, as [first day, day of return]; null as the first day: not recorded.
+    earlier_pauses = models.JSONField(default=list, blank=True, db_default=[])
     ended_at = models.DateTimeField(null=True, blank=True)
     ended_by = models.CharField(max_length=10, choices=EndedBy.choices, blank=True)
     # Forward cursor of task sync: workouts stored after (tasks_checked_at, tasks_checked_id),
@@ -115,6 +119,18 @@ class CoachConnection(TimeStampedModel):
     client_muted = models.BooleanField(default=False, db_default=False)
     # The coach put a read conversation back as unread, to return to it. Opening it clears this.
     coach_marked_unread = models.BooleanField(default=False, db_default=False)
+    # The coach's own order among his clients. Private: never part of anything the client reads.
+    coach_favorite = models.BooleanField(default=False, db_default=False)
+    coach_tags = models.JSONField(default=list, db_default=[], blank=True)
+    MAX_TAGS = 8
+    MAX_TAG_LENGTH = 24
+    # The weekday (0 = Monday) by whose end the client's weekly check-in is expected; null: not agreed.
+    # `checkin_since` is when that was agreed, so weeks before it are never called missing.
+    checkin_weekday = models.PositiveSmallIntegerField(null=True, blank=True, validators=[MaxValueValidator(6)])
+    checkin_since = models.DateField(null=True, blank=True)
+    # The client can turn off the reminder about the check-in; the last one sent (at most one a day).
+    client_checkin_reminders = models.BooleanField(default=True, db_default=True)
+    checkin_reminded_on = models.DateField(null=True, blank=True)
 
     class Meta:
         constraints = [
@@ -333,6 +349,11 @@ class CoachProfile(TimeStampedModel):
     availability_note = models.CharField(max_length=140, blank=True, default='', db_default='')
     # A push when a client finishes a workout; a coach with many clients may turn it off.
     notify_client_workouts = models.BooleanField(default=True, db_default=True)
+    # Kinds of overview tasks the coach does not want (CoachTask.OPTIONAL_KINDS), and after how
+    # many days without a workout he wants to hear of it.
+    muted_tasks = models.JSONField(default=list, db_default=[], blank=True)
+    INACTIVE_DAYS = (5, 7, 10, 14)
+    inactive_days = models.PositiveSmallIntegerField(default=7, db_default=7)
 
     class Meta:
         constraints = [
@@ -372,6 +393,23 @@ class CoachTask(TimeStampedModel):
         LOW_READINESS = 'low_readiness', _('Low readiness')
         PERSONAL_RECORD = 'personal_record', _('Personal record')
         WEEKLY_CHECKIN = 'weekly_checkin', _('Weekly check-in')
+        # Raised from the state of the collaboration (see coaching.facts), closed when it changes.
+        NO_PROGRAM = 'no_program', _('No program')
+        PROGRAM_ENDING = 'program_ending', _('Program ends soon')
+        PROGRAM_FINISHED = 'program_finished', _('Program finished')
+        CHECKIN_MISSING = 'checkin_missing', _('Weekly check-in not received')
+        PACKAGE_LOW = 'package_low', _('Few sessions left')
+        PACKAGE_EXPIRING = 'package_expiring', _('Package expires soon')
+        SERVICE_ENDING = 'service_ending', _('Service ends soon')
+
+    # What the first versions of the app can draw. Others are sent only to an app that asks for
+    # them: an installed one would break on a kind it does not know.
+    FIRST_KINDS = (Kind.WORKOUT_REVIEW, Kind.INACTIVE, Kind.LOW_READINESS, Kind.PERSONAL_RECORD, Kind.WEEKLY_CHECKIN)
+    # Kinds a coach may turn off; workouts and check-ins waiting for him always show.
+    OPTIONAL_KINDS = (
+        Kind.INACTIVE, Kind.LOW_READINESS, Kind.PERSONAL_RECORD, Kind.NO_PROGRAM, Kind.PROGRAM_ENDING, Kind.PROGRAM_FINISHED,
+        Kind.CHECKIN_MISSING, Kind.PACKAGE_LOW, Kind.PACKAGE_EXPIRING, Kind.SERVICE_ENDING,
+    )
 
     class Status(models.TextChoices):
         OPEN = 'open', _('Open')
@@ -883,3 +921,113 @@ class Transformation(TimeStampedModel):
     @property
     def has_photos(self) -> bool:
         return self.before_photo_id is not None and self.after_photo_id is not None
+
+
+class WeekFeedback(TimeStampedModel):
+    """The coach looked at a client's week, and what the two agreed for the next one.
+
+    The coach's comment itself is a message about that week (CoachMessage.week_start), as before;
+    this row only adds when it was reviewed and the agreement. It belongs to one collaboration.
+    """
+
+    MAX_NEXT_STEPS = 600
+
+    connection = models.ForeignKey(CoachConnection, on_delete=models.CASCADE, related_name='week_feedback')
+    week_start = models.DateField()
+    reviewed_at = models.DateTimeField()
+    next_steps = models.CharField(max_length=MAX_NEXT_STEPS, blank=True)
+
+    class Meta:
+        ordering = ['-week_start']
+        constraints = [models.UniqueConstraint(fields=['connection', 'week_start'], name='one_week_feedback_per_week')]
+
+
+class ClientIntake(TimeStampedModel):
+    """A client's answers for his coach at the start of one collaboration. All optional.
+
+    Written by the client for this collaboration only: a later coach never sees it, and this one
+    only while the collaboration is active. The client can change or withdraw (delete) it.
+    """
+
+    class Place(models.TextChoices):
+        GYM = 'gym', _('Gym')
+        HOME = 'home', _('Home')
+        OUTDOOR = 'outdoor', _('Outdoors')
+        MIXED = 'mixed', _('Different places')
+
+    connection = models.OneToOneField(CoachConnection, on_delete=models.CASCADE, related_name='intake')
+    goals = models.CharField(max_length=600, blank=True)
+    experience = models.CharField(max_length=600, blank=True)
+    days_per_week = models.PositiveSmallIntegerField(null=True, blank=True, validators=[MinValueValidator(1), MaxValueValidator(7)])
+    place = models.CharField(max_length=10, choices=Place.choices, blank=True)
+    equipment = models.CharField(max_length=400, blank=True)
+    activities = models.CharField(max_length=400, blank=True)
+    # In the client's own words, only if he wants the coach to know.
+    limitations = models.CharField(max_length=600, blank=True)
+    expectations = models.CharField(max_length=600, blank=True)
+    notes = models.CharField(max_length=600, blank=True)
+
+
+class PaymentRecord(TimeStampedModel):
+    """The coach's own note of an amount agreed and what of it was paid outside the app.
+
+    Not a payment: nothing is charged or moved, and only the coach sees it. It stays with him after
+    the collaboration ends.
+    """
+
+    MAX_AMOUNT = SERVICE_MAX_PRICE
+
+    coach = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='payment_records')
+    connection = models.ForeignKey(CoachConnection, on_delete=models.CASCADE, related_name='payment_records')
+    description = models.CharField(max_length=120)
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    paid = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal('0'))
+    currency = models.CharField(max_length=3, choices=CoachService.Currency.choices, default=CoachService.Currency.RSD)
+    period_from = models.DateField(null=True, blank=True)
+    period_to = models.DateField(null=True, blank=True)
+    due_on = models.DateField(null=True, blank=True)
+    # When the last part was received (the coach's entry).
+    paid_on = models.DateField(null=True, blank=True)
+    # Of `paid`, what was received before the month of `paid_on` (earlier instalments).
+    paid_before = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal('0'), db_default=Decimal('0'))
+    note = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+        indexes = [models.Index(fields=['coach', '-created_at'], name='payment_coach_recent_idx')]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(amount__gt=0, amount__lte=SERVICE_MAX_PRICE), name='payment_amount_valid'),
+            models.CheckConstraint(condition=models.Q(paid__gte=0, paid__lte=models.F('amount')), name='payment_paid_within_amount'),
+            models.CheckConstraint(condition=models.Q(currency__in=SERVICE_CURRENCIES), name='payment_currency_valid'),
+            models.CheckConstraint(condition=models.Q(period_to__isnull=True) | models.Q(period_from__isnull=False, period_to__gte=models.F('period_from')), name='payment_period_order'),
+        ]
+
+    @property
+    def status(self) -> str:
+        return 'paid' if self.paid >= self.amount else 'partial' if self.paid > 0 else 'unpaid'
+
+
+class GoalProposal(TimeStampedModel):
+    """A goal the coach suggests. It becomes the client's goal only when he accepts it; his own
+    goals are never changed by it. Told apart from the client's own goals for good by this row."""
+
+    class Status(models.TextChoices):
+        PENDING = 'pending', _('Waiting')
+        ACCEPTED = 'accepted', _('Accepted')
+        DECLINED = 'declined', _('Declined')
+        WITHDRAWN = 'withdrawn', _('Withdrawn')
+
+    connection = models.ForeignKey(CoachConnection, on_delete=models.CASCADE, related_name='goal_proposals')
+    kind = models.CharField(max_length=20)  # progress.models.Goal.Kind
+    target_value = models.DecimalField(max_digits=6, decimal_places=2)
+    target_date = models.DateField(null=True, blank=True)
+    note = models.CharField(max_length=300, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    responded_at = models.DateTimeField(null=True, blank=True)
+    goal = models.ForeignKey('progress.Goal', null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+        constraints = [
+            models.UniqueConstraint(fields=['connection', 'kind'], condition=models.Q(status='pending'), name='one_pending_goal_proposal'),
+        ]

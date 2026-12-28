@@ -8,8 +8,15 @@ conclusions about the client.
 - low_readiness: the check-in before a workout scored below LOW_READINESS (key: the workout).
   Only while the client shares readiness; revoking that consent deletes these tasks.
 - personal_record: a workout beat the client's earlier best estimated 1RM in a lift (key: the workout).
-- inactive: no workout for INACTIVE_DAYS (key: the start of that period). Closes by itself when the
-  client trains again or is paused; paused clients never raise it.
+- weekly_checkin: the client shared the check-in of a week (key: its Monday).
+- The rest are facts about where the client stands (coaching/facts.py `reasons`): inactive (key: the
+  start of that period), no program, a program that ends or has ended, a check-in that did not
+  come, a package running out or expiring, a service that ends. They close by themselves once the
+  fact is no longer true (the client trains again, is paused, gets a program), and the same one
+  opens again if it becomes true again, unless the coach closed it himself.
+
+Opening the overview is a frequent poll, so `sync_tasks` first asks, for all clients together,
+whose tasks are out of date, and locks and updates only those collaborations.
 
 Finding new workouts. A workout logged offline reaches the server later with an older start
 time, so workouts are taken in the order the SERVER stored them, with a forward cursor
@@ -32,7 +39,7 @@ from itertools import groupby
 from datetime import timedelta
 
 from django.db import transaction
-from django.db.models import CharField, Exists, Max, OuterRef, Q
+from django.db.models import CharField, Exists, OuterRef, Q
 from django.db.models.functions import Cast
 from django.utils import timezone
 
@@ -48,6 +55,11 @@ LOW_READINESS = 50
 LOOK_BACK = timedelta(minutes=10)
 MAX_WORKOUTS_PER_SYNC = 60
 WORKOUT_KINDS = (CoachTask.Kind.WORKOUT_REVIEW, CoachTask.Kind.LOW_READINESS, CoachTask.Kind.PERSONAL_RECORD)
+# Raised and closed from the client's current facts (coaching/facts.py).
+FACT_KINDS = (
+    CoachTask.Kind.INACTIVE, CoachTask.Kind.NO_PROGRAM, CoachTask.Kind.PROGRAM_ENDING, CoachTask.Kind.PROGRAM_FINISHED,
+    CoachTask.Kind.CHECKIN_MISSING, CoachTask.Kind.PACKAGE_LOW, CoachTask.Kind.PACKAGE_EXPIRING, CoachTask.Kind.SERVICE_ENDING,
+)
 MAX_OPEN_TASKS = 300
 MAX_OTHER_TASKS = 100
 # Later workouts whose records are judged again after a correction (newest collaboration first).
@@ -195,20 +207,55 @@ def _sync_workouts(connection) -> None:
         ).update(tasks_checked_at=moved_at, tasks_checked_id=moved_id)
 
 
-def _sync_inactivity(connection, last_workout, now) -> None:
-    open_inactive = CoachTask.objects.filter(connection=connection, kind=CoachTask.Kind.INACTIVE, status=CoachTask.Status.OPEN)
-    if connection.paused_at is not None:
-        open_inactive.update(status=CoachTask.Status.DONE, resolved_at=now, auto_resolved=True)
-        return
-    since = max(filter(None, [last_workout, connection.active_since]))
-    key = since.isoformat()
-    # The client trained or was resumed since: the old period is over.
-    open_inactive.exclude(key=key).update(status=CoachTask.Status.DONE, resolved_at=now, auto_resolved=True)
-    if now - since >= timedelta(days=INACTIVE_DAYS):
-        CoachTask.objects.bulk_create([CoachTask(
-            connection=connection, kind=CoachTask.Kind.INACTIVE, key=key, event_at=since,
-            data={'since': key, 'last_workout_at': last_workout.isoformat() if last_workout else None},
-        )], ignore_conflicts=True)
+def _wanted(connection, facts, now) -> dict:
+    """The fact tasks this collaboration should have open: {(kind, key): reason}."""
+    from .facts import reasons
+
+    profile = getattr(connection.coach, 'coach_profile', None)
+    days = profile.inactive_days if profile is not None else INACTIVE_DAYS
+    return {(r['kind'], r['key']): r for r in reasons(facts, inactive_days=days, now=now)}
+
+
+def _out_of_date(wanted, existing) -> bool:
+    """Whether the stored fact tasks differ from the wanted ones. `existing`: {(kind, key): task}."""
+    for identity, reason in wanted.items():
+        task = existing.get(identity)
+        if task is None or (task.status == CoachTask.Status.DONE and task.auto_resolved):
+            return True
+        if task.status == CoachTask.Status.OPEN and task.data != reason['data']:
+            return True
+    return any(task.status == CoachTask.Status.OPEN and identity not in wanted for identity, task in existing.items())
+
+
+def _sync_facts(connection, facts, now) -> None:
+    """Call with the collaboration locked and the facts read under that lock."""
+    wanted = _wanted(connection, facts, now)
+    existing = {(t.kind, t.key): t for t in CoachTask.objects.filter(connection=connection, kind__in=FACT_KINDS)}
+    stale = [t.pk for identity, t in existing.items() if t.status == CoachTask.Status.OPEN and identity not in wanted]
+    if stale:
+        CoachTask.objects.filter(pk__in=stale).update(status=CoachTask.Status.DONE, resolved_at=now, auto_resolved=True, updated_at=now)
+    for identity, reason in wanted.items():
+        task = existing.get(identity)
+        if task is None:
+            continue
+        reopened = task.status == CoachTask.Status.DONE and task.auto_resolved
+        if reopened or (task.status == CoachTask.Status.OPEN and task.data != reason['data']):
+            task.data = reason['data']
+            if reopened:
+                task.status, task.resolved_at, task.auto_resolved, task.snoozed_until = CoachTask.Status.OPEN, None, False, None
+                task.event_at = reason['event_at']
+            task.save(update_fields=['data', 'status', 'resolved_at', 'auto_resolved', 'snoozed_until', 'event_at', 'updated_at'])
+    CoachTask.objects.bulk_create([
+        CoachTask(connection=connection, kind=kind, key=key, event_at=reason['event_at'], data=reason['data'])
+        for (kind, key), reason in wanted.items() if (kind, key) not in existing
+    ], ignore_conflicts=True)
+
+
+def active_of(coach):
+    """The coach's active collaborations with everything the facts and tasks read about both people."""
+    return CoachConnection.objects.filter(coach=coach, ended_at__isnull=True).select_related(
+        'client__profile', 'coach__profile', 'coach__coach_profile',
+    ).order_by('created_at', 'id')
 
 
 def lock_active(connection_id):
@@ -216,23 +263,51 @@ def lock_active(connection_id):
     return CoachConnection.objects.select_for_update().filter(pk=connection_id, ended_at__isnull=True).first()
 
 
-def sync_tasks(connections) -> None:
-    """Brings the tasks of these active collaborations up to date (idempotent, safe to run concurrently)."""
-    ids = [c.id for c in connections if c.ended_at is None]
-    if not ids:
-        return
-    now = timezone.now()
-    last = dict(
-        WorkoutSession.objects.filter(owner_id__in=[c.client_id for c in connections])
-        .values('owner_id').annotate(last=Max('started_at')).values_list('owner_id', 'last')
+def _with_new_workouts(ids) -> set:
+    """Collaborations with finished workouts the sync has not turned into tasks yet."""
+    mine = WorkoutSession.objects.filter(owner=OuterRef('client'), finished_at__gte=OuterRef('created_at'))
+    reviewed = CoachTask.objects.filter(
+        connection=OuterRef(OuterRef('pk')), kind=CoachTask.Kind.WORKOUT_REVIEW,
+        key=Cast(OuterRef('id'), output_field=CharField()),
     )
-    for connection_id in ids:
+    ahead = mine.filter(
+        Q(created_at__gt=OuterRef('tasks_checked_at'))
+        | Q(created_at=OuterRef('tasks_checked_at'), id__gt=OuterRef('tasks_checked_id'))
+    )
+    late = mine.filter(
+        created_at__gte=OuterRef('tasks_checked_at') - LOOK_BACK, created_at__lte=OuterRef('tasks_checked_at'),
+    ).exclude(Exists(reviewed))
+    return set(CoachConnection.objects.filter(pk__in=ids).filter(
+        Q(tasks_checked_at__isnull=True) & Exists(mine) | Q(Exists(ahead)) | Q(Exists(late))
+    ).values_list('pk', flat=True))
+
+
+def sync_tasks(connections, now=None) -> dict:
+    """Brings the tasks of these active collaborations up to date (idempotent, safe to run
+    concurrently). Returns the facts read on the way: {connection id: ClientFacts}."""
+    from .facts import load_facts
+
+    connections = [c for c in connections if c.ended_at is None]
+    if not connections:
+        return {}
+    now = now or timezone.now()
+    facts = load_facts(connections, now)
+    stored = {}
+    for task in CoachTask.objects.filter(connection__in=connections, kind__in=FACT_KINDS):
+        stored.setdefault(task.connection_id, {})[(task.kind, task.key)] = task
+    workouts = _with_new_workouts([c.pk for c in connections])
+    for connection in connections:
+        new_workouts = connection.pk in workouts
+        if not new_workouts and not _out_of_date(_wanted(connection, facts[connection.pk], now), stored.get(connection.pk, {})):
+            continue
         with transaction.atomic():
-            connection = lock_active(connection_id)  # consent and end are read under the lock
-            if connection is None:
+            locked = lock_active(connection.pk)  # consent, pause and end are read under the lock
+            if locked is None:
                 continue
-            _sync_workouts(connection)
-            _sync_inactivity(connection, last.get(connection.client_id), now)
+            if new_workouts:
+                _sync_workouts(locked)
+            _sync_facts(locked, load_facts([locked], now)[locked.pk], now)
+    return facts
 
 
 def _set_record_task(connection, session, records) -> None:
@@ -326,19 +401,31 @@ def remove_workout_tasks(session_id) -> None:
     CoachTask.objects.filter(key=str(session_id), kind__in=WORKOUT_KINDS).delete()
 
 
-def visible_tasks(coach, now=None) -> list:
+def shown_tasks(coach):
+    """Tasks of the coach's active collaborations, without the kinds he turned off."""
+    from .models import CoachProfile
+
+    muted = CoachProfile.objects.filter(user=coach).values_list('muted_tasks', flat=True).first() or []
+    return CoachTask.objects.filter(connection__coach=coach, connection__ended_at__isnull=True).exclude(
+        # Defence in depth: readiness tasks only while that consent is given.
+        kind=CoachTask.Kind.LOW_READINESS, connection__share_readiness=False,
+    ).exclude(kind__in=[k for k in muted if k in CoachTask.OPTIONAL_KINDS])
+
+
+def open_now(now):
+    return Q(status=CoachTask.Status.OPEN) & (Q(snoozed_until__isnull=True) | Q(snoozed_until__lte=now))
+
+
+def visible_tasks(coach, now=None, kinds=None) -> list:
     """The coach's tasks for active collaborations: every open one first (never crowded out by
     others), then snoozed and recently done ones."""
     now = now or timezone.now()
-    rows = CoachTask.objects.filter(connection__coach=coach, connection__ended_at__isnull=True).exclude(
-        # Defence in depth: readiness tasks only while that consent is given.
-        kind=CoachTask.Kind.LOW_READINESS, connection__share_readiness=False,
-    ).select_related('connection__client__profile')
-    is_open = Q(status=CoachTask.Status.OPEN)
-    not_snoozed = Q(snoozed_until__isnull=True) | Q(snoozed_until__lte=now)
+    rows = shown_tasks(coach).select_related('connection__client__profile')
+    if kinds is not None:
+        rows = rows.filter(kind__in=kinds)
     return [
-        *rows.filter(is_open & not_snoozed)[:MAX_OPEN_TASKS],
-        *rows.filter(is_open, snoozed_until__gt=now)[:MAX_OTHER_TASKS],
+        *rows.filter(open_now(now))[:MAX_OPEN_TASKS],
+        *rows.filter(status=CoachTask.Status.OPEN, snoozed_until__gt=now)[:MAX_OTHER_TASKS],
         *rows.filter(status=CoachTask.Status.DONE, auto_resolved=False, resolved_at__gte=now - timedelta(days=14))[:MAX_OTHER_TASKS],
     ]
 

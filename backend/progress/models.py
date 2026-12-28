@@ -89,8 +89,14 @@ class WeeklyCheckIn(TimeStampedModel):
     progress = models.PositiveSmallIntegerField(null=True, blank=True, validators=SCALE)
     nutrition = models.PositiveSmallIntegerField(null=True, blank=True, validators=SCALE)
     satisfaction = models.PositiveSmallIntegerField(null=True, blank=True, validators=SCALE)
+    # Added later (older apps neither send nor show them): the week as a whole, sleep and recovery.
+    week_rating = models.PositiveSmallIntegerField(null=True, blank=True, validators=SCALE)
+    sleep = models.PositiveSmallIntegerField(null=True, blank=True, validators=SCALE)
+    recovery = models.PositiveSmallIntegerField(null=True, blank=True, validators=SCALE)
     hardest = models.CharField(max_length=500, blank=True)
     notes = models.CharField(max_length=1000, blank=True)
+    # "Is there something you would like to change?"
+    change_wish = models.CharField(max_length=500, blank=True, default='', db_default='')
     # The collaboration it was written for (the athlete was told the coach sees it). Null: a
     # private note, never shown to any coach, also not to a later one.
     shared_with = models.ForeignKey('coaching.CoachConnection', null=True, blank=True, on_delete=models.SET_NULL, related_name='+')

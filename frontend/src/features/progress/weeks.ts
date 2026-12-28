@@ -3,7 +3,8 @@
 import { fromISODate, getFormatLocale, toISODate } from '../../lib/format'
 
 export const CHECKIN_WEEKS_BACK = 8
-export const CHECKIN_SCALES = ['energy', 'progress', 'nutrition', 'satisfaction'] as const
+export const CHECKIN_SCALES = ['week_rating', 'energy', 'sleep', 'recovery', 'progress', 'nutrition', 'satisfaction'] as const
+export const CHECKIN_TEXTS = ['hardest', 'change_wish', 'notes'] as const
 
 /** A week from the address (?od=YYYY-MM-DD): its Monday, or this week's for anything invalid. */
 export function mondayFromParam(value: string | null, today: Date): string {

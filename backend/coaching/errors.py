@@ -23,3 +23,8 @@ class CollaborationChanged(APIException):
 
     def __init__(self):
         super().__init__({'detail': _('The collaboration changed. Reload and try again.'), 'code': 'collaboration_changed'})
+
+
+def exercise_not_found():
+    """404 for one exercise only: access to the client's data is unchanged."""
+    return NotFound({'detail': _('That exercise no longer exists.'), 'code': 'exercise_not_found'})

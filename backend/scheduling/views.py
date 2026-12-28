@@ -44,8 +44,10 @@ def booking_summary(b, *, viewer, now=None):
         'connection_id': str(b.connection_id), 'note': b.note, 'created_by': b.created_by,
         'cancelled_by': b.cancelled_by or None, 'cancel_reason': b.cancel_reason,
         'package': {'id': str(b.package_id), 'name': b.package.name} if b.package_id else None,
-        'charged': b.charged,
-        'can_cancel': (b.status in Booking.HOLDS_TIME and b.ends_at > now) if is_coach else services.can_client_cancel(b, now),
+        'charged': b.charged, 'attendance': b.attendance or None, 'released': b.released, 'moved': b.moved_at is not None,
+        'can_move': is_coach and b.status == Booking.Status.CONFIRMED and b.starts_at > now,
+        'can_record': is_coach and b.status == Booking.Status.CONFIRMED and b.starts_at <= now,
+        'can_cancel': (b.status in Booking.HOLDS_TIME and b.ends_at > now and not b.attendance) if is_coach else services.can_client_cancel(b, now),
     }
 
 
@@ -366,6 +368,59 @@ class BookingActionView(APIView):
             services.decline(pk, user=request.user, reason=data['reason'])
         else:
             services.cancel(pk, user=request.user, reason=data['reason'], charge=data['charge'])
+        return Response(booking_summary(bookings_query().get(pk=pk), viewer=request.user))
+
+
+class SeriesView(APIView):
+    """The coach books the same session for several weeks at once."""
+
+    class Input(BookingCreateSerializer):
+        id = None
+        # One ID per week, made by the app and kept across a retry.
+        ids = serializers.ListField(child=serializers.UUIDField(), min_length=2, max_length=services.MAX_SERIES)
+
+        def validate_ids(self, value):
+            if len(set(value)) != len(value):
+                raise serializers.ValidationError('Each week needs its own ID.')
+            return value
+
+    def post(self, request):
+        coach_only(request)
+        serializer = self.Input(data=require_object_body(request))
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        booked, taken = services.create_series(
+            user=request.user, connection_id=data['connection_id'], session_type_id=data['session_type_id'],
+            starts_at=data['starts_at'], ids=data['ids'], note=data['note'],
+        )
+        rows = bookings_query().filter(pk__in=[b.pk for b in booked])
+        return Response({'booked': [booking_summary(b, viewer=request.user) for b in rows], 'taken': taken}, status=status.HTTP_201_CREATED)
+
+
+class MoveView(APIView):
+    class Input(serializers.Serializer):
+        starts_at = serializers.DateTimeField()
+        expected_start = serializers.DateTimeField()
+
+    def post(self, request, pk):
+        coach_only(request)
+        serializer = self.Input(data=require_object_body(request))
+        serializer.is_valid(raise_exception=True)
+        services.move(pk, user=request.user, **serializer.validated_data)
+        return Response(booking_summary(bookings_query().get(pk=pk), viewer=request.user))
+
+
+class AttendanceView(APIView):
+    class Input(serializers.Serializer):
+        attendance = serializers.ChoiceField(choices=[*Booking.Attendance.values, ''], allow_blank=True)
+        # Give the session back to the package (only when the client did not come).
+        release = serializers.BooleanField(required=False, default=False)
+
+    def post(self, request, pk):
+        coach_only(request)
+        serializer = self.Input(data=require_object_body(request))
+        serializer.is_valid(raise_exception=True)
+        services.set_attendance(pk, user=request.user, **serializer.validated_data)
         return Response(booking_summary(bookings_query().get(pk=pk), viewer=request.user))
 
 

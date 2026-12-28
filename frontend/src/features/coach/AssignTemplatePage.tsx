@@ -22,6 +22,8 @@ export function AssignTemplatePage() {
   const dashboard = useCoachDashboard()
   const assign = useAssignTemplate()
   const preselectedClient = params.get('klijent')
+  // Several chosen in the client list.
+  const preselectedClients = preselectedClient ? [preselectedClient] : (params.get('klijenti') ?? '').split(',').filter(Boolean)
   const [templateId, setTemplateId] = useState(params.get('sablon') ?? '')
   // The collaborations chosen (not clients): a retry never goes to a collaboration made later.
   const [selected, setSelected] = useState<string[]>([])
@@ -33,14 +35,13 @@ export function AssignTemplatePage() {
   const [requestId] = useState(() => uuid())
   const [done, setDone] = useState<AssignResult | null>(null)
   const clients = dashboard.data?.role === 'coach' ? dashboard.data.clients : []
-  if (!preselected && preselectedClient && clients.length) {
-    const row = clients.find((c) => c.client.id === preselectedClient)
+  if (!preselected && preselectedClients.length && clients.length) {
     setPreselected(true)
-    if (row) setSelected([row.id])
+    setSelected(clients.filter((c) => preselectedClients.includes(c.client.id)).map((c) => c.id))
   }
   const template = templates.data?.find((x) => x.id === templateId)
   const today = toISODate(new Date())
-  const back = () => (preselectedClient ? navigate(`/trener/klijenti/${preselectedClient}?tab=plan`) : navigate('/trener/programi'))
+  const back = () => (preselectedClient ? navigate(`/trener/klijenti/${preselectedClient}?tab=plan`) : navigate(preselectedClients.length ? '/trener/klijenti' : '/trener/programi'))
 
   if (done) {
     return (

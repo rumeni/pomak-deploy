@@ -526,6 +526,14 @@ class WakeUpTests(PushTestCase):
                 mock.patch('notifications.push.urllib.request.urlopen', side_effect=TimeoutError('qstash down')):
             self.assertEqual(self.call().status_code, 503)
 
+    def test_check_in_reminders_left_over_continue_at_once(self):
+        with mock.patch('notifications.push.urllib.request.urlopen', self.publish), \
+                mock.patch('coaching.weeks.send_checkin_reminders', side_effect=[True, False]):
+            self.assertEqual(self.call().status_code, 204)
+            self.assertEqual([self.delay_of(r) for r in self.published], [1])
+            self.assertEqual(self.call().status_code, 204)
+            self.assertEqual(len(self.published), 1)  # nothing left: no further call
+
     def test_a_reminder_wakes_the_worker_without_any_app_traffic_even_after_an_early_call(self):
         from scheduling.models import Booking, BookingReminder, SessionType
 

@@ -1,22 +1,26 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useSearchParams } from 'react-router-dom'
+import { useLocation, useSearchParams } from 'react-router-dom'
 
 import { useBackTo } from '../../lib/backNavigation'
 import { Button, Card, FormError, LoadingScreen, ScreenHeader } from '../../components/ui'
 import { errorMessage } from '../../lib/api'
+import { formatShortDate, toISODate } from '../../lib/format'
+import { mayLeave } from '../../lib/leaveGuard'
+import { useAskBeforeLeaving, useReportDirty } from '../../lib/useUnsavedWarning'
 import { useAuth } from '../../lib/auth'
 import { WeekCoachComments } from '../coach/WorkoutCoachComments'
 import { isCollaborationChanged } from '../coach/access'
 import { useCoachDashboard } from '../coach/api'
 import { WeekReport } from './WeekReport'
-import { useSaveCheckIn, useWeekReview, type WeekCheckIn } from './weekApi'
-import { canCheckIn, CHECKIN_SCALES, mondayFromParam, shiftWeek, thisMonday, weekLabel } from './weeks'
+import { useSaveCheckIn, useWeekReview, type WeekCheckIn, type WeekReview } from './weekApi'
+import { canCheckIn, CHECKIN_SCALES, CHECKIN_TEXTS, mondayFromParam, shiftWeek, thisMonday, weekLabel } from './weeks'
 
 /** "Nedelja": the week's facts and the athlete's own look back at it (also without a coach). */
 export function WeekPage() {
   const { t } = useTranslation()
-  const back = useBackTo('/napredak')
+  const [dirty, setDirty] = useState(false)
+  const back = useAskBeforeLeaving(dirty, useBackTo('/napredak'))
   const [params, setParams] = useSearchParams()
   const { me } = useAuth()
   const monday = mondayFromParam(params.get('od'), new Date())
@@ -25,7 +29,8 @@ export function WeekPage() {
   const dashboard = useCoachDashboard()
   const coach = dashboard.data?.role === 'client' ? dashboard.data.connection : null
   const hasCoach = !!coach
-  const go = (week: string) => setParams(week === current ? {} : { od: week }, { replace: true })
+  // Another week shows another form: unsaved answers ask first.
+  const go = (week: string) => { if (mayLeave()) setParams(week === current ? {} : { od: week }, { replace: true }) }
 
   return (
     <div className="min-h-full pb-12">
@@ -40,11 +45,12 @@ export function WeekPage() {
         {review.isError && !review.data && <FormError message={t('errors.loadFailed')} />}
         {review.data && (
           <>
+            {review.data.feedback && <CoachFeedback feedback={review.data.feedback} />}
             <WeekReport review={review.data} />
             {canCheckIn(monday, current)
               ? <CheckInForm key={`${monday}:${coach?.id ?? ''}`} monday={monday} initial={review.data.check_in}
                   coach={coach ? { id: coach.id, name: coach.coach.name } : null} coachKnown={!!dashboard.data}
-                  onCoachChanged={() => void dashboard.refetch()} />
+                  onCoachChanged={() => void dashboard.refetch()} onDirty={setDirty} />
               : <p className="text-sm text-muted">{t('week.tooOld')}</p>}
             {hasCoach && me && <WeekCoachComments weekStart={monday} selfId={me.id} />}
           </>
@@ -54,31 +60,57 @@ export function WeekPage() {
   )
 }
 
-const EMPTY: WeekCheckIn = { energy: null, progress: null, nutrition: null, satisfaction: null, hardest: '', notes: '' }
+/** The coach looked at this week: what the two agreed for the next one. */
+function CoachFeedback({ feedback }: { feedback: NonNullable<WeekReview['feedback']> }) {
+  const { t } = useTranslation()
+  return (
+    <Card title={t('desk.feedback.fromCoach')}>
+      <p className="text-sm text-muted">{t('desk.feedback.reviewedOn', { date: formatShortDate(toISODate(new Date(feedback.reviewed_at))) })}</p>
+      {feedback.next_steps && (
+        <>
+          <p className="mt-2 text-sm font-semibold">{t('desk.feedback.nextSteps')}</p>
+          <p className="whitespace-pre-wrap text-sm">{feedback.next_steps}</p>
+        </>
+      )}
+    </Card>
+  )
+}
 
-function CheckInForm({ monday, initial, coach, coachKnown, onCoachChanged }: {
+const EMPTY: WeekCheckIn = { energy: null, progress: null, nutrition: null, satisfaction: null, hardest: '', notes: '', week_rating: null, sleep: null, recovery: null, change_wish: '' }
+
+function CheckInForm({ monday, initial, coach, coachKnown, onCoachChanged, onDirty }: {
   monday: string
   initial: WeekCheckIn | null
   /** The coach shown on this form (from the dashboard); the athlete decides whether he sees it. */
   coach: { id: string; name: string } | null
   coachKnown: boolean
   onCoachChanged: () => void
+  onDirty: (dirty: boolean) => void
 }) {
   const { t } = useTranslation()
   const save = useSaveCheckIn(monday)
   const hasCoach = !!coach
   const [answers, setAnswers] = useState<WeekCheckIn>(initial ?? EMPTY)
   const [share, setShare] = useState(() => (initial ? initial.shared_with_coach !== false : true))
+  const [saved, setSaved] = useState(() => JSON.stringify([answers, share]))
+  const now = JSON.stringify([answers, share])
+  useReportDirty(now !== saved, onDirty)
+  // Opened to be filled in (from the coach tab or a reminder): the form is under the week's report.
+  const { hash } = useLocation()
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => { if (hash === '#osvrt') box.current?.scrollIntoView({ block: 'start' }) }, [hash])
   const scales = CHECKIN_SCALES.filter((f) => f !== 'satisfaction' || hasCoach)
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    const { energy, progress, nutrition, satisfaction } = answers
+    const { energy, progress, nutrition, satisfaction, week_rating = null, sleep = null, recovery = null } = answers
     save.mutate(
-      { energy, progress, nutrition, satisfaction, hardest: answers.hardest.trim(), notes: answers.notes.trim(), share_with: coach && share ? coach.id : null },
-      { onError: (error) => { if (isCollaborationChanged(error)) onCoachChanged() } },
+      { energy, progress, nutrition, satisfaction, week_rating, sleep, recovery, hardest: answers.hardest.trim(),
+        change_wish: (answers.change_wish ?? '').trim(), notes: answers.notes.trim(), share_with: coach && share ? coach.id : null },
+      { onSuccess: () => setSaved(now), onError: (error) => { if (isCollaborationChanged(error)) onCoachChanged() } },
     )
   }
   return (
+    <div ref={box} className="scroll-mt-20">
     <Card title={t('week.checkInTitle')}>
       <p className="mb-3 text-sm text-muted">{hasCoach ? t('week.checkInCoachHint') : t('week.checkInHint')}</p>
       {hasCoach && initial && !initial.shared_with_coach && <p className="mb-3 text-sm">{t('week.privateUntilSaved')}</p>}
@@ -98,10 +130,10 @@ function CheckInForm({ monday, initial, coach, coachKnown, onCoachChanged }: {
             <p className="mt-1 flex justify-between text-xs text-muted"><span>{t('week.scaleLow')}</span><span>{t('week.scaleHigh')}</span></p>
           </fieldset>
         ))}
-        {(['hardest', 'notes'] as const).map((field) => (
+        {CHECKIN_TEXTS.map((field) => (
           <div key={field} className="flex flex-col gap-1.5">
             <label htmlFor={`checkin-${field}`} className="text-sm font-medium">{t(`week.q.${field}`)} ({t('common.optional')})</label>
-            <textarea id={`checkin-${field}`} rows={field === 'notes' ? 3 : 2} maxLength={field === 'notes' ? 1000 : 500} value={answers[field]}
+            <textarea id={`checkin-${field}`} rows={field === 'notes' ? 3 : 2} maxLength={field === 'notes' ? 1000 : 500} value={answers[field] ?? ''}
               onChange={(e) => setAnswers((a) => ({ ...a, [field]: e.target.value }))}
               className="w-full rounded-2xl border border-line bg-card p-3 outline-none focus:border-brand" />
           </div>
@@ -114,8 +146,9 @@ function CheckInForm({ monday, initial, coach, coachKnown, onCoachChanged }: {
         )}
         <FormError message={isCollaborationChanged(save.error) ? t('week.coachChanged') : save.error ? errorMessage(save.error) : null} />
         <Button disabled={save.isPending || !coachKnown}>{save.isPending ? t('common.saving') : t('week.save')}</Button>
-        {save.isSuccess && <p role="status" className="text-sm text-brand-dark">{t('week.saved')}</p>}
+        {save.isSuccess && now === saved && <p role="status" className="text-sm text-brand-dark">{t('week.saved')}</p>}
       </form>
     </Card>
+    </div>
   )
 }

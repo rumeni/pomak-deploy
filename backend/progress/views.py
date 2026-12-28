@@ -122,6 +122,11 @@ class WeeklyCheckInSerializer(serializers.Serializer):
     satisfaction = serializers.IntegerField(min_value=1, max_value=5, required=False, allow_null=True, default=None)
     hardest = serializers.CharField(max_length=500, required=False, allow_blank=True, default='', trim_whitespace=True)
     notes = serializers.CharField(max_length=1000, required=False, allow_blank=True, default='', trim_whitespace=True)
+    # Asked later: an app that does not know them leaves what is stored as it is.
+    week_rating = serializers.IntegerField(min_value=1, max_value=5, required=False, allow_null=True)
+    sleep = serializers.IntegerField(min_value=1, max_value=5, required=False, allow_null=True)
+    recovery = serializers.IntegerField(min_value=1, max_value=5, required=False, allow_null=True)
+    change_wish = serializers.CharField(max_length=500, required=False, allow_blank=True, trim_whitespace=True)
     # Who it is for, as the athlete chose on the form: the collaboration shown, or null (private).
     share_with = serializers.UUIDField(allow_null=True)
 

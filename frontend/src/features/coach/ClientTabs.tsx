@@ -21,7 +21,7 @@ export function ClientStats({ clientId }: { clientId: string }) {
   const guard = useClientGuard(clientId, stats, {
     key: ['coach-client-stats', clientId, period], redact: (d) => ({ ...d, readiness: [] }),
   })
-  const links = { exercise: () => null, session: (id: string) => `/trener/klijenti/${clientId}/trening/${id}` }
+  const links = { exercise: (id: string) => `/trener/klijenti/${clientId}/vezba/${id}`, session: (id: string) => `/trener/klijenti/${clientId}/trening/${id}` }
   return (
     <section className="flex flex-col gap-3" aria-label={t('stats.title')}>
       <div className="flex gap-1.5" role="group" aria-label={t('stats.period')}>

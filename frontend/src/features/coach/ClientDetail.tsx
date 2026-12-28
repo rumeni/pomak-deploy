@@ -14,6 +14,7 @@ import {
   useDeleteCoachNote, useDisconnectCoach, useUpdateCoachNote, type CoachClientDetails, type CoachNote,
 } from './api'
 import { taskLink } from './taskLink'
+import { byPriority, groupTasks } from './tasks'
 import { taskText } from './taskText'
 import { Avatar } from './Avatar'
 import { CoachNutritionDays } from './CoachNutritionDays'
@@ -22,7 +23,15 @@ import { InstructionsPanel } from './Instructions'
 import { PlanPanel } from './PlanPanel'
 import { PackagesPanel } from '../schedule/PackagesPanel'
 import { ServiceAgreements } from './ServiceAgreements'
+import { CheckinDay, ExportCard, IntakeCard } from './ClientCollaboration'
+import { ClientExercises } from './ClientExercises'
+import { ClientGoals } from './ClientGoals'
+import { FavoriteToggle, TagEditor } from './ClientList'
+import { NutritionWeek } from './NutritionWeek'
+import { ClientStanding } from './ClientOverview'
 import { ClientStats, ClientTargetPanel, WorkoutLinks } from './ClientTabs'
+import { useBoardClient } from './deskApi'
+import { Payments } from './Payments'
 import { HubLink } from '../../components/HubLink'
 import { coachRoutineAvailability } from './routineEligibility'
 import { readinessReasons } from './workspace'
@@ -32,14 +41,15 @@ import { supersetLabels } from '../training/supersets'
 import { ProgressPhotos } from '../progress/ProgressPhotos'
 import { forgetClientPhotos } from '../progress/photos'
 
-const TABS = ['overview', 'plan', 'progress', 'nutrition', 'notes'] as const
+const TASKS_SHOWN = 5
+const TABS = ['overview', 'plan', 'progress', 'nutrition', 'collaboration', 'notes'] as const
 type Tab = (typeof TABS)[number]
 
 function dateLabel(value: string) {
   return new Date(value).toLocaleDateString(getFormatLocale(), { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
-/** One client: overview, plan, progress, nutrition and notes. Only data the client shares. */
+/** One client: overview, plan, progress, nutrition, collaboration and notes. Only data the client shares. */
 export function ClientDetail({ clientId }: { clientId: string }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -47,6 +57,7 @@ export function ClientDetail({ clientId }: { clientId: string }) {
   const tab: Tab = (TABS as readonly string[]).includes(params.get('tab') ?? '') ? params.get('tab') as Tab : 'overview'
   const client = useCoachClient(clientId)
   const dashboard = useCoachDashboard()
+  const board = useBoardClient(client.data?.connection.id ?? '')
   const qc = useQueryClient()
   // Which data may be shown is decided by server facts (access version, collaboration identity),
   // never by which response arrived last.
@@ -97,6 +108,7 @@ export function ClientDetail({ clientId }: { clientId: string }) {
   }
   const data = usable
   const connection = data.connection
+  const paused = connection.status === 'paused'
 
   return (
     <section className="flex min-w-0 flex-col gap-3" aria-label={connection.client.name}>
@@ -104,18 +116,19 @@ export function ClientDetail({ clientId }: { clientId: string }) {
         <button type="button" onClick={() => navigate('/trener/klijenti')} aria-label={t('common.back')} className="flex size-11 items-center justify-center rounded-full active:bg-line min-[980px]:hidden">
           <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 18l-6-6 6-6" /></svg>
         </button>
-        <Avatar name={connection.client.name} size="lg" muted={connection.status === 'paused'} />
+        <Avatar name={connection.client.name} size="lg" muted={paused} />
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-2xl font-extrabold tracking-tight">{connection.client.name}</h1>
           <p className="text-sm text-muted">
             {t(`coachSpace.status.${connection.status ?? 'active'}`)} · {t('coach.connectedAt', { date: dateLabel(connection.connected_at) })}
           </p>
         </div>
+        {board && <FavoriteToggle board={board} name={connection.client.name} />}
       </div>
       <SharedLine connection={connection} who="client" />
       <div className="flex flex-wrap gap-2">
         <Link to={`/trener/poruke/${connection.id}`} className="app-button app-button-primary inline-flex min-h-10 items-center justify-center bg-brand px-4 text-sm text-white">{t('coachSpace.client.message')}</Link>
-        <StatusButton clientId={clientId} paused={connection.status === 'paused'} />
+        <StatusButton clientId={clientId} paused={paused} />
       </div>
       {client.isError && <p role="status" className="text-sm text-muted">{t('coachSpace.offlineShowingSaved')}</p>}
 
@@ -123,18 +136,30 @@ export function ClientDetail({ clientId }: { clientId: string }) {
         items={TABS.map((value) => ({ value, label: t(`coachSpace.client.tabs.${value}`) }))}
         onChange={(value) => setParams(value === 'overview' ? {} : { tab: value }, { replace: true })} />
 
-      {tab === 'overview' && <><OverviewTab data={data} /><PackagesPanel clientId={clientId} /><ServiceAgreements key={connection.id} connectionId={connection.id} coach /></>}
+      {tab === 'overview' && <>{board && <ClientStanding board={board} />}<OverviewTab data={data} /></>}
       {tab === 'plan' && <><PlanPanel clientId={clientId} /><InstructionsPanel clientId={clientId} /><PlanTab clientId={clientId} data={data} /></>}
       {tab === 'progress' && <ProgressTab clientId={clientId} data={data} />}
       {tab === 'nutrition' && (
         <>
           <HubLink to={`/trener/klijenti/${clientId}/ishrana`} icon={NUTRITION_PLAN_ICON} title={t('diary.weekPlanTitle')} text={t('coachSpace.weekNutrition.linkText')} accent />
           <ClientTargetPanel clientId={clientId} />
+          <NutritionWeek clientId={clientId} />
           <Card title={t('coach.nutrition')}>
             {data.nutrition_days === null ? <p className="text-muted">{t('coach.notShared')}</p>
               : data.nutrition_days.length === 0 ? <p className="text-muted">{t('coach.noNutrition')}</p>
                 : <CoachNutritionDays days={data.nutrition_days} />}
           </Card>
+        </>
+      )}
+      {tab === 'collaboration' && (
+        <>
+          <PackagesPanel clientId={clientId} />
+          <ServiceAgreements key={connection.id} connectionId={connection.id} coach />
+          <Payments connectionId={connection.id} />
+          <CheckinDay connection={connection} />
+          <IntakeCard clientId={clientId} />
+          {board && <TagEditor board={board} />}
+          <ExportCard clientId={clientId} />
         </>
       )}
       {tab === 'notes' && <NotesPanel connectionId={connection.id} />}
@@ -163,8 +188,9 @@ function OverviewTab({ data }: { data: CoachClientDetails }) {
   const tasks = useCoachTasks()
   const dashboard = useCoachDashboard()
   const registry = accessRegistry(useQueryClient())
-  const open = visibleTaskList(tasks.data ?? [], dashboardAccess(dashboard.data, registry), registry)
-    .filter((task) => task.client.id === data.connection.client.id && task.state === 'open')
+  const [allTasks, setAllTasks] = useState(false)
+  const open = byPriority(groupTasks(visibleTaskList(tasks.data ?? [], dashboardAccess(dashboard.data, registry), registry)
+    .filter((task) => task.client.id === data.connection.client.id)).open)
   const last = data.recent_workouts[0]
   const withReadiness = data.recent_workouts.find((w) => w.readiness?.score != null)
   const now = new Date()
@@ -173,7 +199,7 @@ function OverviewTab({ data }: { data: CoachClientDetails }) {
       {open.length > 0 && (
         <Card title={t('coachSpace.client.openTasks')}>
           <ul className="flex flex-col gap-2">
-            {open.map((task) => {
+            {(allTasks ? open : open.slice(0, TASKS_SHOWN)).map((task) => {
               const text = taskText(task, t, i18n.language === 'en', now)
               const body = <><span className="font-semibold">{text.title}</span>{text.detail && <span className="text-muted"> · {text.detail}</span>}</>
               return (
@@ -183,6 +209,9 @@ function OverviewTab({ data }: { data: CoachClientDetails }) {
               )
             })}
           </ul>
+          {!allTasks && open.length > TASKS_SHOWN && (
+            <Button size="sm" variant="secondary" className="mt-3 mr-3" onClick={() => setAllTasks(true)}>{t('desk.moreTasks', { count: open.length - TASKS_SHOWN })}</Button>
+          )}
           <Link to="/trener" className="mt-3 inline-block text-sm font-semibold underline">{t('coachSpace.client.toOverview')}</Link>
         </Card>
       )}
@@ -214,13 +243,7 @@ function OverviewTab({ data }: { data: CoachClientDetails }) {
       <Card title={t('coachSpace.client.lastWorkoutTitle')}>
         {last ? <WorkoutSummary workout={last} /> : <p className="text-muted">{t('coach.noWorkouts')}</p>}
       </Card>
-      <Card title={t('coach.goals')}>
-        {data.goals.length === 0 && <p className="text-muted">{t('coach.noGoals')}</p>}
-        {data.goals.map((goal) => (
-          <p key={goal.kind} className="py-1 text-sm">{t(`coach.goalKinds.${goal.kind}` as const, { defaultValue: goal.kind })}: <strong>{formatDecimal(Number(goal.target_value))}</strong></p>
-        ))}
-        <p className="mt-2 text-xs text-muted">{t('coach.sharedInformation')}</p>
-      </Card>
+      <ClientGoals clientId={data.connection.client.id} data={data} />
     </>
   )
 }
@@ -253,6 +276,7 @@ function ProgressTab({ clientId, data }: { clientId: string; data: CoachClientDe
     <>
       <WorkoutLinks clientId={clientId} workouts={data.recent_workouts} />
       <ClientStats clientId={clientId} />
+      <ClientExercises clientId={clientId} />
       {/* Only under the current measurements consent (null here once it is withdrawn or stale). */}
       {data.measurements === null ? (
         <Card title={t('photos.title')}><p className="text-muted">{t('coach.notShared')}</p></Card>

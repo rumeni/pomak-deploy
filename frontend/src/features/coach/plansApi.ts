@@ -176,6 +176,18 @@ export function useSaveTemplate() {
   })
 }
 
+/** An independent copy, e.g. to change it for one client. The ID is kept across a retry. */
+export function useCopyTemplate() {
+  const qc = useQueryClient()
+  return useMutation({
+    meta: { success: 'desk.toast.templateCopied' },
+    networkMode: 'always',
+    mutationFn: async ({ source, id, name }: { source: string; id: string; name: string }) =>
+      (await api.post<ProgramTemplate>(`/coach/templates/${source}/copy/`, { id, name })).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: TEMPLATES }),
+  })
+}
+
 export function useRestoreTemplate() {
   const qc = useQueryClient()
   return useMutation({
@@ -206,6 +218,8 @@ export function useAssignTemplate() {
       (await api.post<AssignResult>(`/coach/templates/${templateId}/assign/`, body)).data,
     onSuccess: () => Promise.all([
       qc.invalidateQueries({ queryKey: ['coach-client-plan'] }),
+      qc.invalidateQueries({ queryKey: ['coach-board'] }),
+      qc.invalidateQueries({ queryKey: ['coach-tasks'] }),
       qc.invalidateQueries({ queryKey: ['coach-client'] }),
     ]),
   })
@@ -229,7 +243,10 @@ export function useSavePlanVersion(clientId: string) {
     mutationFn: async (body: PlanVersionInput) => (await api.post<ClientPlanResponse>(`/coach/clients/${clientId}/plan/versions/`, body, { params: { sequential: 1 } })).data,
     onSuccess: (plan) => {
       qc.setQueryData(planKey(clientId), plan)
-      return Promise.all([qc.invalidateQueries({ queryKey: ['coach-client', clientId] }), qc.invalidateQueries({ queryKey: planKey(clientId) })])
+      return Promise.all([
+        qc.invalidateQueries({ queryKey: ['coach-client', clientId] }), qc.invalidateQueries({ queryKey: planKey(clientId) }),
+        qc.invalidateQueries({ queryKey: ['coach-board'] }), qc.invalidateQueries({ queryKey: ['coach-tasks'] }),
+      ])
     },
   })
 }
@@ -246,6 +263,7 @@ export function useCancelUpcomingPlan(clientId: string) {
       return Promise.all([
         qc.invalidateQueries({ queryKey: planKey(clientId) }),
         qc.invalidateQueries({ queryKey: ['coach-client', clientId] }),
+        qc.invalidateQueries({ queryKey: ['coach-board'] }),
       ])
     },
     onError: () => qc.invalidateQueries({ queryKey: planKey(clientId) }),
