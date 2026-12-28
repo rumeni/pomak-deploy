@@ -86,6 +86,13 @@ class CheckinAgreementTests(DeskCase):
         self.assertEqual(next_checkin_reminder(at(18)), at(17) + timedelta(days=7))
         guard = notify.call_args.kwargs['guard']
         self.assertTrue(GUARDS[guard['kind']](guard))
+        # Turned off, or no longer agreed, while it waited; what the coach himself asks still goes.
+        for change in ({'client_checkin_reminders': False}, {'checkin_weekday': None}):
+            before = CoachConnection.objects.filter(pk=self.link.pk).values(*change).get()
+            CoachConnection.objects.filter(pk=self.link.pk).update(**change)
+            self.assertFalse(GUARDS[guard['kind']](guard))
+            self.assertTrue(GUARDS[guard['kind']]({**guard, 'automatic': False}))
+            CoachConnection.objects.filter(pk=self.link.pk).update(**before)
         WeeklyCheckIn.objects.create(user=self.ana, week_start=self.monday, shared_with=self.link)
         self.assertFalse(GUARDS[guard['kind']](guard))  # it came while the notification waited
 

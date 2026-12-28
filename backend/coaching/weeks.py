@@ -100,19 +100,22 @@ def _sent(connection, monday) -> bool:
     return WeeklyCheckIn.objects.filter(user_id=connection.client_id, week_start=monday, shared_with=connection).exists()
 
 
-def _remind(connection, monday, today):
+def _remind(connection, monday, today, *, automatic=False):
     """Call with the collaboration locked."""
     connection.checkin_reminded_on = today
     connection.save(update_fields=['checkin_reminded_on', 'updated_at'])
     notify(connection.client, title='POMAK', body=_('Time for your weekly check-in.'), url=f'/napredak/nedelja?od={monday.isoformat()}#osvrt',
            tag=f'checkin-{connection.pk}', valid_until=timezone.now() + timedelta(hours=12),
-           guard={'kind': 'checkin_reminder', 'connection': str(connection.pk), 'week': monday.isoformat()})
+           guard={'kind': 'checkin_reminder', 'connection': str(connection.pk), 'week': monday.isoformat(), 'automatic': automatic})
 
 
 def reminder_guard(guard) -> bool:
-    """Right before a queued reminder is sent: still working together, and still not sent."""
+    """Right before a queued reminder is sent: still working together, and still not sent. An automatic
+    one also needs the agreement and the client's wish to be reminded to still stand."""
     connection = CoachConnection.objects.filter(pk=guard.get('connection'), ended_at__isnull=True, paused_at__isnull=True).first()
-    return connection is not None and not _sent(connection, guard.get('week'))
+    if connection is None or guard.get('automatic') and not (connection.client_checkin_reminders and connection.checkin_weekday is not None):
+        return False
+    return not _sent(connection, guard.get('week'))
 
 
 class CheckinReminderView(APIView):
@@ -163,7 +166,7 @@ def send_checkin_reminders(now=None, *, budget=1.0, limit=20) -> bool:
             # A collaboration busy right now is left to the next call.
             connection = due.select_for_update(skip_locked=True, of=('self',)).filter(pk=pk).first()
             if connection is not None:
-                _remind(connection, monday, today)
+                _remind(connection, monday, today, automatic=True)
             else:
                 left = left or due.filter(pk=pk).exists()  # busy, not already handled
     return left
