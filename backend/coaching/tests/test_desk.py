@@ -90,6 +90,19 @@ class CheckinAgreementTests(DeskCase):
         self.assertFalse(GUARDS[guard['kind']](guard))  # it came while the notification waited
 
     @mock.patch('coaching.weeks.notify')
+    def test_a_batch_says_whether_clients_are_left_for_today(self, notify):
+        CoachConnection.objects.update(checkin_weekday=self.today.weekday(), checkin_since=self.today)
+        self.assertEqual(CoachConnection.objects.count(), 2)
+        at = lambda hour: timezone.make_aware(datetime.datetime.combine(self.today, datetime.time(hour)))  # noqa: E731
+        self.assertFalse(send_checkin_reminders(at(9), limit=1))
+        self.assertTrue(send_checkin_reminders(at(17), limit=1))
+        self.assertTrue(send_checkin_reminders(at(17), budget=-1))  # out of time
+        self.assertEqual(notify.call_count, 1)
+        self.assertFalse(send_checkin_reminders(at(17), limit=1))
+        self.assertFalse(send_checkin_reminders(at(17), limit=1))
+        self.assertEqual(notify.call_count, 2)
+
+    @mock.patch('coaching.weeks.notify')
     def test_no_automatic_reminder_when_paused_turned_off_or_ended(self, notify):
         self.agree()
         now = timezone.make_aware(datetime.datetime.combine(self.today, datetime.time(18)))

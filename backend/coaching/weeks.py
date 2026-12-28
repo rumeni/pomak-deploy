@@ -141,26 +141,32 @@ class CheckinReminderView(APIView):
         return Response(checkin_setup(connection))
 
 
-def send_checkin_reminders(now=None, *, budget=1.0, limit=20) -> None:
+def send_checkin_reminders(now=None, *, budget=1.0, limit=20) -> bool:
     """The automatic reminder on the agreed day. Run by the polls of open apps, the queue worker
-    and the daily job, like scheduled messages; each client gets it once."""
+    and the daily job, like scheduled messages; each client gets it once. Returns True if some are
+    left for today (time or batch limit, or a busy collaboration), so the worker continues in a new call."""
     now = now or timezone.now()
     local = timezone.localtime(now)
     if not REMIND_AT <= local.hour < REMIND_UNTIL:
-        return
+        return False
     today, monday = local.date(), monday_of(local.date())
     deadline = time.monotonic() + budget
     due = CoachConnection.objects.filter(
         ended_at__isnull=True, paused_at__isnull=True, checkin_weekday=today.weekday(), client_checkin_reminders=True,
     ).exclude(checkin_reminded_on=today).exclude(pk__in=WeeklyCheckIn.objects.filter(week_start=monday, shared_with__isnull=False).values('shared_with'))
-    for pk in list(due.values_list('pk', flat=True)[:limit]):
+    rows = list(due.order_by('pk').values_list('pk', flat=True)[:limit + 1])
+    left = len(rows) > limit
+    for pk in rows[:limit]:
         if time.monotonic() > deadline:
-            return
+            return True
         with transaction.atomic():
             # A collaboration busy right now is left to the next call.
             connection = due.select_for_update(skip_locked=True, of=('self',)).filter(pk=pk).first()
             if connection is not None:
                 _remind(connection, monday, today)
+            else:
+                left = left or due.filter(pk=pk).exists()  # busy, not already handled
+    return left
 
 
 def next_checkin_reminder(now=None):

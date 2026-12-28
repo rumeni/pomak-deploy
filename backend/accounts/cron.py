@@ -2,8 +2,10 @@
 
 import os
 import secrets
+from datetime import timedelta
 
 from django.http import HttpResponseNotFound, JsonResponse
+from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
@@ -38,13 +40,9 @@ def cleanup_auth_throttle_cron(request):
 
     send_due_reminders(budget=5.0)
     send_due_messages(budget=5.0)
-    send_checkin_reminders(budget=2.0)
-    plan_wakeup(min((due for due in (next_reminder_due(), next_message_due(), next_checkin_reminder()) if due), default=None))  # recovers a lost wake-up of the queue worker
+    more_checkins = send_checkin_reminders(budget=2.0)
+    plan_wakeup(min((due for due in (next_reminder_due(), next_message_due(), next_checkin_reminder(), timezone.now() if more_checkins else None) if due), default=None))  # recovers a lost wake-up of the queue worker
     drain(5.0)  # delivers what is left and drops what is too old
-    from datetime import timedelta
-
-    from django.utils import timezone
-
     from notifications.models import PushRevocation
 
     PushRevocation.objects.filter(created_at__lt=timezone.now() - timedelta(days=7)).delete()

@@ -123,12 +123,12 @@ def push_worker(request):
     started = time.monotonic()
     more_reminders = send_due_reminders(budget=REMINDER_BUDGET)
     more_messages = send_due_messages(budget=MESSAGE_BUDGET)
-    send_checkin_reminders(budget=MESSAGE_BUDGET)
+    more_checkins = send_checkin_reminders(budget=MESSAGE_BUDGET)
     push_due = drain(max(1.0, WORKER_BUDGET - (time.monotonic() - started)))
     # The next call: now if work is left, else the earliest of the queue's, the reminders' and the
     # scheduled messages'.
     now = timezone.now()
-    candidates = [d for d in (push_due, next_reminder_due(), next_message_due(), next_checkin_reminder(now), now if more_reminders or more_messages else None) if d is not None]
+    candidates = [d for d in (push_due, next_reminder_due(), next_message_due(), next_checkin_reminder(now), now if more_reminders or more_messages or more_checkins else None) if d is not None]
     due = min(candidates) if candidates else None
     if due is not None and due <= now:
         if not publish_drain(delay=1):  # continue in a fresh invocation

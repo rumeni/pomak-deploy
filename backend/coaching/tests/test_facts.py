@@ -178,6 +178,18 @@ class ProgramStateTests(FactsCase):
         self.train(MON + timedelta(days=1), self.b)
         self.assertEqual((self.state()['state'], self.state()['left']), ('finished', 0))
 
+    def test_a_successor_from_tomorrow_does_not_hide_what_was_done_of_todays_program(self):
+        self.plan([(1, 0, self.a), (1, 3, self.b)], template=True, weeks=4, start=MON - timedelta(weeks=8))
+        self.train(date(2026, 1, 12), self.a)
+        self.train(date(2026, 1, 15), self.b)
+        self.train(MON, self.a)
+        before = self.state()
+        self.assertEqual((before['done'], before['week'], before['left']), (3, 2, 5))
+        self.plan([(1, 0, self.b)], template=True, weeks=4, start=WED.date() + timedelta(days=1))
+        after = self.state()
+        self.assertEqual((after['done'], after['week'], after['left']), (3, 2, 5))
+        self.assertEqual(after['upcoming']['valid_from'], WED.date() + timedelta(days=1))
+
     def test_an_open_ended_plan_never_ends_and_a_stopped_one_is_no_program(self):
         self.plan([(1, 0, self.a)], start=MON - timedelta(weeks=8))
         self.assertEqual(self.state()['state'], 'active')

@@ -133,11 +133,18 @@ def load_facts(connections, now=None, *, weeks=1) -> dict:
     window = datetime.combine(since - timedelta(days=1), datetime.min.time(), tzinfo=FALLBACK_ZONE)
     needed = Q(started_at__gte=window)
     for rows in per_connection.values():
-        current = next((v for v in reversed(rows) if v.valid_from <= server_today + timedelta(days=1)), None)
-        if current is not None and current.valid_from < since and sequential_program(current):
-            ids = set().union(*(slot_routine_ids(d) for d in sequence_slots(current)), set())
-            if ids:
-                needed |= Q(routine_id__in=ids, started_at__date__gte=current.valid_from - timedelta(days=1))
+        # Every version that can be the current one on the client's date (a day around the server's):
+        # with a successor from tomorrow, today's is still the one before it.
+        current = {}
+        for shift in (-1, 0, 1):
+            version = next((v for v in reversed(rows) if v.valid_from <= server_today + timedelta(days=shift)), None)
+            if version is not None:
+                current[version.pk] = version
+        for version in current.values():
+            if version.valid_from < since and sequential_program(version):
+                ids = set().union(*(slot_routine_ids(d) for d in sequence_slots(version)), set())
+                if ids:
+                    needed |= Q(routine_id__in=ids, started_at__date__gte=version.valid_from - timedelta(days=1))
     workouts = defaultdict(list)
     has_sets = SetLog.objects.filter(session_exercise__session=OuterRef('pk'))
     for owner_id, pk, routine_id, started_at, offset, marker, counts in (
