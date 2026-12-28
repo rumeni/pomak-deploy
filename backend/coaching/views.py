@@ -35,6 +35,7 @@ from core.views import require_object_body
 from .models import (
     CoachPhoto,
     ExerciseInstruction,
+    MessageFile,
     MessageImage,
     CoachAssignment, CoachConnection, CoachInvitation, CoachMessage, CoachNote, CoachProfile, CoachTask,
     ConnectionRequest,
@@ -43,7 +44,9 @@ from .plans import assignable_routine, copy_routine
 from notifications.models import PushMessage
 from notifications.push import notify, poll_kick, push_enabled
 
-from .inbox import mark_read, unread_counts
+from .cards import KINDS as CARD_KINDS
+from .cards import build as build_card
+from .inbox import mark_delivered, mark_read, unread_counts
 from .media import MESSAGE_SIDE, PHOTO_SIDE, process_image
 from .tasks import lock_active, sync_tasks, visible_tasks
 
@@ -104,15 +107,16 @@ def participant_connection(request, connection_id):
 
 def connection_for_messages(request):
     # An ended collaboration is addressed by its ID (read-only archive).
+    has_body = request.method in ('POST', 'PATCH')
     raw_connection = request.query_params.get('connection_id') or (
-        request.data.get('connection_id') if request.method == 'POST' else None
+        request.data.get('connection_id') if has_body else None
     )
     if raw_connection:
         return participant_connection(request, parse_uuid(raw_connection, 'connection_id'))
     if request.user.profile.is_coach:
         # GET has no JSON body contract; POST validates an object first.
         raw_id = request.query_params.get('client_id') or (
-            request.data.get('client_id') if request.method == 'POST' else None
+            request.data.get('client_id') if has_body else None
         )
         if not raw_id:
             raise ValidationError({'client_id': 'Select a client.'})
@@ -224,16 +228,28 @@ def notify_coach_of_workout(session):
            body=format_lazy(_('Finished the workout {name}.'), name=session.name), tag=f'workout-{session.id}')
 
 
+FILE_NEWS = {
+    MessageFile.Kind.VOICE: _('Sent a voice message.'),
+    MessageFile.Kind.VIDEO: _('Sent a video.'),
+    MessageFile.Kind.DOCUMENT: _('Sent a document.'),
+}
+
+
 def notify_message(connection, sender, message):
-    """Push to the other side: who wrote, never what (no message text on a lock screen)."""
+    """Push to the other side: who wrote, never what (no message text on a lock screen). Nothing
+    while that side has this conversation muted."""
     to_coach = sender.pk == connection.client_id
+    if connection.coach_muted if to_coach else connection.client_muted:
+        return
     recipient = connection.coach if to_coach else connection.client
-    body = (_('Sent a picture.') if message.image_id and not message.text
+    body = (FILE_NEWS[message.file.kind] if message.file_id
+            else _('Shared something from the app.') if message.card
+            else _('Sent a picture.') if message.image_id and not message.text
             else _('Commented on a workout.') if message.workout_id
             else _('Commented on a week.') if message.week_start
             else _('New message.'))
     notify(recipient, title=display_name(sender), body=body,
-           url=f'/trener/poruke/{connection.id}' if to_coach else '/trener', tag=f'chat-{connection.id}')
+           url=f'/trener/poruke/{connection.id}' if to_coach else '/trener?odeljak=messages', tag=f'chat-{connection.id}')
 
 
 def coach_card(user):
@@ -266,11 +282,59 @@ def assignment_summary(item):
     }
 
 
+def messages_query():
+    """Messages with all their summary needs, and never the bytes of a picture or a file."""
+    return CoachMessage.objects.select_related('workout', 'file', 'reply_to', 'reply_to__file').defer(
+        'file__data', 'file__poster', 'reply_to__file__data', 'reply_to__file__poster',
+    ).prefetch_related('reactions')
+
+
+def message_kind(item):
+    if item.deleted_at is not None:
+        return 'deleted'
+    return (item.file.kind if item.file_id else 'card' if item.card else 'image' if item.image_id else 'text')
+
+
+STAND_IN = {
+    'deleted': _('This message was deleted.'), 'voice': _('Voice message'), 'video': _('Video'),
+    'card': _('Shared something from the app.'),
+}
+
+
+def shown_text(item):
+    """The text, or words standing in for what an app without voice messages, files, cards and
+    deleting cannot draw (it would show an empty bubble). A picture it can."""
+    if item.text:
+        return item.text
+    kind = message_kind(item)
+    if kind == 'document':
+        return item.file.name
+    if kind == 'card' and item.card.get('name'):
+        return item.card['name']
+    return STAND_IN.get(kind, '')
+
+
+def file_summary(file):
+    return {
+        'id': str(file.id), 'kind': file.kind, 'name': file.name, 'size': file.size, 'content_type': file.content_type,
+        'duration_ms': file.duration_ms, 'waveform': file.waveform,
+    }
+
+
 def message_summary(item):
     workout = item.workout if item.workout_id else None
+    quoted = item.reply_to if item.reply_to_id else None
     return {
-        'id': str(item.id), 'sender_id': str(item.sender_id), 'text': item.text,
-        'created_at': item.created_at,
+        'id': str(item.id), 'sender_id': str(item.sender_id), 'text': shown_text(item),
+        # What was really written: '' when there are no words (`text` is for older apps).
+        'body': item.text, 'kind': message_kind(item),
+        'created_at': item.created_at, 'updated_at': item.updated_at, 'edited_at': item.edited_at, 'pinned_at': item.pinned_at,
+        'file': file_summary(item.file) if item.file_id else None,
+        'card': item.card,
+        'reply_to': {
+            'id': str(quoted.id), 'sender_id': str(quoted.sender_id), 'text': shown_text(quoted), 'kind': message_kind(quoted),
+        } if quoted else None,
+        'reactions': [{'user_id': str(r.user_id), 'emoji': r.emoji} for r in item.reactions.all()],
         # The workout it is about (a comment), or null; never a link to something deleted.
         'workout': {'id': str(workout.id), 'name': workout.name, 'started_at': workout.started_at} if workout else None,
         # A comment on a week's review (its Monday), or null.
@@ -326,11 +390,21 @@ class AssignSerializer(serializers.Serializer):
     routine_id = serializers.UUIDField()
 
 
+class CardSerializer(serializers.Serializer):
+    type = serializers.ChoiceField(choices=CARD_KINDS)
+    id = serializers.CharField(max_length=64)
+
+
 class MessageSerializer(serializers.Serializer):
     id = serializers.UUIDField(required=False)
-    # May be empty only when a picture is sent.
+    # May be empty only when something else is sent.
     text = serializers.CharField(max_length=800, trim_whitespace=True, allow_blank=True, required=False, default='')
     image_id = serializers.UUIDField(required=False, allow_null=True)
+    # A voice message, video or document uploaded before (POST /api/coach/files/).
+    file_id = serializers.UUIDField(required=False, allow_null=True)
+    # Something from the app: {type, id} of what the sender chose.
+    card = CardSerializer(required=False, allow_null=True)
+    reply_to_id = serializers.UUIDField(required=False, allow_null=True)
     # A comment on one of the client's workouts, or on a week's review (any day of the week).
     workout_id = serializers.UUIDField(required=False, allow_null=True)
     week = serializers.DateField(required=False, allow_null=True)
@@ -344,8 +418,11 @@ class MessageSerializer(serializers.Serializer):
         return monday
 
     def validate(self, data):
-        if not data.get('text') and not data.get('image_id'):
+        attached = [key for key in ('image_id', 'file_id', 'card') if data.get(key)]
+        if not data.get('text') and not attached:
             raise serializers.ValidationError({'text': _('Write a message or add a picture.')})
+        if len(attached) > 1:
+            raise serializers.ValidationError({'text': _('Send one attachment at a time.')})
         return data
 
 
@@ -626,6 +703,7 @@ def end_connection(connection, ended_by):
            url='/trener' if by_coach else '/trener/klijenti', tag=f'ended-{connection.id}')
     # Tasks are about the client's current data, which the coach may no longer see.
     connection.tasks.all().delete()
+    connection.scheduled_messages.all().delete()
     # Sessions not yet held are cancelled; past ones stay in both calendars.
     from scheduling.services import cancel_future_of
 
@@ -779,7 +857,7 @@ class AssignRoutineView(APIView):
 class MessagesView(APIView):
     def get(self, request):
         connection = connection_for_messages(request)
-        rows = CoachMessage.objects.filter(connection=connection).select_related('workout')
+        rows = messages_query().filter(connection=connection)
         params = request.query_params
         if params.get('workout_id'):
             # The comments on one workout: the same messages, seen from the workout.
@@ -802,6 +880,7 @@ class MessagesView(APIView):
         # Retain the legacy chronological array and the last-80 default for
         # older Android clients. New clients use the FIRST (oldest) row as cursor.
         items = list(rows.order_by('-created_at', '-id')[:MAX_MESSAGES_RETURNED])
+        mark_delivered(request.user, [connection])
         return Response([message_summary(x) for x in reversed(items)])
 
     @transaction.atomic
@@ -817,16 +896,22 @@ class MessagesView(APIView):
         text = serializer.validated_data['text']
         if message_id:
             # A retry of a message that was already stored returns it, even after the end.
-            existing = CoachMessage.objects.filter(pk=message_id).first()
+            existing = messages_query().filter(pk=message_id).first()
             if existing is not None:
                 if existing.connection_id != connection.pk or existing.sender_id != request.user.pk:
                     raise ValidationError({'id': 'This message ID is already in use.'})
                 # One ID identifies exactly one message AND its original destination.
                 # Keep checking after workout deletion (workout FK becomes NULL).
-                if (existing.text != text
+                # A message edited or deleted since is still that message: its content is not compared.
+                card = serializer.validated_data.get('card')
+                if ((existing.text != text and existing.edited_at is None and existing.deleted_at is None)
                         or (existing.workout_context_id or existing.workout_id) != serializer.validated_data.get('workout_id')
                         or existing.week_start != serializer.validated_data.get('week')
-                        or existing.image_id != serializer.validated_data.get('image_id')):
+                        or (existing.deleted_at is None and (
+                            existing.image_id != serializer.validated_data.get('image_id')
+                            or existing.file_id != serializer.validated_data.get('file_id')
+                            or ((existing.card or {}).get('type'), (existing.card or {}).get('source'))
+                            != ((card['type'], card['id']) if card else (None, None))))):
                     raise ValidationError({'id': 'This message ID has different content or destination.'})
                 return Response(message_summary(existing), status=status.HTTP_200_OK)
         workout = None
@@ -843,14 +928,28 @@ class MessagesView(APIView):
             ).first()
             if image is None:
                 raise ValidationError({'image_id': _('That picture cannot be sent here.')})
+        file = None
+        if serializer.validated_data.get('file_id'):
+            file = MessageFile.objects.select_for_update(of=('self',)).defer('data', 'poster').filter(
+                pk=serializer.validated_data['file_id'], connection=connection, uploader=request.user, message__isnull=True,
+            ).first()
+            if file is None:
+                raise ValidationError({'file_id': _('That file cannot be sent here.')})
+        reply_to = None
+        if serializer.validated_data.get('reply_to_id'):
+            reply_to = messages_query().filter(pk=serializer.validated_data['reply_to_id'], connection=connection, deleted_at__isnull=True).first()
+            if reply_to is None:
+                raise ValidationError({'reply_to_id': _('The message you are replying to is gone.')})
         # Checked under the lock: an end that committed meanwhile wins.
         if connection.ended_at is not None:
             raise CollaborationEnded()
+        wanted = serializer.validated_data.get('card')
+        card = build_card(connection, request.user, wanted['type'], wanted['id']) if wanted else None
         message = CoachMessage.objects.create(
             **({'id': message_id} if message_id else {}),
             connection=connection, sender=request.user, text=text, workout=workout,
             workout_context_id=serializer.validated_data.get('workout_id'),
-            week_start=serializer.validated_data.get('week'), image=image,
+            week_start=serializer.validated_data.get('week'), image=image, file=file, card=card, reply_to=reply_to,
         )
         notify_message(connection, request.user, message)
         return Response(message_summary(message), status=status.HTTP_201_CREATED)
@@ -865,13 +964,15 @@ class ConversationsView(APIView):
             .select_related('coach__profile', 'client__profile')
         )
         last = {
-            m.connection_id: m for m in CoachMessage.objects.filter(connection__in=rows)
+            m.connection_id: m for m in messages_query().filter(connection__in=rows)
             .order_by('connection_id', '-created_at', '-id').distinct('connection_id')
         }
         unread = unread_counts(request.user, rows)
         result = [
             {**connection_summary(c), 'last_message': message_summary(last[c.id]) if c.id in last else None,
-             'unread': unread.get(c.id, 0)}
+             'unread': unread.get(c.id, 0),
+             'marked_unread': c.coach_marked_unread and c.coach_id == request.user.pk,
+             'muted': c.coach_muted if c.coach_id == request.user.pk else c.client_muted}
             for c in rows
         ]
 
@@ -1020,7 +1121,16 @@ class UnreadView(APIView):
     """Unread messages in all of the user's conversations: a light poll for the navigation badge."""
 
     def get(self, request):
+        # Messages coaches scheduled go out with the polls of open apps (and with the queue worker,
+        # where there is one): whoever opens the app finds what was due by then.
+        from .scheduled import send_due_messages
+
+        send_due_messages(budget=1.0, limit=10)
         counts = unread_counts(request.user)
+        if counts:
+            mark_delivered(request.user, list(counts))
+        marked = [str(pk) for pk in CoachConnection.objects.filter(coach=request.user, coach_marked_unread=True).values_list('pk', flat=True)
+                  if pk not in counts]
         # Pushes a failed hand-off left behind are picked up by the next poll.
         if push_enabled():
             # Without the queue worker, due session reminders go out with the polls of open apps.
@@ -1030,7 +1140,9 @@ class UnreadView(APIView):
             if not queue_configured():
                 send_due_reminders(budget=1.0, limit=10)
             poll_kick()
-        return Response({'total': sum(counts.values()), 'by_connection': {str(k): v for k, v in counts.items()}})
+        # A conversation put back as unread counts as one, like a new message would.
+        return Response({'total': sum(counts.values()) + len(marked),
+                         'by_connection': {**{str(k): v for k, v in counts.items()}, **dict.fromkeys(marked, 1)}})
 
 
 def instruction_summary(item):

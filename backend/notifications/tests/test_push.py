@@ -213,7 +213,7 @@ class FcmTests(PushTestCase):
         ])
         body = json.loads(sent[1].data)
         self.assertEqual(body['message']['token'], 'fcm-token-1')
-        self.assertEqual(body['message']['data']['url'], '/trener')
+        self.assertEqual(body['message']['data']['url'], '/trener?odeljak=messages')
         self.assertEqual(body['message']['android']['notification']['channel_id'], 'pomak-messages')
         self.assertNotIn('Tajni', json.dumps(body))
         self.assertEqual(sent[1].headers['Authorization'], 'Bearer abc')

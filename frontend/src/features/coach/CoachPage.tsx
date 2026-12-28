@@ -282,7 +282,8 @@ function Collaboration({ connection, coach, notes, assignments, archived, unread
       )}
       {tab === 'messages' && (
         // The section's tab already says "Messages": no second title over the conversation.
-        <CoachMessages key={connection.id} title="" selfId={connection.client.id} workoutLink={(w) => `/trening/istorija/${w}`} weekLink={(w) => `/napredak/nedelja?od=${w}`} />
+        <CoachMessages key={connection.id} selfId={connection.client.id} workoutLink={(w) => `/trening/istorija/${w}`} weekLink={(w) => `/napredak/nedelja?od=${w}`}
+          screen={{ name, photo: coach ? coachPhotoPath(coach) : null, variant: 'tab', isCoach: false, clientId: connection.client.id, onBack: () => open('overview') }} />
       )}
       {tab === 'profile' && (
         <Card>

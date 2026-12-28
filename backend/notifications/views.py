@@ -20,6 +20,7 @@ from .push import (
 )
 
 REMINDER_BUDGET = 3.0
+MESSAGE_BUDGET = 2.0
 from .registrations import register, remove_legacy, revoke
 
 MAX_DEVICES = 10
@@ -114,15 +115,18 @@ def push_worker(request):
     """Drain the push outbox. Reachable only with a QStash signature for PUSH_WORKER_URL."""
     if not worker_url() or not valid_qstash_signature(request.headers.get('Upstash-Signature', ''), request.body, subject=worker_url()):
         return HttpResponse(status=403)
+    from coaching.scheduled import next_message_due, send_due_messages
     from scheduling.services import next_reminder_due, send_due_reminders
 
     woke_for(request.body)
     started = time.monotonic()
     more_reminders = send_due_reminders(budget=REMINDER_BUDGET)
+    more_messages = send_due_messages(budget=MESSAGE_BUDGET)
     push_due = drain(max(1.0, WORKER_BUDGET - (time.monotonic() - started)))
-    # The next call: now if work is left, else the earlier of the queue's and the reminders'.
+    # The next call: now if work is left, else the earliest of the queue's, the reminders' and the
+    # scheduled messages'.
     now = timezone.now()
-    candidates = [d for d in (push_due, next_reminder_due(), now if more_reminders else None) if d is not None]
+    candidates = [d for d in (push_due, next_reminder_due(), next_message_due(), now if more_reminders or more_messages else None) if d is not None]
     due = min(candidates) if candidates else None
     if due is not None and due <= now:
         if not publish_drain(delay=1):  # continue in a fresh invocation

@@ -8,7 +8,7 @@ veb aplikacija (PWA) i kao Android aplikacija (Capacitor), na srpskom (latinica)
 > *EN: POMAK is a workout and nutrition tracker with optional coach collaboration. It is a React PWA packaged
 > as an Android app via Capacitor, backed by Django REST Framework. Bilingual (Serbian / English), offline-first.*
 
-**Status:** lični trening i ishrana + osnovna saradnja trener–klijent (pozivnice, deljenje uz saglasnost, dodela rutina, poruke). Termini i naplata nisu implementirani.
+**Status:** lični trening i ishrana + osnovna saradnja trener–klijent (pozivnice, deljenje uz saglasnost, dodela rutina, [čet](docs/COACH_WORKSPACE.md#čet-trenera-i-klijenta)). Termini i naplata nisu implementirani.
 Detalji: [`docs/STATUS.md`](docs/STATUS.md) · plan i model podataka: [`docs/PLAN_FAZA_1.md`](docs/PLAN_FAZA_1.md)
 
 ## Mogućnosti

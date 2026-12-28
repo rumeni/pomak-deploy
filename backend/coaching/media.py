@@ -52,21 +52,22 @@ def process_image(upload, max_side):
 
 
 def delete_orphan_images(now=None):
-    """Pictures uploaded but never sent within a day are removed (daily maintenance).
+    """Pictures and files uploaded but never sent within a day are removed (daily maintenance).
 
     Per collaboration, under its lock (the same lock a message takes before attaching a picture),
     and re-checked under it: a picture being sent right now is never deleted.
     """
-    from .models import CoachConnection, MessageImage
+    from .models import CoachConnection, MessageFile, MessageImage
 
     cutoff = (now or timezone.now()) - timedelta(days=1)
-    stale = MessageImage.objects.filter(message__isnull=True, created_at__lt=cutoff)
     deleted = 0
-    for connection_id in set(stale.values_list('connection_id', flat=True)):
-        with transaction.atomic():
-            CoachConnection.objects.select_for_update().filter(pk=connection_id).first()
-            count, _rows = MessageImage.objects.filter(
-                connection_id=connection_id, message__isnull=True, created_at__lt=cutoff,
-            ).delete()
-            deleted += count
+    for model in (MessageImage, MessageFile):
+        stale = model.objects.filter(message__isnull=True, created_at__lt=cutoff)
+        for connection_id in set(stale.values_list('connection_id', flat=True)):
+            with transaction.atomic():
+                CoachConnection.objects.select_for_update().filter(pk=connection_id).first()
+                count, _rows = model.objects.filter(
+                    connection_id=connection_id, message__isnull=True, created_at__lt=cutoff,
+                ).delete()
+                deleted += count
     return deleted

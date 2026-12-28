@@ -147,6 +147,8 @@ REST_FRAMEWORK = {
         'auth': '10/min',
         'refresh': '300/min',
         'push_revoke': '120/hour',
+        # An open conversation asks for its state every few seconds.
+        'chat_live': '90/min',
     },
 }
 

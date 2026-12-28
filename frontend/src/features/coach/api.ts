@@ -1,8 +1,9 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query'
 
 import { api } from '../../lib/api'
 import type { CoachTask } from './tasks'
 import type { AvailabilityStatus } from './availabilityModel'
+import type { CardType, MessageCard, MessageFile, MessageKind, QuotedMessage } from './chat/model'
 
 export interface Connection {
   id: string
@@ -121,6 +122,9 @@ export interface CoachNote {
 export interface Conversation extends Connection {
   last_message: CoachMessage | null
   unread?: number
+  /** The coach put it back as unread. */
+  marked_unread?: boolean
+  muted?: boolean
 }
 
 export interface CoachAssignment {
@@ -188,6 +192,29 @@ export interface CoachMessage {
   week_start?: string | null
   /** A picture sent with the message. */
   image?: { id: string } | null
+  // Older servers did not send what follows; treat missing as a plain message.
+  kind?: MessageKind
+  /** What was really written ('' for a voice message); `text` also has words standing in for the rest. */
+  body?: string
+  updated_at?: string
+  edited_at?: string | null
+  pinned_at?: string | null
+  /** A voice message, video or document. */
+  file?: MessageFile | null
+  /** Something from the app (an exercise, a workout, a booking...). */
+  card?: MessageCard | null
+  reply_to?: QuotedMessage | null
+  reactions?: { user_id: string; emoji: string }[]
+}
+
+/** What a new message carries besides its text: at most one attachment. */
+export interface NewMessage {
+  id: string
+  text: string
+  image_id?: string | null
+  file_id?: string | null
+  card?: { type: CardType; id: string } | null
+  reply_to_id?: string | null
 }
 
 const DASHBOARD = ['coach-dashboard']
@@ -216,15 +243,15 @@ type MessageCursor = { before: string; before_id: string } | null
 /** Which conversation: the coach's with a client, the client's own, or any one (also archived) by ID. */
 export type ChatTarget = { clientId?: string; connectionId?: string; workoutId?: string; weekStart?: string }
 
-const chatKey = ({ clientId, connectionId, workoutId, weekStart }: ChatTarget) =>
+export const chatKey = ({ clientId, connectionId, workoutId, weekStart }: ChatTarget) =>
   `${connectionId ? `c:${connectionId}` : clientId ?? 'own'}${workoutId ? `:w:${workoutId}` : ''}${weekStart ? `:k:${weekStart}` : ''}`
-const chatParams = ({ clientId, connectionId, workoutId, weekStart }: ChatTarget) => ({
+export const chatParams = ({ clientId, connectionId, workoutId, weekStart }: ChatTarget) => ({
   ...(connectionId ? { connection_id: connectionId } : clientId ? { client_id: clientId } : {}),
   ...(workoutId ? { workout_id: workoutId } : {}),
   ...(weekStart ? { week: weekStart } : {}),
 })
 
-export function useCoachMessages(target: ChatTarget = {}, { live = true }: { live?: boolean } = {}) {
+export function useCoachMessages(target: ChatTarget = {}, { live = true, watched = false }: { live?: boolean; /** useChatState says when to load again. */ watched?: boolean } = {}) {
   return useInfiniteQuery({
     queryKey: ['coach-messages', chatKey(target)],
     initialPageParam: null as MessageCursor,
@@ -237,7 +264,7 @@ export function useCoachMessages(target: ChatTarget = {}, { live = true }: { liv
       before: page[0].created_at, before_id: page[0].id,
     },
     // An archive never changes, so it is not polled.
-    refetchInterval: live ? 15000 : false,
+    refetchInterval: !live ? false : watched ? 60000 : 15000,
     retry: false,
   })
 }
@@ -365,10 +392,20 @@ export function useSendCoachMessage(target: ChatTarget = {}) {
   const qc = useQueryClient()
   return useMutation({
     networkMode: 'always',
+    // A message that did not go says so itself, with "try again", in its place in the conversation.
+    meta: { silent: true },
+    // One after another: messages written quickly arrive in the order they were written.
+    scope: { id: `chat:${chatKey(target)}` },
     // The client-made ID makes a retry after a lost response return the stored message, not a copy.
-    mutationFn: async ({ id, text, image_id }: { id: string; text: string; image_id?: string | null }) =>
-      (await api.post<CoachMessage>('/coach/messages/', { id, text, ...(image_id ? { image_id } : {}), ...chatParams(target) })).data,
-    onSuccess: () => Promise.all([
+    mutationFn: async ({ id, text, ...attached }: NewMessage) =>
+      (await api.post<CoachMessage>('/coach/messages/', {
+        id, text, ...Object.fromEntries(Object.entries(attached).filter(([, value]) => value)), ...chatParams(target),
+      })).data,
+    onSuccess: (message) => Promise.all([
+      // On screen at once, then as the server has it.
+      qc.setQueryData<InfiniteData<CoachMessage[]>>(['coach-messages', chatKey(target)], (old) =>
+        old && !old.pages.some((page) => page.some((m) => m.id === message.id))
+          ? { ...old, pages: [[...(old.pages[0] ?? []), message], ...old.pages.slice(1)] } : old),
       // A comment shows in the conversation and with the workout: refresh both.
       qc.invalidateQueries({ queryKey: ['coach-messages'] }),
       qc.invalidateQueries({ queryKey: CONVERSATIONS }),

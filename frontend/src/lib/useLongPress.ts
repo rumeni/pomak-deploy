@@ -8,6 +8,28 @@ const MOVE_PX = 10
 const style = { WebkitTouchCallout: 'none', WebkitUserSelect: 'none', userSelect: 'none' } as CSSProperties
 
 /**
+ * What a hold opened is now under the finger: lifting it must not count as a tap there (it would
+ * close a dialog by its backdrop, or press whatever button landed under it).
+ */
+function swallowRelease(onSwallowed: () => void) {
+  const stop = (e: Event) => {
+    window.removeEventListener('click', stop, true)
+    onSwallowed()
+    e.preventDefault()
+    e.stopPropagation()
+  }
+  const released = () => {
+    window.removeEventListener('pointerup', released, true)
+    window.removeEventListener('pointercancel', released, true)
+    // The tap, if the browser makes one, comes right after; only that one.
+    window.addEventListener('click', stop, true)
+    window.setTimeout(() => window.removeEventListener('click', stop, true), 100)
+  }
+  window.addEventListener('pointerup', released, true)
+  window.addEventListener('pointercancel', released, true)
+}
+
+/**
  * Press and hold, with a finger or the mouse, on an element that also reacts to a tap: the tap
  * after a hold is swallowed. A right click does the same. Always a shortcut to something that
  * also has a visible button.
@@ -19,10 +41,11 @@ export function useLongPress(onLongPress: () => void) {
   const cancel = () => window.clearTimeout(timer.current)
   useEffect(() => () => window.clearTimeout(timer.current), [])
 
-  const fire = () => {
+  const fire = (pressed: boolean) => {
     cancel()
     if (held.current) return
     held.current = true
+    if (pressed) swallowRelease(() => { held.current = false })
     if (Capacitor.isNativePlatform()) void Haptics.impact({ style: ImpactStyle.Medium }).catch(() => undefined)
     onLongPress()
   }
@@ -33,7 +56,7 @@ export function useLongPress(onLongPress: () => void) {
       held.current = false
       if (e.button !== 0) return // a right click is the context menu below
       start.current = { x: e.clientX, y: e.clientY }
-      timer.current = window.setTimeout(fire, HOLD_MS)
+      timer.current = window.setTimeout(() => fire(true), HOLD_MS)
     },
     onPointerMove: (e: PointerEvent) => {
       if (Math.hypot(e.clientX - start.current.x, e.clientY - start.current.y) > MOVE_PX) cancel()
@@ -43,7 +66,7 @@ export function useLongPress(onLongPress: () => void) {
     // Android sends this after a hold too; `held` keeps it to one action.
     onContextMenu: (e: MouseEvent) => {
       e.preventDefault()
-      fire()
+      fire(false)
     },
     onClickCapture: (e: MouseEvent) => {
       if (!held.current) return

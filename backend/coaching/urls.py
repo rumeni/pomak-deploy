@@ -2,7 +2,7 @@ from django.urls import path
 
 from progress import photos as progress_photos
 
-from . import agreements, directory, favorites, invitations, public, plan_views, review_views, services, stats, transformations, views, weekly_nutrition
+from . import agreements, chat, directory, favorites, invitations, public, plan_views, review_views, services, stats, transformations, views, weekly_nutrition
 
 urlpatterns = [
     path('connections/<uuid:connection_id>/services/', agreements.AgreementsView.as_view(), name='service-agreements'),
@@ -49,6 +49,25 @@ urlpatterns = [
     path('conversations/', views.ConversationsView.as_view(), name='coach-conversations'),
     path('messages/', views.MessagesView.as_view(), name='coach-messages'),
     path('messages/read/', views.MessagesReadView.as_view(), name='coach-messages-read'),
+    path('messages/search/', chat.MessageSearchView.as_view(), name='coach-messages-search'),
+    path('messages/pinned/', chat.PinnedMessagesView.as_view(), name='coach-messages-pinned'),
+    path('messages/shared/', chat.SharedFilesView.as_view(), name='coach-messages-shared'),
+    path('messages/bulk/', chat.BulkMessageView.as_view(), name='coach-messages-bulk'),
+    path('messages/<uuid:pk>/', chat.MessageView.as_view(), name='coach-message'),
+    path('messages/<uuid:pk>/reaction/', chat.MessageReactionView.as_view(), name='coach-message-reaction'),
+    path('messages/<uuid:pk>/pin/', chat.MessagePinView.as_view(), name='coach-message-pin'),
+    path('messages/<uuid:pk>/photo/', chat.MessagePhotoView.as_view(), name='coach-message-photo'),
+    path('chat/state/', chat.ChatStateView.as_view(), name='coach-chat-state'),
+    path('chat/typing/', chat.ChatTypingView.as_view(), name='coach-chat-typing'),
+    path('chat/settings/', chat.ChatSettingsView.as_view(), name='coach-chat-settings'),
+    path('chat/cards/', chat.ChatCardsView.as_view(), name='coach-chat-cards'),
+    path('files/', chat.MessageFilesView.as_view(), name='coach-message-files'),
+    path('files/<uuid:pk>/', chat.MessageFileView.as_view(), name='coach-message-file'),
+    path('files/<uuid:pk>/poster/', chat.MessageFilePosterView.as_view(), name='coach-message-file-poster'),
+    path('quick-replies/', chat.QuickRepliesView.as_view(), name='coach-quick-replies'),
+    path('quick-replies/<uuid:pk>/', chat.QuickReplyView.as_view(), name='coach-quick-reply'),
+    path('scheduled/', chat.ScheduledMessagesView.as_view(), name='coach-scheduled'),
+    path('scheduled/<uuid:pk>/', chat.ScheduledMessageView.as_view(), name='coach-scheduled-message'),
     path('images/', views.MessageImagesView.as_view(), name='coach-message-images'),
     path('images/<uuid:pk>/', views.MessageImageView.as_view(), name='coach-message-image'),
     path('profile/photo/', views.CoachPhotoView.as_view(), name='coach-profile-photo'),
