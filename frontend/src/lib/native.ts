@@ -1,5 +1,5 @@
 import { App } from '@capacitor/app'
-import { Capacitor } from '@capacitor/core'
+import { Capacitor, registerPlugin } from '@capacitor/core'
 import { StatusBar, Style } from '@capacitor/status-bar'
 
 import { listenForAppLinks } from '../features/coach/appLinks'
@@ -23,11 +23,15 @@ export async function setupNative(): Promise<void> {
 
   // Dark mode also needs readable Android status-bar icons. Capacitor names
   // styles by icon colour: Dark = light icons, Light = dark icons.
+  // From Android 15 the status bar has no colour of its own; AppBarsPlugin.java paints the window behind it.
+  const appBars = registerPlugin<{ setTheme(options: { dark: boolean; color: string }): Promise<void> }>('AppBars')
   const syncStatusBar = () => {
     const dark = document.documentElement.dataset.pomakMode === 'dark'
+    const color = dark ? '#0a110e' : '#edf1ee'
     void Promise.allSettled([
       StatusBar.setStyle({ style: dark ? Style.Dark : Style.Light }),
-      StatusBar.setBackgroundColor({ color: dark ? '#0a110e' : '#edf1ee' }),
+      StatusBar.setBackgroundColor({ color }),
+      appBars.setTheme({ dark, color }),
     ])
   }
   syncStatusBar()
