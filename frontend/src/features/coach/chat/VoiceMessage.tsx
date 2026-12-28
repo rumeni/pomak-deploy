@@ -31,13 +31,16 @@ export function VoiceMessage({ file }: { file: MessageFile }) {
     observer.observe(box.current)
     return () => observer.disconnect()
   }, [seen])
+  // The player exists only once the recording is fetched, so this follows `url`: leaving the
+  // conversation or deleting the message stops the voice too.
   useEffect(() => {
     const element = audio.current
+    if (!element) return
     return () => {
-      element?.pause()
+      element.pause()
       if (playing === element) playing = null
     }
-  }, [])
+  }, [url])
 
   const toggle = () => {
     const element = audio.current
