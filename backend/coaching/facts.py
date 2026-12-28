@@ -22,7 +22,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 
-from django.db.models import Exists, F, Max, OuterRef, Q
+from django.db.models import Exists, F, OuterRef, Q
 from django.db.models.fields.json import KeyTransform
 from django.utils import timezone
 
@@ -154,7 +154,9 @@ def load_facts(connections, now=None, *, weeks=1) -> dict:
     ):
         workouts[owner_id].append(Workout(pk, routine_id, started_at, local_day(started_at, offset), offset, marker, counts))
 
-    last = dict(WorkoutSession.objects.filter(owner_id__in=client_ids).values('owner_id').annotate(last=Max('started_at')).values_list('owner_id', 'last'))
+    # The latest workout however old it is: also the client's clock is read from it.
+    latest = {owner_id: (started_at, offset) for owner_id, started_at, offset in WorkoutSession.objects.filter(owner_id__in=client_ids)
+              .order_by('owner_id', '-started_at', '-id').distinct('owner_id').values_list('owner_id', 'started_at', 'utc_offset_minutes')}
     single = set(CoachAssignment.objects.filter(connection__in=connections, routine__archived_at__isnull=True).values_list('connection_id', flat=True))
     goals = defaultdict(list)
     for goal in Goal.objects.filter(user_id__in=client_ids, kind=Goal.Kind.WORKOUTS).order_by('start_date', 'created_at'):
@@ -188,13 +190,12 @@ def load_facts(connections, now=None, *, weeks=1) -> dict:
 
     facts = {}
     for client_id, connection in by_client.items():
-        mine = workouts[client_id]
-        offset = mine[-1].offset if mine else None
+        last_at, offset = latest.get(client_id, (None, None))
         # His clock is the one his latest workout was saved with.
         today = _client_today(now, offset)
         weeks = checkins[connection.pk]
         facts[connection.pk] = ClientFacts(
-            connection=connection, today=today, last_workout_at=last.get(client_id), workouts=mine,
+            connection=connection, today=today, last_workout_at=last_at, workouts=workouts[client_id],
             versions=per_connection[connection.pk], has_single_workouts=connection.pk in single, goals=goals[client_id],
             checkin_weeks=weeks, last_checkin=max(weeks, default=None), packages=by_package[connection.pk],
             next_package=next_package.get(connection.pk), services=services[connection.pk], next_booking=bookings.get(connection.pk),

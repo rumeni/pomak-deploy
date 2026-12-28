@@ -113,6 +113,15 @@ class AdherenceTests(FactsCase):
         self.assertEqual(self.week()['done'], 1)
         self.assertEqual(self.week(MON - timedelta(weeks=1))['extra'], 0)
 
+    def test_the_clients_date_is_known_also_after_a_long_break(self):
+        self.train(MON - timedelta(weeks=8), offset=-300)
+        # Monday 00:30 in Belgrade is still Sunday at the client's.
+        now = datetime.datetime(2026, 3, 1, 23, 30, tzinfo=datetime.UTC)
+        for weeks in (1, 12):
+            facts = self.facts(now, weeks=weeks)
+            self.assertEqual(facts.today, MON - timedelta(days=1))
+            self.assertEqual(facts.last_workout_at.date(), MON - timedelta(weeks=8))
+
     def test_a_plan_changed_in_the_middle_of_the_week(self):
         self.plan([(1, 0, self.a), (1, 2, self.a), (1, 4, self.a)], start=MON - timedelta(weeks=2))
         self.plan([(1, 4, self.b)], start=MON + timedelta(days=2))  # from Wednesday only Friday is planned
@@ -373,7 +382,11 @@ class BoardTests(FactsCase):
         Goal.objects.create(user=self.ana, kind='workouts_per_week', target_value=3, start_date=self.today)
         WorkoutSession.objects.all().delete()
         session = self.train(now.date(), self.a, hour=0)
-        WorkoutSession.objects.filter(pk=session.pk).update(started_at=now - timedelta(seconds=30), finished_at=now)
+        # Today also when the test runs right after midnight.
+        local = timezone.localtime(now)
+        started = max(local - timedelta(seconds=30), local.replace(hour=0, minute=0, second=0, microsecond=0))
+        WorkoutSession.objects.filter(pk=session.pk).update(
+            started_at=started, finished_at=now, utc_offset_minutes=local.utcoffset().total_seconds() // 60)
         Booking.objects.create(coach=self.coach, client=self.ana, connection=self.link, type_name='PT', type_mode='in_person',
                                starts_at=now + timedelta(minutes=1), ends_at=now + timedelta(minutes=61), status='confirmed', created_by='coach')
         data = self.board().data
