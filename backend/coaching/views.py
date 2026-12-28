@@ -42,7 +42,7 @@ from .models import (
 )
 from .plans import assignable_routine, copy_routine
 from notifications.models import PushMessage
-from notifications.push import notify, poll_kick, push_enabled
+from notifications.push import notify, poll_kick, push_enabled, request_handoff
 
 from .cards import KINDS as CARD_KINDS
 from .cards import build as build_card
@@ -833,6 +833,7 @@ class CoachClientView(APIView):
             connection.paused_at = None
             connection.active_since = now
             connection.save(update_fields=['paused_at', 'last_paused_at', 'active_since', 'updated_at'])
+            request_handoff()  # its check-in reminders are due again
         return Response(connection_summary(connection))
 
     @transaction.atomic

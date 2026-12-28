@@ -986,6 +986,8 @@ class PaymentRecord(TimeStampedModel):
     due_on = models.DateField(null=True, blank=True)
     # When the last part was received (the coach's entry).
     paid_on = models.DateField(null=True, blank=True)
+    # Of `paid`, what was received before the month of `paid_on` (earlier instalments).
+    paid_before = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal('0'), db_default=Decimal('0'))
     note = models.CharField(max_length=300, blank=True)
 
     class Meta:

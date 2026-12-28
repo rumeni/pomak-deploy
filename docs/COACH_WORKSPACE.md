@@ -849,5 +849,5 @@ kao ekrani. Ono što klijent ne deli nije ni u fajlu.
 
 ### Uvođenje na produkciju
 
-Migracije `coaching.0028`, `progress.0007` i `scheduling.0002` idu pre nove verzije backend-a. Samo dodaju tabele i kolone sa
+Migracije `coaching.0028` i `0029`, `progress.0007` i `scheduling.0002` idu pre nove verzije backend-a. Samo dodaju tabele i kolone sa
 podrazumevanom vrednošću u bazi, pa stari backend radi i sa novom bazom.

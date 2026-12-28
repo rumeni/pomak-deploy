@@ -4,6 +4,7 @@ goals, payment notes, new clients, files and program copies - and who may see ea
 import datetime
 import uuid
 from datetime import timedelta
+from decimal import Decimal
 from unittest import mock
 
 from django.utils import timezone
@@ -101,6 +102,23 @@ class CheckinAgreementTests(DeskCase):
         self.end()
         send_checkin_reminders(now)
         notify.assert_not_called()
+
+
+    @mock.patch('notifications.push.kick')
+    def test_the_queue_worker_hears_of_every_change_of_the_agreement(self, kick):
+        def kicks(call):
+            kick.reset_mock()
+            with self.captureOnCommitCallbacks(execute=True):
+                self.assertEqual(call().status_code, 200)
+            return kick.call_count
+
+        status = lambda value: self.send('patch', self.base, {'status': value}, user=self.coach)  # noqa: E731
+        self.assertEqual(kicks(self.agree), 1)
+        self.assertEqual(kicks(self.agree), 0)  # the same day again
+        body = {'connection_id': str(self.link.pk), 'reminders': True}
+        self.assertEqual(kicks(lambda: self.send('patch', '/api/coach/checkin/', body, user=self.ana)), 1)
+        kicks(lambda: status('paused'))
+        self.assertEqual(kicks(lambda: status('active')), 1)
 
 
 class ReviewedWeekTests(DeskCase):
@@ -244,6 +262,27 @@ class BusinessTests(DeskCase):
 
         self.assertEqual(collect(self.ana)['coaching']['payment_records'], [])
         self.assertEqual(len(collect(self.coach)['coaching']['payment_records']), 1)
+
+    def test_an_instalment_of_an_earlier_month_is_not_received_this_month(self):
+        record = str(uuid.uuid4())
+        url = f'/api/coach/payments/{record}/'
+        this_month = lambda: self.send('get', '/api/coach/business/', user=self.coach).data['money'][0]['paid_this_month']  # noqa: E731
+        now, before = self.today.isoformat(), (self.today.replace(day=1) - timedelta(days=3)).isoformat()
+        self.assertEqual(self.pay(id=record, paid='1000', paid_on=before).status_code, 201)
+        self.assertEqual(Decimal(this_month()), 0)
+        for _again in range(2):  # a retry changes nothing
+            self.assertEqual(self.pay('put', url, paid='2500', paid_on=now).status_code, 200)
+            self.assertEqual(this_month(), '1500.00')
+        self.pay('put', url, paid='3000', paid_on=now)  # one more this month
+        self.assertEqual(this_month(), '2000.00')
+        self.pay('put', url, paid='0')  # nothing was received after all
+        self.pay('put', url, paid='500', paid_on=now)
+        self.assertEqual(this_month(), '500.00')
+        # Only the date was wrong: all of it is of this month.
+        other = str(uuid.uuid4())
+        self.pay(id=other, paid='100', paid_on=before)
+        self.pay('put', f'/api/coach/payments/{other}/', paid='100', paid_on=now)
+        self.assertEqual(this_month(), '600.00')
 
     def test_leads_are_totals_without_people(self):
         CoachStat.objects.create(coach=self.coach, day=self.today, kind='view', source='qr', count=7)

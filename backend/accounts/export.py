@@ -81,7 +81,7 @@ def collect(user) -> dict:
             ).filter(Q(connection__client=user) | Q(kind=Goal.Kind.WORKOUTS) | Q(connection__share_measurements=True, connection__ended_at__isnull=True))),
             # A coach's own notes of payments; never part of the client's file.
             'payment_records': list(PaymentRecord.objects.filter(coach=user).order_by('created_at').values(
-                'connection_id', 'description', 'amount', 'paid', 'currency', 'period_from', 'period_to', 'due_on', 'paid_on', 'note', 'created_at',
+                'connection_id', 'description', 'amount', 'paid', 'currency', 'period_from', 'period_to', 'due_on', 'paid_on', 'paid_before', 'note', 'created_at',
             )),
             'service_agreements': list(ServiceAgreement.objects.filter(
                 Q(connection__coach=user) | Q(connection__client=user),

@@ -39,8 +39,10 @@ import { BusinessPage } from './BusinessPage'
 import { ClientList } from './ClientList'
 import { fetchClientFile } from './deskApi'
 import { GoalSuggestions } from './MyCoachTasks'
+import { Payments } from './Payments'
 import { WeekFeedbackForm } from './WeekFeedbackForm'
 import type { ClientRow } from './api'
+import { toISODate } from '../../lib/format'
 
 let root: Root
 let host: HTMLDivElement
@@ -229,6 +231,37 @@ describe('the calendar', () => {
     const [first, retry] = sent('/schedule/bookings/series/')
     expect(first.body.ids).toHaveLength(4)
     expect(retry.body.ids).toEqual(first.body.ids)
+  })
+})
+
+describe('payment notes', () => {
+  const row = {
+    id: 'p1', connection_id: 'ca', client: { id: 'a', name: 'Ana' }, ended: false, description: 'Mart', amount: '100.00', paid: '40.00', currency: 'EUR', status: 'partial',
+    period_from: null, period_to: null, due_on: null, paid_on: '2026-01-10', overdue: false, note: '', created_at: CONNECTED,
+  }
+  const edit = async () => {
+    server.get['/coach/payments/'] = [row]
+    server.get['/coach/dashboard/'] = { role: 'coach', clients: [] }
+    await show(<Payments connectionId="ca" />)
+    await click(button('desk.payments.edit'))
+  }
+  const saved = async () => { await click([...document.querySelectorAll('button')].find((b) => b.textContent === 'common.save')!); return sent('/coach/payments/p1/')[0].body }
+  const field = (name: string) => document.querySelector(`[name="${name}"]`) as HTMLInputElement
+
+  it('a further instalment is dated today, not with the day of the one before', async () => {
+    await edit()
+    await type('[name="payment-paid"]', '100')
+    expect(field('payment-paid-on').value).toBe(toISODate(new Date()))
+    expect(await saved()).toMatchObject({ paid: '100', paid_on: toISODate(new Date()) })
+  })
+
+  it('the date stays when nothing more was received, and the coach can choose his own', async () => {
+    await edit()
+    await type('[name="payment-paid"]', '30')
+    expect(field('payment-paid-on').value).toBe('2026-01-10')
+    await type('[name="payment-paid-on"]', '2026-02-05')
+    await type('[name="payment-paid"]', '100')
+    expect(await saved()).toMatchObject({ paid: '100', paid_on: '2026-02-05' })
   })
 })
 

@@ -18,7 +18,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.views import require_object_body
-from notifications.push import notify
+from notifications.push import notify, request_handoff
 from progress.models import WeeklyCheckIn
 from progress.streak import monday_of
 
@@ -65,6 +65,7 @@ class ClientCheckinSetupView(APIView):
             # Expected from now on: a day already gone is never counted as not sent.
             connection.checkin_since = timezone.localdate() if data['weekday'] is not None else None
             connection.save(update_fields=['checkin_weekday', 'checkin_since', 'updated_at'])
+            request_handoff()  # the queue worker plans its wake-up for the new day
         return Response(checkin_setup(connection))
 
 
@@ -91,6 +92,7 @@ class MyCheckinSetupView(APIView):
             raise CollaborationChanged()
         connection.client_checkin_reminders = serializer.validated_data['reminders']
         connection.save(update_fields=['client_checkin_reminders', 'updated_at'])
+        request_handoff()
         return Response(checkin_setup(connection))
 
 

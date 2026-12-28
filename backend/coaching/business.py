@@ -69,6 +69,15 @@ def _connection(request, connection_id):
     return connection
 
 
+def _received_before(row, data):
+    """What was received before the month of the new date. A larger paid part with a date in a later
+    month is another instalment; any other change corrects the note."""
+    old, new = row.paid_on, data['paid_on']
+    if row.paid > 0 and data['paid'] > row.paid and new and (old is None or (new.year, new.month) > (old.year, old.month)):
+        return row.paid
+    return min(row.paid_before, data['paid'])
+
+
 class PaymentsView(APIView):
     def get(self, request):
         coach_only(request)
@@ -107,6 +116,7 @@ class PaymentView(APIView):
         data = serializer.validated_data
         if data.pop('connection_id') != row.connection_id:
             raise ValidationError({'connection_id': _('A record stays with its client.')})
+        row.paid_before = _received_before(row, data)
         for key, value in data.items():
             setattr(row, key, value)
         row.save()
@@ -129,7 +139,7 @@ class BusinessView(APIView):
         month = today.replace(day=1)
         money = defaultdict(lambda: {'agreed': Decimal(0), 'paid': Decimal(0), 'paid_this_month': Decimal(0), 'overdue': Decimal(0)})
         for row in PaymentRecord.objects.filter(coach=request.user).order_by().values('currency').annotate(
-            agreed=Sum('amount'), received=Sum('paid'), this_month=Sum('paid', filter=Q(paid_on__gte=month, paid_on__lte=today)),
+            agreed=Sum('amount'), received=Sum('paid'), this_month=Sum(F('paid') - F('paid_before'), filter=Q(paid_on__gte=month, paid_on__lte=today)),
             late=Sum(F('amount') - F('paid'), filter=Q(due_on__lt=today, paid__lt=F('amount'))),
         ):
             money[row['currency']] = {'agreed': row['agreed'], 'paid': row['received'],

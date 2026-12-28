@@ -79,6 +79,12 @@ function PaymentSheet({ payment, connectionId, onClose }: { payment: Payment | n
     period_from: payment?.period_from ?? '', period_to: payment?.period_to ?? '', due_on: payment?.due_on ?? '', paid_on: payment?.paid_on ?? '', note: payment?.note ?? '',
   }))
   const set = (field: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [field]: e.target.value }))
+  const [dated, setDated] = useState(false)
+  // A larger paid part is a new instalment, received today unless the coach says otherwise.
+  const setPaid = (value: string) => setForm((f) => {
+    const more = (parseDecimal(value || '0') ?? 0) > Number(payment?.paid ?? 0)
+    return { ...f, paid: value, paid_on: dated ? f.paid_on : more ? toISODate(new Date()) : payment?.paid_on ?? '' }
+  })
   const amount = parseDecimal(form.amount)
   const paid = parseDecimal(form.paid || '0')
   const submit = (e: FormEvent) => {
@@ -107,11 +113,11 @@ function PaymentSheet({ payment, connectionId, onClose }: { payment: Payment | n
           <SelectField label={t('desk.payments.currency')} name="payment-currency" value={form.currency} onChange={set('currency')}>
             {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
           </SelectField>
-          <Field label={t('desk.payments.paid')} name="payment-paid" inputMode="decimal" value={form.paid} onChange={set('paid')} />
-          <Field label={t('desk.payments.paidDate')} name="payment-paid-on" type="date" disabled={!paid} value={form.paid_on} onChange={set('paid_on')} />
+          <Field label={t('desk.payments.paid')} name="payment-paid" inputMode="decimal" value={form.paid} onChange={(e) => setPaid(e.target.value)} />
+          <Field label={t('desk.payments.paidDate')} name="payment-paid-on" type="date" disabled={!paid} value={form.paid_on} onChange={(e) => { setDated(true); set('paid_on')(e) }} />
         </div>
         <Button type="button" size="sm" variant="ghost" className="self-start" disabled={amount === null}
-          onClick={() => setForm((f) => ({ ...f, paid: f.amount, paid_on: f.paid_on || toISODate(new Date()) }))}>{t('desk.payments.allPaid')}</Button>
+          onClick={() => setPaid(form.amount)}>{t('desk.payments.allPaid')}</Button>
         <div className="grid grid-cols-2 gap-2">
           <Field label={t('desk.payments.periodFrom')} name="payment-from" type="date" value={form.period_from} onChange={set('period_from')} />
           <Field label={t('desk.payments.periodTo')} name="payment-to" type="date" min={form.period_from} value={form.period_to} onChange={set('period_to')} />
