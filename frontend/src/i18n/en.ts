@@ -3991,6 +3991,7 @@ export const en = {
       running: 'Running ({{count}})',
       nothing: 'No package or service ({{count}})',
       package: '{{name}}: {{remaining}} of {{total}} left',
+      nextPackage: '{{name}}: starts {{date}}',
       until: 'until {{date}}',
     },
     leads: {

@@ -35,6 +35,7 @@ vi.mock('../schedule/ZoneNote', () => ({ ZoneNote: () => null }))
 vi.mock('../../lib/auth', () => ({ useAuth: () => ({ me: { id: 'u1', profile: {} } }) }))
 
 import { CoachCalendarPage } from '../schedule/CoachCalendarPage'
+import { BusinessPage } from './BusinessPage'
 import { ClientList } from './ClientList'
 import { fetchClientFile } from './deskApi'
 import { GoalSuggestions } from './MyCoachTasks'
@@ -228,5 +229,20 @@ describe('the calendar', () => {
     const [first, retry] = sent('/schedule/bookings/series/')
     expect(first.body.ids).toHaveLength(4)
     expect(retry.body.ids).toEqual(first.body.ids)
+  })
+})
+
+describe('packages and services', () => {
+  it('a package that starts later is shown with its start, not as a client without one', async () => {
+    const none = { package: null, service: null, next_package: null }
+    server.get['/coach/business/'] = { money: [], clients: [
+      { client_id: 'a', connection_id: 'ca', name: 'Ana', ...none, next_package: { name: 'Novi', total: 10, valid_from: '2027-01-15' } },
+      { client_id: 'b', connection_id: 'cb', name: 'Marko', ...none },
+    ] }
+    await show(<BusinessPage />)
+    const list = (heading: string) => [...host.querySelectorAll('li')].filter((li) => li.closest('section, .app-card')?.textContent?.includes(heading)).map((li) => li.textContent).join()
+    expect(list('desk.business.running')).toMatch(/Ana.*desk\.business\.nextPackage\(Novi,/)
+    expect(list('desk.business.nothing')).toContain('Marko')
+    expect(list('desk.business.nothing')).not.toContain('Ana')
   })
 })

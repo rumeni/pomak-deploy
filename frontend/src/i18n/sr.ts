@@ -4108,6 +4108,7 @@ export const sr = {
       running: 'U toku ({{count}})',
       nothing: 'Bez paketa i usluge ({{count}})',
       package: '{{name}}: ostalo {{remaining}} od {{total}}',
+      nextPackage: '{{name}}: počinje {{date}}',
       until: 'do {{date}}',
     },
     leads: {

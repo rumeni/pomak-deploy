@@ -35,6 +35,7 @@ export function BusinessPage() {
 
 type Row = Business['clients'][number]
 const endsSoon = (c: Row) => !!(c.package && (c.package.low || c.package.expiring)) || !!c.service?.ending
+const hasAny = (c: Row) => !!(c.package || c.next_package || c.service)
 
 function PackagesAndServices() {
   const { t } = useTranslation()
@@ -43,8 +44,8 @@ function PackagesAndServices() {
   const rows = business.data.clients
   const groups = [
     ['renewals', rows.filter(endsSoon)],
-    ['running', rows.filter((c) => (c.package || c.service) && !endsSoon(c))],
-    ['nothing', rows.filter((c) => !c.package && !c.service)],
+    ['running', rows.filter((c) => hasAny(c) && !endsSoon(c))],
+    ['nothing', rows.filter((c) => !hasAny(c))],
   ] as const
   if (!rows.length) return <Card className="text-center"><p className="text-muted">{t('coach.noClients')}</p></Card>
   return (
@@ -61,6 +62,11 @@ function PackagesAndServices() {
                       <span className="block text-sm text-muted">
                         {t('desk.business.package', { name: c.package.name, remaining: c.package.remaining, total: c.package.total })}
                         {c.package.expires_on && ` · ${t('desk.business.until', { date: planDate(c.package.expires_on) })}`}
+                      </span>
+                    )}
+                    {c.next_package && (
+                      <span className="block text-sm text-muted">
+                        {t('desk.business.nextPackage', { name: c.next_package.name, date: planDate(c.next_package.valid_from) })}
                       </span>
                     )}
                     {c.service && (

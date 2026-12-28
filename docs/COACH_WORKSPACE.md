@@ -840,6 +840,7 @@ Nedolazak troši termin iz paketa, osim ako ga trener vrati.
 
 Paketi i usluge za obnovu, evidencija uplata i put od pregleda profila do saradnje. `PaymentRecord` je trenerova privatna
 beleška: aplikacija ništa ne naplaćuje, a klijent je ne vidi. Pregledi profila su samo zbirni brojevi, bez identiteta.
+Paket koji tek počinje ne ulazi u preostale termine, nego se prikazuje posebno (`next_package`).
 
 ### Izvoz
 

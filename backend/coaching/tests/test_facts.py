@@ -85,6 +85,16 @@ class AdherenceTests(FactsCase):
         self.assertEqual(self.week()['done'], 1)
         self.assertEqual(self.week()['extra'], 1)
 
+    def test_no_percentage_while_a_missed_day_can_still_be_made_up(self):
+        self.plan([(1, 0, self.a)])
+        self.assertEqual((self.week()['missed'], self.week()['percent']), (1, None))
+        sunday = WED + timedelta(days=4)
+        self.assertIsNone(self.week(now=sunday)['percent'])
+        self.assertEqual(self.week(now=sunday + timedelta(days=1))['percent'], 0)
+        self.train(MON + timedelta(days=5), self.a)
+        self.assertIsNone(self.week(now=sunday)['percent'])
+        self.assertEqual(self.week(now=sunday + timedelta(days=1))['percent'], 100)
+
     def test_an_emptied_workout_does_not_count_and_a_deleted_one_goes_away(self):
         self.plan([(1, 0, self.a)])
         self.train(MON, self.a, sets=False)
@@ -263,6 +273,28 @@ class FactTaskTests(FactsCase):
         self.assertEqual(self.sync(), ['package_expiring', 'service_ending'])
         ServiceAgreement.objects.filter(pk=agreement.pk).update(ends_on=self.today + timedelta(days=30))
         self.assertEqual(self.sync(), ['package_expiring'])
+
+    def test_a_package_that_starts_later_is_not_counted_yet(self):
+        self.plan([(1, 0, self.a)], start=self.today)
+        terms = {'coach': self.coach, 'client': self.ana, 'connection': self.link, 'total': 10}
+        current = SessionPackage.objects.create(**terms, name='Sada', valid_from=self.today - timedelta(days=9), adjustment=9)
+        start = self.today + timedelta(days=30)
+        SessionPackage.objects.create(**terms, name='Kasnije', valid_from=start + timedelta(days=30))
+        SessionPackage.objects.create(**terms, name='Novi', valid_from=start)
+        self.assertEqual(self.sync(), ['package_low'])
+        task = CoachTask.objects.get(kind='package_low')
+        self.assertEqual((task.data['package'], task.data['remaining']), ('Sada', 1))
+        self.as_user(self.coach)
+
+        def row():
+            return next(c for c in self.client.get('/api/coach/business/').data['clients'] if c['client_id'] == str(self.ana.pk))
+
+        self.assertEqual((row()['package']['remaining'], row()['package']['total']), (1, 10))
+        self.assertEqual(row()['next_package'], {'name': 'Novi', 'total': 10, 'valid_from': start})
+        current.delete()
+        self.assertIsNone(row()['package'])
+        SessionPackage.objects.filter(name='Novi').update(valid_from=self.today)
+        self.assertEqual((row()['package']['name'], row()['next_package']['name']), ('Novi', 'Kasnije'))
 
     def test_an_installed_app_gets_only_the_kinds_it_can_draw(self):
         self.sync()

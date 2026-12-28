@@ -62,7 +62,8 @@ class ClientFacts:
     goals: list = field(default_factory=list)
     checkin_weeks: set = field(default_factory=set)
     last_checkin: date | None = None
-    packages: list = field(default_factory=list)  # (package, used)
+    packages: list = field(default_factory=list)  # (package, used), only those already valid
+    next_package: SessionPackage | None = None  # the first one that starts later
     services: list = field(default_factory=list)
     next_booking: object = None
 
@@ -160,8 +161,14 @@ def load_facts(connections, now=None, *, weeks=1) -> dict:
     packages = list(SessionPackage.objects.filter(connection__in=connections, closed_at__isnull=True)
                     .filter(Q(expires_on__isnull=True) | Q(expires_on__gte=server_today)).order_by('expires_on', 'valid_from', 'created_at'))
     counted = _used_counts(packages) if packages else {}
-    by_package = defaultdict(list)
+    by_package, next_package = defaultdict(list), {}
     for package in packages:
+        # One that starts later is not there to be used yet, just as a booking cannot take it.
+        if package.valid_from > server_today:
+            known = next_package.get(package.connection_id)
+            if known is None or package.valid_from < known.valid_from:
+                next_package[package.connection_id] = package
+            continue
         by_package[package.connection_id].append((package, counted.get(package.pk, 0) + package.adjustment))
     services = defaultdict(list)
     for row in (ServiceAgreement.objects.filter(connection__in=connections, status='active')
@@ -183,7 +190,7 @@ def load_facts(connections, now=None, *, weeks=1) -> dict:
             connection=connection, today=today, last_workout_at=last.get(client_id), workouts=mine,
             versions=per_connection[connection.pk], has_single_workouts=connection.pk in single, goals=goals[client_id],
             checkin_weeks=weeks, last_checkin=max(weeks, default=None), packages=by_package[connection.pk],
-            services=services[connection.pk], next_booking=bookings.get(connection.pk),
+            next_package=next_package.get(connection.pk), services=services[connection.pk], next_booking=bookings.get(connection.pk),
         )
     return facts
 
@@ -300,8 +307,8 @@ def week_adherence(facts, monday) -> dict:
     return {
         **result, 'mode': 'calendar', 'planned': len(slots), 'done': len(filled), 'due': due,
         'missed': len(open_days) - due, 'extra': len(left),
-        # A share only of a week that is settled and wholly known.
-        'percent': round(100 * len(filled) / len(slots)) if slots and not unsure and due == 0 else None,
+        # A share only of a week that is over and wholly known: until then a missed day can still be made up.
+        'percent': round(100 * len(filled) / len(slots)) if slots and not unsure and result['over'] else None,
     }
 
 

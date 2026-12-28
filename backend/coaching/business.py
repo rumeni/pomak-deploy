@@ -138,6 +138,7 @@ class BusinessView(APIView):
             'clients': [{
                 'client_id': str(c.client_id), 'connection_id': str(c.pk), 'name': display_name(c.client),
                 'package': package_state(facts[c.pk]), 'service': service_state(facts[c.pk]),
+                'next_package': (p := facts[c.pk].next_package) and {'name': p.name, 'total': p.total, 'valid_from': p.valid_from},
             } for c in connections],
             'money': [{'currency': currency, **{k: str(v) for k, v in row.items()}, 'outstanding': str(row['agreed'] - row['paid'])}
                       for currency, row in sorted(money.items())],

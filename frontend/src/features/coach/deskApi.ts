@@ -269,7 +269,7 @@ export async function fetchClientFile(clientId: string, params: { kind: ExportKi
 
 export interface Money { currency: string; agreed: string; paid: string; paid_this_month: string; overdue: string; outstanding: string }
 export interface Business {
-  clients: { client_id: string; connection_id: string; name: string; package: (Omit<PackageState, 'expiring'> & { expiring: object | null }) | null; service: ServiceState | null }[]
+  clients: { client_id: string; connection_id: string; name: string; package: (Omit<PackageState, 'expiring'> & { expiring: object | null }) | null; service: ServiceState | null; next_package?: { name: string; total: number; valid_from: string } | null }[]
   money: Money[]
 }
 
