@@ -35,6 +35,7 @@ vi.mock('../schedule/ZoneNote', () => ({ ZoneNote: () => null }))
 vi.mock('../../lib/auth', () => ({ useAuth: () => ({ me: { id: 'u1', profile: {} } }) }))
 
 import { CoachCalendarPage } from '../schedule/CoachCalendarPage'
+import { dayKey, zonedMoment } from '../schedule/time'
 import { BusinessPage } from './BusinessPage'
 import { ClientList } from './ClientList'
 import { fetchClientFile } from './deskApi'
@@ -179,8 +180,8 @@ it('a refused file keeps the words of the server', async () => {
 })
 
 describe('the calendar', () => {
-  const today = new Date()
-  const at = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 12).toISOString()
+  // Noon of the schedule's own day: around midnight the machine's date can be another one.
+  const at = new Date(zonedMoment(dayKey(new Date()), '12:00')).toISOString()
   const booking = {
     id: 'b1', connection_id: 'conn-a', client: { id: 'a', name: 'Ana' }, session_type: { id: 't1', name: 'Trening', duration_minutes: 60 },
     starts_at: at, ends_at: new Date(Date.parse(at) + 3_600_000).toISOString(), status: 'confirmed', note: '', cancel_reason: '', expired: false,
