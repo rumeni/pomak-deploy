@@ -634,3 +634,105 @@ class ReminderRaceTests(APITransactionTestCase):
             t.join(30)
         self.assertEqual(Booking.objects.get(pk=booking.pk).status, 'cancelled')
         self.assertEqual(sent, [])
+
+
+class CoachCalendarWorkTests(BookingTestCase):
+    """Moving a session, what happened with it, and the same session every week."""
+
+    def post(self, path, user=None, **body):
+        self.as_user(user or self.coach)
+        return self.client.post(f'/api/schedule/bookings/{path}', body, format='json')
+
+    def confirmed(self, starts_at, client=None):
+        return Booking.objects.get(pk=self.book(self.coach, starts_at, client=client or self.ana).data['id'])
+
+    def past(self, package=None):
+        now = timezone.now()
+        return Booking.objects.create(coach=self.coach, client=self.ana, connection=self.ana_link, type_name='PT', type_mode='in_person', package=package,
+                                      starts_at=now - timedelta(hours=2), ends_at=now - timedelta(hours=1), status='confirmed', created_by='coach')
+
+    def package(self, **values):
+        return SessionPackage.objects.create(**{'coach': self.coach, 'client': self.ana, 'connection': self.ana_link, 'name': 'P', 'total': 2,
+                                                'valid_from': timezone.localdate() - timedelta(days=5), **values})
+
+    def test_move_keeps_the_length_refreshes_reminders_and_is_idempotent(self):
+        booking = self.confirmed(at(3, 9))
+        body = {'starts_at': at(4, 10).isoformat(), 'expected_start': at(3, 9).isoformat()}
+        self.assertEqual(self.post(f'{booking.pk}/move/', user=self.ana, **body).status_code, 403)
+        self.assertEqual(self.post(f'{booking.pk}/move/', user=self.other_coach, **body).status_code, 404)
+        self.assertEqual(self.post(f'{booking.pk}/move/', **body).status_code, 200)
+        self.assertEqual(self.post(f'{booking.pk}/move/', **body).status_code, 200)  # a retry
+        booking.refresh_from_db()
+        self.assertEqual((booking.starts_at, booking.ends_at), (at(4, 10), at(4, 11)))
+        self.assertEqual(set(booking.reminders.values_list('for_start', flat=True)), {at(4, 10)})
+        # Somebody who still sees the old time does not overwrite the new one.
+        stale = self.post(f'{booking.pk}/move/', starts_at=at(5, 9).isoformat(), expected_start=at(3, 9).isoformat())
+        self.assertEqual((stale.status_code, stale.data['code']), (409, 'booking_changed'))
+
+    def test_move_never_overlaps_and_not_into_the_past(self):
+        booking = self.confirmed(at(3, 9))
+        self.confirmed(at(3, 11), client=self.ben)
+        taken = self.post(f'{booking.pk}/move/', starts_at=at(3, 10, 30).isoformat(), expected_start=at(3, 9).isoformat())
+        self.assertEqual((taken.status_code, taken.data['code']), (409, 'slot_taken'))
+        self.assertEqual(self.post(f'{booking.pk}/move/', starts_at=at(-1, 9).isoformat(), expected_start=at(3, 9).isoformat()).status_code, 400)
+        # Half an hour later overlaps only itself.
+        self.assertEqual(self.post(f'{booking.pk}/move/', starts_at=at(3, 9, 30).isoformat(), expected_start=at(3, 9).isoformat()).status_code, 200)
+
+    def test_move_past_the_end_of_a_package_takes_another_one(self):
+        first = self.package(expires_on=timezone.localdate() + timedelta(days=3))
+        booking = self.confirmed(at(2, 9))
+        self.assertEqual(booking.package, first)
+        second = self.package(name='Q')
+        self.post(f'{booking.pk}/move/', starts_at=at(6, 9).isoformat(), expected_start=at(2, 9).isoformat())
+        booking.refresh_from_db()
+        self.assertEqual(booking.package, second)
+        self.assertEqual((services.package_used(first), services.package_used(second)), (0, 1))
+
+    def test_attendance_and_the_package_balance(self):
+        package = self.package()
+        booking = self.past(package)
+        url = f'{booking.pk}/attendance/'
+        self.assertEqual(self.post(url, user=self.other_coach, attendance='attended').status_code, 404)
+        self.assertEqual(self.post(url, attendance='maybe').status_code, 400)
+        self.assertEqual(self.post(url, attendance='attended', release=True).data['released'], False)
+        self.assertEqual(services.package_used(package), 1)
+        self.assertEqual(self.post(url, attendance='no_show').data['attendance'], 'no_show')
+        self.assertEqual(services.package_used(package), 1)  # a no-show counts unless given back
+        self.post(url, attendance='no_show', release=True)
+        self.post(url, attendance='no_show', release=True)
+        self.assertEqual(services.package_used(package), 0)
+        self.assertIsNone(self.post(url, attendance='').data['attendance'])
+        self.assertEqual(services.package_used(package), 1)
+        self.assertEqual(self.post(f'{self.confirmed(at(2, 9)).pk}/attendance/', attendance='attended').status_code, 409)
+
+    def test_taking_back_a_released_session_never_overfills_the_package(self):
+        package = self.package(total=1)
+        booking = self.past(package)
+        self.post(f'{booking.pk}/attendance/', attendance='no_show', release=True)
+        other = self.confirmed(at(2, 9))
+        self.assertEqual(other.package, package)
+        self.post(f'{booking.pk}/attendance/', attendance='attended')
+        booking.refresh_from_db()
+        self.assertIsNone(booking.package)
+        self.assertEqual(services.package_used(package), 1)
+
+    def test_a_weekly_series_skips_taken_times_and_a_retry_adds_nothing(self):
+        self.confirmed(at(9, 9), client=self.ben)
+        ids = [str(uuid4()) for _week in range(3)]
+        body = {'connection_id': str(self.ana_link.pk), 'session_type_id': str(self.pt.pk), 'starts_at': at(2, 9).isoformat(), 'ids': ids}
+        self.assertEqual(self.post('series/', user=self.ana, **body).status_code, 403)
+        for _attempt in range(2):
+            got = self.post('series/', **body)
+            self.assertEqual(got.status_code, 201, got.data)
+            self.assertEqual(([b['id'] for b in got.data['booked']], got.data['taken']), ([ids[0], ids[2]], [at(9, 9)]))
+        self.assertEqual(Booking.objects.filter(client=self.ana).count(), 2)
+        self.assertEqual(self.post('series/', user=self.other_coach, **body).status_code, 409)
+
+    def test_a_series_keeps_the_local_time_across_a_clock_change(self):
+        # Clocks go forward on 28 March 2027.
+        start = datetime(2027, 3, 24, 18, tzinfo=LOCAL)
+        with mock.patch.object(services.timezone, 'now', return_value=datetime(2027, 3, 20, tzinfo=UTC)):
+            booked, _taken = services.create_series(user=self.coach, connection_id=self.ana_link.pk, session_type_id=self.pt.pk,
+                                                    starts_at=start.astimezone(UTC), ids=[uuid4(), uuid4()])
+        self.assertEqual([b.starts_at.astimezone(LOCAL).hour for b in booked], [18, 18])
+        self.assertEqual((booked[1].starts_at - booked[0].starts_at), timedelta(days=7) - timedelta(hours=1))

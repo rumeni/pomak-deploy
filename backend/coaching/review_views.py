@@ -23,7 +23,7 @@ from .models import CoachConnection, CoachMessage, CoachTask, ExerciseInstructio
 from .plan_views import active_connection_for
 from notifications.push import notify
 
-from .errors import workout_not_found
+from .errors import exercise_not_found, workout_not_found
 from .views import access_facts, display_name, instruction_summary, message_summary, notify_workout_reviewed, readiness_summary
 
 
@@ -163,6 +163,31 @@ class ClientStatsView(APIView):
         if not connection.share_readiness:
             stats['readiness'] = []
         return Response({**stats, 'access': access_facts(connection)})
+
+
+class ClientExercisesView(APIView):
+    """The exercises the client has done, for the coach to look one up."""
+
+    def get(self, request, client_id):
+        from training.views import performed_exercises
+
+        connection = active_connection_for(request, client_id)
+        return Response({'access': access_facts(connection), 'exercises': performed_exercises(connection.client)})
+
+
+class ClientExerciseProgressView(APIView):
+    """One exercise of the client over time: records, chart and the last workouts, as he sees it."""
+
+    def get(self, request, client_id, exercise_id):
+        from training.views import exercise_progress
+
+        connection = active_connection_for(request, client_id)
+        try:
+            data = exercise_progress(connection.client, exercise_id)
+        except NotFound:
+            # Coded, so the app does not read it as lost access to the whole client.
+            raise exercise_not_found() from None
+        return Response({**data, 'access': access_facts(connection)})
 
 
 class BoundSerializer(serializers.Serializer):

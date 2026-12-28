@@ -4,11 +4,12 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
 import { Button, Card, ChipTabs, FormError } from '../../components/ui'
 import { getFormatLocale } from '../../lib/format'
-import { useCoachDashboard, type ClientRow, type Connection } from './api'
+import { useCoachDashboard, type Connection } from './api'
+import { isDeskFilter } from './board'
 import { ClientDetail } from './ClientDetail'
+import { ClientList as ActiveClients, type ListView } from './ClientList'
 import { InviteSheet } from './InviteSheet'
 import { CoachHeader } from './SpaceSwitch'
-import { daysSince } from './tasks'
 import { Avatar } from './Avatar'
 import { coachReturnPath, matchesSearch } from './workspace'
 
@@ -25,6 +26,11 @@ export function CoachClientsPage() {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>('active')
   const [params, setParams] = useSearchParams()
+  // `?prikaz=attention` (a count on the overview): only those clients at first.
+  const [view, setView] = useState<ListView>(() => {
+    const asked = params.get('prikaz')
+    return { filter: isDeskFilter(asked) ? asked : null, sort: 'priority', tag: null }
+  })
   // `?dodaj=1` (from the overview): open "Add a client" at once.
   const [inviting, setInviting] = useState<false | { id: string | null }>(() => (params.get('dodaj') ? { id: null } : false))
   // `&nazad=` (from another screen, e.g. assigning a program): closing the invitation goes back there.
@@ -71,7 +77,7 @@ export function CoachClientsPage() {
           <Button variant="secondary" className="mt-3" onClick={() => void dashboard.refetch()}>{t('common.retry')}</Button>
         </Card>
       )}
-      {data && <ClientList data={data} filter={filter} query={query} selectedId={id} onInvite={(inviteId) => setInviting({ id: inviteId ?? null })} />}
+      {data && <ClientTab data={data} filter={filter} query={query} view={view} onView={setView} selectedId={id} onInvite={(inviteId) => setInviting({ id: inviteId ?? null })} />}
     </div>
   )
 
@@ -97,10 +103,12 @@ function count(data: CoachData, filter: Filter): number {
   return data.clients.filter((c) => (c.status === 'paused') === (filter === 'paused')).length
 }
 
-function ClientList({ data, filter, query, selectedId, onInvite }: {
+function ClientTab({ data, filter, query, view, onView, selectedId, onInvite }: {
   data: CoachData
   filter: Filter
   query: string
+  view: ListView
+  onView: (view: ListView) => void
   selectedId?: string
   onInvite: (inviteId?: string) => void
 }) {
@@ -133,54 +141,7 @@ function ClientList({ data, filter, query, selectedId, onInvite }: {
       </ul>
     )
   }
-  const rows = data.clients
-    .filter((c) => (c.status === 'paused') === (filter === 'paused'))
-    .filter((c) => matchesSearch(c.client.name, query))
-  if (!rows.length) {
-    return data.clients.length === 0 && filter === 'active'
-      ? <Empty text={t('coach.noClients')} action={<Button onClick={() => onInvite()}>{t('coachSpace.clients.invite')}</Button>} />
-      : <Empty text={t(query ? 'coachSpace.clients.noMatch' : 'coachSpace.clients.nonePaused')} />
-  }
-  return (
-    <ul className="flex flex-col gap-2">
-      {rows.map((c) => <ClientItem key={c.id} row={c} selected={c.client.id === selectedId} />)}
-    </ul>
-  )
-}
-
-function ClientItem({ row, selected }: { row: ClientRow; selected: boolean }) {
-  const { t } = useTranslation()
-  const last = row.last_workout_at
-  const lastText = !last ? t('coachSpace.task.noWorkoutYet')
-    : daysSince(last, new Date()) === 0 ? t('coachSpace.clients.trainedToday')
-      : t('coachSpace.clients.lastWorkout', { count: daysSince(last, new Date()) })
-  return (
-    <li>
-      <Link
-        to={`/trener/klijenti/${row.client.id}`}
-        aria-current={selected ? 'page' : undefined}
-        className={`app-card flex items-center gap-3 !p-3 ${selected ? 'ring-2 ring-brand' : ''}`}
-      >
-        <Avatar name={row.client.name} muted={row.status === 'paused'} />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate font-semibold">{row.client.name}</span>
-          <span className="block text-xs text-muted">
-            {row.status === 'paused' ? t('coachSpace.clients.pausedStatus') : `${lastText} · ${t('coachSpace.clients.thisWeek', { count: row.workouts_week ?? row.workouts_7d })}`}
-          </span>
-        </span>
-        {!!row.unread_messages && (
-          <span className="rounded-full bg-brand-soft px-2 py-0.5 text-xs font-bold text-brand-dark" aria-label={t('coach.unread', { count: row.unread_messages })}>
-            ✉ {row.unread_messages}
-          </span>
-        )}
-        {row.open_tasks > 0 && (
-          <span className="min-w-7 rounded-full bg-accent px-2 py-0.5 text-center text-xs font-bold text-white" aria-label={t('coachSpace.clients.openTasks', { count: row.open_tasks })}>
-            {row.open_tasks}
-          </span>
-        )}
-      </Link>
-    </li>
-  )
+  return <ActiveClients clients={data.clients} paused={filter === 'paused'} query={query} view={view} onView={onView} selectedId={selectedId} onInvite={() => onInvite()} />
 }
 
 function ArchivedRow({ connection }: { connection: Connection }) {

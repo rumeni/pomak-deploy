@@ -346,56 +346,67 @@ class StatsView(APIView):
         return Response(stats.training_stats(request.user, period))
 
 
+def performed_exercises(user) -> list:
+    """The exercises this person has done, the latest first."""
+    rows = (
+        SessionExercise.objects.filter(session__owner=user)
+        .values('exercise_id')
+        .annotate(last_performed=Max('session__started_at'), sessions=Count('session', distinct=True))
+        .order_by('-last_performed')
+    )
+    exercises = {e.id: e for e in Exercise.objects.filter(pk__in=[r['exercise_id'] for r in rows])}
+    return [
+        {
+            'exercise': ExerciseSerializer(exercises[r['exercise_id']]).data,
+            'last_performed': r['last_performed'],
+            'sessions': r['sessions'],
+        }
+        for r in rows
+    ]
+
+
 class PerformedExercisesView(APIView):
     """Vežbe koje je korisnik radio, poslednja urađena prva (ulaz u napredak po vežbi)."""
 
     def get(self, request):
-        rows = (
-            SessionExercise.objects.filter(session__owner=request.user)
-            .values('exercise_id')
-            .annotate(last_performed=Max('session__started_at'), sessions=Count('session', distinct=True))
-            .order_by('-last_performed')
-        )
-        exercises = {e.id: e for e in Exercise.objects.filter(pk__in=[r['exercise_id'] for r in rows])}
-        return Response([
+        return Response(performed_exercises(request.user))
+
+
+EXERCISE_HISTORY_LIMIT = 30
+
+
+def exercise_progress(user, exercise_id) -> dict:
+    """Records, chart and history of one exercise of this person."""
+    exercise = Exercise.visible_to(user).filter(pk=exercise_id).first()
+    if exercise is None:
+        raise NotFound()
+    done = list(
+        SessionExercise.objects.filter(session__owner=user, exercise=exercise)
+        .select_related('session')
+        .prefetch_related('sets')
+        .order_by('session__started_at')
+    )
+    result = progress.analyze(exercise.measurement, done, load_mode=exercise.load_mode, unilateral=exercise.unilateral)
+    return {
+        'exercise': ExerciseSerializer(exercise).data,
+        **result,
+        'history': [
             {
-                'exercise': ExerciseSerializer(exercises[r['exercise_id']]).data,
-                'last_performed': r['last_performed'],
-                'sessions': r['sessions'],
+                'session_id': se.session_id,
+                'name': se.session.name,
+                'started_at': se.session.started_at,
+                'sets': SetLogSerializer(se.sets.all(), many=True).data,
             }
-            for r in rows
-        ])
+            for se in reversed(done[-EXERCISE_HISTORY_LIMIT:])
+        ],
+    }
 
 
 class ExerciseProgressView(APIView):
     """Rekordi, grafikon i istorija jedne vežbe."""
 
-    HISTORY_LIMIT = 30
-
     def get(self, request, exercise_id):
-        exercise = Exercise.visible_to(request.user).filter(pk=exercise_id).first()
-        if exercise is None:
-            raise NotFound()
-        done = list(
-            SessionExercise.objects.filter(session__owner=request.user, exercise=exercise)
-            .select_related('session')
-            .prefetch_related('sets')
-            .order_by('session__started_at')
-        )
-        result = progress.analyze(exercise.measurement, done, load_mode=exercise.load_mode, unilateral=exercise.unilateral)
-        return Response({
-            'exercise': ExerciseSerializer(exercise).data,
-            **result,
-            'history': [
-                {
-                    'session_id': se.session_id,
-                    'name': se.session.name,
-                    'started_at': se.session.started_at,
-                    'sets': SetLogSerializer(se.sets.all(), many=True).data,
-                }
-                for se in reversed(done[-self.HISTORY_LIMIT:])
-            ],
-        })
+        return Response(exercise_progress(request.user, exercise_id))
 
 
 class ScheduleView(APIView):

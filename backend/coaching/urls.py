@@ -2,12 +2,31 @@ from django.urls import path
 
 from progress import photos as progress_photos
 
-from . import agreements, chat, directory, favorites, invitations, public, plan_views, review_views, services, stats, transformations, views, weekly_nutrition
+from . import agreements, board, business, chat, directory, exports, favorites, goals, intake, invitations, public, plan_views, review_views, services, stats, transformations, views, weekly_nutrition, weeks
 
 urlpatterns = [
     path('connections/<uuid:connection_id>/services/', agreements.AgreementsView.as_view(), name='service-agreements'),
     path('connections/<uuid:connection_id>/services/<uuid:agreement_id>/', agreements.AgreementActionView.as_view(), name='service-agreement-action'),
     path('dashboard/', views.DashboardView.as_view(), name='coach-dashboard'),
+    path('board/', board.BoardView.as_view(), name='coach-board'),
+    path('business/', business.BusinessView.as_view(), name='coach-business'),
+    path('leads/', business.LeadsView.as_view(), name='coach-leads'),
+    path('payments/', business.PaymentsView.as_view(), name='coach-payments'),
+    path('payments/<uuid:pk>/', business.PaymentView.as_view(), name='coach-payment'),
+    path('goal-proposals/', goals.MyGoalProposalsView.as_view(), name='coach-my-goal-proposals'),
+    path('goal-proposals/<uuid:pk>/answer/', goals.AnswerGoalProposalView.as_view(), name='coach-answer-goal-proposal'),
+    path('clients/<uuid:client_id>/goal-proposals/', goals.ClientGoalProposalsView.as_view(), name='coach-client-goal-proposals'),
+    path('clients/<uuid:client_id>/goal-proposals/<uuid:pk>/', goals.ClientGoalProposalView.as_view(), name='coach-client-goal-proposal'),
+    path('clients/<uuid:client_id>/export/', exports.ClientExportView.as_view(), name='coach-client-export'),
+    path('clients/<uuid:client_id>/exercises/', review_views.ClientExercisesView.as_view(), name='coach-client-exercises'),
+    path('clients/<uuid:client_id>/exercises/<uuid:exercise_id>/', review_views.ClientExerciseProgressView.as_view(), name='coach-client-exercise'),
+    path('intake/', intake.MyIntakeView.as_view(), name='coach-my-intake'),
+    path('checkin/', weeks.MyCheckinSetupView.as_view(), name='coach-my-checkin'),
+    path('clients/<uuid:client_id>/labels/', board.ClientLabelsView.as_view(), name='coach-client-labels'),
+    path('clients/<uuid:client_id>/intake/', intake.ClientIntakeView.as_view(), name='coach-client-intake'),
+    path('clients/<uuid:client_id>/checkin/', weeks.ClientCheckinSetupView.as_view(), name='coach-client-checkin'),
+    path('clients/<uuid:client_id>/checkin/remind/', weeks.CheckinReminderView.as_view(), name='coach-client-checkin-remind'),
+    path('clients/<uuid:client_id>/weeks/<str:day>/reviewed/', weeks.WeekReviewedView.as_view(), name='coach-client-week-reviewed'),
     path('profile/', views.CoachProfileView.as_view(), name='coach-profile'),
     path('invitations/', invitations.InvitationsView.as_view(), name='coach-invitations'),
     path('invitations/preview/', invitations.InvitationPreviewView.as_view(), name='coach-invitation-preview'),
@@ -77,6 +96,7 @@ urlpatterns = [
     path('clients/<uuid:client_id>/instructions/', review_views.ClientInstructionsView.as_view(), name='coach-client-instructions'),
     path('templates/', plan_views.TemplatesView.as_view(), name='coach-templates'),
     path('templates/<uuid:pk>/', plan_views.TemplateView.as_view(), name='coach-template'),
+    path('templates/<uuid:pk>/copy/', plan_views.TemplateCopyView.as_view(), name='coach-template-copy'),
     path('templates/<uuid:pk>/restore/', plan_views.TemplateRestoreView.as_view(), name='coach-template-restore'),
     path('templates/<uuid:pk>/assign/', plan_views.AssignTemplateView.as_view(), name='coach-template-assign'),
     path('clients/<uuid:client_id>/plan/', plan_views.ClientPlanView.as_view(), name='coach-client-plan'),

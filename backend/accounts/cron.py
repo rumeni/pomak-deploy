@@ -32,12 +32,14 @@ def cleanup_auth_throttle_cron(request):
     forget_old()
     # Session reminders and scheduled messages: send what is due, and plan the next days' wake-ups.
     from coaching.scheduled import next_message_due, send_due_messages
+    from coaching.weeks import next_checkin_reminder, send_checkin_reminders
     from notifications.push import plan_wakeup
     from scheduling.services import next_reminder_due, send_due_reminders
 
     send_due_reminders(budget=5.0)
     send_due_messages(budget=5.0)
-    plan_wakeup(min((due for due in (next_reminder_due(), next_message_due()) if due), default=None))  # recovers a lost wake-up of the queue worker
+    send_checkin_reminders(budget=2.0)
+    plan_wakeup(min((due for due in (next_reminder_due(), next_message_due(), next_checkin_reminder()) if due), default=None))  # recovers a lost wake-up of the queue worker
     drain(5.0)  # delivers what is left and drops what is too old
     from datetime import timedelta
 

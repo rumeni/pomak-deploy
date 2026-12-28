@@ -1562,3 +1562,256 @@ msgstr "Taj fajl ne može ovde da se pošalje."
 
 msgid "The message you are replying to is gone."
 msgstr "Poruka na koju odgovaraš više ne postoji."
+
+#, python-format
+msgid "At most %(count)d tags for one client."
+msgstr "Najviše %(count)d oznaka po klijentu."
+
+msgid "Nothing to change."
+msgstr "Nema šta da se promeni."
+
+msgid "Choose one of your clients."
+msgstr "Izaberi nekog od svojih klijenata."
+
+msgid "The paid part cannot be larger than the amount."
+msgstr "Plaćeni deo ne može biti veći od iznosa."
+
+msgid "A record stays with its client."
+msgstr "Zapis ostaje kod svog klijenta."
+
+msgid "Week from"
+msgstr "Nedelja od"
+
+msgid "Workouts"
+msgstr "Treninzi"
+
+msgid "Weekly goal"
+msgstr "Nedeljni cilj"
+
+msgid "Planned"
+msgstr "Planirano"
+
+msgid "Done from the plan"
+msgstr "Urađeno iz plana"
+
+msgid "Missed"
+msgstr "Propušteno"
+
+msgid "Extra"
+msgstr "Dodatno"
+
+msgid "Working sets"
+msgstr "Radne serije"
+
+msgid "Volume (kg)"
+msgstr "Obim (kg)"
+
+msgid "Average RPE"
+msgstr "Prosečan RPE"
+
+msgid "Check-in received"
+msgstr "Check-in stigao"
+
+msgid "Date"
+msgstr "Datum"
+
+msgid "Workout"
+msgstr "Trening"
+
+msgid "Exercise"
+msgstr "Vežba"
+
+msgid "Set"
+msgstr "Serija"
+
+msgid "Set type"
+msgstr "Vrsta serije"
+
+msgid "Weight (kg)"
+msgstr "Težina (kg)"
+
+msgid "Reps"
+msgstr "Ponavljanja"
+
+msgid "Duration (s)"
+msgstr "Trajanje (s)"
+
+msgid "Distance (m)"
+msgstr "Distanca (m)"
+
+msgid "Heaviest (kg)"
+msgstr "Najveća težina (kg)"
+
+msgid "Most reps"
+msgstr "Najviše ponavljanja"
+
+msgid "Longest (s)"
+msgstr "Najduže (s)"
+
+msgid "Farthest (m)"
+msgstr "Najduža distanca (m)"
+
+msgid "Estimated 1RM (kg)"
+msgstr "Procenjeni 1RM (kg)"
+
+msgid "From"
+msgstr "Od"
+
+msgid "To"
+msgstr "Do"
+
+msgid "Session"
+msgstr "Termin"
+
+msgid "Status"
+msgstr "Status"
+
+msgid "Attendance"
+msgstr "Dolazak"
+
+msgid "Package"
+msgstr "Paket"
+
+msgid "Uses the package"
+msgstr "Troši paket"
+
+msgid "Total"
+msgstr "Ukupno"
+
+msgid "Used"
+msgstr "Iskorišćeno"
+
+msgid "Remaining"
+msgstr "Preostalo"
+
+msgid "Valid from"
+msgstr "Važi od"
+
+msgid "Expires"
+msgstr "Ističe"
+
+msgid "Complete nutrition days"
+msgstr "Kompletni dani ishrane"
+
+msgid "Average kcal"
+msgstr "Prosečno kcal"
+
+msgid "Average target kcal"
+msgstr "Prosečan cilj kcal"
+
+msgid "Average protein (g)"
+msgstr "Prosečno proteina (g)"
+
+msgid "Average readiness"
+msgstr "Prosečna spremnost"
+
+msgid "Choose a period of up to one year."
+msgstr "Izaberi period do godinu dana."
+
+msgid "yes"
+msgstr "da"
+
+msgid "no"
+msgstr "ne"
+
+msgid "Choose an exercise."
+msgstr "Izaberi vežbu."
+
+msgid "Choose what to export."
+msgstr "Izaberi šta izvoziš."
+
+msgid "Suggested a goal for you."
+msgstr "Predlog cilja za tebe."
+
+msgid "The client does not share body measurements with you."
+msgstr "Klijent ne deli telesne mere sa tobom."
+
+msgid "This suggestion is no longer waiting for an answer."
+msgstr "Ovaj predlog više ne čeka odgovor."
+
+msgid "Accepted the goal you suggested."
+msgstr "Prihvatio/la je cilj koji si predložio/la."
+
+msgid "Declined the goal you suggested."
+msgstr "Odbio/la je cilj koji si predložio/la."
+
+msgid "Fill in at least one answer."
+msgstr "Popuni bar jedan odgovor."
+
+msgid "Filled in the starting questionnaire."
+msgstr "Popunio/la je početni upitnik."
+
+msgid "No program"
+msgstr "Nema program"
+
+msgid "Program ends soon"
+msgstr "Program uskoro ističe"
+
+msgid "Program finished"
+msgstr "Program je završen"
+
+msgid "Weekly check-in not received"
+msgstr "Nedeljni check-in nije stigao"
+
+msgid "Few sessions left"
+msgstr "Ostalo je malo termina"
+
+msgid "Package expires soon"
+msgstr "Paket uskoro ističe"
+
+msgid "Service ends soon"
+msgstr "Usluga uskoro ističe"
+
+msgid "Gym"
+msgstr "Teretana"
+
+msgid "Home"
+msgstr "Kod kuće"
+
+msgid "Outdoors"
+msgstr "Napolju"
+
+msgid "Different places"
+msgstr "Različita mesta"
+
+msgid "Withdrawn"
+msgstr "Povučeno"
+
+msgid "Time for your weekly check-in."
+msgstr "Vreme je za nedeljni check-in."
+
+msgid "You have already sent a reminder today."
+msgstr "Podsetnik je već poslat danas."
+
+msgid "You can ask for the check-in of this or the last week."
+msgstr "Možeš da tražiš check-in za ovu ili prošlu nedelju."
+
+msgid "This client is paused."
+msgstr "Ovaj klijent je na pauzi."
+
+msgid "The check-in has already arrived."
+msgstr "Check-in je već stigao."
+
+msgid "Reviewed your week."
+msgstr "Tvoja nedelja je pregledana."
+
+msgid "Held"
+msgstr "Održan"
+
+msgid "Client did not come"
+msgstr "Klijent nije došao"
+
+msgid "The session has not started yet."
+msgstr "Termin još nije počeo."
+
+msgid "Your coach booked sessions for you."
+msgstr "Trener ti je zakazao termine."
+
+msgid "Your session was moved to {day} at {time}."
+msgstr "Termin je pomeren za {day} u {time}."
+
+msgid "Attendance is already recorded for this session."
+msgstr "Dolazak je već upisan za ovaj termin."
+
+msgid "That exercise no longer exists."
+msgstr "Ta vežba više ne postoji."

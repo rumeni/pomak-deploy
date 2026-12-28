@@ -97,8 +97,8 @@ class ScheduleException(TimeStampedModel):
 class SessionPackage(TimeStampedModel):
     """Prepaid sessions of one client (paid outside the app): a counter, not a payment.
 
-    Used = confirmed sessions charged to it + sessions cancelled late and charged + the coach's
-    manual correction. A new confirmed session takes the oldest valid package with sessions left.
+    Used = confirmed sessions charged to it (unless the coach gave one back) + sessions cancelled
+    late and charged + the coach's manual correction. A new confirmed session takes the oldest valid package with sessions left.
     """
 
     coach = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='coach_packages')
@@ -160,6 +160,18 @@ class Booking(TimeStampedModel):
     package = models.ForeignKey(SessionPackage, null=True, blank=True, on_delete=models.SET_NULL, related_name='bookings')
     charged = models.BooleanField(default=False)
 
+    class Attendance(models.TextChoices):
+        ATTENDED = 'attended', _('Held')
+        NO_SHOW = 'no_show', _('Client did not come')
+
+    # What really happened, entered by the coach after the start. Empty: confirmed, not recorded.
+    attendance = models.CharField(max_length=10, choices=Attendance.choices, blank=True, default='', db_default='')
+    attendance_at = models.DateTimeField(null=True, blank=True)
+    # The coach gave the session back to the package although it was confirmed (e.g. a no-show).
+    released = models.BooleanField(default=False, db_default=False)
+    # When the coach last moved it to another time.
+    moved_at = models.DateTimeField(null=True, blank=True)
+
     class Meta:
         ordering = ['starts_at', 'id']
         indexes = [
@@ -168,6 +180,7 @@ class Booking(TimeStampedModel):
         ]
         constraints = [
             models.CheckConstraint(condition=Q(ends_at__gt=F('starts_at')), name='booking_order'),
+            models.CheckConstraint(condition=Q(attendance='') | Q(attendance__in=['attended', 'no_show'], status='confirmed'), name='booking_attendance_valid'),
             ExclusionConstraint(
                 name='booking_coach_no_overlap',
                 expressions=[(TsTzRange('starts_at', 'ends_at', RangeBoundary()), RangeOperators.OVERLAPS), ('coach', RangeOperators.EQUAL)],

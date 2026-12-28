@@ -18,6 +18,7 @@ from studio.models import ContentChange
 from coaching.models import (
     CoachAssignment, CoachConnection, CoachMessage, CoachNote, CoachProfile, CoachService, CoachStat, ConnectionRequest, Transformation, FavoriteCoach, ExerciseInstruction,
     CoachReview, MealPlanItem, QuickReply, ScheduledMessage, ServiceAgreement, NutritionTemplate, WeeklyNutritionAssignment,
+    ClientIntake, GoalProposal, PaymentRecord, WeekFeedback,
 )
 from progress.models import Goal, Measurement, ProgressPhoto, WeeklyCheckIn
 from training.models import Exercise, Routine, ScheduleDay, SessionExercise, TrainingProgram, WorkoutSession
@@ -53,7 +54,10 @@ def collect(user) -> dict:
                  'share_measurements': c.share_measurements, 'share_nutrition': c.share_nutrition,
                  'share_readiness': c.share_readiness, 'coach_sets_nutrition': c.coach_sets_nutrition,
                  'connected_at': c.created_at,
-                 'ended_at': c.ended_at}
+                 'ended_at': c.ended_at,
+                 'checkin_weekday': c.checkin_weekday,
+                 # The coach's own marks on his clients: only in the coach's file.
+                 **({'favorite': c.coach_favorite, 'tags': c.coach_tags} if c.coach_id == user.pk else {})}
                 for c in connections
             ],
             # A coach exports all of his notes; a client only the ones the coach shared with him.
@@ -64,6 +68,21 @@ def collect(user) -> dict:
                     Q(connection__coach=user) | Q(connection__client=user, visible_to_client=True),
                 ).select_related('connection__client__profile').order_by('created_at')
             ],
+            # The starting questionnaire is the client's: his answers, in his file.
+            'starting_questionnaires': list(ClientIntake.objects.filter(connection__client=user).values(
+                'connection_id', 'goals', 'experience', 'days_per_week', 'place', 'equipment', 'activities', 'limitations',
+                'expectations', 'notes', 'updated_at',
+            )),
+            'week_feedback': list(WeekFeedback.objects.filter(connection__in=connections).order_by('week_start').values(
+                'connection_id', 'week_start', 'reviewed_at', 'next_steps',
+            )),
+            'goal_proposals': list(GoalProposal.objects.filter(connection__in=connections).order_by('created_at').values(
+                'connection_id', 'kind', 'target_value', 'target_date', 'note', 'status', 'created_at', 'responded_at',
+            ).filter(Q(connection__client=user) | Q(kind=Goal.Kind.WORKOUTS) | Q(connection__share_measurements=True, connection__ended_at__isnull=True))),
+            # A coach's own notes of payments; never part of the client's file.
+            'payment_records': list(PaymentRecord.objects.filter(coach=user).order_by('created_at').values(
+                'connection_id', 'description', 'amount', 'paid', 'currency', 'period_from', 'period_to', 'due_on', 'paid_on', 'note', 'created_at',
+            )),
             'service_agreements': list(ServiceAgreement.objects.filter(
                 Q(connection__coach=user) | Q(connection__client=user),
             ).values('id', 'connection_id', 'service_id', 'replaces_id', 'name', 'category', 'billing_period', 'currency',
@@ -119,7 +138,7 @@ def collect(user) -> dict:
             # Sessions booked with a coach (as client or as coach).
             'bookings': [
                 {'session_type': b.type_name, 'starts_at': b.starts_at, 'ends_at': b.ends_at, 'status': b.status,
-                 'role': 'coach' if b.coach_id == user.pk else 'client', 'note': b.note}
+                 'role': 'coach' if b.coach_id == user.pk else 'client', 'note': b.note, 'attendance': b.attendance or None, 'released': b.released}
                 for b in Booking.objects.filter(Q(coach=user) | Q(client=user)).order_by('starts_at')
             ],
             # Session packages (counters of prepaid sessions), as client or as coach.
@@ -148,6 +167,7 @@ def collect(user) -> dict:
         ],
         'weekly_checkins': list(WeeklyCheckIn.objects.filter(user=user).order_by('week_start').values(
             'week_start', 'energy', 'progress', 'nutrition', 'satisfaction', 'hardest', 'notes',
+            'week_rating', 'sleep', 'recovery', 'change_wish',
         )),
         'goals': list(Goal.objects.filter(user=user).values(
             'kind', 'start_value', 'target_value', 'start_date', 'target_date', 'status', 'closed_on',

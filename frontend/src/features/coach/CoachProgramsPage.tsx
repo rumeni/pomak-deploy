@@ -8,11 +8,12 @@ import { HubLink } from '../../components/HubLink'
 import { Button, Card, FormError } from '../../components/ui'
 import { errorMessage } from '../../lib/api'
 import { useLongPress } from '../../lib/useLongPress'
+import { uuid } from '../../lib/uuid'
 import { useDeleteRoutine, useRestoreRoutine, useRoutines } from '../training/api'
 import { IMPORT_ICON } from '../import/icon'
 import { MoreButton } from '../training/MoreButton'
 import { WorkoutOptions } from '../training/WorkoutOptions'
-import { useArchiveTemplate, useRestoreTemplate, useTemplates } from './plansApi'
+import { useArchiveTemplate, useCopyTemplate, useRestoreTemplate, useTemplates } from './plansApi'
 import { CoachHeader } from './SpaceSwitch'
 
 /** A program or a workout the coach holds (or just deleted). */
@@ -76,9 +77,12 @@ export function CoachProgramsPage() {
                   </HoldLink>
                   <MoreButton name={template.name} onClick={() => hold({ kind: 'program', id: template.id, name: template.name })} />
                 </div>
-                <Link to={`/trener/programi/dodela?sablon=${template.id}`} className="app-button mt-3 inline-flex min-h-10 items-center bg-brand-soft px-4 text-sm text-brand-dark">
-                  {t('coachSpace.templates.assign')}
-                </Link>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Link to={`/trener/programi/dodela?sablon=${template.id}`} className="app-button inline-flex min-h-10 items-center bg-brand-soft px-4 text-sm text-brand-dark">
+                    {t('coachSpace.templates.assign')}
+                  </Link>
+                  <CopyButton id={template.id} name={template.name} />
+                </div>
               </li>
             ))}
           </ul>
@@ -141,6 +145,22 @@ export function CoachProgramsPage() {
           action={{ label: t('workoutOptions.undo'), disabled: restore.isPending, onClick: () => restore.mutate(deleted.id, { onSuccess: forget }) }}
         />
       )}
+    </>
+  )
+}
+
+/** A copy to change freely; clients on the original program are not touched. */
+function CopyButton({ id, name }: { id: string; name: string }) {
+  const { t } = useTranslation()
+  const copy = useCopyTemplate()
+  const [copyId, setCopyId] = useState(() => uuid())
+  return (
+    <>
+      <Button size="sm" variant="ghost" disabled={copy.isPending} aria-label={t('desk.copyProgramOf', { name })}
+        onClick={() => copy.mutate({ source: id, id: copyId, name: t('desk.copyName', { name }).slice(0, 80) }, { onSuccess: () => setCopyId(uuid()) })}>
+        {t('desk.copyProgram')}
+      </Button>
+      <FormError message={copy.error ? errorMessage(copy.error) : null} />
     </>
   )
 }

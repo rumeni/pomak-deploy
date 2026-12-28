@@ -224,6 +224,7 @@ export function useAnswerRequest() {
       qc.invalidateQueries({ queryKey: COACH_REQUESTS }),
       qc.invalidateQueries({ queryKey: ['coach-dashboard'] }),
       qc.invalidateQueries({ queryKey: ['coach-tasks'] }),
+      qc.invalidateQueries({ queryKey: ['coach-board'] }),
       qc.invalidateQueries({ queryKey: ['coach-conversations'] }),
     ]),
   })

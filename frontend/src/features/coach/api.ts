@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query'
 
 import { api } from '../../lib/api'
-import type { CoachTask } from './tasks'
+import type { CoachTask, INACTIVE_DAYS, TaskKind } from './tasks'
 import type { AvailabilityStatus } from './availabilityModel'
 import type { CardType, MessageCard, MessageFile, MessageKind, QuotedMessage } from './chat/model'
 
@@ -88,6 +88,9 @@ export interface CoachProfile {
   id?: string
   /** A push when a client finishes a workout. */
   notify_client_workouts?: boolean
+  /** Kinds of overview tasks turned off, and after how many days without a workout one is raised. */
+  muted_tasks?: TaskKind[]
+  inactive_days?: typeof INACTIVE_DAYS[number]
   photo?: string | null
   name: string
   years_experience: number | null
@@ -416,6 +419,7 @@ export function useSendCoachMessage(target: ChatTarget = {}) {
 
 const PROFILE = ['coach-profile']
 const TASKS = ['coach-tasks']
+const BOARD = ['coach-board']
 const CONVERSATIONS = ['coach-conversations']
 
 export function useCoachProfile(enabled = true) {
@@ -456,7 +460,7 @@ export function useInvitePreview(code: string | null) {
 export function useCoachTasks() {
   return useQuery({
     queryKey: TASKS,
-    queryFn: async () => (await api.get<CoachTask[]>('/coach/tasks/')).data,
+    queryFn: async () => (await api.get<CoachTask[]>('/coach/tasks/', { params: { kinds: 'all' } })).data,
     refetchInterval: 60000,
   })
 }
@@ -470,7 +474,7 @@ export function useTaskAction() {
     mutationFn: async ({ id, ...body }: TaskAction & { id: string }) => (await api.patch<CoachTask>(`/coach/tasks/${id}/`, body)).data,
     onSuccess: (task) => {
       qc.setQueryData<CoachTask[]>(TASKS, (old) => old?.map((t) => (t.id === task.id ? task : t)))
-      return qc.invalidateQueries({ queryKey: DASHBOARD })
+      return Promise.all([qc.invalidateQueries({ queryKey: DASHBOARD }), qc.invalidateQueries({ queryKey: BOARD })])
     },
   })
 }
@@ -484,6 +488,7 @@ export function useClientStatus(clientId: string) {
       qc.invalidateQueries({ queryKey: DASHBOARD }),
       qc.invalidateQueries({ queryKey: ['coach-client', clientId] }),
       qc.invalidateQueries({ queryKey: TASKS }),
+      qc.invalidateQueries({ queryKey: BOARD }),
     ]),
   })
 }

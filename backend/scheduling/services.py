@@ -22,7 +22,7 @@ from coaching.models import CoachConnection
 from coaching.views import display_name
 from notifications.push import notify
 
-from .availability import LOCAL, UTC, booking_settings, is_free_slot, lock_schedule
+from .availability import LOCAL, UTC, booking_settings, is_free_slot, local_instant, lock_schedule
 from .models import Booking, BookingReminder, SessionPackage, SessionType
 
 MAX_COACH_AHEAD = timedelta(days=180)
@@ -54,12 +54,12 @@ def _lock_connection(connection_id):
     return connection
 
 
-def create_booking(*, user, by, connection_id, session_type_id, starts_at, note='', booking_id=None):
+def create_booking(*, user, by, connection_id, session_type_id, starts_at, note='', booking_id=None, announce=True):
     """Book a session in exactly this collaboration (the one the form was made for).
 
     The coach books any time; the client books a free slot. A retry with the same ID and the same
     request returns the stored booking (created=False), whatever its state now; the same ID with
-    anything different is refused.
+    anything different is refused. A moved booking still answers the request that made it.
     """
     starts_at = starts_at.astimezone(UTC).replace(second=0, microsecond=0)
     with transaction.atomic():
@@ -71,7 +71,7 @@ def create_booking(*, user, by, connection_id, session_type_id, starts_at, note=
             existing = Booking.objects.filter(pk=booking_id).first()
             if existing is not None:
                 same = (existing.connection_id == connection.pk and existing.session_type_id == session_type_id
-                        and existing.starts_at == starts_at and existing.created_by == by and existing.note == note)
+                        and (existing.starts_at == starts_at or existing.moved_at is not None) and existing.created_by == by and existing.note == note)
                 if not same:
                     raise ValidationError({'id': 'This booking ID is already in use for another request.'})
                 return existing, False
@@ -109,8 +109,128 @@ def create_booking(*, user, by, connection_id, session_type_id, starts_at, note=
             raise SlotTaken() from None
         if status_ == Booking.Status.CONFIRMED:
             _on_confirmed(booking, now)
-        _announce_new(booking, connection)
+        if announce:
+            _announce_new(booking, connection)
         return booking, True
+
+
+MAX_SERIES = 12
+
+
+def create_series(*, user, connection_id, session_type_id, starts_at, ids, note=''):
+    """The same session every week (one per ID), at the same local time across a clock change.
+
+    Weeks in which the time is taken are left out and reported; the rest is booked. A retry with
+    the same IDs keeps what is booked and only tries the missing ones again.
+    """
+    first = starts_at.astimezone(LOCAL)
+    booked, taken = [], []
+    with transaction.atomic():
+        connection = _lock_connection(connection_id)
+        created_any = 0
+        for week, booking_id in enumerate(ids):
+            day = first.date() + timedelta(weeks=week)
+            start = local_instant(day, first.time())
+            try:
+                booking, created = create_booking(
+                    user=user, by=Booking.By.COACH, connection_id=connection_id, session_type_id=session_type_id,
+                    starts_at=start, note=note, booking_id=booking_id, announce=False,
+                )
+            except SlotTaken:
+                taken.append(start)
+                continue
+            booked.append(booking)
+            created_any += created
+        if created_any:
+            notify(connection.client, title='POMAK', body=_('Your coach booked sessions for you.'), url='/trener', tag=f'booking-series-{ids[0]}')
+    return booked, taken
+
+
+def move(booking_id, *, user, starts_at, expected_start):
+    """The coach moves a confirmed session that has not started, keeping its length.
+
+    `expected_start` is the time he saw: a change made meanwhile is never overwritten, and a
+    repeated request that already moved it is simply answered.
+    """
+    starts_at = starts_at.astimezone(UTC).replace(second=0, microsecond=0)
+    row = Booking.objects.filter(pk=booking_id, coach=user).values('connection_id').first()
+    if row is None:
+        raise NotFound()
+    with transaction.atomic():
+        connection = _lock_connection(row['connection_id'])
+        lock_schedule(connection.coach_id)
+        booking = Booking.objects.select_for_update().get(pk=booking_id)
+        now = timezone.now()  # after waiting for the locks
+        if connection.ended_at is not None:
+            raise CollaborationChanged()
+        if booking.status != Booking.Status.CONFIRMED:
+            raise BookingChanged()
+        if booking.starts_at == starts_at:
+            return booking
+        if booking.starts_at != expected_start.astimezone(UTC) or booking.starts_at <= now:
+            raise BookingChanged()
+        if starts_at <= now:
+            raise ValidationError({'starts_at': _('Choose a time in the future.')})
+        if starts_at > now + MAX_COACH_AHEAD:
+            raise ValidationError({'starts_at': _('Choose a time within the next six months.')})
+        length = booking.ends_at - booking.starts_at
+        booking.starts_at, booking.ends_at, booking.moved_at = starts_at, starts_at + length, now
+        try:
+            with transaction.atomic():
+                booking.save(update_fields=['starts_at', 'ends_at', 'moved_at', 'updated_at'])
+        except IntegrityError:
+            raise SlotTaken() from None
+        _keep_or_change_package(booking)
+        # Reminders for the old time are never sent (they name the start they were made for).
+        create_reminders(booking, now)
+        local = starts_at.astimezone(LOCAL)
+        notify(connection.client, title='POMAK', url='/trener', tag=f'booking-{booking.pk}', valid_until=starts_at,
+               body=format_lazy(_('Your session was moved to {day} at {time}.'), day=local.strftime('%d.%m.'), time=local.strftime('%H:%M')))
+        return booking
+
+
+def _keep_or_change_package(booking):
+    """After a move: the same package while it is valid on the new day, else another one (or none)."""
+    day = booking.starts_at.astimezone(LOCAL).date()
+    old = booking.package
+    if old is not None and old.valid_from <= day and (old.expires_on is None or old.expires_on >= day):
+        return
+    booking.package = package_for(booking)
+    if booking.package_id != (old.pk if old else None):
+        booking.save(update_fields=['package', 'updated_at'])
+        if old is not None:
+            keep_used_non_negative(old.pk)
+
+
+def set_attendance(booking_id, *, user, attendance, release=False):
+    """What happened with a session that has begun: held, the client did not come, or not recorded.
+
+    A no-show uses the package like a held one, unless the coach gives the session back.
+    """
+    if not Booking.objects.filter(pk=booking_id, coach=user).exists():
+        raise NotFound()
+    with transaction.atomic():
+        booking, connection = _booking_for_change(booking_id, user=user)
+        now = timezone.now()
+        if connection.ended_at is not None:
+            raise CollaborationChanged()
+        if booking.status != Booking.Status.CONFIRMED:
+            raise BookingChanged()
+        if booking.starts_at > now:
+            raise BookingChanged(_('The session has not started yet.'))
+        release = bool(release and attendance == Booking.Attendance.NO_SHOW and booking.package_id)
+        if booking.attendance == attendance and booking.released == release:
+            return booking
+        taking_back = booking.released and not release
+        if taking_back and package_used(booking.package) >= booking.package.total:
+            # Someone else's place by now: another valid package pays for it, or none.
+            booking.package = package_for(booking)
+        booking.attendance, booking.released = attendance, release
+        booking.attendance_at = now if attendance else None
+        booking.save(update_fields=['attendance', 'attendance_at', 'released', 'package', 'updated_at'])
+        if release:
+            keep_used_non_negative(booking.package_id)
+        return booking
 
 
 def _booking_for_change(booking_id, *, user):
@@ -179,6 +299,8 @@ def cancel(booking_id, *, user, reason='', charge=False):
         if by_coach:
             if booking.ends_at <= now:
                 raise BookingChanged(_('This session is already over.'))
+            if booking.attendance:
+                raise BookingChanged(_('Attendance is already recorded for this session.'))
         elif not can_client_cancel(booking, now):
             raise BookingChanged(_('It is too late to cancel online. Message your coach.'))
         booking.status = Booking.Status.CANCELLED
@@ -227,9 +349,12 @@ def _on_confirmed(booking, now):
 
 # ---- packages -------------------------------------------------------------------------------
 
+# Confirmed sessions, unless the coach gave one back, and those cancelled late and charged.
+USES_PACKAGE = Q(status=Booking.Status.CONFIRMED, released=False) | Q(status=Booking.Status.CANCELLED, charged=True)
+
+
 def _used_counts(packages):
-    rows = (Booking.objects.filter(package__in=packages)
-            .filter(Q(status=Booking.Status.CONFIRMED) | Q(status=Booking.Status.CANCELLED, charged=True))
+    rows = (Booking.objects.filter(USES_PACKAGE, package__in=packages)
             .values('package_id').annotate(n=Count('id')))
     return {r['package_id']: r['n'] for r in rows}
 
@@ -270,8 +395,7 @@ def package_for(booking):
 def package_summary(package, today=None):
     today = today or timezone.localdate()
     used = package_used(package)
-    sessions = (Booking.objects.filter(package=package)
-                .filter(Q(status=Booking.Status.CONFIRMED) | Q(status=Booking.Status.CANCELLED, charged=True))
+    sessions = (Booking.objects.filter(USES_PACKAGE, package=package)
                 .order_by('-starts_at')[:30])
     return {
         'id': str(package.id), 'name': package.name, 'total': package.total, 'used': used,
@@ -280,7 +404,7 @@ def package_summary(package, today=None):
         'closed': package.closed_at is not None,
         'expired': bool(package.expires_on and package.expires_on < today),
         'sessions': [{'id': str(b.id), 'starts_at': b.starts_at, 'type_name': b.type_name,
-                      'status': b.status, 'charged': b.charged} for b in sessions],
+                      'status': b.status, 'charged': b.charged, 'attendance': b.attendance} for b in sessions],
     }
 
 

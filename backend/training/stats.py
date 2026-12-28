@@ -1,4 +1,4 @@
-"""Training statistics and readiness history for one period (7, 30, 90 days or all).
+"""Training statistics and readiness history for one period (7, 30, 90, 180 days or all).
 
 How the numbers are made (shown to the athlete as well):
 - Only working sets count; warm-ups do not.
@@ -22,7 +22,7 @@ from core.i18n import localized_name
 from .models import READINESS_FIELDS, Exercise, RoutineSet, SessionExercise, WorkoutSession
 from .progress import MAX_E1RM_REPS, estimated_1rm
 
-PERIODS = {'7': 7, '30': 30, '90': 90, 'all': None}
+PERIODS = {'7': 7, '30': 30, '90': 90, '180': 180, 'all': None}
 MAX_WEEKS = 26
 TOP_LIFTS = 8
 E1RM_MEASUREMENTS = {Exercise.Measurement.WEIGHT_REPS, Exercise.Measurement.WEIGHTED_BODYWEIGHT}

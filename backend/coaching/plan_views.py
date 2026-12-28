@@ -277,6 +277,39 @@ class TemplateView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+class TemplateCopyView(APIView):
+    """A second program like this one, to change without touching the first or anyone's plan. The
+    app makes the ID, so a repeated request makes one copy."""
+
+    class Input(serializers.Serializer):
+        id = serializers.UUIDField()
+        name = serializers.CharField(max_length=100, trim_whitespace=True)
+
+    @transaction.atomic
+    def post(self, request, pk):
+        coach_only(request)
+        serializer = self.Input(data=require_object_body(request))
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        User.objects.select_for_update().filter(pk=request.user.pk).first()
+        existing = ProgramTemplate.objects.filter(pk=data['id']).first()
+        if existing is not None:
+            if existing.coach_id != request.user.pk or existing.archived_at is not None or existing.pk == pk:
+                raise ValidationError({'id': _('This ID is already taken.')})
+            return Response(template_summary(existing))
+        source = coach_template(request, pk)
+        if ProgramTemplate.objects.filter(coach=request.user, archived_at__isnull=True).count() >= MAX_TEMPLATES:
+            raise ValidationError({'detail': _('Archive an old program before adding another one.')})
+        copy = ProgramTemplate.objects.create(
+            id=data['id'], coach=request.user, name=data['name'], notes=source.notes, weeks=source.weeks,
+            program_weeks=source.program_weeks, changes=source.changes, week_notes=source.week_notes,
+        )
+        ProgramTemplateDay.objects.bulk_create([
+            ProgramTemplateDay(template=copy, week=d.week, weekday=d.weekday, routine_id=d.routine_id) for d in source.days.all()
+        ])
+        return Response(template_summary(copy), status=status.HTTP_201_CREATED)
+
+
 class TemplateRestoreView(APIView):
     """Undo a deletion."""
 

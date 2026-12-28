@@ -792,3 +792,61 @@ se nešto promenilo. Ovi zahtevi imaju svoje ograničenje (`chat_live`) i ne tro
 - Migracije `coaching.0026_chat` i `coaching.0027_message_search_text`, pre nove verzije backend-a. Stari backend radi i sa
   novom bazom, a starije Android verzije umesto novih vrsta poruka vide njihov naziv.
 - Android traži dozvolu za mikrofon (`RECORD_AUDIO`), pa je za glasovne poruke potreban nov APK.
+
+## Trenerski radni prostor: statusi, osvrti, ciljevi, poslovanje
+
+Sve se računa iz postojećih podataka (`coaching/facts.py`), istim brojem upita za jednog i za sto klijenata. Isti izvor
+koriste početna, spisak klijenata, profil i automatski zadaci, pa se brojevi ne razilaze.
+
+### Status klijenta
+
+Radni status je odvojen od statusa saradnje (aktivan, na pauzi) i uvek ima razlog: potrebna pažnja, čeka pregled, nedostaje
+program, program ističe, paket ili usluga ističe, nema dovoljno podataka, na pauzi. „Uskoro“ je 7 dana, a „malo termina“ 2.
+Izdvajanje i oznake su samo trenerove; klijent ih ne vidi. `GET /api/coach/board/`, `PATCH /api/coach/clients/<id>/labels/`.
+
+### Realizacija plana
+
+- **Plan po danima:** urađeno, predstoji, propušteno i van plana. Procenat postoji samo za završenu nedelju za koju se sve zna.
+- **Program po redosledu** nema propuštene dane ni procenat, samo urađene treninge i mesto u programu.
+- Dani pre saradnje i tokom pauze se ne računaju.
+
+### Zadaci
+
+Dodati su: nedeljni osvrt nije stigao, nema programa, program ističe ili je završen, malo termina u paketu, paket ističe,
+usluga ističe. Zadatak se sam zatvara kad razlog nestane. Trener bira koji se otvaraju i posle koliko dana bez treninga
+(`muted_tasks`, `inactive_days`). Treninzi i osvrti za pregled ne mogu da se isključe.
+`GET /api/coach/tasks/` vraća samo prve vrste zadataka, jer ih ranije instalirane aplikacije jedine poznaju; nova traži `?kinds=all`.
+
+### Nedeljni osvrt
+
+- Trener i klijent dogovaraju dan. Klijent tog dana u 17 h dobija jedan podsetnik, koji može da isključi. Trener može da
+  podseti i ručno, najviše jednom dnevno.
+- Nova pitanja (nedelja u celini, san, oporavak, šta promeniti) su opciona. Starija aplikacija ih ne briše kada čuva osvrt.
+- „Pregledano“ čuva vreme i dogovor za sledeću nedelju (`WeekFeedback`); komentar je obična poruka uz tu nedelju.
+- Osvrt je vezan za saradnju u kojoj je podeljen. Privatan osvrt se nikad ne prikazuje naknadno.
+
+### Upitnik i ciljevi
+
+- Početni upitnik (`ClientIntake`) je opcion i pripada jednoj saradnji. Klijent može da ga menja i obriše; sledeći trener ga ne vidi.
+- Trener **predlaže** cilj (`GoalProposal`). Cilj nastaje tek kada ga klijent prihvati, a njegov raniji cilj iste vrste se
+  zatvara samo uz potvrdu. Za ciljeve o telu potrebna je dozvola za merenja.
+
+### Kalendar
+
+Dan ili nedelja, pomeranje termina, isto vreme do 12 nedelja (zauzeti dani se navode i ne zakazuju) i evidencija dolaska.
+Nedolazak troši termin iz paketa, osim ako ga trener vrati.
+
+### Poslovanje
+
+Paketi i usluge za obnovu, evidencija uplata i put od pregleda profila do saradnje. `PaymentRecord` je trenerova privatna
+beleška: aplikacija ništa ne naplaćuje, a klijent je ne vidi. Pregledi profila su samo zbirni brojevi, bez identiteta.
+
+### Izvoz
+
+`GET /api/coach/clients/<id>/export/` daje CSV (nedeljni izveštaj, treninzi, vežba, termini, paketi) kroz iste provere pristupa
+kao ekrani. Ono što klijent ne deli nije ni u fajlu.
+
+### Uvođenje na produkciju
+
+Migracije `coaching.0028`, `progress.0007` i `scheduling.0002` idu pre nove verzije backend-a. Samo dodaju tabele i kolone sa
+podrazumevanom vrednošću u bazi, pa stari backend radi i sa novom bazom.

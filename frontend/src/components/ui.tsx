@@ -187,6 +187,7 @@ export function ChipTabs<T extends string>({
   onChange,
   kind = 'tabs',
   inCard = false,
+  byContent = false,
   className = '',
 }: {
   label: string
@@ -197,6 +198,8 @@ export function ChipTabs<T extends string>({
   kind?: 'tabs' | 'filters'
   /** Inside a card the idle chips take the page colour so they still stand out. */
   inCard?: boolean
+  /** Three uneven labels: each chip as wide as its text needs, so they share one row on a phone. */
+  byContent?: boolean
   className?: string
 }) {
   const tabs = kind === 'tabs'
@@ -231,7 +234,7 @@ export function ChipTabs<T extends string>({
             type="button"
             {...(tabs ? { role: 'tab', 'aria-selected': active } : { 'aria-pressed': active })}
             onClick={() => onChange(item.value)}
-            style={{ flexBasis: basis }}
+            style={{ flexBasis: byContent ? 'auto' : basis }}
             className={`flex min-h-10 min-w-0 grow items-center justify-center rounded-full px-3 text-sm font-semibold ring-1 ${
               active ? 'bg-brand text-white ring-brand' : `${inCard ? 'bg-surface' : 'bg-card'} text-ink ring-line active:bg-brand-soft`
             }`}

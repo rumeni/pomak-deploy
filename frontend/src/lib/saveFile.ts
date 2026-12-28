@@ -26,5 +26,10 @@ export async function saveFile(blob: Blob, filename: string, title: string): Pro
     return
   }
   const { uri } = await Filesystem.writeFile({ path: filename, data: await toBase64(blob), directory: Directory.Cache })
-  await Share.share({ title, files: [uri] })
+  try {
+    await Share.share({ title, files: [uri] })
+  } catch (error) {
+    // Closing the share sheet is a choice, not a failed download.
+    if (!(error instanceof Error && /cancel/i.test(error.message))) throw error
+  }
 }

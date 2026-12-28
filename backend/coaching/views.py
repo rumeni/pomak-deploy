@@ -48,7 +48,7 @@ from .cards import KINDS as CARD_KINDS
 from .cards import build as build_card
 from .inbox import mark_delivered, mark_read, unread_counts
 from .media import MESSAGE_SIDE, PHOTO_SIDE, process_image
-from .tasks import lock_active, sync_tasks, visible_tasks
+from .tasks import FACT_KINDS, active_of, lock_active, open_now, shown_tasks, sync_tasks, visible_tasks
 
 
 MAX_ACTIVE_INVITES = 5
@@ -457,6 +457,10 @@ class CoachProfileSerializer(serializers.ModelSerializer):
     complete = serializers.BooleanField(write_only=True, required=False, default=False)
     open_spots = serializers.IntegerField(min_value=1, max_value=CoachProfile.MAX_OPEN_SPOTS, required=False, allow_null=True)
     availability_note = serializers.CharField(max_length=140, required=False, allow_blank=True, trim_whitespace=True)
+    muted_tasks = serializers.ListField(
+        child=serializers.ChoiceField(choices=CoachTask.OPTIONAL_KINDS), max_length=len(CoachTask.OPTIONAL_KINDS), required=False,
+    )
+    inactive_days = serializers.ChoiceField(choices=CoachProfile.INACTIVE_DAYS, required=False)
 
     class Meta:
         model = CoachProfile
@@ -464,9 +468,12 @@ class CoachProfileSerializer(serializers.ModelSerializer):
             'years_experience', 'specialties', 'qualifications', 'bio', 'work_mode',
             'gym_name', 'city', 'address', 'public_latitude', 'public_longitude',
             'listed', 'accepting_clients', 'availability', 'open_spots', 'availability_note', 'completed_at', 'complete',
-            'notify_client_workouts',
+            'notify_client_workouts', 'muted_tasks', 'inactive_days',
         ]
         read_only_fields = ['completed_at']
+
+    def validate_muted_tasks(self, value):
+        return list(dict.fromkeys(value))
 
     def validate_specialties(self, value):
         return list(dict.fromkeys(value))
@@ -534,14 +541,16 @@ def profile_response(user, profile):
         'years_experience': None, 'completed_at': None, 'specialties': [], 'qualifications': '', 'bio': '',
         'work_mode': '', 'gym_name': '', 'city': '', 'address': '', 'listed': False, 'accepting_clients': True,
         'availability': CoachProfile.Availability.OPEN, 'open_spots': None, 'availability_note': '',
-        'public_latitude': None, 'public_longitude': None,
+        'public_latitude': None, 'public_longitude': None, 'notify_client_workouts': True, 'muted_tasks': [], 'inactive_days': 7,
     }
     return {**data, 'id': str(user.id), 'name': display_name(user), 'photo': photo_version(user),
             'specialty_choices': list(CoachProfile.SPECIALTIES)}
 
 
-def coach_client_rows(connections, now, unread=None):
+def coach_client_rows(connections, now, unread=None, kinds=CoachTask.FIRST_KINDS):
     """Client list rows: status, last workout, workouts this week, open tasks and unread messages."""
+    if not connections:
+        return []
     unread = unread or {}
     client_ids = [c.client_id for c in connections]
     last = dict(
@@ -566,8 +575,7 @@ def coach_client_rows(connections, now, unread=None):
             mondays[owner] = monday_of(today)
     calendar_week = Counter(owner for owner, started, offset in recent if local_day(started, offset) >= mondays[owner])
     open_tasks = dict(
-        CoachTask.objects.filter(connection__in=connections, status=CoachTask.Status.OPEN)
-        .filter(Q(snoozed_until__isnull=True) | Q(snoozed_until__lte=now))
+        shown_tasks(connections[0].coach).filter(open_now(now), connection__in=connections, kind__in=kinds).order_by()
         .values('connection_id').annotate(n=Count('id')).values_list('connection_id', 'n')
     )
     return [
@@ -598,10 +606,7 @@ class DashboardView(APIView):
             invitations = CoachInvitation.objects.filter(
                 coach=request.user, redeemed_at__isnull=True, revoked_at__isnull=True, expires_at__gt=now,
             )[:MAX_ACTIVE_INVITES]
-            connections = list(
-                active_connections().filter(coach=request.user).select_related('client__profile', 'coach__profile')
-                .order_by('created_at')
-            )
+            connections = list(active_of(request.user))
             sync_tasks(connections)
             archived = (
                 CoachConnection.objects.filter(coach=request.user, ended_at__isnull=False)
@@ -806,7 +811,7 @@ class CoachClientView(APIView):
 
     @transaction.atomic
     def patch(self, request, client_id):
-        """Pause (no inactivity tasks while away) or resume a client."""
+        """Pause (no reminders about the client while away) or resume a client."""
         coach_only(request)
         serializer = ClientStatusSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -819,14 +824,15 @@ class CoachClientView(APIView):
         if serializer.validated_data['status'] == 'paused' and connection.paused_at is None:
             connection.paused_at = now
             connection.save(update_fields=['paused_at', 'updated_at'])
-            connection.tasks.filter(kind=CoachTask.Kind.INACTIVE, status=CoachTask.Status.OPEN).update(
+            connection.tasks.filter(kind__in=FACT_KINDS, status=CoachTask.Status.OPEN).update(
                 status=CoachTask.Status.DONE, resolved_at=now, auto_resolved=True,
             )
         elif serializer.validated_data['status'] == 'active' and connection.paused_at is not None:
             # Inactivity counts again from now, not from before the pause.
+            connection.last_paused_at = connection.paused_at
             connection.paused_at = None
             connection.active_since = now
-            connection.save(update_fields=['paused_at', 'active_since', 'updated_at'])
+            connection.save(update_fields=['paused_at', 'last_paused_at', 'active_since', 'updated_at'])
         return Response(connection_summary(connection))
 
     @transaction.atomic
@@ -1054,9 +1060,11 @@ class NoteView(APIView):
 class TasksView(APIView):
     def get(self, request):
         coach_only(request)
-        sync_tasks(list(active_connections().filter(coach=request.user)))
+        sync_tasks(list(active_of(request.user)))
         now = timezone.now()
-        return Response([task_summary(t, now) for t in visible_tasks(request.user, now)])
+        # An app from before the newer kinds cannot draw them, so it never gets one.
+        kinds = None if request.query_params.get('kinds') == 'all' else CoachTask.FIRST_KINDS
+        return Response([task_summary(t, now) for t in visible_tasks(request.user, now, kinds)])
 
 
 class TaskView(APIView):
@@ -1126,6 +1134,9 @@ class UnreadView(APIView):
         from .scheduled import send_due_messages
 
         send_due_messages(budget=1.0, limit=10)
+        from .weeks import send_checkin_reminders
+
+        send_checkin_reminders(budget=0.5, limit=5)
         counts = unread_counts(request.user)
         if counts:
             mark_delivered(request.user, list(counts))

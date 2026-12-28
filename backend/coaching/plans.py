@@ -397,6 +397,15 @@ def sequence_progress(version, today):
         started_at__date__gte=version.valid_from - timedelta(days=1),
         started_at__date__lte=today + timedelta(days=1),
     ).order_by('started_at', 'id').values_list('routine_id', 'started_at', 'utc_offset_minutes', 'plan_snapshot')
+    return slots, replay_sequence(version, slots, (
+        (routine_id, started_at, offset, snapshot.get('assigned_slot') if isinstance(snapshot, dict) else None)
+        for routine_id, started_at, offset, snapshot in sessions.iterator()
+    ), today)
+
+
+def replay_sequence(version, slots, sessions, today) -> int:
+    """How many slots of the program these workouts completed. `sessions`, oldest first:
+    (routine_id, started_at, utc_offset_minutes, assigned_slot marker or None)."""
     index = 0
     cutoff = None
     if version.skipped_weeks:
@@ -405,14 +414,13 @@ def sequence_progress(version, today):
         if target is not None:
             index = target
             cutoff = parse_datetime(version.skipped_weeks[str(skipped)]['at'])
-    for routine_id, started_at, offset, snapshot in sessions.iterator():
+    for routine_id, started_at, offset, marker in sessions:
         day = (started_at + timedelta(minutes=offset)).date() if offset is not None else timezone.localtime(started_at).date()
         if not version.valid_from <= day <= today or (cutoff and started_at < cutoff):
             continue
         expected, _logical_week = sequence_slot(version, slots, index)
         if expected is None:
             break
-        marker = snapshot.get('assigned_slot') if isinstance(snapshot, dict) else None
         if marker is not None:
             if (not isinstance(marker, dict) or marker.get('version_id') != str(version.id)
                     or type(marker.get('index')) is not int or marker['index'] != index):
@@ -423,7 +431,7 @@ def sequence_progress(version, today):
                 index += 1
         elif routine_id == expected.routine_id:
             index += 1
-    return slots, index
+    return index
 
 
 def plan_summary(plan, today=None, *, sequential=False):

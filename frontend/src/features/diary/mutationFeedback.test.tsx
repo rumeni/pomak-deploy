@@ -70,6 +70,7 @@ vi.mock('../coach/api', () => ({
 }))
 vi.mock('../coach/CoachMessages', () => ({ CoachMessages: () => null }))
 vi.mock('../coach/Avatar', () => ({ Avatar: () => null }))
+vi.mock('../coach/MyCoachTasks', () => ({ GoalSuggestions: () => null, IntakeInvite: () => null, MyCheckinCard: () => null }))
 vi.mock('../coach/MyPlanCard', () => ({ MyPlanCard: () => null }))
 vi.mock('../coach/CoachResults', () => ({ ShareResultCard: () => null }))
 vi.mock('./CoachPlanRow', () => ({ CoachPlanRow: () => null }))

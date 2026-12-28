@@ -16,6 +16,7 @@ import { changeSince, measurementPoints } from './format'
 import { adultBmi } from './bmi'
 import { BmiPanel } from './BmiPanel'
 import { GoalsSection } from './GoalsSection'
+import { GoalSuggestions } from '../coach/MyCoachTasks'
 import { MeasurementKindSelect } from './MeasurementKindSelect'
 import { useStreak } from './streakApi'
 import { withPending } from './streakModel'
@@ -285,7 +286,7 @@ export function GoalsPage() {
   return (
     <>
       <ScreenHeader title={t('progress.goals')} onBack={back} />
-      <div className="px-4 pb-8 pt-2"><GoalsSection /></div>
+      <div className="flex flex-col gap-4 px-4 pb-8 pt-2"><GoalSuggestions /><GoalsSection /></div>
     </>
   )
 }

@@ -157,13 +157,13 @@ export function ScheduleSheet({ target, draft, onScheduled, onClose }: {
 }
 
 /** The same message to several clients; each gets it alone, in his own conversation. */
-export function BulkMessageSheet({ onClose }: { onClose: () => void }) {
+export function BulkMessageSheet({ onClose, initial }: { onClose: () => void; /** Clients already chosen in a list. */ initial?: string[] }) {
   const { t } = useTranslation()
   const dashboard = useCoachDashboard()
   const clients = dashboard.data?.role === 'coach' ? dashboard.data.clients : []
   const send = useBulkMessage()
   const [query, setQuery] = useState('')
-  const [chosen, setChosen] = useState<Set<string>>(new Set())
+  const [chosen, setChosen] = useState<Set<string>>(() => new Set(initial))
   const [text, setText] = useState('')
   const [quick, setQuick] = useState(false)
   // The same request again after a lost answer sends nothing twice; changed content is a new one.

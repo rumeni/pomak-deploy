@@ -12,6 +12,7 @@ import { coachPhotoPath } from './pictures'
 import { CoachMessages } from './CoachMessages'
 import { MyBookingsCard } from '../schedule/MyBookingsCard'
 import { MyPlanCard } from './MyPlanCard'
+import { GoalSuggestions, IntakeInvite, MyCheckinCard } from './MyCoachTasks'
 import { ServiceAgreements } from './ServiceAgreements'
 import {
   useCoachDashboard, useDisconnectCoach, useUpdateCoachSharing,
@@ -272,6 +273,9 @@ function Collaboration({ connection, coach, notes, assignments, archived, unread
             <SharedLine connection={connection} who="coach" />
             <button type="button" onClick={() => open('sharing')} className="mt-1 min-h-11 text-sm font-semibold text-brand-dark">{t('coach.shared.change')} ›</button>
           </Card>
+          <IntakeInvite connectionId={connection.id} />
+          <GoalSuggestions />
+          <MyCheckinCard connectionId={connection.id} />
           <CoachNutritionPlanLink />
           <MyPlanCard />
           <MyBookingsCard />

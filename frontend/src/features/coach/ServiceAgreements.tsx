@@ -29,7 +29,7 @@ export function ServiceAgreements({ connectionId, coach = false }: { connectionI
       if ('id' in body) await api.post(`${url}${body.id}/`, { action: body.action, price: body.price, auto_renew: body.auto_renew })
       else await api.post(url, body)
     },
-    onSuccess: async () => { await qc.invalidateQueries({ queryKey: ['service-agreements', connectionId] }); setService(''); setReplace('') },
+    onSuccess: async () => { await qc.invalidateQueries({ queryKey: ['service-agreements', connectionId] }); void qc.invalidateQueries({ queryKey: ['coach-board'] }); setService(''); setReplace('') },
   })
   const label = (k: string) => t(`coachSpace.agreements.${k}`)
   const data = page.isError ? undefined : page.data

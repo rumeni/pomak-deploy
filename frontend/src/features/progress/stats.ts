@@ -2,8 +2,8 @@ import type { ChartPoint } from '../../components/chart'
 import type { Muscle } from '../training/api'
 import { readinessBand, readinessScore, type Readiness } from '../workout/rpe'
 
-export type StatsPeriod = '7' | '30' | '90' | 'all'
-export const STATS_PERIODS: StatsPeriod[] = ['7', '30', '90', 'all']
+export type StatsPeriod = '7' | '30' | '90' | '180' | 'all'
+export const STATS_PERIODS: StatsPeriod[] = ['7', '30', '90', '180', 'all']
 
 export interface PeriodTotals {
   sessions: number
